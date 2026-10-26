@@ -41,6 +41,54 @@ pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
     .await
 }
 
+/// 歡迎頁上每個最近儲存庫的摘要。資料夾不見了不算錯誤，exists 為 false。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoSummary {
+    exists: bool,
+    /// 目前分支；分離 HEAD 時為 None
+    branch: Option<String>,
+    /// 未提交的檔案數（含未追蹤）
+    changes: u32,
+    last_subject: Option<String>,
+    last_time: Option<i64>,
+}
+
+#[tauri::command]
+pub async fn repo_summary(root: String) -> Result<RepoSummary, String> {
+    blocking(move || {
+        let Ok(r) = Repository::discover(&root) else {
+            return Ok(RepoSummary { exists: false, branch: None, changes: 0, last_subject: None, last_time: None });
+        };
+        let head = r.find_reference("HEAD").map_err(e2s)?;
+        let branch = head
+            .symbolic_target()
+            .ok()
+            .flatten()
+            .and_then(|t| t.strip_prefix("refs/heads/"))
+            .map(String::from);
+        let last = r.head().ok().and_then(|h| h.peel_to_commit().ok());
+        let out = git(&root, &["status", "--porcelain", "-z", "--untracked-files=all"])?;
+        let mut items = out.split('\0').filter(|t| !t.is_empty());
+        let mut changes = 0;
+        while let Some(e) = items.next() {
+            changes += 1;
+            // 改名／複製的下一段是原路徑
+            if e.starts_with('R') || e.starts_with('C') {
+                items.next();
+            }
+        }
+        Ok(RepoSummary {
+            exists: true,
+            branch,
+            changes,
+            last_subject: last.as_ref().and_then(|c| c.summary().ok().flatten().map(String::from)),
+            last_time: last.as_ref().map(|c| c.time().seconds()),
+        })
+    })
+    .await
+}
+
 // ---------- 提交記錄 ----------
 
 #[derive(Serialize)]

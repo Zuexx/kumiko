@@ -151,3 +151,69 @@ fn stash_push_and_pop_round_trip() {
     run(stash_pop(r.clone(), None)).unwrap();
     assert_eq!(run(status(r.clone())).unwrap().entries.len(), 1);
 }
+
+// ---------- 歡迎頁摘要 ----------
+
+#[test]
+fn repo_summary_reports_branch_changes_and_last_commit() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feature/歡迎"]);
+    write(&r, "README.md", "changed\n");
+    write(&r, "new.txt", "x\n");
+    let s = run(repo_summary(r.clone())).unwrap();
+    assert!(s.exists);
+    assert_eq!(s.branch.as_deref(), Some("feature/歡迎"));
+    assert_eq!(s.changes, 2);
+    assert_eq!(s.last_subject.as_deref(), Some("初始提交"));
+    assert!(s.last_time.unwrap() > 1_700_000_000);
+}
+
+#[test]
+fn repo_summary_on_detached_head_has_no_branch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "--detach"]);
+    let s = run(repo_summary(r.clone())).unwrap();
+    assert!(s.exists);
+    assert_eq!(s.branch, None);
+    assert_eq!(s.changes, 0);
+}
+
+#[test]
+fn repo_summary_on_empty_repo_has_no_commit() {
+    let t = Tmp::new();
+    let r = t.path("empty");
+    std::fs::create_dir_all(&r).unwrap();
+    sh(&r, &["init", "-q", "-b", "main"]);
+    let s = run(repo_summary(r.clone())).unwrap();
+    assert!(s.exists);
+    assert_eq!(s.branch.as_deref(), Some("main"));
+    assert_eq!(s.last_subject, None);
+}
+
+#[test]
+fn repo_summary_on_missing_folder_is_not_an_error() {
+    let t = Tmp::new();
+    let s = run(repo_summary(t.path("不存在"))).unwrap();
+    assert!(!s.exists);
+}
+
+#[test]
+fn repo_summary_counts_a_staged_rename_once() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["mv", "README.md", "讀我.md"]);
+    let s = run(repo_summary(r.clone())).unwrap();
+    assert_eq!(s.changes, 1);
+}
+
+#[test]
+fn repo_summary_accepts_a_subfolder_of_the_repo() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    std::fs::create_dir_all(format!("{r}/src")).unwrap();
+    let s = run(repo_summary(format!("{r}/src"))).unwrap();
+    assert!(s.exists);
+    assert_eq!(s.branch.as_deref(), Some("main"));
+}

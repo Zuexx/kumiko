@@ -8,6 +8,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::open_repo,
+            commands::repo_summary,
             commands::log,
             commands::refs,
             commands::status,
