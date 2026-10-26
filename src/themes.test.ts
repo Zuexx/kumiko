@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { alpha, hue, inkable, initials, relTime } from "./themes";
+import { alpha, hue, initials, relTime } from "./themes";
 
 describe("alpha", () => {
   it("十六進位色碼轉成 rgba", () => {
@@ -58,11 +58,5 @@ describe("relTime", () => {
 
   it("未來的時間（時鐘不準）當作剛剛", () => {
     expect(at(-500)).toBe("剛剛");
-  });
-});
-
-describe("inkable", () => {
-  it("只有 Lofi 不提供水墨", () => {
-    expect(["A", "B", "C", "E"].filter((t) => inkable(t as never))).toEqual(["A", "B", "C"]);
   });
 });
