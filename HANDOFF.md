@@ -31,6 +31,13 @@
 - `src/components/DiffView.tsx`：差異檢視＋選行（點行號、拖曳、按住上檔鍵延伸、Esc 先清選取再關閉）。
 - `src/App.tsx`：主狀態；`applyLines` 處理逐行暫存／取消暫存／捨棄（新檔先 `intent_to_add`）。
 
+## 在 Mac 接手
+- 遠端：`git clone git@github.com:Zuexx/kumiko.git`（私有；本機 Windows 的資料夾仍叫 gitlane）。
+- 需要：Xcode 命令列工具（`xcode-select --install`）、Rust（rustup）、Node 22 以上（Windows 這邊用 25）、pnpm。
+- `pnpm install` → `pnpm tauri dev` 啟動；`pnpm test` 前端測試；`pnpm test:rust` 後端測試。
+- 兩台電腦都會改的話，開工前先拉取，收工前推送，避免分岔。
+- Mac 上沒試跑過；`src-tauri/src/git.rs` 有 Windows 專用的隱藏視窗設定（`cfg(windows)`），照理不影響 Mac，第一次跑有問題先看這裡。
+
 ## 已知坑
 - 回覆 user 一律繁體中文，術語也盡量中文（user 已多次抱怨）。
 - 切換分支後 Vite 會送舊模組或舊樣式，畫面空白或跑版：`find src -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.css" \) -exec touch {} +`。
