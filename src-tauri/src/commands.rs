@@ -284,6 +284,8 @@ pub struct Status {
     upstream: Option<String>,
     /// 進行中的合併／rebase／cherry-pick
     operation: Option<String>,
+    /// 進行中的操作裡已解決、還能取消解決的檔案
+    resolved: Vec<String>,
 }
 
 /// 進行中的 rebase／合併／cherry-pick／還原。
@@ -356,7 +358,8 @@ pub async fn status(repo: String) -> Result<Status, String> {
             }
         }
         let operation = operation_of(&repo)?.map(String::from);
-        Ok(Status { entries, ahead, behind, upstream, operation })
+        let resolved = if operation.is_some() { resolve_undo(&repo)? } else { vec![] };
+        Ok(Status { entries, ahead, behind, upstream, operation, resolved })
     })
     .await
 }
@@ -767,6 +770,43 @@ pub async fn resolve_side(repo: String, path: String, side: String) -> Result<()
             git(&repo, &["add", "--", &path])?;
         } else {
             git(&repo, &["rm", "-q", "--", &path])?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// 索引裡記得解決前衝突狀態（resolve-undo）、而且目前不在衝突中的檔案。
+fn resolve_undo(repo: &str) -> Result<Vec<String>, String> {
+    let paths = |out: String| -> Vec<String> {
+        out.split('\0').filter_map(|e| e.split_once('\t').map(|(_, p)| p.to_string())).collect()
+    };
+    let unmerged = paths(git(repo, &["ls-files", "-u", "-z"])?);
+    let mut list = paths(git(repo, &["ls-files", "--resolve-undo", "-z"])?);
+    list.dedup();
+    list.retain(|p| !unmerged.contains(p));
+    Ok(list)
+}
+
+/// 取消解決：把檔案恢復成解決前的衝突狀態，內容檔重新寫入衝突標記。
+#[tauri::command]
+pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
+    blocking(move || {
+        let known = resolve_undo(&repo)?;
+        if let Some(p) = paths.iter().find(|p| !known.contains(p)) {
+            return Err(format!("{p} 沒有可以還原的衝突"));
+        }
+        for p in &paths {
+            git(&repo, &["update-index", "--unresolve", "--", p])?;
+            let stages = git(&repo, &["ls-files", "-u", "-z", "--", p])?;
+            let has = |n: &str| stages.split('\0').any(|e| e.split_whitespace().nth(2) == Some(n));
+            match (has("2"), has("3")) {
+                (true, true) => git(&repo, &["checkout", "-m", "--", p])?,
+                // 一邊刪除的衝突：把還存在的那一邊放回工作目錄
+                (true, false) => git(&repo, &["checkout", "--ours", "--", p])?,
+                (false, true) => git(&repo, &["checkout", "--theirs", "--", p])?,
+                (false, false) => String::new(),
+            };
         }
         Ok(())
     })

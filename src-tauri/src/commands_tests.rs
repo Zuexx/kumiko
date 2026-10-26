@@ -1013,3 +1013,53 @@ fn continue_operation_continues_rebase_without_editor() {
     assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "feat");
     assert_eq!(read(&r, "f.txt"), "a\nboth\nz\n");
 }
+
+#[test]
+fn status_lists_resolved_files_during_merge() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    assert!(run(status(r.clone())).unwrap().resolved.is_empty());
+    run(resolve_side(r.clone(), "f.txt".into(), "ours".into())).unwrap();
+    assert_eq!(run(status(r.clone())).unwrap().resolved, vec!["f.txt"]);
+}
+
+#[test]
+fn unresolve_restores_conflict_markers() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    run(resolve_conflict(r.clone(), "f.txt".into(), "壞掉的內容\n".into())).unwrap();
+    run(unresolve(r.clone(), vec!["f.txt".into()])).unwrap();
+    assert_eq!(conflicted(&r), vec!["f.txt"]);
+    let text = read(&r, "f.txt");
+    assert!(text.contains("ours\n=======\ntheirs\n"), "{text}");
+    assert!(run(status(r.clone())).unwrap().resolved.is_empty());
+}
+
+#[test]
+fn unresolve_restores_delete_conflict_and_file() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "f.txt", "a\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "base"]);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    sh(&r, &["rm", "-q", "f.txt"]);
+    sh(&r, &["commit", "-q", "-m", "刪掉"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    write(&r, "f.txt", "b\n");
+    sh(&r, &["commit", "-q", "-am", "改"]);
+    assert!(git(&r, &["merge", "feat"]).is_err());
+    run(resolve_side(r.clone(), "f.txt".into(), "theirs".into())).unwrap();
+    run(unresolve(r.clone(), vec!["f.txt".into()])).unwrap();
+    assert_eq!(conflicted(&r), vec!["f.txt"]);
+    assert_eq!(read(&r, "f.txt"), "b\n");
+}
+
+#[test]
+fn unresolve_rejects_file_without_conflict_history() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    write(&r, "README.md", "changed\n");
+    sh(&r, &["add", "README.md"]);
+    assert!(run(unresolve(r.clone(), vec!["README.md".into()])).is_err());
+}

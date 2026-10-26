@@ -5,7 +5,7 @@ import { wipFiles, type WipFile } from "../wip";
 import { FileTree, type FileItem } from "./FileTree";
 
 export type { WipFile, WipKind } from "../wip";
-import { IcMinus, IcPlus, IcUndo } from "./icons";
+import { IcMinus, IcPlus, IcUndo, IcUnresolve } from "./icons";
 
 export type TreeMode = "tree" | "list";
 
@@ -101,6 +101,7 @@ interface WipProps {
   onFile: (f: WipFile) => void;
   onStage: (paths: string[]) => void;
   onUnstage: (paths: string[]) => void;
+  onUnresolve: (path: string) => void;
   onDiscard: (files: WipFile[]) => void;
   onCommit: () => void;
   onAbort: () => void;
@@ -158,7 +159,12 @@ export function WipDetail(p: WipProps) {
       </div>
       {staged.length ? (
         <FileTree items={staged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)}
-          actions={(f) => <button className="icobtn" title="取消暫存" onClick={() => p.onUnstage([f.path])}><IcMinus /></button>} />
+          actions={(f) => (
+            <>
+              {(f as WipFile).resolved && <button className="icobtn unres" title="取消解決（回到衝突）" onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}
+              <button className="icobtn" title="取消暫存" onClick={() => p.onUnstage([f.path])}><IcMinus /></button>
+            </>
+          )} />
       ) : <div className="empty">把檔案暫存後才會納入提交</div>}
 
       <div className="commitbox">

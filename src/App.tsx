@@ -446,6 +446,7 @@ export default function App() {
               })}
               onStage={(p) => run("stage", () => api.stage(repo.root, p))}
               onUnstage={(p) => run("unstage", () => api.unstage(repo.root, p))}
+              onUnresolve={(p) => run("unresolve", () => api.unresolve(repo.root, [p]), `${p} 已回到衝突，點它重新解決`)}
               onDiscard={discard} onCommit={doCommit} />
           ) : selCommit ? (
             <CommitDetail repo={repo.root} commit={selCommit} treeMode={treeMode} setTreeMode={setTreeMode}

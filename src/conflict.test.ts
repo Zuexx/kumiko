@@ -50,6 +50,11 @@ describe("parseConflicts", () => {
     expect(buildText(p, [])).toBe("a\n<<<<<<< HEAD\nb\n");
   });
 
+  it("取消解決後 git 重寫的標記只有 ours／theirs，不當成分支名稱", () => {
+    const p = parseConflicts("<<<<<<< ours\no\n=======\nt\n>>>>>>> theirs\n");
+    expect([p.oursLabel, p.theirsLabel]).toEqual([null, null]);
+  });
+
   it("沒有衝突標記時 conflicts 為 0", () => {
     expect(parseConflicts("x\ny\n").conflicts).toBe(0);
   });
