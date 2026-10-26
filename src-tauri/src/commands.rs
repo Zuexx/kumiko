@@ -620,3 +620,7 @@ pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String>
     })
     .await
 }
+
+#[cfg(test)]
+#[path = "commands_tests.rs"]
+mod tests;

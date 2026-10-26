@@ -5,6 +5,11 @@
 ## 最高原則
 UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實作。
 
+## 開發規則
+- TDD：先寫會失敗的測試，再實作到通過。後端指令用 `pnpm test:rust`（src-tauri/src/commands_tests.rs，在暫存目錄建真的 git 儲存庫）；前端純邏輯用 `pnpm test`（vitest，`*.test.ts`）
+- 每個功能從 main 切 `feat/<名稱>`，完成後 `--no-ff` 合回 main
+- 觀感相關的改動仍要截圖給 user 確認
+
 ## 技術路線
 - Tauri 2（Rust 後端）＋ React + TypeScript 前端
 - Git 操作：讀取走 gix/git2（快），寫入走 git CLI（行為與使用者熟悉的一致）
@@ -29,7 +34,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段
-1. 欄寬可拖曳、刪除分支、歡迎頁美化
+1. ~~欄寬可拖曳~~、~~刪除分支~~（10/26 完成）、歡迎頁美化
 2. 逐行暫存（diff 內選行）
 3. 衝突編輯器
 4. 拖放合併／重定基底、互動式重定基底
