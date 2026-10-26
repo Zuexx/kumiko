@@ -148,6 +148,7 @@ export function WipDetail(p: WipProps) {
         <FileTree items={unstaged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)}
           actions={(f) => (
             <>
+              {(f as WipFile).resolved && <button className="icobtn unres" title="取消解決（回到衝突）" onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}
               <button className="icobtn" title="捨棄變更" onClick={() => p.onDiscard([f as WipFile])}><IcUndo /></button>
               <button className="icobtn" title="暫存" onClick={() => p.onStage([f.path])}><IcPlus /></button>
             </>
