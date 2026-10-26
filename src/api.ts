@@ -66,6 +66,7 @@ export const api = {
   stage: (repo: string, paths: string[]) => invoke<void>("stage", { repo, paths }),
   unstage: (repo: string, paths: string[]) => invoke<void>("unstage", { repo, paths }),
   discard: (repo: string, tracked: string[], untracked: string[]) => invoke<void>("discard", { repo, tracked, untracked }),
+  intentToAdd: (repo: string, paths: string[]) => invoke<void>("intent_to_add", { repo, paths }),
   applyPatch: (repo: string, patch: string, cached: boolean, reverse: boolean) =>
     invoke<void>("apply_patch", { repo, patch, cached, reverse }),
   commit: (repo: string, message: string, amend: boolean) => invoke<void>("commit", { repo, message, amend }),

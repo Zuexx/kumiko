@@ -7,7 +7,7 @@ import { focusBranch, layoutGraph } from "./graph";
 import { THEMES, THEME_ORDER, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { CommitGraph, DEFAULT_COLS, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
 import { CommitDetail, WipDetail, type TreeMode, type WipFile } from "./components/Detail";
-import { DiffView } from "./components/DiffView";
+import { DiffView, type LineOp } from "./components/DiffView";
 import { Sidebar } from "./components/Sidebar";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
@@ -18,7 +18,7 @@ import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash 
 const LIMIT = 5000;
 const WIP = "WIP";
 
-interface DiffTarget { key: string; mode: DiffMode; path: string; origPath: string | null; hash?: string; label: string }
+interface DiffTarget { key: string; mode: DiffMode; path: string; origPath: string | null; hash?: string; label: string; ops?: "unstaged" | "staged" | "untracked" }
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -45,6 +45,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [focusTip, setFocusTip] = useState<string | null>(null);
   const [diffTarget, setDiffTarget] = useState<DiffTarget | null>(null);
+  const [diffVer, setDiffVer] = useState(0);
   const [panes, setPanesState] = useState(() => ({ side: 230, detail: 360, ...store<Partial<{ side: number; detail: number }>>("gitlane.panes", {}) }));
   const setPanes = (p: { side: number; detail: number }) => { setPanesState(p); save("gitlane.panes", p); };
   const [cols, setColsState] = useState<GraphCols>(() => ({ ...DEFAULT_COLS, ...store<Partial<GraphCols>>("gitlane.cols", {}) }));
@@ -273,7 +274,27 @@ export default function App() {
   const diffLoad = useCallback(() => {
     const d = diffTarget!;
     return api.diff(repo!.root, d.mode, d.path, d.origPath, d.hash);
-  }, [diffTarget, repo]);
+  }, [diffTarget, repo, diffVer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 逐行暫存／取消暫存／捨棄；捨棄無法復原所以先確認
+  const applyLines = (patch: string, op: LineOp, n: number) => {
+    if (!repo) return;
+    const t = diffTarget;
+    // 新檔案先標成「打算加入」，部分暫存後改看一般的未暫存差異
+    const fresh = t?.mode === "untracked";
+    const go = () => run(op, async () => {
+      if (fresh) await api.intentToAdd(repo.root, [t!.path]);
+      await api.applyPatch(repo.root, patch, op !== "discard", op !== "stage");
+      if (fresh) setDiffTarget((d) => (d?.key === t!.key ? { ...d, mode: "unstaged", label: "未暫存", ops: "unstaged" } : d));
+    }, op === "discard" ? "已捨棄所選的變更" : undefined).then(() => setDiffVer((v) => v + 1));
+    if (op !== "discard") return go();
+    setDialog({
+      kind: "confirm", danger: true, ok: "捨棄",
+      title: n === 1 ? "捨棄這一行的變更？" : `捨棄 ${n} 行的變更？`,
+      text: "會直接從工作目錄的檔案移除，這個動作無法復原。",
+      onOk: go,
+    });
+  };
 
   // ---------- 畫面 ----------
   if (!repo) {
@@ -377,7 +398,7 @@ export default function App() {
               cols={cols} onCols={setCols} />
           ) : <div className="loading">讀取中…</div>}
           {diffTarget && repo && (
-            <DiffView path={diffTarget.path} label={diffTarget.label} load={diffLoad} onClose={() => setDiffTarget(null)} />
+            <DiffView path={diffTarget.path} label={diffTarget.label} load={diffLoad} ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
           )}
         </div>
 
@@ -390,6 +411,7 @@ export default function App() {
                 key: f.key, path: f.path, origPath: f.origPath ?? null,
                 mode: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
                 label: f.kind === "staged" ? "已暫存" : f.kind === "conflict" ? "衝突" : f.untracked ? "新檔案" : "未暫存",
+                ops: f.kind === "staged" ? "staged" : f.kind === "unstaged" ? (f.untracked ? "untracked" : "unstaged") : undefined,
               })}
               onStage={(p) => run("stage", () => api.stage(repo.root, p))}
               onUnstage={(p) => run("unstage", () => api.unstage(repo.root, p))}

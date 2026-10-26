@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -168,6 +169,16 @@ describe("buildPatch 搭配 git apply", () => {
     const d = r.git("diff", "--", "f.txt");
     r.apply(buildPatch(d, pick(d, "+nine-and-a-half"), true)!, false, true);
     expect(r.read()).toBe(BASE.replace("3\n", ""));
+  });
+
+  it("新檔案（git add -N 之後）只暫存部分行", () => {
+    const r = repo(BASE);
+    writeFileSync(join(r.d, "n.txt"), "a\nb\nc");
+    r.git("add", "-N", "n.txt");
+    // 後端合成的未追蹤檔差異格式
+    const d = "diff --git a/n.txt b/n.txt\nnew file mode 100644\n--- /dev/null\n+++ b/n.txt\n@@ -0,0 +1,3 @@\n+a\n+b\n+c\n\\ No newline at end of file\n";
+    r.apply(buildPatch(d, pick(d, "+a", "+c"), false)!, true, false);
+    expect(r.git("show", ":n.txt")).toBe("a\nc");
   });
 
   it("兩個區塊各選一部分，行號位移也套得上", () => {
