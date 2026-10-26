@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errText, type Commit, type FileChange, type Status } from "../api";
 import { hue, initials } from "../themes";
+import { wipFiles, type WipFile } from "../wip";
 import { FileTree, type FileItem } from "./FileTree";
+
+export type { WipFile, WipKind } from "../wip";
 import { IcMinus, IcPlus, IcUndo } from "./icons";
 
 export type TreeMode = "tree" | "list";
@@ -81,20 +84,6 @@ export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedK
 }
 
 // ---------- 進行中的變更 ----------
-
-export type WipKind = "unstaged" | "staged" | "conflict";
-export interface WipFile extends FileItem { kind: WipKind; untracked: boolean }
-
-export function wipFiles(status: Status) {
-  const unstaged: WipFile[] = [], staged: WipFile[] = [], conflicts: WipFile[] = [];
-  for (const e of status.entries) {
-    if (e.conflicted) { conflicts.push({ key: "c:" + e.path, path: e.path, status: "U", kind: "conflict", untracked: false }); continue; }
-    if (e.index !== ".") staged.push({ key: "s:" + e.path, path: e.path, origPath: e.origPath, status: e.index, kind: "staged", untracked: false });
-    if (e.untracked) unstaged.push({ key: "u:" + e.path, path: e.path, status: "A", kind: "unstaged", untracked: true });
-    else if (e.worktree !== ".") unstaged.push({ key: "u:" + e.path, path: e.path, status: e.worktree, kind: "unstaged", untracked: false });
-  }
-  return { unstaged, staged, conflicts };
-}
 
 interface WipProps {
   status: Status;
