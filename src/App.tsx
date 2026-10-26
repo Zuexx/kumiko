@@ -11,6 +11,7 @@ import { DiffView } from "./components/DiffView";
 import { Sidebar } from "./components/Sidebar";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
+import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
 import { Dialog, Menu, Resizer, Toasts, type DialogSpec, type MenuItem, type Toast } from "./components/ui";
 import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
 
@@ -151,44 +152,11 @@ export default function App() {
   const colOf = useMemo(() => new Map(rows.map((r, i) => [r.hash, graph.rows[i].col])), [rows, graph]);
   const colorOf = useCallback((h: string) => { const c = colOf.get(h); return c === undefined ? "var(--muted)" : T.palette[c % T.palette.length]; }, [colOf, T]);
 
-  const pills = useMemo(() => {
-    const m = new Map<string, Pill[]>();
-    if (!refs) return m;
-    const add = (hash: string, key: string, name: string, f: (p: Pill) => void) => {
-      if (!m.has(hash)) m.set(hash, []);
-      const arr = m.get(hash)!;
-      let p = arr.find((x) => x.key === key);
-      if (!p) { p = { key, name, kinds: new Set() }; arr.push(p); }
-      f(p);
-    };
-    for (const r of refs.refs) {
-      if (r.kind === "local") add(r.hash, "b:" + r.name, r.name, (p) => { p.kinds.add(r.name === refs.headBranch ? "head" : "local"); p.local = r.name; });
-      else if (r.kind === "remote") {
-        const short = r.remote ? r.name.slice(r.remote.length + 1) : r.name;
-        // 只有遠端名稱是 origin 時才和本機同名分支合併，避免多個遠端擠在一起
-        add(r.hash, r.remote === "origin" ? "b:" + short : "r:" + r.name, r.remote === "origin" ? short : r.name, (p) => { p.kinds.add("remote"); p.remote = r.name; });
-      } else add(r.hash, "t:" + r.name, r.name, (p) => { p.kinds.add("tag"); p.tag = r.name; });
-    }
-    const rank = (p: Pill) => (p.kinds.has("head") ? 0 : p.kinds.has("local") ? 1 : p.kinds.has("remote") ? 2 : 3);
-    for (const arr of m.values()) arr.sort((a, b) => rank(a) - rank(b));
-    return m;
-  }, [refs]);
-
-  const baseTip = useMemo(() => {
-    if (!refs) return null;
-    for (const n of ["main", "master", "development", "develop", "trunk"]) {
-      const r = refs.refs.find((x) => x.kind === "local" && x.name === n) ?? refs.refs.find((x) => x.kind === "remote" && x.name === `origin/${n}`);
-      if (r) return r.hash;
-    }
-    return refs.headHash;
-  }, [refs]);
+  const pills = useMemo(() => groupPills(refs), [refs]);
+  const baseTip = useMemo(() => baseTipOf(refs), [refs]);
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return null;
-    return new Set(commits.filter((c) => c.subject.toLowerCase().includes(q) || c.author.toLowerCase().includes(q) || c.hash.startsWith(q)).map((c) => c.hash));
-  }, [query, commits]);
+  const matches = useMemo(() => searchCommits(commits, query), [query, commits]);
 
   // ---------- 動作 ----------
   const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string) => {
