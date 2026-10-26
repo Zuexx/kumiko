@@ -11,6 +11,7 @@
 - 版面：C 三欄並排（預設）、A 三窗格、B 單欄卡片，在編輯器標題列切換；工具列「設定」選單可改預設（`gitlane.conflictView`）。
 - 純邏輯 `src/conflict.ts`（解析衝突標記含 diff3、保留 CRLF、逐行／整塊選擇、手動編輯）；畫面 `src/components/ConflictEditor.tsx`；樣式 `src/styles/conflict.css`；兩邊顏色 `--ours`／`--theirs` 在 themes.css。
 - 後端：`conflict_file`、`resolve_conflict`、`resolve_side`（選刪除的那邊就 git rm）、`abort_operation`、`continue_operation`（合併用預設訊息；rebase 等不開編輯器）。
+- 取消解決：狀態多回傳 `resolved`（`git ls-files --resolve-undo` 扣掉仍在衝突的），已暫存區這些檔案滑過去有橘色「取消解決」按鈕，後端 `unresolve` 用 `update-index --unresolve` ＋ `checkout -m`（刪除衝突改放回存在的那邊）。
 - 右側「正在合併」橫幅有中止／完成合併（繼續 rebase）按鈕；解決一個檔案後自動開下一個衝突檔。
 - 試驗儲存庫：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\f4008d30-3e25-44ba-99c5-51af5ed7ef46\scratchpad\衝突試驗`（停在合併衝突，含一個刪除／修改衝突）。
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
