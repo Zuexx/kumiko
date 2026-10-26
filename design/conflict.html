@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gitlane 衝突編輯器小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;--ren:#7aa2f7;--conflict:#ff9e64;
+  --ours:#7aa2f7;--theirs:#bb9af7;
+  --radius:10px;--font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008}
+.switch button{border:0;background:none;padding:6px 14px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.app{height:100%;display:grid;grid-template-columns:240px 1fr;padding-top:52px}
+.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.prog{margin:0 14px 10px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--add);transition:width .25s}
+.f{display:flex;align-items:center;gap:8px;padding:0 14px;height:30px;cursor:pointer}
+.f:hover{background:var(--hover)}
+.f.on{background:var(--sel)}
+.f .st{margin-left:auto;font-size:10.5px;font-weight:700;width:18px;height:18px;line-height:18px;text-align:center;border-radius:4px}
+.f .st.u{color:var(--conflict);background:color-mix(in srgb,var(--conflict) 16%,transparent)}
+.f .st.ok{color:var(--add);background:color-mix(in srgb,var(--add) 16%,transparent)}
+.f small{color:var(--muted);font-size:11px}
+.opcard{margin:auto 12px 12px;padding:12px;border-radius:var(--radius);background:color-mix(in srgb,var(--conflict) 12%,transparent);color:var(--conflict);font-size:12px;line-height:1.6}
+.opcard b{color:var(--text)}
+.opcard .acts{display:flex;gap:6px;margin-top:10px}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.head{display:flex;align-items:center;gap:10px;padding:0 14px;height:44px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+.head .path{font-weight:700}
+.head .path small{color:var(--muted);font-weight:500;margin-left:6px}
+.head .nav{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.spacer{flex:1}
+.btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--muted)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.danger{color:var(--del)}
+.btn.sm{font-size:11px;padding:2px 8px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:1px 7px;border-radius:5px;font-weight:700}
+.tag.o{color:var(--ours);background:color-mix(in srgb,var(--ours) 15%,transparent)}
+.tag.t{color:var(--theirs);background:color-mix(in srgb,var(--theirs) 15%,transparent)}
+.code{font-size:12.5px;line-height:21px;white-space:pre}
+.ln{color:var(--muted);text-align:right;padding-right:10px;opacity:.6;user-select:none}
+.view{flex:1;min-height:0;display:none}
+.view.on{display:flex}
+
+/* ===== A：三窗格 ===== */
+#A{flex-direction:column}
+#A .top{flex:1.1;display:grid;grid-template-columns:1fr 1fr;min-height:0;border-bottom:1px solid var(--line)}
+#A .pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+#A .pane+.pane{border-left:1px solid var(--line)}
+#A .ph{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;background:var(--panel2);border-bottom:1px solid var(--line);flex:none;font-size:12px;color:var(--muted)}
+#A .ph .spacer+label{display:flex;align-items:center;gap:5px;cursor:pointer}
+#A .pb{flex:1;overflow:auto;padding:4px 0}
+#A .bottom{flex:1;display:flex;flex-direction:column;min-height:0}
+.al{display:grid;grid-template-columns:26px 40px 1fr;align-items:center}
+.al.c{cursor:pointer}
+.al.c.o{background:color-mix(in srgb,var(--ours) 9%,transparent)}
+.al.c.t{background:color-mix(in srgb,var(--theirs) 9%,transparent)}
+.al.c:hover{filter:brightness(1.25)}
+.al.dim{opacity:.35}
+.ck{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--muted);margin-left:8px;display:grid;place-items:center}
+.al.c.o .ck.on{background:var(--ours);border-color:var(--ours)}
+.al.c.t .ck.on{background:var(--theirs);border-color:var(--theirs)}
+.ck.on::after{content:"";width:6px;height:3px;border:2px solid #14121c;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.hk{display:flex;align-items:center;gap:8px;padding:3px 8px;font-size:11px;color:var(--muted);border-top:1px dashed var(--line)}
+.rl{display:grid;grid-template-columns:40px 4px 1fr;align-items:center}
+.rl .bar{height:100%}
+.rl.o .bar{background:var(--ours)}
+.rl.t .bar{background:var(--theirs)}
+.rl.o{background:color-mix(in srgb,var(--ours) 6%,transparent)}
+.rl.t{background:color-mix(in srgb,var(--theirs) 6%,transparent)}
+.hole{margin:2px 8px 2px 44px;padding:6px 10px;border:1px dashed var(--conflict);border-radius:6px;color:var(--conflict);font-size:12px}
+
+/* ===== B：單欄內嵌 ===== */
+#B{flex-direction:column}
+#B .pb{flex:1;overflow:auto;padding:10px 0 80px}
+.bl{display:grid;grid-template-columns:52px 1fr}
+.blk{margin:6px 14px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.blk.done{border-color:color-mix(in srgb,var(--add) 40%,var(--line))}
+.blk .bh{display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--panel2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.blk .bh .lbl{font-size:11.5px;color:var(--conflict);font-weight:700;margin-right:6px}
+.blk.done .bh .lbl{color:var(--add)}
+.blk .side2{display:grid;grid-template-columns:1fr 1fr}
+.blk .sd+.sd{border-left:1px solid var(--line)}
+.blk .sd .cap{font-size:11px;padding:4px 10px}
+.blk .sd.o{background:color-mix(in srgb,var(--ours) 7%,transparent)}
+.blk .sd.t{background:color-mix(in srgb,var(--theirs) 7%,transparent)}
+.blk .sd.o .cap{color:var(--ours)} .blk .sd.t .cap{color:var(--theirs)}
+.blk .res{background:color-mix(in srgb,var(--add) 6%,transparent)}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 11px;font-size:11.5px;cursor:pointer}
+.chip:hover{border-color:var(--muted)}
+.chip.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:700}
+
+/* ===== C：三欄並排 ===== */
+#C{flex-direction:column}
+#C .cols{flex:1;display:grid;grid-template-columns:1fr 34px 1.15fr 34px 1fr;min-height:0}
+#C .ch{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;background:var(--panel2);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+#C .col{display:flex;flex-direction:column;min-width:0;min-height:0}
+#C .col .pb{flex:1;overflow:auto;padding:4px 0}
+#C .gut{background:var(--panel);border-left:1px solid var(--line);border-right:1px solid var(--line);position:relative;padding-top:38px}
+.cl{display:grid;grid-template-columns:40px 1fr;height:21px}
+.cl.o{background:color-mix(in srgb,var(--ours) 10%,transparent)}
+.cl.t{background:color-mix(in srgb,var(--theirs) 10%,transparent)}
+.cl.used{box-shadow:inset 3px 0 0 var(--add)}
+.cl.pad{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--line) 70%,transparent) 5px 6px)}
+.arw{position:absolute;left:5px;width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);display:grid;place-items:center;cursor:pointer;font-size:12px;font-weight:700}
+.arw:hover{border-color:var(--muted)}
+.arw.o{color:var(--ours)} .arw.t{color:var(--theirs)}
+.arw.x{color:var(--muted);font-size:11px}
+.foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);background:var(--panel);flex:none;font-size:12px;color:var(--muted)}
+.note{position:fixed;right:14px;bottom:14px;max-width:340px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 14px;font-size:12px;line-height:1.6;color:var(--muted)}
+.note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="switch">
+  <button data-v="A" class="on">A 三窗格（GitKraken 式）</button>
+  <button data-v="B">B 單欄內嵌卡片</button>
+  <button data-v="C">C 三欄並排（左右推入中間）</button>
+</div>
+<div class="app">
+  <div class="side">
+    <h4>衝突檔案</h4>
+    <div class="prog"><i id="prog" style="width:0"></i></div>
+    <div class="f on"><span>config.ts</span><small>src</small><span class="st u" id="st1">U</span></div>
+    <div class="f"><span>Sidebar.tsx</span><small>src/components</small><span class="st u">U</span></div>
+    <div class="f"><span>README.md</span><span class="st ok" style="margin-left:auto">✓</span></div>
+    <div class="opcard">
+      正在把 <b>feat/avatars</b> 合併進 <b>main</b>，還有 <b id="left">2</b> 個檔案有衝突。
+      <div class="acts"><button class="btn danger sm">中止合併</button><button class="btn sm" disabled>提交合併</button></div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="head">
+      <div class="path">config.ts<small>src/config.ts</small></div>
+      <span class="tag o">● 目前 main</span><span class="tag t">● 合併進來 feat/avatars</span>
+      <div class="spacer"></div>
+      <div class="nav"><span id="cnt">還有 2 處衝突</span><button class="btn sm">↑ 上一處</button><button class="btn sm">↓ 下一處</button></div>
+      <button class="btn" id="mark" disabled>標記為已解決</button>
+    </div>
+    <div class="view on" id="A"></div>
+    <div class="view" id="B"></div>
+    <div class="view" id="C"></div>
+  </div>
+</div>
+<div class="note" id="note"></div>
+<script>
+const SEG=[
+ {c:["export const config = {",'  appName: "Gitlane",']},
+ {o:['  theme: "B",',"  maxCommits: 8000,"],t:['  theme: "C",',"  maxCommits: 5000,","  showAvatars: true,"]},
+ {c:["  fontWeight: 500,","};","","export function loadConfig(path: string) {"]},
+ {o:['  const raw = await readFile(path, "utf8");'],t:["  if (!existsSync(path)) return config;",'  const raw = readFileSync(path, "utf8");']},
+ {c:["  return { ...config, ...JSON.parse(raw) };","}"]},
+];
+const CONF=SEG.map((s,i)=>s.c?null:i).filter(i=>i!==null);
+// 每處衝突：選了哪幾行（A 逐行勾選；B/C 以整塊選擇寫入同一份狀態）
+const pick={};CONF.forEach(i=>pick[i]={o:new Set(),t:new Set(),first:"o"});
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const resolved=i=>pick[i].o.size+pick[i].t.size>0;
+function resultLines(i){const p=pick[i],s=SEG[i],a=[...s.o.keys()].filter(k=>p.o.has(k)).map(k=>({x:s.o[k],k:"o"})),b=[...s.t.keys()].filter(k=>p.t.has(k)).map(k=>({x:s.t[k],k:"t"}));return p.first==="o"?a.concat(b):b.concat(a)}
+function setBlock(i,mode){const p=pick[i],s=SEG[i];p.o=new Set(mode.includes("o")?s.o.keys():[]);p.t=new Set(mode.includes("t")?s.t.keys():[]);p.first=mode[0]||"o";render()}
+function modeOf(i){const p=pick[i],s=SEG[i];const fo=p.o.size===s.o.length,ft=p.t.size===s.t.length,no=!p.o.size,nt=!p.t.size;if(fo&&nt)return"o";if(ft&&no)return"t";if(fo&&ft)return p.first==="o"?"ot":"to";return resolved(i)?"mix":""}
+function status(){const left=CONF.filter(i=>!resolved(i)).length;document.getElementById("cnt").textContent=left?`還有 ${left} 處衝突`:"衝突都處理完了";const m=document.getElementById("mark");m.disabled=!!left;m.className=left?"btn":"btn pri";document.getElementById("prog").style.width=(left?33:66)+"%";document.getElementById("st1").textContent=left?"U":"✓";document.getElementById("st1").className=left?"st u":"st ok"}
+
+function renderA(){
+ let L="",R="",out="",n=0,m=0,r=0;
+ SEG.forEach((s,i)=>{
+  if(s.c){s.c.forEach(x=>{n++;m++;const row=`<div class="al dim"><span></span><span class="ln">${n}</span><span class="code">${esc(x)||" "}</span></div>`;L+=row.replace(">"+n+"<",">"+n+"<");R+=`<div class="al dim"><span></span><span class="ln">${m}</span><span class="code">${esc(x)||" "}</span></div>`;out+=`<div class="rl"><span class="ln">${++r}</span><span class="bar"></span><span class="code">${esc(x)||" "}</span></div>`});return}
+  const p=pick[i];
+  L+=`<div class="hk">衝突 ${CONF.indexOf(i)+1}<span class="spacer"></span></div>`;R+=`<div class="hk">衝突 ${CONF.indexOf(i)+1}</div>`;
+  s.o.forEach((x,k)=>{n++;L+=`<div class="al c o" data-i="${i}" data-s="o" data-k="${k}"><span class="ck${p.o.has(k)?" on":""}"></span><span class="ln">${n}</span><span class="code">${esc(x)}</span></div>`});
+  s.t.forEach((x,k)=>{m++;R+=`<div class="al c t" data-i="${i}" data-s="t" data-k="${k}"><span class="ck${p.t.has(k)?" on":""}"></span><span class="ln">${m}</span><span class="code">${esc(x)}</span></div>`});
+  const rl=resultLines(i);
+  if(!rl.length)out+=`<div class="hole">衝突 ${CONF.indexOf(i)+1}：在上方勾選要保留的行</div>`;
+  rl.forEach(l=>out+=`<div class="rl ${l.k}"><span class="ln">${++r}</span><span class="bar"></span><span class="code">${esc(l.x)}</span></div>`);
+ });
+ document.getElementById("A").innerHTML=`<div class="top"><div class="pane"><div class="ph"><span class="tag o">目前 main</span>點行或勾選保留<span class="spacer"></span><label data-all="o"><span class="ck"></span>全部用這邊</label></div><div class="pb">${L}</div></div><div class="pane"><div class="ph"><span class="tag t">合併進來 feat/avatars</span><span class="spacer"></span><label data-all="t"><span class="ck"></span>全部用這邊</label></div><div class="pb">${R}</div></div></div><div class="bottom"><div class="ph" style="display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;background:var(--panel2);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)"><b style="color:var(--text)">結果</b>藍條來自 main、紫條來自 feat/avatars，可直接打字修改<span class="spacer"></span><button class="btn sm">重設</button></div><div class="pb" style="flex:1;overflow:auto;padding:4px 0">${out}</div></div>`;
+ document.querySelectorAll("#A .al.c").forEach(e=>e.onclick=()=>{const p=pick[e.dataset.i],set=p[e.dataset.s],k=+e.dataset.k;if(!p.o.size&&!p.t.size)p.first=e.dataset.s;set.has(k)?set.delete(k):set.add(k);render()});
+ document.querySelectorAll("#A [data-all]").forEach(e=>e.onclick=()=>{CONF.forEach(i=>setBlock(i,e.dataset.all))});
+}
+
+function renderB(){
+ let h="",n=0;
+ SEG.forEach((s,i)=>{
+  if(s.c){s.c.forEach(x=>h+=`<div class="bl"><span class="ln">${++n}</span><span class="code">${esc(x)||" "}</span></div>`);return}
+  const md=modeOf(i),done=resolved(i),no=CONF.indexOf(i)+1;
+  const chips=[["o","用目前的"],["t","用合併進來的"],["ot","兩邊都要（目前在前）"],["to","兩邊都要（合併在前）"]].map(([k,t])=>`<span class="chip${md===k?" on":""}" data-i="${i}" data-m="${k}">${t}</span>`).join("");
+  let body;
+  if(done){body=`<div class="res">`+resultLines(i).map(l=>`<div class="bl"><span class="ln">${++n}</span><span class="code">${esc(l.x)}</span></div>`).join("")+`</div>`}
+  else body=`<div class="side2"><div class="sd o"><div class="cap">目前 main</div>${s.o.map(x=>`<div class="bl"><span class="ln"></span><span class="code">${esc(x)}</span></div>`).join("")}</div><div class="sd t"><div class="cap">合併進來 feat/avatars</div>${s.t.map(x=>`<div class="bl"><span class="ln"></span><span class="code">${esc(x)}</span></div>`).join("")}</div></div>`;
+  h+=`<div class="blk${done?" done":""}"><div class="bh"><span class="lbl">${done?"✓ 衝突 "+no+" 已處理":"衝突 "+no}</span>${chips}<span class="spacer"></span>${done?`<span class="chip" data-i="${i}" data-m="">復原</span>`:`<span class="chip">手動編輯</span>`}</div>${body}</div>`;
+ });
+ document.getElementById("B").innerHTML=`<div class="pb">${h}</div>`;
+ document.querySelectorAll("#B .chip[data-m]").forEach(e=>e.onclick=()=>setBlock(+e.dataset.i,e.dataset.m));
+}
+
+function renderC(){
+ let L="",M="",R="",G1="",G2="",n=0,m=0,r=0,y=0;const H=21;
+ const pad=c=>Array.from({length:c},()=>`<div class="cl pad"><span></span><span></span></div>`).join("");
+ SEG.forEach((s,i)=>{
+  if(s.c){s.c.forEach(x=>{const t=esc(x)||" ";L+=`<div class="cl"><span class="ln">${++n}</span><span class="code">${t}</span></div>`;R+=`<div class="cl"><span class="ln">${++m}</span><span class="code">${t}</span></div>`;M+=`<div class="cl"><span class="ln">${++r}</span><span class="code">${t}</span></div>`;y++});return}
+  const p=pick[i],rl=resultLines(i),h=Math.max(s.o.length,s.t.length,rl.length||1);
+  const uo=p.o.size>0,ut=p.t.size>0;
+  L+=s.o.map(x=>`<div class="cl o${uo?" used":""}"><span class="ln">${++n}</span><span class="code">${esc(x)}</span></div>`).join("")+pad(h-s.o.length);
+  R+=s.t.map(x=>`<div class="cl t${ut?" used":""}"><span class="ln">${++m}</span><span class="code">${esc(x)}</span></div>`).join("")+pad(h-s.t.length);
+  M+=(rl.length?rl.map(l=>`<div class="cl ${l.k}"><span class="ln">${++r}</span><span class="code">${esc(l.x)}</span></div>`).join(""):`<div class="cl" style="color:var(--conflict)"><span class="ln">?</span><span class="code" style="font-size:11.5px">← 從左或右推入 →</span></div>`)+pad(h-(rl.length||1));
+  const top=y*H;
+  G1+=`<div class="arw o" style="top:${38+top+4}px" data-i="${i}" data-s="o" title="把目前的推入結果">${uo?"✕":"»"}</div>`;
+  G2+=`<div class="arw t" style="top:${38+top+4}px" data-i="${i}" data-s="t" title="把合併進來的推入結果">${ut?"✕":"«"}</div>`;
+  y+=h;
+ });
+ document.getElementById("C").innerHTML=`<div class="cols"><div class="col"><div class="ch"><span class="tag o">目前 main</span></div><div class="pb">${L}</div></div><div class="gut">${G1}</div><div class="col"><div class="ch"><b style="color:var(--text)">結果</b>可直接打字修改</div><div class="pb">${M}</div></div><div class="gut">${G2}</div><div class="col"><div class="ch"><span class="tag t">合併進來 feat/avatars</span></div><div class="pb">${R}</div></div></div><div class="foot">» « 把那一塊推入中間；兩邊都推就依推入順序排列；再按 ✕ 撤回</div>`;
+ document.querySelectorAll("#C .arw").forEach(e=>e.onclick=()=>{const i=+e.dataset.i,sd=e.dataset.s,p=pick[i],s=SEG[i];if(p[sd].size)p[sd]=new Set();else{if(!p.o.size&&!p.t.size)p.first=sd;p[sd]=new Set(s[sd].keys())}render()});
+}
+
+const NOTES={
+ A:"<b>A 三窗格</b>：GitKraken 的做法。上面左右兩邊是兩個版本，逐行勾選要保留的；下面是即時結果、也能直接打字。最細緻，適合要從兩邊各挑幾行的情況。",
+ B:"<b>B 單欄內嵌卡片</b>：照檔案順序往下看，每處衝突是一張卡片，按一顆按鈕就決定。最快，適合大多數「選一邊」的衝突；需要細修就按「手動編輯」。",
+ C:"<b>C 三欄並排</b>：JetBrains 的做法。左右是兩個版本、中間是結果，用 » « 把整塊推進中間，三欄對齊一眼比對。"
+};
+function render(){renderA();renderB();renderC();status()}
+document.querySelectorAll(".switch button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".switch button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id===b.dataset.v));document.getElementById("note").innerHTML=NOTES[b.dataset.v];location.hash=b.dataset.v});
+render();
+const start=(location.hash||"#A").slice(1);document.querySelector(`.switch [data-v="${start}"]`)?.click();
+</script>
+</body>
+</html>
