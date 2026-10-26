@@ -151,7 +151,7 @@ fn stage_then_commit_records_message() {
     let r = init_repo(&t.path("r"));
     write(&r, "a.txt", "a\n");
     run(stage(r.clone(), vec![])).unwrap();
-    run(commit(r.clone(), "加入 a\n\n說明".into(), false)).unwrap();
+    run(commit(r.clone(), "加入 a\n\n說明".into(), false, false)).unwrap();
     assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "加入 a");
     assert!(run(status(r.clone())).unwrap().entries.is_empty());
 }
@@ -713,7 +713,7 @@ fn commit_amend_replaces_last_commit() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     commit_file(&r, "a.txt", "a", "打錯字");
-    run(commit(r.clone(), "改好的訊息".into(), true)).unwrap();
+    run(commit(r.clone(), "改好的訊息".into(), true, false)).unwrap();
     assert_eq!(sh(&r, &["rev-list", "--count", "HEAD"]).trim(), "2");
     assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "改好的訊息");
 }
@@ -722,7 +722,7 @@ fn commit_amend_replaces_last_commit() {
 fn commit_with_nothing_staged_fails() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    assert!(run(commit(r.clone(), "空的".into(), false)).is_err());
+    assert!(run(commit(r.clone(), "空的".into(), false, false)).is_err());
 }
 
 // ---------- 分支切換 ----------
@@ -1062,4 +1062,43 @@ fn unresolve_rejects_file_without_conflict_history() {
     write(&r, "README.md", "changed\n");
     sh(&r, &["add", "README.md"]);
     assert!(run(unresolve(r.clone(), vec!["README.md".into()])).is_err());
+}
+
+// ---------- 合併中的安全措施 ----------
+
+fn merging(repo: &str) -> bool {
+    git(repo, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok()
+}
+
+#[test]
+fn unstage_all_during_merge_keeps_merge_in_progress() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    run(resolve_conflict(r.clone(), "f.txt".into(), "a\nboth\nz\n".into())).unwrap();
+    run(unstage(r.clone(), vec![])).unwrap();
+    assert!(merging(&r), "全部取消暫存不能結束合併");
+    assert_eq!(sh(&r, &["diff", "--cached", "--name-only"]).trim(), "");
+    assert_eq!(read(&r, "f.txt"), "a\nboth\nz\n");
+}
+
+#[test]
+fn stage_all_during_merge_skips_conflicted_files() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    write(&r, "x.txt", "新檔\n");
+    run(stage(r.clone(), vec![])).unwrap();
+    assert_eq!(conflicted(&r), vec!["f.txt"], "衝突檔不能被全部暫存順便標成已解決");
+    assert!(sh(&r, &["diff", "--cached", "--name-only"]).contains("x.txt"));
+}
+
+#[test]
+fn commit_refuses_conflict_markers_unless_allowed() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "f.txt", "a\n<<<<<<< HEAD\nb\n=======\nc\n>>>>>>> feat\n");
+    sh(&r, &["add", "-A"]);
+    let e = run(commit(r.clone(), "有標記".into(), false, false)).unwrap_err();
+    assert!(e.starts_with(MARKERS_ERR) && e.contains("f.txt"), "{e}");
+    run(commit(r.clone(), "有標記".into(), false, true)).unwrap();
+    assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "有標記");
 }

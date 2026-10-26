@@ -72,7 +72,8 @@ export const api = {
   intentToAdd: (repo: string, paths: string[]) => invoke<void>("intent_to_add", { repo, paths }),
   applyPatch: (repo: string, patch: string, cached: boolean, reverse: boolean) =>
     invoke<void>("apply_patch", { repo, patch, cached, reverse }),
-  commit: (repo: string, message: string, amend: boolean) => invoke<void>("commit", { repo, message, amend }),
+  commit: (repo: string, message: string, amend: boolean, allowMarkers = false) =>
+    invoke<void>("commit", { repo, message, amend, allowMarkers }),
   checkout: (repo: string, branch: string) => invoke<void>("checkout", { repo, branch }),
   checkoutRemote: (repo: string, remoteBranch: string) => invoke<void>("checkout_remote", { repo, remoteBranch }),
   createBranch: (repo: string, name: string, start: string | null, checkout: boolean) =>
@@ -93,4 +94,7 @@ export const api = {
   continueOperation: (repo: string) => invoke<void>("continue_operation", { repo }),
 };
 
-export const errText = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));
+/** 後端 MARKERS_ERR：暫存內容還有衝突標記，提交被擋下 */
+export const MARKERS_ERR = "暫存的檔案裡還有衝突標記";
+
+export const errText =(e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));
