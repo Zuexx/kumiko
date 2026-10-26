@@ -530,6 +530,24 @@ pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>)
     .await
 }
 
+/// 套用部分差異：cached 套到暫存區、否則套到工作目錄；reverse 為反向套用（取消暫存、捨棄）。
+#[tauri::command]
+pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: bool) -> Result<(), String> {
+    blocking(move || {
+        let mut args = vec!["apply", "--recount", "--whitespace=nowarn"];
+        if cached {
+            args.push("--cached");
+        }
+        if reverse {
+            args.push("-R");
+        }
+        args.push("-");
+        git_stdin(&repo, &args, Some(patch.as_bytes()))?;
+        Ok(())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn commit(repo: String, message: String, amend: bool) -> Result<(), String> {
     blocking(move || {

@@ -17,6 +17,7 @@ pub fn run() {
             commands::stage,
             commands::unstage,
             commands::discard,
+            commands::apply_patch,
             commands::commit,
             commands::checkout,
             commands::checkout_remote,

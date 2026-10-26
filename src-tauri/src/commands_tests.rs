@@ -819,3 +819,47 @@ fn stash_push_includes_untracked_and_pop_by_name() {
     assert_eq!(left.len(), 1);
     assert!(!left[0].message.contains("第一個"));
 }
+
+// ---------- 逐行暫存 ----------
+
+const PART_PATCH: &str = "--- a/README.md\n+++ b/README.md\n@@ -1,1 +1,2 @@\n hello\n+one\n";
+
+#[test]
+fn apply_patch_to_index_stages_only_the_patch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\ntwo\n");
+    run(apply_patch(r.clone(), PART_PATCH.into(), true, false)).unwrap();
+    assert_eq!(sh(&r, &["show", ":README.md"]).replace("\r\n", "\n"), "hello\none\n");
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "hello\none\ntwo\n");
+}
+
+#[test]
+fn apply_patch_reverse_on_index_unstages() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\n");
+    sh(&r, &["add", "README.md"]);
+    run(apply_patch(r.clone(), PART_PATCH.into(), true, true)).unwrap();
+    assert_eq!(sh(&r, &["show", ":README.md"]).replace("\r\n", "\n"), "hello\n");
+}
+
+#[test]
+fn apply_patch_reverse_on_worktree_discards() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\n");
+    run(apply_patch(r.clone(), PART_PATCH.into(), false, true)).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap().replace("\r\n", "\n"), "hello\n");
+}
+
+#[test]
+fn apply_patch_tolerates_wrong_hunk_counts_and_reports_conflicts() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\n");
+    // 行數寫錯也要能套（--recount）
+    run(apply_patch(r.clone(), PART_PATCH.replace("-1,1 +1,2", "-1,9 +1,9"), true, false)).unwrap();
+    // 內容對不上要回錯誤，不能默默成功
+    assert!(run(apply_patch(r.clone(), PART_PATCH.replace(" hello", " nope"), true, false)).is_err());
+}
