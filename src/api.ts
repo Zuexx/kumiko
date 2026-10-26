@@ -69,6 +69,9 @@ export const api = {
   checkoutRemote: (repo: string, remoteBranch: string) => invoke<void>("checkout_remote", { repo, remoteBranch }),
   createBranch: (repo: string, name: string, start: string | null, checkout: boolean) =>
     invoke<void>("create_branch", { repo, name, start, checkout }),
+  deleteBranch: (repo: string, name: string, force: boolean) => invoke<void>("delete_branch", { repo, name, force }),
+  deleteRemoteBranch: (repo: string, remote: string, branch: string) =>
+    invoke<void>("delete_remote_branch", { repo, remote, branch }),
   fetch: (repo: string) => invoke<void>("fetch", { repo }),
   pull: (repo: string) => invoke<void>("pull", { repo }),
   push: (repo: string) => invoke<string>("push", { repo }),

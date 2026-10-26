@@ -23,6 +23,7 @@ pub fn run(repo: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<Output, St
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("LANGUAGE", "C")
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

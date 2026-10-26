@@ -196,6 +196,37 @@ export default function App() {
     onOk: (name) => repo && run("branch", () => api.createBranch(repo.root, name, start, true), `已建立 ${name}`),
   });
 
+  const deleteRef = (r: Ref) => {
+    if (!repo || !refs) return;
+    if (r.kind === "local") {
+      setDialog({
+        kind: "confirm", danger: true, ok: "刪除",
+        title: `刪除分支 ${r.name}？`, text: "只刪本機分支，遠端不受影響。",
+        onOk: () => run("delete", async () => {
+          try {
+            await api.deleteBranch(repo.root, r.name, false);
+          } catch (e) {
+            if (!errText(e).includes("not fully merged")) throw e;
+            setDialog({
+              kind: "confirm", danger: true, ok: "強制刪除",
+              title: `${r.name} 還沒合併`, text: "這個分支有別的分支沒有的提交，強制刪除後只能從 reflog 找回。",
+              onOk: () => run("delete", () => api.deleteBranch(repo.root, r.name, true), `已刪除 ${r.name}`),
+            });
+            return;
+          }
+          toast(`已刪除 ${r.name}`);
+        }),
+      });
+    } else if (r.kind === "remote") {
+      const branch = r.remote ? r.name.slice(r.remote.length + 1) : r.name;
+      setDialog({
+        kind: "confirm", danger: true, ok: "刪除遠端分支",
+        title: `從 ${r.remote} 刪除 ${branch}？`, text: "會直接刪掉遠端上的分支，其他人也會看不到。",
+        onOk: () => run("delete", () => api.deleteRemoteBranch(repo.root, r.remote!, branch), `已從 ${r.remote} 刪除 ${branch}`),
+      });
+    }
+  };
+
   const selectRow = useCallback((h: string) => {
     setSelected(h);
     setDiffTarget(null);
@@ -352,6 +383,8 @@ export default function App() {
               { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
               { sep: true },
               { label: "複製名稱", onClick: () => copy(r.name) },
+              ...(r.kind === "remote" || (r.kind === "local" && r.name !== refs.headBranch)
+                ? [{ sep: true } as MenuItem, { label: "刪除分支…", onClick: () => deleteRef(r) }] : []),
             ] })}
             onStashPop={(s) => setDialog({
               kind: "confirm", title: "取出這個暫存？", text: `${s.name}\n${s.message}`, ok: "取出",

@@ -527,6 +527,27 @@ pub async fn create_branch(repo: String, name: String, start: Option<String>, ch
     .await
 }
 
+/// 刪除本機分支；force 為 true 時連未合併的也刪。
+#[tauri::command]
+pub async fn delete_branch(repo: String, name: String, force: bool) -> Result<(), String> {
+    blocking(move || {
+        let flag = if force { "-D" } else { "-d" };
+        git(&repo, &["branch", flag, &name])?;
+        Ok(())
+    })
+    .await
+}
+
+/// 刪除遠端上的分支。
+#[tauri::command]
+pub async fn delete_remote_branch(repo: String, remote: String, branch: String) -> Result<(), String> {
+    blocking(move || {
+        git(&repo, &["push", &remote, "--delete", &branch])?;
+        Ok(())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn fetch(repo: String) -> Result<(), String> {
     blocking(move || {

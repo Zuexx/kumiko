@@ -20,6 +20,8 @@ pub fn run() {
             commands::checkout,
             commands::checkout_remote,
             commands::create_branch,
+            commands::delete_branch,
+            commands::delete_remote_branch,
             commands::fetch,
             commands::pull,
             commands::push,
