@@ -111,7 +111,33 @@ describe("focusBranch", () => {
     expect(f.fork).toEqual(new Set(["a"]));
   });
 
-  it("已合併回主線的分支改沿第一父提交標出一段", () => {
+  it("已合併回主線的分支只標它自己帶進來的提交、分岔點與合併點", () => {
+    //  m2  合併 g
+    //  |\n    //  | g2
+    //  | g1
+    //  m1 |  合併 f（更早）
+    //  |\ |
+    //  | f |
+    //  |/  |
+    //  b --+
+    //  a
+    const r: GraphRow[] = [
+      { hash: "m2", parents: ["m1", "g2"] },
+      { hash: "g2", parents: ["g1"] },
+      { hash: "g1", parents: ["b"] },
+      { hash: "m1", parents: ["b", "f"] },
+      { hash: "f", parents: ["b"] },
+      { hash: "b", parents: ["a"] },
+      { hash: "a", parents: [] },
+    ];
+    const f = focusBranch("g2", "m2", parentsOf(r));
+    expect(f.set).toEqual(new Set(["g2", "g1", "b", "m2"]));
+    expect(f.fork).toEqual(new Set(["b"]));
+    // 同一條主線上較早合併的分支也一樣
+    expect(focusBranch("f", "m2", parentsOf(r)).set).toEqual(new Set(["f", "b", "m1"]));
+  });
+
+  it("主幹自己（或快轉進去的分支）沿第一父提交標出一段", () => {
     const f = focusBranch("b", "b", parentsOf(rows));
     expect([...f.set]).toEqual(["b", "a"]);
     expect(f.fork.size).toBe(0);
