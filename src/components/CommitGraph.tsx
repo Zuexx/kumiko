@@ -3,6 +3,7 @@ import type { Commit } from "../api";
 import type { RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
 import { IcHead, IcLocal, IcRemote, IcTag } from "./icons";
+import { Resizer } from "./ui";
 
 export interface GraphRowData {
   hash: string;
@@ -37,21 +38,28 @@ interface Props {
   onMove: (delta: number) => void;
   onPill: (p: Pill, dbl: boolean) => void;
   onContext: (hash: string, x: number, y: number) => void;
+  cols: GraphCols;
+  onCols: (c: GraphCols) => void;
 }
 
-const REFW = 170;
+/** 欄寬；graph 為 null 時依車道數自動 */
+export interface GraphCols { refs: number; graph: number | null; author: number; time: number }
+export const DEFAULT_COLS: GraphCols = { refs: 170, graph: null, author: 128, time: 84 };
+
 const OVERSCAN = 12;
 const failedAvatars = new Set<string>();
 
 export const CommitGraph = memo(function CommitGraph(props: Props) {
-  const { rows, layout, maxLanes, theme: T, pills, selected, focus, matches } = props;
+  const { rows, layout, maxLanes, theme: T, pills, selected, focus, matches, cols, onCols } = props;
   const sc = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, h: 800 });
   const [, bump] = useState(0);
 
   const R = T.rowH, W = T.laneW;
-  const gw = Math.min(maxLanes, 9) * W + W;
-  const tpl = `${REFW}px ${gw}px minmax(160px,1fr) 128px 84px`;
+  const REFW = cols.refs;
+  const autoGw = Math.min(maxLanes, 9) * W + W;
+  const gw = cols.graph ?? autoGw;
+  const tpl = `${REFW}px ${gw}px minmax(160px,1fr) ${cols.author}px ${cols.time}px`;
   const X = (c: number) => REFW + W * 0.9 + c * W;
   const color = (i: number) => T.palette[i % T.palette.length];
 
@@ -180,7 +188,19 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
   return (
     <>
       <div className="colhead" style={{ gridTemplateColumns: tpl }}>
-        <div style={{ textAlign: "right" }}>分支／標籤</div><div>圖</div><div>提交訊息</div><div>作者</div><div>時間</div>
+        <div style={{ justifyContent: "flex-end" }}>分支／標籤
+          <Resizer style={{ left: "100%" }} value={REFW} min={60} max={360} onChange={(v) => onCols({ ...cols, refs: v })} onReset={() => onCols({ ...cols, refs: DEFAULT_COLS.refs })} />
+        </div>
+        <div>圖
+          <Resizer style={{ left: "100%" }} value={gw} min={W * 2} max={W * 40} onChange={(v) => onCols({ ...cols, graph: v })} onReset={() => onCols({ ...cols, graph: null })} />
+        </div>
+        <div>提交訊息</div>
+        <div>作者
+          <Resizer style={{ left: 0 }} dir={-1} value={cols.author} min={60} max={300} onChange={(v) => onCols({ ...cols, author: v })} onReset={() => onCols({ ...cols, author: DEFAULT_COLS.author })} />
+        </div>
+        <div>時間
+          <Resizer style={{ left: 0 }} dir={-1} value={cols.time} min={56} max={200} onChange={(v) => onCols({ ...cols, time: v })} onReset={() => onCols({ ...cols, time: DEFAULT_COLS.time })} />
+        </div>
       </div>
       <div className="scroller" ref={sc} tabIndex={0}
         onScroll={(e) => setView({ top: e.currentTarget.scrollTop, h: e.currentTarget.clientHeight })}
