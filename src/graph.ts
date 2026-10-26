@@ -15,10 +15,14 @@ export interface RowLayout {
   after: (string | null)[];
   /** 第二個以後的父提交所在欄 */
   extra: number[];
+  /** before／after 各欄是哪個子提交連下來的線 */
+  beforeFrom: (string | null)[];
+  afterFrom: (string | null)[];
 }
 
 export function layoutGraph(rows: GraphRow[]): { rows: RowLayout[]; maxLanes: number } {
   let lanes: (string | null)[] = [];
+  let froms: (string | null)[] = [];
   const out: RowLayout[] = [];
   let maxLanes = 1;
   for (const c of rows) {
@@ -28,12 +32,15 @@ export function layoutGraph(rows: GraphRow[]): { rows: RowLayout[]; maxLanes: nu
       col = before.indexOf(null);
       if (col < 0) col = before.length;
     }
+    const beforeFrom = froms.slice();
     const after = before.slice();
-    while (after.length <= col) after.push(null);
+    const afterFrom = beforeFrom.slice();
+    while (after.length <= col) { after.push(null); afterFrom.push(null); }
     before.forEach((h, i) => {
-      if (h === c.hash && i !== col) after[i] = null;
+      if (h === c.hash && i !== col) { after[i] = null; afterFrom[i] = null; }
     });
     after[col] = c.parents[0] ?? null;
+    afterFrom[col] = c.parents.length ? c.hash : null;
     const extra: number[] = [];
     for (const p of c.parents.slice(1)) {
       let j = after.indexOf(p);
@@ -42,15 +49,18 @@ export function layoutGraph(rows: GraphRow[]): { rows: RowLayout[]; maxLanes: nu
         if (j < 0) {
           j = after.length;
           after.push(null);
+          afterFrom.push(null);
         }
         after[j] = p;
+        afterFrom[j] = c.hash;
       }
       extra.push(j);
     }
-    while (after.length && after[after.length - 1] === null) after.pop();
-    out.push({ col, before, after, extra });
+    while (after.length && after[after.length - 1] === null) { after.pop(); afterFrom.pop(); }
+    out.push({ col, before, after, extra, beforeFrom, afterFrom });
     maxLanes = Math.max(maxLanes, before.length, after.length, col + 1);
     lanes = after;
+    froms = afterFrom;
   }
   return { rows: out, maxLanes };
 }
@@ -88,4 +98,20 @@ export function focusBranch(tip: string, base: string | null, parentsOf: Map<str
     }
   }
   return { set: new Set([...uniq, ...fork]), fork };
+}
+
+/**
+ * 一段線（子提交 from 連往父提交 to，畫在 row 這一列）要不要亮。
+ * 聚焦分支時兩端都在分支上才亮；搜尋時沿用整列是否符合。
+ */
+export function edgeLit(
+  from: string | null,
+  to: string | null,
+  row: string,
+  focus: { set: Set<string> } | null,
+  matches: Set<string> | null,
+): boolean {
+  if (focus) return !!from && !!to && focus.set.has(from) && focus.set.has(to);
+  if (matches) return matches.has(row);
+  return true;
 }

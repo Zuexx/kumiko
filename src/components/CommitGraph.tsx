@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Commit } from "../api";
-import type { RowLayout } from "../graph";
+import { edgeLit, type RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
 import { IcHead, IcLocal, IcRemote, IcTag } from "./icons";
 import { Resizer } from "./ui";
@@ -108,28 +108,29 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     const lc = color(l.col);
     const prevWip = rows[i - 1]?.wip;
 
-    // ---- 線段 ----
-    const parts: string[] = [];
-    const P = (d: string, col: number, dash = false) =>
-      parts.push(`<path d="${d}" stroke="${color(col)}"${dash ? ' stroke-dasharray="3 3"' : ""}/>`);
+    // ---- 線段：每段依它連接的兩個提交決定亮暗，不看所在列 ----
+    const lit: string[] = [], dark: string[] = [];
+    const P = (d: string, col: number, from: string | null, to: string | null, dash = false) =>
+      (edgeLit(from, to, c.hash, focus, matches) ? lit : dark).push(`<path d="${d}" stroke="${color(col)}"${dash ? ' stroke-dasharray="3 3"' : ""}/>`);
     l.before.forEach((h, k) => {
       if (h === null) return;
       const dash = !!prevWip && k === layout[i - 1].col;
-      if (h === c.hash) P(curve(X(k), y0, X(l.col), yc, false), k, dash);
-      else P(`M${X(k)} ${y0}V${yc}`, k, dash);
+      if (h === c.hash) P(curve(X(k), y0, X(l.col), yc, false), k, l.beforeFrom[k], h, dash);
+      else P(`M${X(k)} ${y0}V${yc}`, k, l.beforeFrom[k], h, dash);
     });
     l.after.forEach((h, k) => {
       if (h === null) return;
-      if (k === l.col) P(`M${X(k)} ${yc}V${y1}`, k, !!c.wip);
-      else if (l.extra.includes(k) && l.before[k] !== h) P(curve(X(l.col), yc, X(k), y1, true), k);
-      else P(`M${X(k)} ${yc}V${y1}`, k);
+      if (k === l.col) P(`M${X(k)} ${yc}V${y1}`, k, c.hash, h, !!c.wip);
+      else if (l.extra.includes(k) && l.before[k] !== h) P(curve(X(l.col), yc, X(k), y1, true), k, c.hash, h);
+      else P(`M${X(k)} ${yc}V${y1}`, k, l.afterFrom[k], h);
     });
     l.extra.forEach((k) => {
-      if (k !== l.col && l.before[k] === l.after[k]) P(curve(X(l.col), yc, X(k), y1, true), k);
+      if (k !== l.col && l.before[k] === l.after[k]) P(curve(X(l.col), yc, X(k), y1, true), k, c.hash, l.after[k]);
     });
     const rp = pills.get(c.hash);
-    if (rp?.length) parts.push(`<path d="M${REFW - 4} ${yc}H${X(l.col)}" stroke="${lc}" stroke-width="1.2" opacity="${dim ? 0.12 : 0.55}"/>`);
-    segs.push(<g key={c.hash} opacity={dim ? 0.18 : 1} dangerouslySetInnerHTML={{ __html: parts.join("") }} />);
+    if (rp?.length) lit.push(`<path d="M${REFW - 4} ${yc}H${X(l.col)}" stroke="${lc}" stroke-width="1.2" opacity="${dim ? 0.12 : 0.55}"/>`);
+    if (dark.length) segs.push(<g key={c.hash + ":d"} opacity={0.18} dangerouslySetInnerHTML={{ __html: dark.join("") }} />);
+    segs.push(<g key={c.hash} dangerouslySetInnerHTML={{ __html: lit.join("") }} />);
 
     // ---- 節點 ----
     const x = X(l.col);
