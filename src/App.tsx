@@ -1,0 +1,402 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { api, errText, type Commit, type DiffMode, type Ref, type RepoInfo, type Refs, type Status } from "./api";
+import { focusBranch, layoutGraph } from "./graph";
+import { THEMES, THEME_ORDER, inkable, loadInk, loadTheme, saveInk, saveTheme, type ThemeId } from "./themes";
+import { CommitGraph, type GraphRowData, type Pill } from "./components/CommitGraph";
+import { CommitDetail, WipDetail, type TreeMode, type WipFile } from "./components/Detail";
+import { DiffView } from "./components/DiffView";
+import { Sidebar } from "./components/Sidebar";
+import { Dialog, Menu, Toasts, type DialogSpec, type MenuItem, type Toast } from "./components/ui";
+import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
+
+const LIMIT = 5000;
+const WIP = "WIP";
+
+interface DiffTarget { key: string; mode: DiffMode; path: string; origPath: string | null; hash?: string; label: string }
+
+function store<T>(key: string, fallback: T): T {
+  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
+}
+function save(key: string, v: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* 忽略 */ }
+}
+
+export default function App() {
+  const [themeId, setThemeId] = useState<ThemeId>(loadTheme);
+  const [ink, setInk] = useState(loadInk);
+  const T = useMemo(() => ({ ...THEMES[themeId], ink: ink && inkable(themeId) }), [themeId, ink]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeId;
+    saveTheme(themeId);
+  }, [themeId]);
+  useEffect(() => saveInk(ink), [ink]);
+
+  const [recent, setRecent] = useState<RepoInfo[]>(() => store("gitlane.recent", []));
+  const [repo, setRepo] = useState<RepoInfo | null>(null);
+  const [commits, setCommits] = useState<Commit[]>([]);
+  const [refs, setRefs] = useState<Refs | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [focusTip, setFocusTip] = useState<string | null>(null);
+  const [diffTarget, setDiffTarget] = useState<DiffTarget | null>(null);
+  const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("gitlane.treeMode", "tree"));
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [dialog, setDialog] = useState<DialogSpec | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [scrollTo, setScrollTo] = useState<{ hash: string; n: number } | null>(null);
+  const [summary, setSummary] = useState("");
+  const [description, setDescription] = useState("");
+  const [amend, setAmend] = useState(false);
+  const sig = useRef("");
+
+  const setTreeMode = (m: TreeMode) => { setTreeModeState(m); save("gitlane.treeMode", m); };
+  const toast = useCallback((text: string, err = false) => {
+    const id = Date.now() + Math.random();
+    setToasts((l) => [...l, { id, text, err }]);
+    setTimeout(() => setToasts((l) => l.filter((t) => t.id !== id)), err ? 9000 : 3500);
+  }, []);
+  const jump = useCallback((hash: string) => { setSelected(hash); setScrollTo({ hash, n: Date.now() }); }, []);
+
+  // ---------- 讀取 ----------
+  const refresh = useCallback(async (root: string) => {
+    const [c, r, s] = await Promise.all([api.log(root, LIMIT), api.refs(root), api.status(root)]);
+    sig.current = JSON.stringify([r.headHash, r.refs.map((x) => x.name + x.hash), r.stashes.length]);
+    setCommits(c); setRefs(r); setStatus(s);
+  }, []);
+
+  // 輪詢：狀態每 4 秒；參照變了（外部提交、切換分支）才重讀提交記錄
+  const poll = useCallback(async (root: string) => {
+    const [r, s] = await Promise.all([api.refs(root), api.status(root)]);
+    setStatus((old) => (JSON.stringify(old) === JSON.stringify(s) ? old : s));
+    const ns = JSON.stringify([r.headHash, r.refs.map((x) => x.name + x.hash), r.stashes.length]);
+    if (ns !== sig.current) {
+      sig.current = ns;
+      setRefs(r);
+      setCommits(await api.log(root, LIMIT));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!repo) return;
+    let stop = false;
+    const tick = () => { if (!stop && document.visibilityState === "visible") poll(repo.root).catch(() => {}); };
+    const t = setInterval(tick, 4000);
+    window.addEventListener("focus", tick);
+    return () => { stop = true; clearInterval(t); window.removeEventListener("focus", tick); };
+  }, [repo, poll]);
+
+  const openRepo = useCallback(async (path: string) => {
+    try {
+      const info = await api.openRepo(path);
+      setRepo(info);
+      setSelected(null); setFocusTip(null); setDiffTarget(null); setQuery("");
+      setCommits([]); setRefs(null); setStatus(null);
+      setRecent((l) => { const n = [info, ...l.filter((x) => x.root !== info.root)].slice(0, 12); save("gitlane.recent", n); return n; });
+      getCurrentWindow().setTitle(`${info.name} — Gitlane`).catch(() => {});
+      await refresh(info.root);
+    } catch (e) {
+      toast(errText(e), true);
+    }
+  }, [refresh, toast]);
+
+  const pickRepo = async () => {
+    const dir = await open({ directory: true, title: "選擇 git 儲存庫資料夾" });
+    if (typeof dir === "string") openRepo(dir);
+  };
+
+  // ---------- 衍生資料 ----------
+  const wipCount = status ? new Set(status.entries.map((e) => e.path)).size : 0;
+  const rows: GraphRowData[] = useMemo(() => {
+    const list: GraphRowData[] = commits.map((c) => ({ hash: c.hash, parents: c.parents, commit: c }));
+    if (wipCount > 0 || commits.length === 0) {
+      const head = refs?.headHash;
+      list.unshift({ hash: WIP, parents: head ? [head] : [], wip: true });
+    }
+    return list;
+  }, [commits, wipCount > 0, refs?.headHash]); // eslint-disable-line react-hooks/exhaustive-deps
+  const graph = useMemo(() => layoutGraph(rows), [rows]);
+  const parentsOf = useMemo(() => new Map(commits.map((c) => [c.hash, c.parents])), [commits]);
+  const byHash = useMemo(() => new Map(commits.map((c) => [c.hash, c])), [commits]);
+  const colOf = useMemo(() => new Map(rows.map((r, i) => [r.hash, graph.rows[i].col])), [rows, graph]);
+  const colorOf = useCallback((h: string) => { const c = colOf.get(h); return c === undefined ? "var(--muted)" : T.palette[c % T.palette.length]; }, [colOf, T]);
+
+  const pills = useMemo(() => {
+    const m = new Map<string, Pill[]>();
+    if (!refs) return m;
+    const add = (hash: string, key: string, name: string, f: (p: Pill) => void) => {
+      if (!m.has(hash)) m.set(hash, []);
+      const arr = m.get(hash)!;
+      let p = arr.find((x) => x.key === key);
+      if (!p) { p = { key, name, kinds: new Set() }; arr.push(p); }
+      f(p);
+    };
+    for (const r of refs.refs) {
+      if (r.kind === "local") add(r.hash, "b:" + r.name, r.name, (p) => { p.kinds.add(r.name === refs.headBranch ? "head" : "local"); p.local = r.name; });
+      else if (r.kind === "remote") {
+        const short = r.remote ? r.name.slice(r.remote.length + 1) : r.name;
+        // 只有遠端名稱是 origin 時才和本機同名分支合併，避免多個遠端擠在一起
+        add(r.hash, r.remote === "origin" ? "b:" + short : "r:" + r.name, r.remote === "origin" ? short : r.name, (p) => { p.kinds.add("remote"); p.remote = r.name; });
+      } else add(r.hash, "t:" + r.name, r.name, (p) => { p.kinds.add("tag"); p.tag = r.name; });
+    }
+    const rank = (p: Pill) => (p.kinds.has("head") ? 0 : p.kinds.has("local") ? 1 : p.kinds.has("remote") ? 2 : 3);
+    for (const arr of m.values()) arr.sort((a, b) => rank(a) - rank(b));
+    return m;
+  }, [refs]);
+
+  const baseTip = useMemo(() => {
+    if (!refs) return null;
+    for (const n of ["main", "master", "development", "develop", "trunk"]) {
+      const r = refs.refs.find((x) => x.kind === "local" && x.name === n) ?? refs.refs.find((x) => x.kind === "remote" && x.name === `origin/${n}`);
+      if (r) return r.hash;
+    }
+    return refs.headHash;
+  }, [refs]);
+  const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return null;
+    return new Set(commits.filter((c) => c.subject.toLowerCase().includes(q) || c.author.toLowerCase().includes(q) || c.hash.startsWith(q)).map((c) => c.hash));
+  }, [query, commits]);
+
+  // ---------- 動作 ----------
+  const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string) => {
+    if (!repo) return;
+    setBusy(label);
+    try {
+      await fn();
+      if (ok) toast(ok);
+    } catch (e) {
+      toast(errText(e), true);
+    } finally {
+      setBusy(null);
+      refresh(repo.root).catch((e) => toast(errText(e), true));
+    }
+  }, [repo, refresh, toast]);
+
+  const checkoutRef = (r: Ref) => {
+    if (!repo || !refs) return;
+    if (r.kind === "local") return run("checkout", () => api.checkout(repo.root, r.name), `已切換到 ${r.name}`);
+    if (r.kind === "remote") {
+      const short = r.remote ? r.name.slice(r.remote.length + 1) : r.name;
+      const local = refs.refs.find((x) => x.kind === "local" && x.name === short);
+      return local
+        ? run("checkout", () => api.checkout(repo.root, short), `已切換到 ${short}`)
+        : run("checkout", () => api.checkoutRemote(repo.root, r.name), `已建立並切換到 ${short}`);
+    }
+  };
+
+  const newBranch = (start: string | null) => setDialog({
+    kind: "prompt", title: "建立分支", text: start ? `從 ${start.slice(0, 7)} 建立並切換過去` : "從目前位置建立並切換過去",
+    placeholder: "分支名稱", ok: "建立",
+    onOk: (name) => repo && run("branch", () => api.createBranch(repo.root, name, start, true), `已建立 ${name}`),
+  });
+
+  const selectRow = useCallback((h: string) => {
+    setSelected(h);
+    setDiffTarget(null);
+  }, []);
+  const move = useCallback((d: number) => {
+    const i = rows.findIndex((r) => r.hash === selected);
+    const n = Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + d));
+    if (rows[n]) { selectRow(rows[n].hash); setScrollTo({ hash: rows[n].hash, n: Date.now() }); }
+  }, [rows, selected, selectRow]);
+
+  const onPill = useCallback((p: Pill, dbl: boolean) => {
+    if (!refs) return;
+    const r = refs.refs.find((x) => (p.local && x.kind === "local" && x.name === p.local) || (p.remote && x.kind === "remote" && x.name === p.remote) || (p.tag && x.kind === "tag" && x.name === p.tag));
+    if (!r) return;
+    if (dbl) { if (r.kind !== "tag") checkoutRef(p.local ? refs.refs.find((x) => x.kind === "local" && x.name === p.local)! : r); return; }
+    setFocusTip((f) => (f === r.hash ? null : r.hash));
+    selectRow(r.hash);
+  }, [refs, selectRow]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onContext = useCallback((hash: string, x: number, y: number) => {
+    const c = byHash.get(hash);
+    setMenu({ x, y, items: [
+      { label: "在這裡建立分支…", onClick: () => newBranch(hash) },
+      { label: "切換到這個提交（分離 HEAD）", onClick: () => repo && run("checkout", () => api.checkout(repo.root, hash), `已切換到 ${hash.slice(0, 7)}`) },
+      { sep: true },
+      { label: "複製提交編號", onClick: () => copy(hash) },
+      ...(c ? [{ label: "複製摘要", onClick: () => copy(c.subject) }] : []),
+    ] });
+  }, [byHash, repo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast("已複製")).catch(() => {});
+
+  const doCommit = () => {
+    if (!repo || !status) return;
+    const msg = description.trim() ? `${summary.trim()}\n\n${description.trim()}` : summary.trim();
+    const stagedCount = status.entries.filter((e) => !e.conflicted && e.index !== ".").length;
+    run("commit", async () => {
+      if (stagedCount === 0 && !amend) await api.stage(repo.root, []);
+      await api.commit(repo.root, msg, amend);
+      setSummary(""); setDescription(""); setAmend(false);
+    }, "已提交");
+  };
+
+  const discard = (files: WipFile[]) => setDialog({
+    kind: "confirm", danger: true, ok: "捨棄",
+    title: files.length === 1 ? "捨棄這個檔案的變更？" : `捨棄 ${files.length} 個檔案的變更？`,
+    text: (files.length <= 6 ? files.map((f) => f.path).join("\n") + "\n\n" : "") + "這個動作無法復原。新增的檔案會被刪除。",
+    onOk: () => repo && run("discard", () => api.discard(repo.root, files.filter((f) => !f.untracked).map((f) => f.path), files.filter((f) => f.untracked).map((f) => f.path)), "已捨棄變更"),
+  });
+
+  const diffLoad = useCallback(() => {
+    const d = diffTarget!;
+    return api.diff(repo!.root, d.mode, d.path, d.origPath, d.hash);
+  }, [diffTarget, repo]);
+
+  // ---------- 畫面 ----------
+  if (!repo) {
+    return (
+      <div className="welcome">
+        <div className="card">
+          <h1>Gitlane</h1>
+          <div className="sub">開啟一個 git 儲存庫開始</div>
+          <button className="btn pri" onClick={pickRepo}>開啟儲存庫…</button>
+          {recent.length > 0 && (
+            <>
+              <h4>最近開啟</h4>
+              <div className="recent">
+                {recent.map((r) => (
+                  <div key={r.root} className="r" onClick={() => openRepo(r.root)}>
+                    <div style={{ minWidth: 0 }}><b>{r.name}</b><small>{r.root}</small></div>
+                    <button className="icobtn x" title="從清單移除" onClick={(e) => {
+                      e.stopPropagation();
+                      setRecent((l) => { const n = l.filter((x) => x.root !== r.root); save("gitlane.recent", n); return n; });
+                    }}>×</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
+      </div>
+    );
+  }
+
+  const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
+  const headRef = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch);
+  const tbBtn = (key: string, label: string, Icon: typeof IcPull, onClick: () => void, badge?: number, disabled?: boolean) => (
+    <button className={`tb${busy === key ? " busy" : ""}`} onClick={onClick} disabled={!!busy || disabled}>
+      <Icon />{label}{badge ? <span className="badge">{badge}</span> : null}
+    </button>
+  );
+
+  return (
+    <div className="shell">
+      <div className="toolbar">
+        <div className="tb-group" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY + 12, items: [
+          { label: "開啟其他儲存庫…", onClick: pickRepo },
+          ...(recent.filter((r) => r.root !== repo.root).length ? [{ sep: true } as MenuItem, { title: "最近開啟" } as MenuItem] : []),
+          ...recent.filter((r) => r.root !== repo.root).map((r) => ({ label: r.name, onClick: () => openRepo(r.root) })),
+          { sep: true },
+          { label: "關閉儲存庫", onClick: () => { setRepo(null); getCurrentWindow().setTitle("Gitlane").catch(() => {}); } },
+        ] })}>
+          <small>儲存庫</small><span>{repo.name}</span>
+        </div>
+        <div className="tb-group" onClick={(e) => refs && setMenu({ x: e.clientX, y: e.clientY + 12, items: [
+          { title: "切換分支" },
+          ...refs.refs.filter((r) => r.kind === "local").map((r) => ({ label: r.name, on: r.name === refs.headBranch, onClick: () => r.name !== refs.headBranch && checkoutRef(r) })),
+          { sep: true },
+          { label: "建立分支…", onClick: () => newBranch(null) },
+        ] })}>
+          <small>分支</small><span>{refs?.headBranch ?? (refs?.headHash ? `分離於 ${refs.headHash.slice(0, 7)}` : "—")}</span>
+        </div>
+        {tbBtn("fetch", "擷取", IcFetch, () => run("fetch", () => api.fetch(repo.root), "已擷取所有遠端"))}
+        {tbBtn("pull", "拉取", IcPull, () => run("pull", () => api.pull(repo.root), "已拉取"), status?.behind || headRef?.behind, !headRef?.upstream)}
+        {tbBtn("push", "推送", IcPush, () => run("push", () => api.push(repo.root), "已推送"), status?.ahead || headRef?.ahead, !refs?.headBranch)}
+        {tbBtn("branch", "分支", IcBranch, () => newBranch(selCommit ? selCommit.hash : null))}
+        {tbBtn("stash", "暫存", IcStash, () => setDialog({
+          kind: "prompt", title: "暫存目前的變更", text: "包含未追蹤的檔案。可以留空。", placeholder: "說明（選填）", ok: "暫存", optional: true,
+          onOk: (m) => run("stash", () => api.stashPush(repo.root, m.trim() || null), "已暫存"),
+        }), undefined, wipCount === 0)}
+        {tbBtn("pop", "取出", IcPop, () => run("pop", () => api.stashPop(repo.root, null), "已取出最新的暫存"), undefined, !refs?.stashes.length)}
+        <div className="spacer" />
+        <div className="search">
+          <IcSearch width={14} height={14} />
+          <input placeholder="搜尋提交訊息、作者、編號" value={query} onChange={(e) => setQuery(e.target.value)} spellCheck={false}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+              if (e.key === "Enter" && matches?.size) {
+                const i = rows.findIndex((r) => r.hash === selected);
+                const next = rows.find((r, k) => k > i && matches.has(r.hash)) ?? rows.find((r) => matches.has(r.hash));
+                if (next) jump(next.hash);
+              }
+            }} />
+          {matches && <span className="count">{matches.size} 筆</span>}
+        </div>
+        <button className="tb" title="主題" onClick={(e) => setMenu({ x: e.clientX - 180, y: e.clientY + 12, items: [
+          { title: "主題" },
+          ...THEME_ORDER.map((id) => ({
+            on: id === themeId, onClick: () => setThemeId(id),
+            label: <><span className="swatch">{THEMES[id].palette.slice(0, 4).map((c) => <i key={c} style={{ background: c }} />)}</span>{THEMES[id].label}</>,
+          })),
+          ...(inkable(themeId) ? [{ sep: true as const }, { on: ink, onClick: () => setInk(!ink), label: <>水墨線條</> }] : []),
+        ] })}><IcPalette />主題</button>
+      </div>
+
+      <div className="main">
+        {refs ? (
+          <Sidebar refs={refs} colorOf={colorOf} focusTip={focusTip}
+            onClickRef={(r) => { setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
+            onCheckout={checkoutRef}
+            onBranchMenu={(r, x, y) => setMenu({ x, y, items: [
+              ...(r.kind !== "tag" ? [{ label: "切換到這個分支", onClick: () => checkoutRef(r) }] : []),
+              { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
+              { sep: true },
+              { label: "複製名稱", onClick: () => copy(r.name) },
+            ] })}
+            onStashPop={(s) => setDialog({
+              kind: "confirm", title: "取出這個暫存？", text: `${s.name}\n${s.message}`, ok: "取出",
+              onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
+            })} />
+        ) : <div className="side" />}
+
+        <div className="center">
+          {refs && status ? (
+            <CommitGraph rows={rows} layout={graph.rows} maxLanes={graph.maxLanes} theme={T} pills={pills}
+              selected={selected} focus={focus} matches={matches} wipText={`${wipCount} 個檔案已變更`} scrollTo={scrollTo}
+              onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext} />
+          ) : <div className="loading">讀取中…</div>}
+          {diffTarget && repo && (
+            <DiffView path={diffTarget.path} label={diffTarget.label} load={diffLoad} onClose={() => setDiffTarget(null)} />
+          )}
+        </div>
+
+        <div className="detail">
+          {selected === WIP && status ? (
+            <WipDetail status={status} headBranch={refs?.headBranch ?? null} treeMode={treeMode} setTreeMode={setTreeMode}
+              selectedKey={diffTarget?.key ?? null} busy={!!busy}
+              summary={summary} setSummary={setSummary} description={description} setDescription={setDescription} amend={amend} setAmend={setAmend}
+              onFile={(f) => setDiffTarget({
+                key: f.key, path: f.path, origPath: f.origPath ?? null,
+                mode: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
+                label: f.kind === "staged" ? "已暫存" : f.kind === "conflict" ? "衝突" : f.untracked ? "新檔案" : "未暫存",
+              })}
+              onStage={(p) => run("stage", () => api.stage(repo.root, p))}
+              onUnstage={(p) => run("unstage", () => api.unstage(repo.root, p))}
+              onDiscard={discard} onCommit={doCommit} />
+          ) : selCommit ? (
+            <CommitDetail repo={repo.root} commit={selCommit} treeMode={treeMode} setTreeMode={setTreeMode}
+              selectedKey={diffTarget?.key ?? null}
+              onFile={(f) => setDiffTarget({ key: f.path, path: f.path, origPath: f.origPath, mode: "commit", hash: selCommit.hash, label: selCommit.hash.slice(0, 7) })}
+              onJump={jump} onCopy={copy} />
+          ) : (
+            <div className="empty" style={{ padding: 24 }}>選一個提交查看內容{wipCount > 0 ? "，或點最上面的「進行中的變更」" : ""}</div>
+          )}
+        </div>
+      </div>
+
+      {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
+      {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
+      <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
+    </div>
+  );
+}

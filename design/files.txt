@@ -1,0 +1,1664 @@
+@@e0ba6bb84e0cbdeb402eef059e370c03526271d7
+
+M	app/package.json
+M	changelog.json
+@@775c1bf5161bc6cb5363eedf5fcc10e56ac117e7
+
+M	changelog.json
+@@b69b1958dc2fc9024949a3720024cfc92b446c53
+
+M	changelog.json
+@@3ac3903e6b3f9a06653e6e369b8b6c864710ea8b
+
+M	changelog.json
+@@5c10fa9dd67ae4d30000a9aad1e90c2e08a8f5a2
+
+M	app/package.json
+M	changelog.json
+@@71f0baf70b752d41da0b280450c71c8e24d28740
+
+M	yarn.lock
+@@cdd88f76a0f9b80f950b0ac27a7187a2a139ae7e
+
+M	yarn.lock
+@@774a723a8fd0a5282f231dba0450189a8d281ea9
+
+M	app/package.json
+M	app/yarn.lock
+A	script/webpack-copilot-timers-test.ts
+@@526544a156c62ac00faad4aeb90b32e0de789d63
+
+M	.github/workflows/ci.yml
+M	.node-version
+M	.nvmrc
+M	.tool-versions
+@@7cb8ba239b7fc1336f7ee29d4b7466cd865b8054
+
+M	app/package.json
+M	app/yarn.lock
+@@e7a499793b35f226454e893c55f32ea1b6477932
+
+M	changelog.json
+@@54c821b326a8133ad90e1a7219649fa2bbe53dda
+
+M	changelog.json
+@@c5923f667e2c267711783cf090da20793072ba15
+
+M	app/package.json
+M	app/yarn.lock
+M	changelog.json
+@@cd3b99ebc06685dd583c9b01b0dc112f17773af2
+
+M	app/package.json
+M	changelog.json
+@@288f99ee4d4ae3c334f49abe956b810c39d9c5d4
+
+M	app/package.json
+M	changelog.json
+@@a40c50eb2ff742bb87b1b6c38959d3916f0c9954
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+@@9797352ae9da1f37ac291a633751b1eaf23b6ab7
+
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@3e2ccbd4a85176de1e957217161508e0bdaf1a90
+
+M	app/package.json
+M	app/yarn.lock
+@@ad2fd6169878638235a8f502690a9ae90fe6b3bb
+
+M	app/package.json
+M	app/yarn.lock
+M	script/build.ts
+@@78a0dac4647a75621ff5bf5554dde612cd0cf761
+
+M	app/src/lib/git/worktree.ts
+A	app/test/unit/git/worktree-move-test.ts
+@@10981de71db9c2cfd297d28ede2edd97785a9b54
+
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@248aa524ee559799a032d205401cf980da070a5b
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/git-store-cache.ts
+M	app/src/lib/stores/repositories-store.ts
+M	app/test/unit/git-store-cache-test.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@a4401ca7be7a90cd8f30f558f17a0147b6861645
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/git-store-cache.ts
+M	app/src/lib/stores/git-store.ts
+M	app/src/lib/stores/repositories-store.ts
+M	app/src/lib/stores/repository-state-cache.ts
+M	app/src/models/repository.ts
+M	app/test/unit/git-store-cache-test.ts
+M	app/test/unit/repositories-store-test.ts
+M	app/test/unit/repository-state-cache-test.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@a44ec9b162387be9b8ef10a0d62963d8aea0ba06
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/assisted-commit-push-test.ts
+M	docs/technical/assisted-commit-runs.md
+@@6dfb853b04245c0b9a354ca63ce4b87fe687be71
+
+M	app/test/unit/stores/assisted-commit-push-test.ts
+@@d3f6813d728d30ce474d13bb2061fae96896deec
+
+M	app/test/unit/ui/commit-message-test.tsx
+@@8ed4df075baea8e4e45bee01f373216e4c406a09
+
+M	app/src/lib/git/repository-operation.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/assisted-commit-push-boundary-test.ts
+M	docs/technical/assisted-commit-runs.md
+@@d3743addabf385b5360e9184c4e9456840157ae7
+
+M	app/src/lib/app-state.ts
+A	app/src/lib/git/assisted-commit-push.ts
+M	app/src/lib/git/assisted-commit/execute.ts
+M	app/src/lib/git/assisted-commit/git.ts
+M	app/src/lib/git/assisted-commit/state.ts
+M	app/src/lib/git/core.ts
+M	app/src/lib/git/fetch.ts
+A	app/src/lib/git/file-version-fence.ts
+M	app/src/lib/git/push.ts
+M	app/src/lib/git/remote.ts
+M	app/src/lib/git/repository-operation.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/git-store.ts
+A	app/src/lib/stores/helpers/assisted-commit-push-storage.ts
+M	app/src/lib/stores/repository-state-cache.ts
+M	app/src/models/assisted-commit-run.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/changes/commit-message.tsx
+M	app/src/ui/changes/copilot-commit-panel.tsx
+M	app/src/ui/changes/filter-changes-list.tsx
+M	app/src/ui/changes/sidebar.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+A	app/test/helpers/assisted-commit-push.ts
+M	app/test/helpers/changes-state-helper.ts
+A	app/test/unit/assisted-commit-push-storage-test.ts
+M	app/test/unit/git/assisted-commit-completion-test.ts
+A	app/test/unit/git/assisted-commit-push-destination-test.ts
+M	app/test/unit/git/fetch-test.ts
+A	app/test/unit/git/file-version-fence-test.ts
+M	app/test/unit/git/repository-operation-test.ts
+A	app/test/unit/stores/assisted-commit-push-boundary-test.ts
+A	app/test/unit/stores/assisted-commit-push-hooks-test.ts
+A	app/test/unit/stores/assisted-commit-push-lifecycle-test.ts
+A	app/test/unit/stores/assisted-commit-push-test.ts
+M	app/test/unit/ui/commit-message-test.tsx
+M	app/test/unit/ui/copilot-commit-panel-test.tsx
+M	docs/technical/assisted-commit-runs.md
+M	docs/technical/assisted-commit-transactions.md
+@@19f629cca0e9d0d46d4c646041fcd09ebdfb1414
+
+M	app/src/lib/assisted-commit-run.ts
+M	app/src/lib/stores/app-store.ts
+A	app/test/unit/stores/assisted-commit-cleanup-test.tsx
+M	docs/technical/assisted-commit-runs.md
+@@61e56b11d2c3527054765cc984fce965da9403ec
+
+M	app/test/unit/stores/assisted-commit-review-regressions-test.ts
+@@017bc3007bc29561aa44bf246eb0a1a3762ec4d5
+
+M	app/src/lib/app-state.ts
+A	app/src/lib/assisted-commit-request.ts
+A	app/src/lib/assisted-commit-run.ts
+M	app/src/lib/error-with-metadata.ts
+M	app/src/lib/git/apply.ts
+M	app/src/lib/git/assisted-commit/execute.ts
+M	app/src/lib/git/assisted-commit/git.ts
+M	app/src/lib/git/assisted-commit/index.ts
+M	app/src/lib/git/clone.ts
+M	app/src/lib/git/commit.ts
+M	app/src/lib/git/core.ts
+M	app/src/lib/git/diff.ts
+A	app/src/lib/git/repository-operation-context.ts
+A	app/src/lib/git/repository-operation.ts
+M	app/src/lib/git/update-index.ts
+M	app/src/lib/git/var.ts
+M	app/src/lib/git/worktree.ts
+M	app/src/lib/menu-update.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/copilot-store.ts
+M	app/src/lib/stores/git-store-cache.ts
+M	app/src/lib/stores/git-store.ts
+M	app/src/lib/stores/repository-state-cache.ts
+A	app/src/models/assisted-commit-run.ts
+M	app/src/models/copilot-assisted-commit.ts
+M	app/src/models/diff/diff-selection.ts
+M	app/src/models/popup.ts
+M	app/src/ui/add-repository/create-repository.tsx
+M	app/src/ui/app-error.tsx
+M	app/src/ui/app.tsx
+M	app/src/ui/changes/commit-message-avatar.tsx
+M	app/src/ui/changes/commit-message.tsx
+M	app/src/ui/changes/copilot-commit-panel.tsx
+M	app/src/ui/changes/filter-changes-list.tsx
+M	app/src/ui/changes/sidebar.tsx
+M	app/src/ui/clone-repository/clone-repository.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/repository-settings/repository-settings.tsx
+M	app/src/ui/repository.tsx
+M	app/src/ui/toolbar/branch-dropdown.tsx
+M	app/src/ui/toolbar/push-pull-button.tsx
+M	app/src/ui/toolbar/worktree-dropdown.tsx
+M	app/src/ui/worktrees/add-worktree-dialog.tsx
+M	app/src/ui/worktrees/worktree-list-item-context-menu.ts
+M	app/styles/ui/changes/_copilot-commit-panel.scss
+M	app/test/helpers/app-store-test-harness.ts
+A	app/test/helpers/assisted-commit-run.ts
+M	app/test/helpers/changes-state-helper.ts
+A	app/test/unit/git/assisted-commit-completion-test.ts
+A	app/test/unit/git/assisted-commit-selected-fence-test.ts
+M	app/test/unit/git/clone-test.ts
+A	app/test/unit/git/repository-operation-test.ts
+A	app/test/unit/stores/assisted-commit-reader-publication-test.ts
+A	app/test/unit/stores/assisted-commit-review-regressions-test.ts
+A	app/test/unit/stores/assisted-commit-run-hooks-test.ts
+A	app/test/unit/stores/assisted-commit-run-test.ts
+A	app/test/unit/stores/assisted-commit-upstream-integration-test.ts
+A	app/test/unit/ui/assisted-commit-sidebar-test.tsx
+A	app/test/unit/ui/assisted-repository-creation-test.tsx
+A	app/test/unit/ui/assisted-worktree-mutations-test.ts
+M	app/test/unit/ui/clone-repository-test.tsx
+M	app/test/unit/ui/commit-message-test.tsx
+A	app/test/unit/ui/copilot-commit-panel-test.tsx
+A	docs/technical/assisted-commit-runs.md
+M	docs/technical/assisted-commit-transactions.md
+@@44a32cbbf26277e309ce704e00046f2f2cf9ff6b
+
+M	app/src/lib/copilot-assisted-commit.ts
+M	app/test/unit/copilot-assisted-commit-test.ts
+M	docs/technical/assisted-commit-planning.md
+@@b8472a2e0d61f27c96a64119da511f40b9c978c7
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/stores/copilot-assisted-commit-test.ts
+M	docs/technical/assisted-commit-planning.md
+@@9acdbeedf5723b06807332fd037f12ba4efcdd90
+
+A	app/src/lib/assisted-commit-planning.ts
+A	app/src/lib/copilot-assisted-commit-instructions.ts
+A	app/src/lib/copilot-assisted-commit.ts
+M	app/src/lib/copilot-in-memory-session-fs-provider.ts
+A	app/src/lib/copilot-operation.ts
+M	app/src/lib/copilot/types.ts
+M	app/src/lib/stores/copilot-store.ts
+A	app/test/helpers/copilot-assisted-commit.ts
+A	app/test/unit/copilot-assisted-commit-instructions-error-test.ts
+A	app/test/unit/copilot-assisted-commit-instructions-test.ts
+A	app/test/unit/copilot-assisted-commit-sdk-test.ts
+A	app/test/unit/copilot-assisted-commit-test.ts
+M	app/test/unit/copilot-in-memory-session-fs-provider-test.ts
+A	app/test/unit/git/assisted-commit-planning-test.ts
+A	app/test/unit/stores/copilot-assisted-commit-test.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+A	docs/technical/assisted-commit-planning.md
+M	docs/technical/assisted-commit-transactions.md
+@@ece10fe886701eeebbe5edb05d6ca17fc442d091
+
+A	docs/technical/assisted-commit-process.md
+@@a9cbfe328f55f32e6470b82fe9ed498a2f59a2a1
+
+M	app/package.json
+M	changelog.json
+@@044aadb855fb60250bd3297eeb224c90b1d48140
+
+M	script/validate-macos-version.ts
+@@ed9855ed551a67caa74736bbd9b6ed4eb34af691
+
+M	script/validate-electron-version.ts
+@@08a4ce39690ff6423396bfb684f98eb06478a9fc
+
+M	.github/workflows/ci.yml
+M	.node-version
+M	.nvmrc
+M	.tool-versions
+@@ea8c877382d8cf09b6219b29b0ce50501df951ba
+
+M	app/.npmrc
+M	package.json
+M	script/validate-electron-version.ts
+M	yarn.lock
+@@b5885b6e7a5336d36b7b1a9ac3184f30b7b011e7
+
+M	app/src/lib/git/assisted-commit/error.ts
+M	app/src/lib/git/assisted-commit/index.ts
+M	app/src/lib/git/assisted-commit/snapshot.ts
+M	app/src/lib/git/assisted-commit/state.ts
+A	app/test/unit/git/assisted-commit-cleanup-test.ts
+M	docs/technical/assisted-commit-transactions.md
+@@8a882f23c514f8220b83a3c246f53aed3590c9e7
+
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@2fac72ab56eb136d7d15013f41a973fb67e56bf8
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@e5028e1e16f5eee319b7ecd6e46afd5bfd75708f
+
+M	app/src/lib/clone-info.ts
+M	app/test/unit/clone-info-test.ts
+@@9e1646d3d4e84ca30c9880b736371b92980fda9f
+
+M	app/src/lib/remote-parsing.ts
+M	app/src/lib/repository-matching.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/repository-matching-test.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@fa7c31fc3b9693ea7b29800603764455806b9a18
+
+M	app/test/unit/group-accounts-by-host-test.ts
+@@c04164c861e80e5aea133a8b0d779785eb16aea8
+
+M	app/test/unit/ui/preferences-accounts-test.tsx
+@@2e1b3d3aab83e09ffa3aae9fc9649a24234dca43
+
+M	app/src/main-process/main.ts
+@@6429bab49008809a2bb7d26fae9bed46b4ef334a
+
+M	app/src/lib/feature-flag.ts
+M	app/src/lib/short-lived-token-rollout.ts
+M	app/test/unit/short-lived-token-rollout-test.ts
+@@a921bb0c68ba639082f9585a7a3685e0a6569012
+
+M	app/test/unit/git/assisted-commit-test.ts
+@@301cbbe2bcee4812bc647cf6f9e1a71acd69edbe
+
+M	app/test/helpers/assisted-commit.ts
+M	app/test/unit/git/assisted-commit-test.ts
+M	docs/technical/assisted-commit-transactions.md
+@@1405e046e5aff75e4669eda77365bbe2177fd737
+
+M	app/src/lib/format-commit-message.ts
+A	app/src/lib/git/assisted-commit/error.ts
+A	app/src/lib/git/assisted-commit/execute.ts
+A	app/src/lib/git/assisted-commit/git.ts
+A	app/src/lib/git/assisted-commit/index.ts
+A	app/src/lib/git/assisted-commit/plan.ts
+A	app/src/lib/git/assisted-commit/progress.ts
+A	app/src/lib/git/assisted-commit/snapshot.ts
+A	app/src/lib/git/assisted-commit/state.ts
+M	app/src/lib/git/index.ts
+M	app/src/lib/git/interpret-trailers.ts
+A	app/src/lib/git/owned-file-lock.ts
+M	app/src/lib/git/update-ref.ts
+M	app/src/lib/hooks/get-repo-hooks.ts
+M	app/src/lib/hooks/hooks-proxy.ts
+M	app/src/lib/hooks/with-hooks-env.ts
+A	app/src/models/assisted-commit.ts
+A	app/test/helpers/assisted-commit.ts
+A	app/test/unit/git/assisted-commit-hooks-test.ts
+A	app/test/unit/git/assisted-commit-test.ts
+A	docs/technical/assisted-commit-transactions.md
+@@b79922ca5ad766f3bee0cbf13dbfdd8e76e8a35b
+
+M	app/src/ui/changes/commit-message.tsx
+M	app/styles/ui/changes/_commit-message.scss
+M	app/test/unit/ui/commit-message-test.tsx
+@@b7d6bdebe618600d907caba4d30f1fd2be15bfdb
+
+M	app/src/ui/changes/commit-message.tsx
+M	app/src/ui/changes/copilot-commit-panel.tsx
+M	app/styles/ui/changes/_commit-message.scss
+M	app/styles/ui/changes/_copilot-commit-panel.scss
+M	app/test/unit/ui/commit-message-test.tsx
+M	app/test/unit/ui/copilot-animation-test.tsx
+@@130458b36dc6c7117dea79edc8b5a54e30a31d5f
+
+M	app/styles/ui/changes/_commit-message.scss
+@@677cc7f5ebf4a30ece2630dafa0c13751485150a
+
+M	app/src/lib/app-state.ts
+M	app/src/lib/stores/app-store.ts
+A	app/src/lib/stores/helpers/commit-mode-storage.ts
+M	app/src/lib/stores/repository-state-cache.ts
+A	app/src/models/commit-mode.ts
+A	app/src/models/copilot-assisted-commit.ts
+M	app/src/ui/autocompletion/autocompleting-text-input.tsx
+M	app/src/ui/changes/commit-message-avatar.tsx
+M	app/src/ui/changes/commit-message.tsx
+M	app/src/ui/changes/copilot-commit-panel.tsx
+M	app/src/ui/changes/filter-changes-list.tsx
+M	app/src/ui/changes/sidebar.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/dropdown-select-button.tsx
+M	app/src/ui/lib/author-input/author-handle.tsx
+M	app/src/ui/lib/author-input/author-input.tsx
+M	app/src/ui/lib/focus-container.tsx
+M	app/styles/ui/changes/_commit-message.scss
+M	app/test/helpers/changes-state-helper.ts
+A	app/test/helpers/mock-dispatcher.ts
+M	app/test/helpers/ui/setup.ts
+A	app/test/unit/commit-mode-storage-test.ts
+M	app/test/unit/ui/commit-message-test.tsx
+M	app/test/unit/ui/copilot-animation-test.tsx
+A	app/test/unit/ui/dropdown-select-button-test.tsx
+A	app/test/unit/ui/focus-container-test.tsx
+@@e90585f489ad0d1fd329621b51e0b6241a24f091
+
+M	app/src/lib/feature-flag.ts
+M	app/src/ui/changes/commit-message.tsx
+A	app/src/ui/changes/copilot-commit-panel.tsx
+M	app/src/ui/changes/filter-changes-list.tsx
+A	app/src/ui/copilot-animation/copilot-animation.tsx
+A	app/src/ui/copilot-animation/sprites/celebrate.ts
+A	app/src/ui/copilot-animation/sprites/copilot-sprite.ts
+A	app/src/ui/copilot-animation/sprites/idle.ts
+A	app/src/ui/copilot-animation/sprites/jump-wiggle.ts
+A	app/src/ui/copilot-animation/sprites/static.ts
+A	app/src/ui/copilot-animation/sprites/thinking.ts
+A	app/src/ui/copilot-animation/sprites/tickle.ts
+M	app/src/ui/dropdown-select-button.tsx
+M	app/styles/_ui.scss
+M	app/styles/_variables.scss
+M	app/styles/themes/_dark.scss
+M	app/styles/ui/_changes.scss
+A	app/styles/ui/_copilot-animation.scss
+M	app/styles/ui/changes/_commit-message.scss
+A	app/styles/ui/changes/_copilot-commit-panel.scss
+M	app/test/unit/ui/commit-message-test.tsx
+A	app/test/unit/ui/copilot-animation-test.tsx
+@@b6230e7cf58240ba1a6c1aecc75568eeb071b45e
+
+M	app/src/lib/short-lived-token-rollout.ts
+M	app/test/unit/short-lived-token-rollout-test.ts
+@@bc3f0ba7f270f9d4b3a280c57ceda653947d5604
+
+M	app/src/lib/api.ts
+M	app/src/lib/feature-flag.ts
+A	app/src/lib/short-lived-token-rollout.ts
+M	app/src/lib/stores/sign-in-store.ts
+M	app/test/unit/oauth-authentication-test.ts
+A	app/test/unit/short-lived-token-rollout-test.ts
+@@88504cc717e610e58cbedde735bd92f344e1184e
+
+M	app/src/ui/app.tsx
+M	app/src/ui/repositories-list/repositories-list.tsx
+M	app/src/ui/repositories-list/repository-list-item-context-menu.ts
+M	app/test/unit/ui/repository-list-item-context-menu-test.ts
+@@afe22f606675f79ea5b6cfc1741e1029e90e4a5f
+
+M	app/src/ui/clone-repository/clone-github-repository.tsx
+M	app/src/ui/clone-repository/clone-repository.tsx
+M	app/styles/ui/_add-repository.scss
+M	app/test/unit/ui/clone-repository-test.tsx
+@@3bf3ade61b3dced109d69c67d976b210481bf257
+
+M	app/src/ui/publish-repository/publish-repository.tsx
+M	app/src/ui/publish-repository/publish.tsx
+M	app/styles/ui/dialogs/_publish-repository.scss
+M	app/test/unit/ui/publish-repository-test.tsx
+@@3fcd3a9337e69f8fd07d6422767641f4b68276aa
+
+M	app/src/lib/stores/commit-status-store.ts
+M	app/test/unit/commit-status-store-test.ts
+@@06e6c0844b40f5c1aad9f727bedeac0b239618b2
+
+M	app/src/lib/stores/sign-in-store.ts
+M	app/src/ui/lib/sign-in.tsx
+M	app/src/ui/sign-in/sign-in.tsx
+M	app/styles/ui/_dialog.scss
+M	app/test/unit/ui/welcome-and-sign-in-wrappers-test.tsx
+@@c635e0691513dd348e1f6fd68a92a4dbc61f32c6
+
+M	app/src/lib/api.ts
+M	app/test/unit/api-test.ts
+M	docs/technical/oauth.md
+@@3db6193f9e8ec89b46612f8cd6fdfbd5e151a1f0
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@916b5ee5e928c95eab4b2dba632d23bae8209ccd
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-accounts-test.ts
+@@0c6d7f97233097e5e9791ce39c54bc68b7c9f67a
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-accounts-test.ts
+@@4df6c24bb13518e4ed2b0074a39a2d70336be663
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/trampoline/trampoline-credential-helper.ts
+M	app/src/lib/trampoline/trampoline-ui-helper.ts
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+M	app/test/unit/trampoline-credential-helper-test.ts
+M	docs/technical/oauth.md
+@@f6b65a0cc7766cb28764c59ab77351db45c32791
+
+M	app/src/lib/repository-matching.ts
+M	app/test/unit/repository-matching-test.ts
+@@9194c76d549699a388a5daf9949896563c104438
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@ec53f7bc866fce8d864bfebe73702b089075a050
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@7044801f679c7449e28425cfe6fceb0c504e44c8
+
+M	app/src/lib/repository-matching.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/repository-matching-test.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+M	docs/technical/oauth.md
+@@911ac7a261c7c7dff888b7787638950bd4957d99
+
+A	app/src/lib/group-accounts-by-host.ts
+M	app/src/ui/account-picker.tsx
+M	app/src/ui/preferences/accounts.tsx
+A	app/test/unit/group-accounts-by-host-test.ts
+M	app/test/unit/ui/publish-repository-test.tsx
+@@a3ed19d72a76c1670f2affd658c03e37983299d1
+
+M	app/src/ui/clone-repository/clone-repository.tsx
+M	app/test/unit/ui/clone-repository-test.tsx
+@@b43381e0280404086c712621dd6e4bb587fb5809
+
+M	app/src/ui/clone-repository/clone-repository.tsx
+M	app/test/unit/ui/clone-repository-test.tsx
+@@190ce58b63e608144f7ab972293c2c87f8ecbd55
+
+M	app/src/lib/api.ts
+M	app/test/unit/api-test.ts
+@@c2270b665a29a0af6dd21260a87a0dff0d68f20e
+
+M	app/src/lib/api.ts
+M	app/test/unit/api-test.ts
+@@1390bfd0d5f0a8fbe0507c3a1065aa26d5796a2f
+
+M	app/src/lib/api.ts
+M	app/src/lib/repository-matching.ts
+M	app/test/unit/repository-matching-test.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+M	docs/technical/oauth.md
+@@f9f5192f9feee04a0bf0f8df1b241769da9f0ad1
+
+M	app/src/lib/app-state.ts
+A	app/src/lib/clone-info.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/models/clone-repository-tab.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/clone-repository/clone-github-repository.tsx
+M	app/src/ui/clone-repository/clone-repository.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/styles/ui/_add-repository.scss
+A	app/test/unit/clone-info-test.ts
+M	app/test/unit/ui/clone-repository-test.tsx
+M	app/test/unit/ui/multi-account-pickers-test.tsx
+M	docs/process/testing.md
+M	docs/technical/oauth.md
+@@87c33e8d22c35e7bb14f90fcae1668968dfa5b47
+
+M	app/src/ui/account-picker.tsx
+M	app/src/ui/publish-repository/publish-repository.tsx
+M	app/src/ui/publish-repository/publish.tsx
+M	app/styles/ui/_account-picker.scss
+M	app/styles/ui/dialogs/_publish-repository.scss
+M	app/test/unit/ui/multi-account-pickers-test.tsx
+A	app/test/unit/ui/publish-repository-test.tsx
+M	docs/technical/oauth.md
+@@39e9b668cc63d4434e9fcf3059a39597186cc1a2
+
+M	app/src/ui/app.tsx
+M	app/src/ui/repositories-list/repositories-list.tsx
+M	app/src/ui/repositories-list/repository-list-item-context-menu.ts
+A	app/test/unit/ui/repository-list-item-context-menu-test.ts
+@@41ed6d8fdf53697598413485f13f30faf1533022
+
+M	app/src/ui/preferences/accounts.tsx
+M	app/styles/ui/_preferences.scss
+@@a55d269aa483e62fd2da836f6394c285b8365362
+
+M	app/src/ui/preferences/accounts.tsx
+M	app/styles/ui/_preferences.scss
+M	app/test/unit/ui/preferences-accounts-test.tsx
+@@d43c7dad7f9cd2d13f603c1380aae41a6f0ba95e
+
+M	app/src/lib/get-account-for-repository.ts
+M	app/src/lib/repository-matching.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/repositories-store.ts
+M	app/src/lib/trampoline/trampoline-credential-helper.ts
+M	app/src/models/repository.ts
+M	app/src/ui/repository-account/repository-account-dialog.tsx
+M	app/src/ui/repository-settings/repository-settings.tsx
+@@4361d2d74dd7dbd529695115dad3fb090c91e9ad
+
+M	app/src/lib/api.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/repositories-store.ts
+M	app/src/lib/trampoline/trampoline-ui-helper.ts
+M	app/src/models/popup.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/sign-in/sign-in.tsx
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+M	app/test/unit/ui/welcome-and-sign-in-wrappers-test.tsx
+@@16aff75ed0e505428f0d1d8aa471ce522a9c782d
+
+M	app/src/lib/stores/alive-store.ts
+A	app/test/unit/alive-store-test.ts
+@@c5691990bd44bd716ca260b560ec5ae6254b49ca
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/git-store-cache.ts
+M	app/src/lib/stores/repository-state-cache.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@b2707056d693b490ded77e15d4ab9646a02ac37a
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/repositories-store.ts
+M	app/test/unit/repository-account-test.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@810d49feefae9a45cb17ae14c35e6539c65a41dd
+
+M	app/src/lib/trampoline/trampoline-credential-helper.ts
+@@264051ed2db1b099e1b6454d5ef1145464c9f3d9
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/ui/repository-settings/repository-settings.tsx
+M	app/test/unit/ui/repository-settings-account-test.tsx
+@@2de141999c3b6199653b674f4e79c0ba6ac92722
+
+M	app/src/lib/repository-matching.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+@@a8e85311f7ab21abf7a2ca113dc3f79022f181b9
+
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/repositories-store.ts
+M	app/test/unit/accounts-store-test.ts
+M	app/test/unit/repository-account-test.ts
+M	docs/technical/oauth.md
+@@77bcbcceed92a55868e34b996732a4b31ee926b0
+
+M	app/src/lib/trampoline/trampoline-credential-helper.ts
+M	app/test/unit/trampoline-credential-helper-test.ts
+@@66e8f15aa0a35bd8bde1626cbfefdda772210833
+
+M	app/styles/ui/_list.scss
+M	app/styles/ui/toolbar/_push-pull-button.scss
+@@3e41d65d160f40de51e238539fdc6bd3553a2e7d
+
+M	app/package.json
+M	changelog.json
+@@70132ba7784d41b68bbcfe95be291daf12213831
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stats/stats-database.ts
+M	app/src/lib/stats/stats-store.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/accounts-store-test.ts
+M	app/test/unit/credential-sessions-test.ts
+M	app/test/unit/stats-store-test.ts
+R095	app/test/unit/stores/app-store-oauth-stats-test.ts	app/test/unit/stores/app-store-token-refresh-stats-test.ts
+M	docs/process/usage-data.json
+@@4025e836113f09bb075dd0ddb9ce5a036c7bf62b
+
+M	app/src/lib/credential-sessions.ts
+@@cc1f7eee6ca9500fc8793bb2d2d4d824fa1e8587
+
+M	app/src/lib/stats/stats-store.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stats-store-test.ts
+M	app/test/unit/stores/app-store-oauth-stats-test.ts
+@@817f9d812fbfb6cb916a95af305ad10d9706c66c
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/accounts-store-test.ts
+M	app/test/unit/credential-sessions-test.ts
+@@a2247d6e1ef2420d07fac45c3b26d713f14b2c04
+
+M	app/src/lib/stats/stats-database.ts
+M	app/src/lib/stats/stats-store.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stats-store-test.ts
+A	app/test/unit/stores/app-store-oauth-stats-test.ts
+M	docs/process/usage-data.json
+@@e8c55cc648018aae9199af7ec443fe609f1f276d
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/test/unit/accounts-store-test.ts
+M	app/test/unit/credential-sessions-test.ts
+@@7ebce38d49530268607fdadcc6818e0d5a897bf9
+
+M	app/test/unit/ui/rulesets-and-publish-surfaces-test.tsx
+@@b7f1d84a18f04bc134bbaa10215f002d0f5a29db
+
+M	script/build.ts
+@@1b18ce00ebfd233acf51e2bc11c027e24ee97dc9
+
+M	script/build.ts
+@@7c8bc7a7a86c84252012d3355f26ce588289cb19
+
+M	docs/contributing/setup.md
+M	script/build.ts
+D	script/notarization-test.ts
+D	script/notarization.ts
+@@4f66de74b4325884ab989ce0931535fc63e735fd
+
+M	.github/workflows/ci.yml
+M	docs/contributing/setup.md
+M	script/build.ts
+M	script/notarization-test.ts
+M	script/notarization.ts
+@@6756241a187e1633183ab1872069e0a90fddb8b9
+
+M	.github/workflows/ci.yml
+M	docs/contributing/setup.md
+M	script/build.ts
+A	script/notarization-test.ts
+A	script/notarization.ts
+@@2aa70787ac8b2effed24834d101050d66474ee34
+
+M	app/src/lib/feature-flag.ts
+@@e6bf1317a94c65c1a325e1a1672c2daaf30886ff
+
+M	app/package.json
+M	changelog.json
+@@8750975ec4786862e607e777bc63ff41ed114f4a
+
+M	app/src/ui/repository-settings/no-remote.tsx
+M	app/src/ui/repository-settings/remote.tsx
+M	app/src/ui/repository-settings/repository-settings.tsx
+M	app/styles/ui/dialogs/_repository-settings.scss
+@@0d0449d025359fb79d005e1b109ed00d21136a1c
+
+M	app/src/lib/repository-matching.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/cloning-repositories-store.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+M	docs/technical/oauth.md
+@@26cac7180a23d7a09987837876b0bbe42c98ae7d
+
+M	app/src/ui/publish-repository/publish.tsx
+M	app/test/unit/ui/multi-account-pickers-test.tsx
+M	docs/technical/oauth.md
+@@421162a1258a3f6becf7ecde10137520ce4b54af
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/main-process/menu/build-test-menu.ts
+M	app/src/main-process/menu/menu-event.ts
+M	app/src/models/popup.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/lib/test-ui-components/test-ui-components.ts
+A	app/src/ui/preferences/test-token-expiration-dialog.tsx
+M	app/styles/_ui.scss
+A	app/styles/ui/_test-token-expiration.scss
+A	app/test/unit/ui/test-token-expiration-dialog-test.tsx
+M	docs/technical/oauth.md
+@@d8d023c1a1ab81484d8fbf6304ae308c4043adf6
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/test/unit/accounts-store-test.ts
+M	app/test/unit/credential-sessions-test.ts
+@@4a4899b31bf777f9aeccf8d2d96b6762882be769
+
+M	app/src/lib/stores/copilot-store.ts
+A	app/test/unit/copilot-sdk-auth-test.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+@@63993b7ba7f33419ae2a22141e0d68c4f9f14530
+
+M	app/package.json
+M	app/yarn.lock
+@@5370245cd6be685d1b2ffe7a6b4380da3303ffc3
+
+M	.github/workflows/ci.yml
+M	.node-version
+M	.nvmrc
+M	.tool-versions
+M	app/.npmrc
+M	app/src/lib/ipc-shared.ts
+M	app/src/main-process/main.ts
+M	app/src/ui/branches/branch-list-item-context-menu.tsx
+M	app/src/ui/changes/filter-changes-list.tsx
+M	app/src/ui/copy-button.tsx
+M	app/src/ui/history/commit-list.tsx
+M	app/src/ui/history/selected-commits.tsx
+M	app/src/ui/lib/tooltipped-commit-sha.tsx
+M	app/src/ui/main-process-proxy.ts
+M	app/src/ui/open-pull-request/pull-request-files-changed.tsx
+M	app/src/ui/repositories-list/repository-list-item-context-menu.ts
+M	app/src/ui/worktrees/worktree-list-item-context-menu.ts
+M	app/test/globals.mts
+M	app/test/helpers/ui/electron.ts
+M	app/test/unit/ipc-contract-test.ts
+M	package.json
+M	script/validate-electron-version.ts
+M	yarn.lock
+@@1d73c046cb00af9ade147aef66108411f782a0fc
+
+M	app/styles/ui/window/_app-menu-bar.scss
+@@ad6a020af2fa888696b85d7125310ff396d335e6
+
+M	package.json
+M	yarn.lock
+@@dbc92f973994da7fccc494d0e5a2ae0ffbd1434e
+
+M	app/package.json
+M	changelog.json
+@@01c701e0bc85b19a12921ee0d00a5e3febbecdd7
+
+M	app/styles/ui/window/_app-menu-bar.scss
+@@175e235157fb718e90b37cdc8e736aa87785f0c6
+
+M	.github/workflows/ci.yml
+M	.node-version
+M	.nvmrc
+M	.tool-versions
+M	app/.npmrc
+M	app/src/lib/ipc-shared.ts
+M	app/src/main-process/main.ts
+M	app/src/ui/branches/branch-list-item-context-menu.tsx
+M	app/src/ui/changes/filter-changes-list.tsx
+M	app/src/ui/copy-button.tsx
+M	app/src/ui/history/commit-list.tsx
+M	app/src/ui/history/selected-commits.tsx
+M	app/src/ui/lib/tooltipped-commit-sha.tsx
+M	app/src/ui/main-process-proxy.ts
+M	app/src/ui/open-pull-request/pull-request-files-changed.tsx
+M	app/src/ui/repositories-list/repository-list-item-context-menu.ts
+M	app/src/ui/worktrees/worktree-list-item-context-menu.ts
+M	app/test/globals.mts
+M	app/test/helpers/ui/electron.ts
+M	app/test/unit/ipc-contract-test.ts
+M	package.json
+M	script/validate-electron-version.ts
+M	yarn.lock
+@@6ed53419cc50c211a844e67cb2480d38b714fb99
+
+M	changelog.json
+@@1a594a2c9182143d03075bf7310c562d4e784e2f
+
+A	app/src/lib/notifications/notification-permission.ts
+M	app/src/lib/notifications/show-notification.ts
+M	app/src/lib/stats/stats-database.ts
+M	app/src/lib/stats/stats-store.ts
+M	app/src/lib/stores/notifications-store.ts
+A	app/test/helpers/mock-notification.ts
+A	app/test/unit/native-notifications-test.ts
+A	app/test/unit/native-notifications-windows-test.ts
+A	app/test/unit/notification-permission-test.ts
+A	app/test/unit/notifications-store-test.ts
+A	app/test/unit/show-notification-test.ts
+M	app/test/unit/stats-store-test.ts
+M	docs/process/usage-data.json
+M	docs/process/usage-data.md
+M	vendor/desktop-notifications/lib/native-module.ts
+M	vendor/desktop-notifications/src/win/main_win.cc
+@@d50265df2a03613f4b17fe23a795f56bbe84cb71
+
+M	app/src/lib/feature-flag.ts
+M	app/test/unit/stats-store-test.ts
+@@c6a72d5d6a1e4de54f9ba67c441034dd3450fde3
+
+M	yarn.lock
+@@def0ea5fe0873767c3401b3c2de466f4777b1891
+
+M	yarn.lock
+@@35cdcad6b2f9349986090c99083ed60791393ce9
+
+M	yarn.lock
+@@4ebfa9aaca863e101a0ddc3d9f2ee99e62d50e46
+
+M	app/package.json
+M	app/yarn.lock
+@@5282a674b68dbe3a6504bc60b8e9c77539b15dc5
+
+M	app/src/lib/stores/copilot-store.ts
+@@fc9953d7c05b4d9ed26de8514257e5b2b8a8062c
+
+M	docs/technical/oauth.md
+@@62a10b7611d8c9dc65841f033e4e5f0dd4dd5ced
+
+M	docs/technical/oauth.md
+@@6c9447b74a6500705cccaf183976092ad1de7e57
+
+M	docs/technical/oauth.md
+@@b4f130283f1963a73abdefe3bed6c293683d0789
+
+M	docs/technical/oauth.md
+@@ef2861c3f1bb45d3ebdefe9e0efe2396c31ca8d0
+
+M	docs/technical/oauth.md
+@@c5e9c6061d99c5fdebea4e0b2bae53c347daa1c8
+
+M	docs/technical/oauth.md
+@@809b4ec00377a6e5e4d8288e1e095d6baa66059e
+
+M	app/package.json
+M	changelog.json
+@@b9b754a43eb4a625d4ba0bb8831163310b185c34
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/cloning-repositories-store.ts
+M	app/src/models/account.ts
+M	app/src/models/clone-options.ts
+M	app/src/models/retry-actions.ts
+M	app/src/ui/clone-repository/clone-repository.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/publish-repository/publish.tsx
+M	app/test/unit/cloning-repositories-accounts-test.ts
+M	app/test/unit/stores/app-store-add-accounts-test.ts
+A	app/test/unit/ui/multi-account-pickers-test.tsx
+M	docs/technical/oauth.md
+@@b9de208f2777e2f806ee417a6adbc7bc87858a14
+
+A	app/test/helpers/mock-notification.ts
+M	app/test/unit/notification-permission-test.ts
+M	app/test/unit/show-notification-test.ts
+M	app/test/unit/stats-store-test.ts
+@@b6dc9a2c1e7350862809be0e7677fc82ce2d1016
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-accounts-test.ts
+M	docs/technical/oauth.md
+@@fbb0c1a9cf0593bc03751b908cb7d2b4b57646c8
+
+M	app/src/lib/api.ts
+M	app/src/lib/feature-flag.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/sign-in-store.ts
+M	app/test/unit/oauth-authentication-test.ts
+@@2dd5a25198e13fe29466fd55a22b33114e0a087c
+
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/stores/app-store-accounts-test.ts
+M	docs/technical/oauth.md
+@@30176cb2c6e39376c971f7be5ce10349d2d0270a
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+M	app/test/unit/stores/copilot-store-test.ts
+@@8a658cfee5ab9906b01507a83cbe06dcdf12b83c
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+M	app/test/unit/stores/copilot-store-test.ts
+@@874e8b5c559d77a44d5b36ed50593e9ceff40cc5
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+M	app/test/unit/stores/copilot-store-test.ts
+@@06e0919b00e835f4341b26f5b01dc7c3477a0115
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/account-token-lifecycle-test.ts
+M	app/test/unit/credential-sessions-test.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+@@b71b9ed907be59e06bd0e7f8527917c7e2084652
+
+A	app/test/unit/stores/copilot-store-credentials-test.ts
+@@7912a31ab4ae20f90e4e32ecce535fd3d0d8b211
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/credential-sessions-test.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+@@b8295a1c699084da4457178a0f34f124a26f0fa2
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+@@cf18c12fe4e09ae23f951e4e45fc21170681551b
+
+M	app/test/unit/refresh-token-consumers-test.ts
+@@0be8d7581db08316ae586e60e3a510d12da76dcb
+
+M	app/test/unit/stores/copilot-store-test.ts
+@@ac78a3976c6553c956a90ecfab8b53d8eb8ee1d5
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+@@6ea6ebd084e4855a8ee338423465c3b5adeebf39
+
+A	app/src/lib/authenticated-image-token-handler.ts
+M	app/src/lib/ipc-shared.ts
+M	app/src/main-process/app-window.ts
+M	app/src/main-process/authenticated-image-filter.ts
+A	app/src/main-process/authenticated-image-token-resolver.ts
+M	app/src/main-process/main.ts
+M	app/src/main-process/ordered-webrequest.ts
+M	app/src/ui/index.tsx
+A	app/test/unit/authenticated-image-filter-test.ts
+A	app/test/unit/authenticated-image-token-handler-test.ts
+A	app/test/unit/authenticated-image-token-resolver-test.ts
+M	app/test/unit/ipc-contract-test.ts
+@@4e347d548a94977cc1d69d0400f9fdb997e180d5
+
+M	app/src/lib/feature-flag.ts
+M	app/test/unit/stats-store-test.ts
+@@6117e039621dd3f79f151e151a726e65fe412437
+
+M	yarn.lock
+@@8f16ab7c10a0328d69a3559a9c319f73ff6a3e2b
+
+M	yarn.lock
+@@3fb398e3157df2cedbeee1f43018e10f053a1735
+
+M	docs/technical/oauth.md
+@@b844d9854e8bf73d7a25df632cc59e1ea28e43ee
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+M	app/test/unit/stores/copilot-store-test.ts
+@@52cb36eaccbf77c42d52170012fc9b7cf2e299ab
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+M	app/test/unit/stores/copilot-store-test.ts
+@@4556697db6d44172167116c91e0d07a45096fadf
+
+M	docs/technical/oauth.md
+@@575c6d779ff24d47ddbcae131e92bebb65a843a7
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+M	app/test/unit/stores/copilot-store-test.ts
+@@fc9d34c9b7e7c58d6a3bb4b814e04831558d6cd9
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/account-token-lifecycle-test.ts
+M	app/test/unit/credential-sessions-test.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+M	app/test/unit/stores/copilot-store-credentials-test.ts
+@@c7300a254d2c6a145e606eb0f0a4f9bc14df71e4
+
+M	docs/technical/oauth.md
+@@b9ab8c33b88f736ccb48442329e9df7d856b7343
+
+A	app/test/unit/stores/copilot-store-credentials-test.ts
+@@8fcbe7555d08d45e14cdd27fef0e9e8f7c48309b
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/credential-sessions-test.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+@@35e1c96efcf42c78b0cd44e47372f88d16c05aa8
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+@@583840e7db360aefd317953e741c4813c31ab294
+
+M	app/src/lib/oauth-token.ts
+@@1c137aec0eb52796033525fff97c3a7ca9e1f060
+
+M	app/test/unit/git/refreshable-credentials-test.ts
+@@a8cf1d44caf94c5345f59b34dc5124fea152c510
+
+M	app/src/lib/stores/accounts-store.ts
+@@b36ca6f4e76a18a061b154d79f12cb7ae485bf3f
+
+M	app/src/lib/stores/accounts-store.ts
+@@c3e54ced629fc42abac3dd9b36308af69f7a8eac
+
+M	docs/technical/oauth.md
+@@14419456a006b1f4bbef252002e18bd254555956
+
+M	docs/technical/oauth.md
+@@023ed6489d4a3bfcce203d04ab63d93e2b8688ce
+
+M	docs/technical/oauth.md
+@@22d73f482553855a1616a5a5718da6e4b7b08faa
+
+M	app/src/lib/api.ts
+M	app/src/lib/feature-flag.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/sign-in-store.ts
+M	app/test/unit/oauth-authentication-test.ts
+@@21bc8d8a76dbe241095fc8897aee94a5c087f4b5
+
+M	app/test/unit/refresh-token-consumers-test.ts
+@@830ac997be20bdbed1a4f3caa322dc7f971c3200
+
+M	app/test/unit/stores/copilot-store-test.ts
+@@233ab7bf6904d8b102bebe0c2e1575dc112053f4
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+@@c8412d4f2502e488bf88863c7ade1d57ea049839
+
+A	app/src/lib/authenticated-image-token-handler.ts
+M	app/src/lib/ipc-shared.ts
+M	app/src/main-process/app-window.ts
+M	app/src/main-process/authenticated-image-filter.ts
+A	app/src/main-process/authenticated-image-token-resolver.ts
+M	app/src/main-process/main.ts
+M	app/src/main-process/ordered-webrequest.ts
+M	app/src/ui/index.tsx
+A	app/test/unit/authenticated-image-filter-test.ts
+A	app/test/unit/authenticated-image-token-handler-test.ts
+A	app/test/unit/authenticated-image-token-resolver-test.ts
+M	app/test/unit/ipc-contract-test.ts
+@@3125643925c3eb9bc4f207719294e4d93d2c859e
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/trampoline/trampoline-credential-helper.ts
+M	app/src/lib/trampoline/trampoline-environment.ts
+M	app/test/unit/credential-sessions-test.ts
+A	app/test/unit/git/refreshable-credentials-test.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+@@dc12ac86ba42c81105c86508c9d3017aa87e8f05
+
+M	app/src/lib/trampoline/trampoline-credential-helper.ts
+M	app/test/unit/refresh-token-consumers-test.ts
+@@aae05e077d5f12dbd497363008489f742af00ffc
+
+M	app/test/unit/refresh-token-consumers-test.ts
+@@b584fce0602e9cd9a4c91d4ade2f1e469f8f8766
+
+M	app/src/lib/trampoline/trampoline-credential-helper.ts
+A	app/test/unit/refresh-token-consumers-test.ts
+@@1616b5a0e5d1bce1a522e05ba3ed693997821bf4
+
+M	app/src/highlighter/index.ts
+M	docs/technical/syntax-highlighting.md
+@@66f306bace1f6fbe52f2be7d3393662bcec6e929
+
+M	app/package.json
+M	app/yarn.lock
+@@983ed03e43b249e7e85247edf4fda50cb141da63
+
+M	app/test/unit/oauth-token-test.ts
+@@b2b163983ab991d7c05093832998fd521e162b4c
+
+M	app/src/lib/stores/accounts-store.ts
+M	app/test/unit/account-token-lifecycle-test.ts
+@@3b02a67752264e2f15c23006156515402b37f73b
+
+M	app/src/lib/credential-sessions.ts
+M	app/test/unit/account-token-lifecycle-test.ts
+@@19244cc642e8e1d50a8df113291b7acaf70f9464
+
+M	app/src/lib/credential-sessions.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/test/unit/account-token-lifecycle-test.ts
+M	app/test/unit/credential-sessions-test.ts
+@@475217a40a46ce1295827a9df696ca5a9e72a71c
+
+M	app/src/lib/credential-sessions.ts
+M	app/test/unit/account-token-lifecycle-test.ts
+@@8b90c55dce4b14e8016a688e6b78015820b0824e
+
+M	app/src/lib/api.ts
+A	app/src/lib/credential-sessions.ts
+M	app/src/lib/http.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/ui/index.tsx
+M	app/test/unit/account-token-lifecycle-test.ts
+A	app/test/unit/credential-sessions-test.ts
+M	app/test/unit/oauth-authentication-test.ts
+M	app/test/unit/oauth-token-test.ts
+@@bd48d349ebc16e94c57248fe957b1bb4a8db0603
+
+M	app/src/lib/account-credential.ts
+M	app/src/lib/oauth-token.ts
+M	app/test/unit/account-token-lifecycle-test.ts
+@@f5606ac745f3ee1a7fbe65749e854e42fd25239e
+
+A	app/src/lib/account-credential.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/test/unit/account-token-lifecycle-test.ts
+@@3940a8afa42be0f2ad9464972cc39ce853a0213c
+
+M	app/src/lib/api.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/ui/index.tsx
+M	app/src/ui/invalidated-token/invalidated-token.tsx
+A	app/test/unit/account-token-lifecycle-test.ts
+A	app/test/unit/oauth-authentication-test.ts
+A	app/test/unit/ui/invalidated-token-test.tsx
+@@2c4e3f9dbf0a10f4b1261f9fb30dc5fc25badd56
+
+M	yarn.lock
+@@5008788940bf06deb3a6d04877c337ecc16f7cd6
+
+M	.github/CONTRIBUTING.md
+M	.github/ISSUE_TEMPLATE/bug_report.yaml
+M	.github/copilot-instructions.md
+M	SECURITY.md
+@@665bf48fc155da572d62c569fb24562a6db305f6
+
+M	app/src/lib/notifications/notification-permission.ts
+M	app/src/lib/notifications/show-notification.ts
+M	app/src/lib/stats/stats-store.ts
+M	app/test/unit/notification-permission-test.ts
+M	app/test/unit/stats-store-test.ts
+M	docs/process/usage-data.md
+@@514d3f7d9d90f42326bb508a163063f7bc5c6c2d
+
+A	app/test/unit/native-notifications-test.ts
+A	app/test/unit/native-notifications-windows-test.ts
+M	vendor/desktop-notifications/lib/native-module.ts
+M	vendor/desktop-notifications/src/win/main_win.cc
+@@0e642b0fea944e393b52c61c1b304d3242744d25
+
+M	app/src/lib/notifications/show-notification.ts
+M	app/test/unit/show-notification-test.ts
+@@0e9d4e3c31a1a830ef9dc7520c2c57b0fc0b9774
+
+M	app/src/lib/notifications/notification-permission.ts
+M	app/src/lib/stats/stats-store.ts
+M	app/test/unit/notification-permission-test.ts
+M	app/test/unit/show-notification-test.ts
+M	app/test/unit/stats-store-test.ts
+M	docs/process/usage-data.md
+@@51750eded9631869a1a57dc67b296706e3acd181
+
+M	docs/process/usage-data.md
+@@5a9e6234da48c430ca894829c811e0bd79145c2e
+
+M	app/src/lib/stores/copilot-store.ts
+@@29bd9cc02834210cb09ec65bc8931a7d7e3be279
+
+M	app/src/lib/notifications/show-notification.ts
+M	app/src/lib/stats/stats-database.ts
+M	app/src/lib/stats/stats-store.ts
+M	app/src/lib/stores/notifications-store.ts
+A	app/test/unit/notifications-store-test.ts
+A	app/test/unit/show-notification-test.ts
+M	app/test/unit/stats-store-test.ts
+M	docs/process/usage-data.json
+M	docs/process/usage-data.md
+@@80b320192888e06e13920ff8d955a31ced16b2a9
+
+A	app/src/lib/notifications/notification-permission.ts
+M	app/src/lib/stats/stats-store.ts
+A	app/test/unit/notification-permission-test.ts
+M	app/test/unit/stats-store-test.ts
+M	docs/process/usage-data.json
+M	docs/process/usage-data.md
+@@4ff3182026e2b49fdc3599768c1236544c33a423
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/copilot-commit-message-prompt-test.ts
+@@9f86ea152f1c07851a3a16bf60d2295a56f0ecd2
+
+M	app/test/unit/copilot-commit-message-prompt-test.ts
+@@14518e1683a2b282c50340ac50675388a7d93d09
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/copilot-commit-message-prompt-test.ts
+@@8eb7dc00a111f2c3aabfcaf33d16add1e8f895fa
+
+M	app/src/ui/main-process-proxy.ts
+M	app/test/unit/main-process-proxy-test.ts
+@@c044a8320f1f427521219b52414821ae86425bf7
+
+M	app/src/ui/main-process-proxy.ts
+M	app/test/unit/main-process-proxy-test.ts
+@@859e3e7977c0bee957340a82a42654163603e40e
+
+M	app/src/lib/stores/copilot-store.ts
+M	app/test/unit/copilot-commit-message-prompt-test.ts
+@@8909f5ae73873b55661390a9a74fac3064ff66f7
+@@718c4837351db862f1b2df2d2cba9edddc8732ad
+
+M	yarn.lock
+@@5b296caf08969d416a3f7b99d0277fa72e9b520b
+
+M	app/src/lib/api.ts
+M	app/src/lib/databases/repositories-database.ts
+M	app/src/lib/get-account-for-repository.ts
+M	app/src/lib/git/clone.ts
+M	app/src/lib/git/core.ts
+M	app/src/lib/repository-matching.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/cloning-repositories-store.ts
+M	app/src/lib/stores/commit-status-store.ts
+M	app/src/lib/stores/helpers/background-fetcher.ts
+M	app/src/lib/stores/helpers/create-tutorial-repository.ts
+M	app/src/lib/stores/notifications-debug-store.ts
+M	app/src/lib/stores/notifications-store.ts
+M	app/src/lib/stores/pull-request-store.ts
+M	app/src/lib/stores/repositories-store.ts
+M	app/src/lib/stores/sign-in-store.ts
+M	app/src/lib/trampoline/find-account.ts
+M	app/src/lib/trampoline/trampoline-credential-helper.ts
+M	app/src/lib/trampoline/trampoline-environment.ts
+M	app/src/lib/trampoline/trampoline-ui-helper.ts
+M	app/src/models/account.ts
+M	app/src/models/clone-options.ts
+M	app/src/models/popup.ts
+M	app/src/models/repository.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/autocompletion/build-autocompletion-providers.ts
+M	app/src/ui/autocompletion/issues-autocompletion-provider.tsx
+M	app/src/ui/branches/branches-container.tsx
+M	app/src/ui/branches/ci-status.tsx
+M	app/src/ui/branches/pull-request-badge.tsx
+M	app/src/ui/branches/pull-request-list-item.tsx
+M	app/src/ui/branches/pull-request-list.tsx
+M	app/src/ui/check-runs/ci-check-run-popover.tsx
+M	app/src/ui/check-runs/ci-check-run-rerun-dialog.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/index.tsx
+M	app/src/ui/notifications/pull-request-checks-failed.tsx
+M	app/src/ui/preferences/accounts.tsx
+M	app/src/ui/pull-request-quick-view.tsx
+A	app/src/ui/repository-account/confirm-account-sign-out.tsx
+A	app/src/ui/repository-account/repository-account-dialog.tsx
+M	app/src/ui/repository-settings/repository-settings.tsx
+M	app/src/ui/sign-in/sign-in.tsx
+M	app/src/ui/test-notifications/test-notifications.tsx
+M	app/src/ui/toolbar/branch-dropdown.tsx
+M	app/test/unit/accounts-store-test.ts
+M	app/test/unit/api-test.ts
+A	app/test/unit/cloning-repositories-accounts-test.ts
+A	app/test/unit/commit-status-store-test.ts
+A	app/test/unit/git/clone-fallback-account-test.ts
+A	app/test/unit/notifications-account-test.ts
+M	app/test/unit/repositories-database-test.ts
+M	app/test/unit/repositories-store-test.ts
+A	app/test/unit/repository-account-test.ts
+M	app/test/unit/repository-matching-test.ts
+M	app/test/unit/sign-in-store-test.ts
+A	app/test/unit/stores/app-store-accounts-test.ts
+A	app/test/unit/stores/app-store-add-accounts-test.ts
+M	app/test/unit/stores/app-store-indicators-test.ts
+M	app/test/unit/stores/updates/update-remote-url-test.ts
+A	app/test/unit/trampoline-credential-helper-test.ts
+A	app/test/unit/tutorial-repository-accounts-test.ts
+M	app/test/unit/ui/ci-status-test.tsx
+M	app/test/unit/ui/issues-autocompletion-provider-test.tsx
+A	app/test/unit/ui/notification-checks-account-test.tsx
+A	app/test/unit/ui/preferences-accounts-test.tsx
+A	app/test/unit/ui/pull-request-quick-view-test.tsx
+A	app/test/unit/ui/repository-account-test.tsx
+A	app/test/unit/ui/repository-settings-account-test.tsx
+M	app/test/unit/ui/welcome-and-sign-in-wrappers-test.tsx
+M	docs/technical/oauth.md
+@@759737498184af9c4afca5a811e77ef2d3716680
+
+M	script/build.ts
+@@c35890e776cac511a2a70914009ae791643b3a51
+
+M	script/build.ts
+M	script/tsconfig.json
+@@8f5248464c8c4ea8aea4769da037cf2ae56a0aa3
+
+M	script/build.ts
+@@994cc57e747ef3d3773444e87945c7dc0525af8d
+
+M	package.json
+M	script/build.ts
+M	script/tsconfig.json
+M	yarn.lock
+@@cc70ff0adcf4236ba88f708504656153b28c9344
+
+M	yarn.lock
+@@c7a19b12ea42745976b2c7c8ce6f2665f0d7852d
+
+M	app/src/lib/api.ts
+M	app/src/lib/stores/app-store.ts
+M	app/test/unit/ghe-endpoint-migration-test.ts
+@@d12e0ab3543f926ddf027b61a9ec999007dfb4dd
+
+M	app/src/lib/api.ts
+M	app/src/lib/databases/repositories-database.ts
+A	app/src/lib/ghe-endpoint-migration.ts
+M	app/src/lib/stores/accounts-store.ts
+M	app/test/unit/accounts-store-test.ts
+A	app/test/unit/ghe-endpoint-migration-test.ts
+M	app/test/unit/repositories-database-test.ts
+@@7b9ddb0e754a8c17b0b48c499b0d4821f9197487
+
+M	app/src/lib/copilot-commit-message.ts
+M	app/src/lib/copilot-error.ts
+A	app/src/lib/is-record.ts
+M	app/src/lib/oauth-token.ts
+A	app/test/unit/copilot-commit-message-test.ts
+M	app/test/unit/copilot-error-test.ts
+A	app/test/unit/is-record-test.ts
+@@b19d8dc7ae78a33e518320a49d1f0127d4dd9101
+
+M	app/src/lib/oauth-token.ts
+M	app/test/unit/oauth-token-test.ts
+@@76db4826d28ddc069bb80d33616557624acbf145
+
+M	app/test/unit/oauth-token-test.ts
+@@78bb4bb4cfc12dfbbb12bc02a695866f6b5dba3c
+
+M	docs/process/usage-data.json
+@@0722fa1b7f5ed58681cbfcb019b4d055268a66e3
+
+M	app/src/ui/lib/sandboxed-markdown.tsx
+@@a989f3c52fedb80e48f0a25b8b66460730056c44
+@@8e84cc7d1be56d18aaa2e7a852bf26e5aed7c842
+
+M	app/src/ui/lib/sandboxed-markdown.tsx
+M	app/src/ui/multi-commit-operation/dialog/copilot-conflicts-resolution-summary.tsx
+M	app/src/ui/notifications/pull-request-comment-like.tsx
+M	app/src/ui/pull-request-quick-view.tsx
+M	app/src/ui/release-notes/release-notes-dialog.tsx
+@@f89bf6db2491f472ceb7768945c171ed1a8aec9e
+
+M	app/src/ui/lib/sandboxed-markdown.tsx
+@@8cb3424292d54457e1db8e439af7d3e08a927212
+
+M	app/src/ui/lib/sandboxed-markdown.tsx
+@@c44d15a23526063cab8644ee0624c84512cf02ed
+
+A	app/src/lib/oauth-token.ts
+A	app/test/unit/oauth-token-test.ts
+@@0bc0165e4bbc1a14573c673d5f86aa4fae5f3b23
+
+M	app/src/main-process/menu/build-default-menu.ts
+@@ecb658484ac1d46096d40b14f06cc0988dbce534
+
+M	app/src/ui/autocompletion/autocompleting-text-input.tsx
+M	app/src/ui/autocompletion/autocompletion-provider.ts
+M	app/src/ui/autocompletion/issues-autocompletion-provider.tsx
+M	app/test/unit/ui/issues-autocompletion-provider-test.tsx
+@@48c9a5bfbd035f70156a5b8f6c3ca7e6c96a5526
+
+M	changelog.json
+@@d6619e02362e54795317dbbd627d5e362dd02289
+
+M	app/package.json
+M	changelog.json
+@@bbd22bd996e7ea1cceffd591d4a31a40a9800904
+
+M	app/src/ui/autocompletion/issues-autocompletion-provider.tsx
+A	app/test/unit/ui/issues-autocompletion-provider-test.tsx
+@@5baf3ea047de9143c2f516d5a42091fc52bfd972
+
+M	app/src/lib/git/remote.ts
+M	app/test/unit/git/remote-discovery-test.ts
+@@dc3623ca808fc2f52e264e4e96cf255935184615
+
+M	app/src/ui/octicons/octicon.tsx
+M	app/test/unit/ui/ci-status-test.tsx
+M	app/test/unit/ui/visual-helper-surfaces-test.tsx
+@@6dfcae6771f708fcd4b0dd81d724fb0aa5dee7f3
+
+M	app/src/ui/branches/ci-status.tsx
+A	app/test/unit/ui/ci-status-test.tsx
+@@5613ddfb6842f8a0568d261970c5dd990305aba9
+
+M	app/src/lib/git/rev-parse.ts
+M	app/test/unit/git/rev-parse-test.ts
+@@fa13cc4683a56f9ecd03f09abfe076db151474f8
+
+M	app/webpack.common.ts
+M	docs/technical/packaging.md
+A	script/webpack-koffi-test.ts
+A	script/webpack-koffi.ts
+@@3ea9c8dc95e828e97f4ee7c6d44ba63132f520c6
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/models/worktree.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/worktrees/delete-worktree-dialog.tsx
+M	app/src/ui/worktrees/delete-worktree-failed-dialog.tsx
+M	app/src/ui/worktrees/worktree-list-item.tsx
+M	app/src/ui/worktrees/worktree-list.tsx
+M	app/styles/ui/_worktrees.scss
+M	app/test/unit/ui/delete-worktree-dialogs-test.tsx
+M	app/test/unit/ui/worktree-list-item-test.tsx
+A	app/test/unit/worktree-test.ts
+@@5cdec7bae982b7e823d3f4069d523a371ea01abc
+
+M	docs/contributing/upgrading-dependencies.md
+A	script/native-module-build-test.ts
+M	vendor/desktop-notifications/tsconfig.json
+@@0f70b4abbad3b712352f6198971a31586b2e5aac
+
+M	app/src/lib/stores/app-store.ts
+@@f0b8a484cd9ee3a39cd969502c19e818bf42b0ba
+
+M	app/styles/ui/check-runs/_ci-check-run-popover.scss
+@@d35327389954e23a4b45c81e49ef812d878ab815
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/models/popup.ts
+M	app/src/models/worktree.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/toolbar/worktree-dropdown.tsx
+M	app/src/ui/worktrees/delete-worktree-dialog.tsx
+M	app/src/ui/worktrees/delete-worktree-failed-dialog.tsx
+A	app/test/unit/ui/delete-worktree-dialogs-test.tsx
+@@d51b08af34337b9d63b58904c2cd89829be2cb93
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/ui/worktrees/worktree-list.tsx
+@@f8dbc5125103d7eea83149c5e771dfc1062a715d
+
+M	app/src/ui/worktrees/worktree-list-item.tsx
+M	app/styles/ui/_worktrees.scss
+@@81d9e67d60391e6e8dc86e0048ca20dce3377d59
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/models/popup.ts
+M	app/src/models/worktree.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/toolbar/worktree-dropdown.tsx
+M	app/src/ui/worktrees/delete-worktree-dialog.tsx
+M	app/src/ui/worktrees/worktree-list-item.tsx
+M	app/src/ui/worktrees/worktree-list.tsx
+M	app/styles/ui/_worktrees.scss
+D	app/test/unit/models/worktree-test.ts
+A	app/test/unit/ui/worktree-list-item-test.tsx
+@@5ec4e66fa1ac78a5a12f9f0b99f528dd06787734
+
+M	app/src/lib/stores/app-store.ts
+M	app/src/models/worktree.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/worktrees/worktree-list.tsx
+A	app/test/unit/models/worktree-test.ts
+@@913cbcb40aec705f0963d13d9bb8e9c5ab115f1b
+
+M	.eslintrc.yml
+M	app/src/highlighter/tsconfig.json
+M	docs/contributing/upgrading-dependencies.md
+M	eslint-rules/README.md
+M	eslint-rules/no-loosely-typed-webcontents-ipc.js
+M	eslint-rules/react-no-unbound-dispatcher-props.js
+M	eslint-rules/react-proper-lifecycle-methods.js
+M	eslint-rules/react-readonly-props-and-state.js
+A	eslint-rules/tests/config-test.mjs
+R080	eslint-rules/tests/insecure-random.test.js	eslint-rules/tests/insecure-random-test.mjs
+A	eslint-rules/tests/no-loosely-typed-webcontents-ipc-test.mjs
+R067	eslint-rules/tests/react-no-unbound-dispatcher-props.test.js	eslint-rules/tests/react-no-unbound-dispatcher-props-test.mjs
+R097	eslint-rules/tests/react-proper-lifecycle-methods.test.js	eslint-rules/tests/react-proper-lifecycle-methods-test.mjs
+R087	eslint-rules/tests/react-readonly-props-and-state.test.js	eslint-rules/tests/react-readonly-props-and-state-test.mjs
+M	eslint-rules/tsconfig.json
+M	package.json
+M	script/pr-api.ts
+M	script/run.ts
+M	script/test-setup.ts
+M	script/tsconfig.json
+M	tsconfig.json
+M	yarn.lock
+@@3541f7246c484d0085e2366f345e104e964865e7
+
+M	app/package.json
+M	app/yarn.lock
+@@ed42bf628073c222f071cdb148206573f8800c0e
+
+M	app/src/crash/crash-app.tsx
+M	app/src/lib/api.ts
+M	app/src/lib/copilot/conflict-resolution-model.ts
+A	app/src/lib/copilot/types.ts
+M	app/src/lib/directory-exists.ts
+M	app/src/lib/get-main-guid.ts
+M	app/src/lib/git/description.ts
+M	app/src/lib/git/reflog.ts
+M	app/src/lib/git/status.ts
+M	app/src/lib/git/var.ts
+M	app/src/lib/globals.d.ts
+M	app/src/lib/http.ts
+M	app/src/lib/local-storage.ts
+M	app/src/lib/markdown-filters/emoji-filter.ts
+M	app/src/lib/source-map-support.ts
+M	app/src/lib/ssh/ssh.ts
+M	app/src/lib/stores/app-store.ts
+M	app/src/lib/stores/copilot-store.ts
+M	app/src/main-process/app-window.ts
+M	app/src/main-process/exception-reporting.ts
+M	app/src/main-process/log.ts
+M	app/src/main-process/main.ts
+M	app/src/ui/diff/image-diffs/dds-converter.ts
+M	app/src/ui/index.tsx
+M	app/src/ui/lib/app-proxy.ts
+M	app/src/ui/lib/avatar.tsx
+M	app/src/ui/lib/copilot-model-picker.tsx
+M	app/src/ui/lib/install-cli.ts
+M	app/src/ui/lib/throttled-scheduler.ts
+M	app/src/ui/preferences/copilot-settings-dialog.tsx
+M	app/src/ui/preferences/copilot-user-settings.tsx
+M	app/src/ui/preferences/copilot.tsx
+M	app/test/unit/copilot-conflict-resolution-model-test.ts
+A	app/test/unit/dds-converter-test.ts
+M	app/test/unit/stores/copilot-store-test.ts
+M	app/test/unit/ui/copilot-preferences-test.tsx
+M	script/draft-release/index.ts
+@@1e288ac10f948120d6076b62eba5c5fda7ddc6c4
+
+M	vendor/desktop-notifications/package.json
+M	vendor/desktop-notifications/tsconfig.json
+M	vendor/desktop-notifications/yarn.lock
+M	vendor/desktop-trampoline/package.json
+M	vendor/desktop-trampoline/tsconfig.json
+M	vendor/desktop-trampoline/yarn.lock
+M	vendor/windows-argv-parser/package.json
+M	vendor/windows-argv-parser/tsconfig.json
+M	vendor/windows-argv-parser/yarn.lock
+@@92685500a9b6b7f200abf004737e53c6011e3099
+
+M	package.json
+M	yarn.lock
+@@51e9e7d68b14e3525201bfc39d0253b2c3866ca3
+
+M	app/src/lib/app-state.ts
+M	app/src/lib/stores/app-store.ts
+A	app/src/lib/worktree-dropdown.ts
+M	app/src/ui/app.tsx
+M	app/src/ui/dispatcher/dispatcher.ts
+M	app/src/ui/preferences/appearance.tsx
+M	app/src/ui/preferences/preferences.tsx
+M	app/styles/ui/_dialog.scss
+M	app/styles/ui/_preferences.scss
+A	app/test/unit/ui/appearance-test.tsx
+A	app/test/unit/worktree-dropdown-test.ts
+@@09687aaa6bb3bea0366f69e17997d005dc5a60fa
+
+M	app/test/unit/usage-data-test.ts
+@@bf0e1f9691f9b1413791ef6a4460ba93c8557f94
+
+M	.github/copilot-instructions.md
+M	app/src/lib/stats/stats-store.ts
+A	app/test/helpers/usage-data.ts
+A	app/test/unit/usage-data-test.ts
+D	docs/process/metrics.md
+M	docs/process/testing.md
+A	docs/process/usage-data.json
+A	docs/process/usage-data.md
+M	package.json
+A	script/generate-example-usage-data.mjs
+@@e25e214793b0b1e1be97c7fd176514bb949328f6
+
+A	app/test/helpers/git-config.ts
+A	app/test/unit/git-config-isolation-test.ts
+M	app/test/unit/git-store-test.ts
+M	app/test/unit/git/remote-discovery-test.ts
+M	app/test/unit/git/remote-management-test.ts
+M	app/test/unit/git/remote-operations-test.ts
+M	app/test/unit/git/remote-test.ts
+@@2ebc9a230bb3239045b0f06cf9d7b0907d92196a
+
+M	app/src/lib/git/remote.ts
+M	app/src/lib/stores/app-store.ts
+@@00fe682ee9a77dc098b051108b76adaab42ecf04
+
+M	app/src/lib/stores/app-store.ts
+A	app/test/unit/stores/app-store-indicators-test.ts

@@ -1,0 +1,52 @@
+/* 介面配色。B 石墨極簡為預設；其餘方案在設定切換。 */
+:root,
+[data-theme="B"] {
+  --bg: #141417; --panel: #1b1b1f; --panel2: #202025; --line: #2a2a30; --hover: #232329;
+  --text: #e4e4e7; --muted: #71717a; --accent: #a78bfa; --accent-fg: #14121c; --sel: rgba(167, 139, 250, .12);
+  --add: #9ece6a; --mod: #e0af68; --del: #f7768e; --ren: #7aa2f7; --conflict: #ff9e64;
+  --diff-add: rgba(158, 206, 106, .10); --diff-del: rgba(247, 118, 142, .10);
+  --diff-add-strong: rgba(158, 206, 106, .22); --diff-del-strong: rgba(247, 118, 142, .22);
+  --radius: 10px;
+  --font: "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+  --mono: "Noto Sans TC", "Microsoft JhengHei UI", sans-serif;
+  --shadow: 0 12px 40px rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+
+[data-theme="A"] {
+  --bg: #1e2230; --panel: #252a3a; --panel2: #2a3043; --line: #343b52; --hover: #2c3346;
+  --text: #d6dbe8; --muted: #8a93a8; --accent: #2bb3ff; --accent-fg: #06121c; --sel: rgba(43, 179, 255, .14);
+  --add: #4ade80; --mod: #fbbf24; --del: #f87171; --ren: #60a5fa; --conflict: #fb923c;
+  --diff-add: rgba(74, 222, 128, .10); --diff-del: rgba(248, 113, 113, .10);
+  --diff-add-strong: rgba(74, 222, 128, .24); --diff-del-strong: rgba(248, 113, 113, .24);
+  --radius: 8px;
+}
+
+[data-theme="C"] {
+  --bg: #eef0f5; --panel: #ffffff; --panel2: #f7f8fb; --line: #e3e6ee; --hover: #f1f4fa;
+  --text: #1f2430; --muted: #6b7280; --accent: #2563eb; --accent-fg: #fff; --sel: rgba(37, 99, 235, .09);
+  --add: #059669; --mod: #d97706; --del: #dc2626; --ren: #2563eb; --conflict: #ea580c;
+  --diff-add: rgba(5, 150, 105, .08); --diff-del: rgba(220, 38, 38, .07);
+  --diff-add-strong: rgba(5, 150, 105, .18); --diff-del-strong: rgba(220, 38, 38, .16);
+  --shadow: 0 12px 40px rgba(30, 40, 70, .18);
+  color-scheme: light;
+}
+
+[data-theme="E"] {
+  --bg: #1f1a24; --panel: #262029; --panel2: #2d2631; --line: #3a3140; --hover: #2f2834;
+  --text: #ece0d1; --muted: #9a8c99; --accent: #f2a07b; --accent-fg: #2a1d18; --sel: rgba(242, 160, 123, .12);
+  --add: #a3be8c; --mod: #f6c177; --del: #eb6f92; --ren: #9ccfd8; --conflict: #f2a07b;
+  --diff-add: rgba(163, 190, 140, .1); --diff-del: rgba(235, 111, 146, .1);
+  --diff-add-strong: rgba(163, 190, 140, .22); --diff-del-strong: rgba(235, 111, 146, .22);
+  --radius: 14px;
+}
+
+/* Lofi：暖光暈 + 底片顆粒 */
+[data-theme="E"] .main {
+  background: radial-gradient(1200px 500px at 70% -10%, rgba(242, 160, 123, .10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(156, 207, 216, .08), transparent 60%);
+}
+[data-theme="E"] .side, [data-theme="E"] .detail { background: rgba(38, 32, 41, .6); }
+[data-theme="E"] .row.sel { border-radius: 10px; }
+[data-theme="E"] .pill, [data-theme="E"] .btn { border-radius: 999px; }
+[data-theme="E"] .toolbar { background: linear-gradient(180deg, #2b232f, #262029); }

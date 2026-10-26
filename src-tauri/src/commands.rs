@@ -1,0 +1,601 @@
+use crate::git::{git, git_stdin, run};
+use git2::{BranchType, Delta, DiffFindOptions, Oid, Repository, Sort};
+use md5::{Digest, Md5};
+use serde::Serialize;
+use std::path::Path;
+
+fn e2s(e: git2::Error) -> String {
+    e.message().to_string()
+}
+
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+// ---------- 儲存庫 ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoInfo {
+    root: String,
+    name: String,
+}
+
+#[tauri::command]
+pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
+    blocking(move || {
+        let root = git(&path, &["rev-parse", "--show-toplevel"])
+            .map_err(|_| "這個資料夾不是 git 儲存庫".to_string())?
+            .trim()
+            .to_string();
+        let name = Path::new(&root)
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| root.clone());
+        Ok(RepoInfo { root, name })
+    })
+    .await
+}
+
+// ---------- 提交記錄 ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Commit {
+    hash: String,
+    parents: Vec<String>,
+    author: String,
+    email: String,
+    avatar: String,
+    time: i64,
+    subject: String,
+    body: String,
+}
+
+/// GitHub noreply 信箱可直接對應帳號頭像，其餘用 Gravatar（查不到時前端顯示縮寫）。
+fn avatar_url(email: &str) -> String {
+    let e = email.trim().to_lowercase();
+    if let Some(local) = e.strip_suffix("@users.noreply.github.com") {
+        if let Some((id, _)) = local.split_once('+') {
+            if id.chars().all(|c| c.is_ascii_digit()) {
+                return format!("https://avatars.githubusercontent.com/u/{id}?s=64");
+            }
+        }
+        return format!("https://github.com/{}.png?size=64", local.trim_end_matches("[bot]"));
+    }
+    let digest = Md5::digest(e.as_bytes());
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    format!("https://www.gravatar.com/avatar/{hex}?s=64&d=404")
+}
+
+#[tauri::command]
+pub async fn log(repo: String, limit: u32) -> Result<Vec<Commit>, String> {
+    blocking(move || {
+        let r = Repository::open(&repo).map_err(e2s)?;
+        let mut walk = r.revwalk().map_err(e2s)?;
+        // 與 git log --date-order 相同：父提交一定排在子提交之後，其餘依時間
+        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME).map_err(e2s)?;
+        for glob in ["refs/heads", "refs/remotes", "refs/tags"] {
+            walk.push_glob(glob).map_err(e2s)?;
+        }
+        let _ = walk.push_head(); // 還沒有提交或分離 HEAD 都可能失敗
+        let mut out = Vec::new();
+        for oid in walk.take(limit as usize) {
+            let c = r.find_commit(oid.map_err(e2s)?).map_err(e2s)?;
+            let author = c.author();
+            let email = author.email().unwrap_or("").to_string();
+            let msg = String::from_utf8_lossy(c.message_bytes()).into_owned();
+            let (subject, body) = match msg.split_once('\n') {
+                Some((s, b)) => (s.trim_end().to_string(), b.trim().to_string()),
+                None => (msg.trim_end().to_string(), String::new()),
+            };
+            out.push(Commit {
+                hash: c.id().to_string(),
+                parents: c.parent_ids().map(|p| p.to_string()).collect(),
+                author: String::from_utf8_lossy(author.name_bytes()).into_owned(),
+                avatar: avatar_url(&email),
+                email,
+                time: author.when().seconds(),
+                subject,
+                body,
+            });
+        }
+        Ok(out)
+    })
+    .await
+}
+
+// ---------- 參照：分支、標籤、暫存 ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ref {
+    name: String,
+    /// local | remote | tag
+    kind: String,
+    /// 遠端名稱（kind = remote 時）
+    remote: Option<String>,
+    hash: String,
+    upstream: Option<String>,
+    ahead: u32,
+    behind: u32,
+    gone: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stash {
+    name: String,
+    hash: String,
+    message: String,
+    time: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Refs {
+    /// 目前分支；分離 HEAD 時為 None
+    head_branch: Option<String>,
+    head_hash: Option<String>,
+    refs: Vec<Ref>,
+    remotes: Vec<String>,
+    stashes: Vec<Stash>,
+}
+
+#[tauri::command]
+pub async fn refs(repo: String) -> Result<Refs, String> {
+    blocking(move || {
+        let mut r = Repository::open(&repo).map_err(e2s)?;
+        let remotes: Vec<String> = r.remotes().map_err(e2s)?.iter().flatten().flatten().map(String::from).collect();
+        let mut list = vec![];
+        for b in r.branches(None).map_err(e2s)? {
+            let (b, bt) = b.map_err(e2s)?;
+            let Some(name) = b.name().ok().flatten().map(String::from) else { continue };
+            let Some(target) = b.get().peel_to_commit().ok().map(|c| c.id()) else { continue };
+            if bt == BranchType::Remote {
+                if name.ends_with("/HEAD") {
+                    continue;
+                }
+                let remote = remotes.iter().filter(|x| name.starts_with(&format!("{x}/"))).max_by_key(|x| x.len()).cloned();
+                list.push(Ref { name, kind: "remote".into(), remote, hash: target.to_string(), upstream: None, ahead: 0, behind: 0, gone: false });
+                continue;
+            }
+            let (mut upstream, mut ahead, mut behind, mut gone) = (None, 0, 0, false);
+            match b.upstream() {
+                Ok(u) => {
+                    upstream = u.name().ok().flatten().map(String::from);
+                    if let Some(ut) = u.get().target() {
+                        if let Ok((a, bh)) = r.graph_ahead_behind(target, ut) {
+                            ahead = a as u32;
+                            behind = bh as u32;
+                        }
+                    }
+                }
+                // 有設定上游但遠端分支已不存在
+                Err(_) => gone = b.get().name().map(|n| r.branch_upstream_name(n).is_ok()).unwrap_or(false),
+            }
+            list.push(Ref { name, kind: "local".into(), remote: None, hash: target.to_string(), upstream, ahead: ahead, behind, gone });
+        }
+        for rf in r.references_glob("refs/tags/*").map_err(e2s)? {
+            let rf = rf.map_err(e2s)?;
+            let Some(name) = rf.shorthand().ok().map(String::from) else { continue };
+            let Ok(c) = rf.peel_to_commit() else { continue }; // 指向非提交的標籤略過
+            list.push(Ref { name, kind: "tag".into(), remote: None, hash: c.id().to_string(), upstream: None, ahead: 0, behind: 0, gone: false });
+        }
+        let head = r.find_reference("HEAD").ok();
+        let head_branch = head
+            .as_ref()
+            .and_then(|h| h.symbolic_target().ok().flatten().map(String::from))
+            .and_then(|t| t.strip_prefix("refs/heads/").map(String::from));
+        drop(head);
+        let head_hash = r.head().ok().and_then(|h| h.target()).map(|o| o.to_string());
+        let mut raw = vec![];
+        let _ = r.stash_foreach(|i, msg, oid| {
+            raw.push((i, msg.to_string(), *oid));
+            true
+        });
+        let stashes = raw
+            .into_iter()
+            .map(|(i, message, oid)| Stash {
+                name: format!("stash@{{{i}}}"),
+                hash: oid.to_string(),
+                time: r.find_commit(oid).map(|c| c.time().seconds()).unwrap_or(0),
+                message,
+            })
+            .collect();
+        Ok(Refs { head_branch, head_hash, refs: list, remotes, stashes })
+    })
+    .await
+}
+
+// ---------- 工作目錄狀態 ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusEntry {
+    path: String,
+    orig_path: Option<String>,
+    /// 暫存區狀態：M A D R C T，'.' 表示無變更
+    index: char,
+    /// 工作目錄狀態，'.' 表示無變更
+    worktree: char,
+    untracked: bool,
+    conflicted: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    entries: Vec<StatusEntry>,
+    ahead: u32,
+    behind: u32,
+    upstream: Option<String>,
+    /// 進行中的合併／rebase／cherry-pick
+    operation: Option<String>,
+}
+
+#[tauri::command]
+pub async fn status(repo: String) -> Result<Status, String> {
+    blocking(move || {
+        let out = git(
+            &repo,
+            &["status", "--untracked-files=all", "--branch", "--porcelain=2", "-z"],
+        )?;
+        let mut entries = vec![];
+        let (mut ahead, mut behind, mut upstream) = (0, 0, None);
+        let mut recs = out.split('\0');
+        while let Some(rec) = recs.next() {
+            if rec.is_empty() {
+                continue;
+            }
+            let xy = |s: &str| {
+                let mut c = s.chars();
+                (c.next().unwrap_or('.'), c.next().unwrap_or('.'))
+            };
+            match rec.as_bytes()[0] {
+                b'#' => {
+                    if let Some(u) = rec.strip_prefix("# branch.upstream ") {
+                        upstream = Some(u.to_string());
+                    } else if let Some(ab) = rec.strip_prefix("# branch.ab ") {
+                        for p in ab.split_whitespace() {
+                            if let Some(v) = p.strip_prefix('+') {
+                                ahead = v.parse().unwrap_or(0);
+                            } else if let Some(v) = p.strip_prefix('-') {
+                                behind = v.parse().unwrap_or(0);
+                            }
+                        }
+                    }
+                }
+                b'1' => {
+                    let f: Vec<&str> = rec.splitn(9, ' ').collect();
+                    let (i, w) = xy(f[1]);
+                    entries.push(StatusEntry { path: f[8].into(), orig_path: None, index: i, worktree: w, untracked: false, conflicted: false });
+                }
+                b'2' => {
+                    let f: Vec<&str> = rec.splitn(10, ' ').collect();
+                    let (i, w) = xy(f[1]);
+                    let orig = recs.next().map(String::from);
+                    entries.push(StatusEntry { path: f[9].into(), orig_path: orig, index: i, worktree: w, untracked: false, conflicted: false });
+                }
+                b'u' => {
+                    let f: Vec<&str> = rec.splitn(11, ' ').collect();
+                    let (i, w) = xy(f[1]);
+                    entries.push(StatusEntry { path: f[10].into(), orig_path: None, index: i, worktree: w, untracked: false, conflicted: true });
+                }
+                b'?' => entries.push(StatusEntry { path: rec[2..].into(), orig_path: None, index: '.', worktree: '?', untracked: true, conflicted: false }),
+                _ => {}
+            }
+        }
+        let gitdir = git(&repo, &["rev-parse", "--absolute-git-dir"])?.trim().to_string();
+        let g = Path::new(&gitdir);
+        let operation = if g.join("rebase-merge").exists() || g.join("rebase-apply").exists() {
+            Some("rebase")
+        } else if g.join("MERGE_HEAD").exists() {
+            Some("merge")
+        } else if g.join("CHERRY_PICK_HEAD").exists() {
+            Some("cherry-pick")
+        } else if g.join("REVERT_HEAD").exists() {
+            Some("revert")
+        } else {
+            None
+        }
+        .map(String::from);
+        Ok(Status { entries, ahead, behind, upstream, operation })
+    })
+    .await
+}
+
+// ---------- 提交內容 ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileChange {
+    status: char,
+    path: String,
+    orig_path: Option<String>,
+}
+
+#[tauri::command]
+pub async fn commit_files(repo: String, hash: String) -> Result<Vec<FileChange>, String> {
+    blocking(move || {
+        let r = Repository::open(&repo).map_err(e2s)?;
+        let c = r.find_commit(Oid::from_str(&hash).map_err(e2s)?).map_err(e2s)?;
+        let tree = c.tree().map_err(e2s)?;
+        let parent_tree = c.parent(0).ok().map(|p| p.tree()).transpose().map_err(e2s)?;
+        let mut diff = r.diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), None).map_err(e2s)?;
+        diff.find_similar(Some(DiffFindOptions::new().renames(true))).map_err(e2s)?;
+        let path_of = |f: git2::DiffFile| f.path().map(|p| p.to_string_lossy().replace('\\', "/"));
+        Ok(diff
+            .deltas()
+            .filter_map(|d| {
+                let status = match d.status() {
+                    Delta::Added => 'A',
+                    Delta::Deleted => 'D',
+                    Delta::Renamed => 'R',
+                    Delta::Copied => 'C',
+                    Delta::Typechange => 'T',
+                    _ => 'M',
+                };
+                let path = path_of(d.new_file()).or_else(|| path_of(d.old_file()))?;
+                let orig_path = matches!(status, 'R' | 'C').then(|| path_of(d.old_file())).flatten();
+                Some(FileChange { status, path, orig_path })
+            })
+            .collect())
+    })
+    .await
+}
+
+// ---------- 差異 ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Diff {
+    text: String,
+    binary: bool,
+    truncated: bool,
+}
+
+const DIFF_LIMIT: usize = 2 * 1024 * 1024;
+
+fn finish_diff(mut text: String) -> Diff {
+    let binary = text.lines().any(|l| l.starts_with("Binary files ") || l == "GIT binary patch");
+    let truncated = text.len() > DIFF_LIMIT;
+    if truncated {
+        let mut cut = DIFF_LIMIT;
+        while !text.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        text.truncate(cut);
+    }
+    Diff { text, binary, truncated }
+}
+
+/// mode：commit（需 hash）、staged、unstaged、untracked
+#[tauri::command]
+pub async fn diff(
+    repo: String,
+    mode: String,
+    path: String,
+    orig_path: Option<String>,
+    hash: Option<String>,
+) -> Result<Diff, String> {
+    blocking(move || {
+        let mut paths = vec![path.clone()];
+        if let Some(o) = orig_path {
+            paths.push(o);
+        }
+        let with_paths = |mut a: Vec<String>| {
+            a.push("--".into());
+            a.extend(paths.iter().cloned());
+            a
+        };
+        let args: Vec<String> = match mode.as_str() {
+            "untracked" => {
+                let full = Path::new(&repo).join(&path);
+                let bytes = std::fs::read(&full).map_err(|e| e.to_string())?;
+                if bytes.contains(&0) {
+                    return Ok(Diff { text: String::new(), binary: true, truncated: false });
+                }
+                let content = String::from_utf8_lossy(&bytes);
+                let lines: Vec<&str> = content.lines().collect();
+                let mut text = format!("--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{} @@\n", lines.len());
+                for l in &lines {
+                    text.push('+');
+                    text.push_str(l);
+                    text.push('\n');
+                }
+                return Ok(finish_diff(text));
+            }
+            "staged" => with_paths(vec!["diff".into(), "--cached".into(), "-M".into(), "--no-ext-diff".into()]),
+            "unstaged" => with_paths(vec!["diff".into(), "--no-ext-diff".into()]),
+            "commit" => {
+                let h = hash.ok_or("缺少提交編號")?;
+                let parent = format!("{h}^1");
+                if git(&repo, &["rev-parse", "--verify", "-q", &parent]).is_ok() {
+                    with_paths(vec!["diff".into(), "-M".into(), "--no-ext-diff".into(), parent, h])
+                } else {
+                    with_paths(vec!["show".into(), "--format=".into(), "--no-ext-diff".into(), h])
+                }
+            }
+            _ => return Err(format!("未知的差異模式：{mode}")),
+        };
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        Ok(finish_diff(git(&repo, &refs)?))
+    })
+    .await
+}
+
+// ---------- 寫入操作 ----------
+
+fn with_paths<'a>(base: &[&'a str], paths: &'a [String]) -> Vec<&'a str> {
+    let mut a = base.to_vec();
+    a.push("--");
+    a.extend(paths.iter().map(String::as_str));
+    a
+}
+
+#[tauri::command]
+pub async fn stage(repo: String, paths: Vec<String>) -> Result<(), String> {
+    blocking(move || {
+        if paths.is_empty() {
+            git(&repo, &["add", "-A"])?;
+        } else {
+            git(&repo, &with_paths(&["add", "-A"], &paths))?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn unstage(repo: String, paths: Vec<String>) -> Result<(), String> {
+    blocking(move || {
+        let has_head = git(&repo, &["rev-parse", "--verify", "-q", "HEAD"]).is_ok();
+        match (has_head, paths.is_empty()) {
+            (true, true) => git(&repo, &["reset", "-q"])?,
+            (true, false) => git(&repo, &with_paths(&["reset", "-q", "HEAD"], &paths))?,
+            // 初始提交前沒有 HEAD，只能從索引移除
+            (false, true) => git(&repo, &["rm", "--cached", "-r", "-q", "."])?,
+            (false, false) => git(&repo, &with_paths(&["rm", "--cached", "-r", "-q"], &paths))?,
+        };
+        Ok(())
+    })
+    .await
+}
+
+/// 捨棄工作目錄的變更。tracked 還原成暫存區版本，untracked 直接刪除。
+#[tauri::command]
+pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>) -> Result<(), String> {
+    blocking(move || {
+        if !tracked.is_empty() {
+            git(&repo, &with_paths(&["checkout"], &tracked))?;
+        }
+        if !untracked.is_empty() {
+            git(&repo, &with_paths(&["clean", "-f", "-q"], &untracked))?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn commit(repo: String, message: String, amend: bool) -> Result<(), String> {
+    blocking(move || {
+        let mut args = vec!["commit", "-F", "-"];
+        if amend {
+            args.push("--amend");
+        }
+        git_stdin(&repo, &args, Some(message.as_bytes()))?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn checkout(repo: String, branch: String) -> Result<(), String> {
+    blocking(move || {
+        git(&repo, &["checkout", &branch])?;
+        Ok(())
+    })
+    .await
+}
+
+/// 從遠端分支建立同名的本機追蹤分支並切換過去。
+#[tauri::command]
+pub async fn checkout_remote(repo: String, remote_branch: String) -> Result<(), String> {
+    blocking(move || {
+        git(&repo, &["checkout", "--track", &remote_branch])?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn create_branch(repo: String, name: String, start: Option<String>, checkout: bool) -> Result<(), String> {
+    blocking(move || {
+        let mut args = if checkout { vec!["checkout", "-b", &name] } else { vec!["branch", &name] };
+        if let Some(s) = start.as_deref() {
+            args.push(s);
+        }
+        git(&repo, &args)?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn fetch(repo: String) -> Result<(), String> {
+    blocking(move || {
+        git(&repo, &["fetch", "--all", "--prune"])?;
+        Ok(())
+    })
+    .await
+}
+
+/// 能快轉就快轉，不能就合併（GitKraken 的預設行為）。
+#[tauri::command]
+pub async fn pull(repo: String) -> Result<(), String> {
+    blocking(move || {
+        git(&repo, &["pull", "--no-rebase", "--no-edit"])?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn push(repo: String) -> Result<String, String> {
+    blocking(move || {
+        let branch = git(&repo, &["symbolic-ref", "-q", "--short", "HEAD"])
+            .map_err(|_| "目前不在任何分支上，無法推送".to_string())?
+            .trim()
+            .to_string();
+        let has_upstream = git(&repo, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).is_ok();
+        let out = if has_upstream {
+            run(&repo, &["push"], None)?
+        } else {
+            let remotes = git(&repo, &["remote"])?;
+            let remote = remotes
+                .lines()
+                .find(|r| *r == "origin")
+                .or_else(|| remotes.lines().next())
+                .ok_or("這個儲存庫沒有設定遠端")?
+                .to_string();
+            run(&repo, &["push", "-u", &remote, &branch], None)?
+        };
+        if out.code != 0 {
+            return Err(out.stderr.trim().to_string());
+        }
+        Ok(out.stderr.trim().to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn stash_push(repo: String, message: Option<String>) -> Result<(), String> {
+    blocking(move || {
+        let mut args = vec!["stash", "push", "--include-untracked"];
+        if let Some(m) = message.as_deref().filter(|m| !m.is_empty()) {
+            args.extend(["-m", m]);
+        }
+        git(&repo, &args)?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String> {
+    blocking(move || {
+        let mut args = vec!["stash", "pop"];
+        if let Some(n) = name.as_deref() {
+            args.push(n);
+        }
+        git(&repo, &args)?;
+        Ok(())
+    })
+    .await
+}

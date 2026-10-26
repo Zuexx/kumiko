@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gitlane 視覺方案</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;600&family=LXGW+WenKai+TC:wght@400;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="data.js"></script>
+<style>
+:root{
+  --bg:#1e2230;--panel:#252a3a;--panel2:#2a3043;--line:#343b52;--hover:#2c3346;
+  --text:#d6dbe8;--muted:#8a93a8;--accent:#2bb3ff;--sel:rgba(43,179,255,.14);
+  --add:#4ade80;--mod:#fbbf24;--del:#f87171;--ren:#60a5fa;
+  --radius:8px;--font:'Inter','Noto Sans TC',system-ui,sans-serif;
+}
+[data-theme="B"]{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;--ren:#7aa2f7;--radius:10px;
+}
+[data-theme="D"]{
+  --bg:#f2ede2;--panel:#f6f2e9;--panel2:#ece6d8;--line:#ddd4c2;--hover:#e9e2d3;
+  --text:#2b2723;--muted:#8a8072;--accent:#b23a2b;--sel:rgba(43,39,35,.07);
+  --add:#4f6f52;--mod:#a0742c;--del:#b23a2b;--ren:#2f4a6b;--radius:4px;
+  --font:'LXGW WenKai TC','Noto Serif TC',serif;
+}
+[data-theme="D"] .main,[data-theme="D"] .toolbar{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .08' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .28  0 0 0 0 .18  0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+[data-theme="D"] .side,[data-theme="D"] .detail,[data-theme="D"] .toolbar{background-color:transparent}
+[data-theme="D"] .row.sel{box-shadow:inset 3px 0 0 var(--accent)}
+[data-theme="D"] .colhead{background:transparent;border-bottom:1px solid var(--text);letter-spacing:.2em}
+[data-theme="D"] .repo span,[data-theme="D"] .dsec .title{font-weight:700;letter-spacing:.04em}
+[data-theme="D"] .commitbox button{border-radius:2px;letter-spacing:.3em}
+[data-theme="D"] .search{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
+[data-theme="F"]{
+  --bg:#14120f;--panel:#191612;--panel2:#201c17;--line:#2e2922;--hover:#211d18;
+  --text:#e6dfd0;--muted:#8d8474;--accent:#c8473a;--sel:rgba(230,223,208,.06);
+  --add:#8fae8a;--mod:#d1ac58;--del:#d0604f;--ren:#7a95bf;--radius:4px;
+  --font:'LXGW WenKai TC','Noto Serif TC',serif;
+}
+[data-theme="F"] .main,[data-theme="F"] .toolbar{background-image:radial-gradient(700px 420px at 92% 105%,rgba(230,223,208,.05),transparent 70%),radial-gradient(500px 300px at 30% -20%,rgba(230,223,208,.035),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .08' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .9  0 0 0 0 .85  0 0 0 0 .75  0 0 0 .03 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .85  0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+[data-theme="F"] .side,[data-theme="F"] .detail,[data-theme="F"] .toolbar{background-color:transparent}
+[data-theme="F"] .row.sel{box-shadow:inset 3px 0 0 var(--accent)}
+[data-theme="F"] .colhead{background:transparent;border-bottom:1px solid rgba(230,223,208,.35);letter-spacing:.2em}
+[data-theme="F"] .repo span,[data-theme="F"] .dsec .title{font-weight:700;letter-spacing:.04em}
+[data-theme="F"] .commitbox button{border-radius:2px;letter-spacing:.3em}
+[data-theme="F"] .search{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
+[data-theme="F"] .forktag,[data-theme="D"] .forktag{font-family:var(--font)}
+[data-theme="E"]{
+  --bg:#1f1a24;--panel:#262029;--panel2:#2d2631;--line:#3a3140;--hover:#2f2834;
+  --text:#ece0d1;--muted:#9a8c99;--accent:#f2a07b;--sel:rgba(242,160,123,.12);
+  --add:#a3be8c;--mod:#f6c177;--del:#eb6f92;--ren:#9ccfd8;--radius:14px;
+  --font:'Nunito','Noto Sans TC',system-ui,sans-serif;
+}
+[data-theme="E"] .main{background:radial-gradient(1200px 500px at 70% -10%,rgba(242,160,123,.10),transparent 60%),radial-gradient(900px 600px at 0% 110%,rgba(156,207,216,.08),transparent 60%)}
+[data-theme="E"] .app::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");mix-blend-mode:overlay;border-radius:12px}
+[data-theme="E"] .side,[data-theme="E"] .detail{background:rgba(38,32,41,.6)}
+[data-theme="E"] .row.sel{border-radius:10px}
+[data-theme="E"] .pill{border-radius:999px}
+[data-theme="E"] .commitbox button{border-radius:999px;color:#2a1d18}
+[data-theme="E"] .toolbar{background:linear-gradient(180deg,#2b232f,#262029)}
+[data-theme="C"]{
+  --bg:#eef0f5;--panel:#ffffff;--panel2:#f7f8fb;--line:#e3e6ee;--hover:#f1f4fa;
+  --text:#1f2430;--muted:#6b7280;--accent:#2563eb;--sel:rgba(37,99,235,.09);
+  --add:#059669;--mod:#d97706;--del:#dc2626;--ren:#2563eb;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0d0f14;font-family:var(--font);color:var(--text)}
+body{display:flex;flex-direction:column}
+.switcher{display:flex;gap:8px;align-items:center;padding:10px 16px;background:#0d0f14;color:#cbd5e1;font-size:13px;flex-wrap:wrap}
+.switcher b{margin-right:8px;color:#fff}
+.switcher button{background:#1a1e29;border:1px solid #2b3142;color:#cbd5e1;padding:6px 12px;border-radius:999px;cursor:pointer;font:inherit}
+.switcher button.on{background:#2bb3ff;border-color:#2bb3ff;color:#06121c;font-weight:600}
+.switcher .hint{margin-left:auto;color:#7c869c}
+
+.app{position:relative;font-family:var(--font);color:var(--text);flex:1;min-height:0;display:grid;grid-template-rows:48px 1fr;background:var(--bg);margin:0 12px 12px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.toolbar{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.repo{display:flex;flex-direction:column;line-height:1.15;margin-right:18px;padding-right:18px;border-right:1px solid var(--line)}
+.repo small{color:var(--muted);font-size:11px}
+.repo span{font-weight:600;font-size:14px}
+.tb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 10px;border-radius:6px;color:var(--muted);font-size:11px;cursor:pointer;user-select:none}
+.tb:hover{background:var(--hover);color:var(--text)}
+.tb svg{width:18px;height:18px}
+.tb .badge{position:absolute;margin:-6px 0 0 18px;background:var(--accent);color:#fff;font-size:9px;border-radius:8px;padding:0 4px}
+.spacer{flex:1}
+.search{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:var(--muted);font-size:12px;width:220px}
+
+.main{display:grid;grid-template-columns:230px 1fr 360px;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:8px 0;font-size:13px}
+.side h4{margin:12px 14px 4px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:600;display:flex;justify-content:space-between}
+.side .it{display:flex;align-items:center;gap:8px;padding:4px 14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .it:hover{background:var(--hover)}
+.side .it.on{background:var(--sel);color:var(--text)}
+.side .it .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.side .it .ct{margin-left:auto;color:var(--muted);font-size:11px}
+.side .it.head{font-weight:600}
+
+.center{display:flex;flex-direction:column;min-width:0;min-height:0}
+.colhead{display:grid;height:28px;align-items:center;font-size:11px;color:var(--muted);letter-spacing:.04em;border-bottom:1px solid var(--line);background:var(--panel2)}
+.colhead div{padding:0 10px}
+.scroller{flex:1;overflow:auto;position:relative;outline:none}
+.rows{position:relative}
+.row{display:grid;align-items:center;font-size:13px;cursor:default;position:relative}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--sel)}
+.row .refs{display:flex;gap:4px;padding:0 6px 0 10px;overflow:hidden;justify-content:flex-end}
+.row .msg{padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .au,.row .dt{padding:0 10px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.dim .msg,.row.dim .au,.row.dim .dt,.row.dim .refs{opacity:.28}
+.row.wip .msg{color:var(--muted);font-style:italic}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:1px 7px;border-radius:5px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border:1px solid;font-weight:500}
+.pill svg{width:11px;height:11px;flex:none}
+.pill.more{opacity:.8}
+.graph{position:absolute;top:0;pointer-events:none}
+.forktag{position:absolute;font-size:10px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--text);color:var(--bg);white-space:nowrap;pointer-events:none;transform:translateY(-50%)}
+
+.detail{background:var(--panel);border-left:1px solid var(--line);overflow:auto;font-size:13px}
+.dsec{padding:14px 16px;border-bottom:1px solid var(--line)}
+.dsec .title{font-size:15px;font-weight:600;line-height:1.4;margin-bottom:10px}
+.meta{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:12px;flex:none}
+.hash{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--muted);margin-top:10px;display:flex;gap:12px;flex-wrap:wrap}
+.hash code{color:var(--text);background:var(--panel2);padding:1px 6px;border-radius:4px}
+.ftool{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;font-size:12px;color:var(--muted)}
+.seg{display:flex;background:var(--panel2);border-radius:6px;padding:2px;border:1px solid var(--line)}
+.seg span{padding:2px 9px;border-radius:4px;cursor:pointer}
+.seg span.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tree{padding:2px 0 12px}
+.tn{display:flex;align-items:center;gap:6px;height:26px;padding-right:12px;cursor:pointer;white-space:nowrap}
+.tn:hover{background:var(--hover)}
+.tn .tw{width:12px;color:var(--muted);flex:none;text-align:center;font-size:9px;transition:transform .15s}
+.tn.closed .tw{transform:rotate(-90deg)}
+.tn .ic{width:14px;height:14px;flex:none;color:var(--muted)}
+.tn .nm{overflow:hidden;text-overflow:ellipsis}
+.tn .st{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:600;width:18px;height:18px;line-height:18px;text-align:center;border-radius:4px;background:color-mix(in srgb,currentColor 16%,transparent)}
+.tn.dir .nm{color:var(--muted)}
+.st-A{color:var(--add)}.st-M{color:var(--mod)}.st-D{color:var(--del)}.st-R{color:var(--ren)}
+.grp{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px;font-size:12px;font-weight:600}
+.grp .btn{font-weight:500;font-size:11px;padding:3px 9px;border-radius:5px;border:1px solid var(--line);color:var(--muted);cursor:pointer}
+.grp .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.commitbox{margin:8px 16px 16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel2)}
+.commitbox div{padding:10px;color:var(--muted);font-size:12.5px;min-height:70px}
+.commitbox button{width:calc(100% - 16px);margin:0 8px 8px;padding:9px;border:0;border-radius:6px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.empty{color:var(--muted);padding:16px}
+@media (max-width:900px){.main{grid-template-columns:1fr}.side,.detail{display:none}}
+</style>
+</head>
+<body>
+<div class="switcher">
+  <b>視覺方案</b>
+  <button data-t="A" class="on">A　暗夜霓彩（GitKraken 風）</button>
+  <button data-t="B">B　石墨極簡 ✓已選</button>
+  <button data-t="C">C　晨光淺色</button>
+  <button data-t="D">D　水墨</button>
+  <button data-t="E">E　Lofi 黃昏</button>
+  <button data-t="F">F　墨夜（水墨深色）</button>
+  <span class="hint">點分支標籤或左側分支 → 高亮該分支獨有提交並標出分岔點；再點一次取消。↑↓ 切換提交。</span>
+</div>
+<div class="app" id="app">
+  <div class="toolbar">
+    <div class="repo"><small>儲存庫</small><span>desktop</span></div>
+    <div class="repo"><small>分支</small><span>development</span></div>
+    <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>復原</div>
+    <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v12"/><path d="m6 10 6 6 6-6"/><path d="M4 20h16"/></svg>拉取</div>
+    <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20V8"/><path d="m6 14 6-6 6 6"/><path d="M4 4h16"/></svg>推送</div>
+    <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10"/><path d="M18 10c0 5-12 3-12 7"/></svg>分支</div>
+    <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9"/><path d="M10 13h4"/></svg>暫存</div>
+    <div class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9"/><path d="m10 15 2-2 2 2"/></svg>取出</div>
+    <div class="spacer"></div>
+    <div class="search">⌕　搜尋提交、分支、檔案…</div>
+  </div>
+  <div class="main">
+    <div class="side" id="side"></div>
+    <div class="center">
+      <div class="colhead" id="colhead"></div>
+      <div class="scroller" id="scroller" tabindex="0"><div class="rows" id="rows"></div></div>
+    </div>
+    <div class="detail" id="detail"></div>
+  </div>
+</div>
+<script>
+const THEMES={
+  A:{rowH:32,laneW:18,lineW:2.2,node:'avatar',nodeR:11,curve:'bezier',bandAlpha:.16,
+     palette:['#2bb3ff','#ff5ca8','#ffb020','#4ade80','#a78bfa','#ff7a45','#22d3ee','#f472b6','#facc15','#34d399']},
+  B:{rowH:28,laneW:16,lineW:1.6,node:'ring',nodeR:4.5,curve:'elbow',bandAlpha:.10,
+     palette:['#7aa2f7','#bb9af7','#e0af68','#9ece6a','#f7768e','#7dcfff','#ff9e64','#73daca']},
+  F:{rowH:32,laneW:20,lineW:2.6,node:'inkavatar',nodeR:11,curve:'bezier',bandAlpha:.08,ink:true,
+     palette:['#d9d2c3','#6fa3b3','#c08560','#8fae8a','#7a95bf','#c46a78','#d1ac58','#a593b0']},
+  D:{rowH:32,laneW:20,lineW:2.6,node:'inkavatar',nodeR:11,curve:'bezier',bandAlpha:.10,light:true,ink:true,
+     palette:['#2b2723','#3d6b7a','#9c5a3c','#5b7a5a','#2f4a6b','#9e3a4a','#b8902f','#6b5b73']},
+  E:{rowH:30,laneW:17,lineW:2,node:'ring',nodeR:5,curve:'elbow',elbowR:9,bandAlpha:.14,glow:true,
+     palette:['#f2a07b','#9ccfd8','#c4a7e7','#f6c177','#eb6f92','#a3be8c','#e8b4a0','#7fb4ca']},
+  C:{rowH:30,light:true,laneW:18,lineW:2,node:'avatar',nodeR:10,curve:'bezier',bandAlpha:.12,
+     palette:['#2563eb','#db2777','#d97706','#059669','#7c3aed','#ea580c','#0891b2','#be123c']},
+};
+let theme='A', T=THEMES.A, selected=0, focus=null, treeMode='tree';
+const {commits,files}=window.DATA;
+const byHash=new Map(commits.map((c,i)=>[c.h,i]));
+const head=commits.find(c=>c.r.some(r=>r.startsWith('HEAD ->')));
+
+// rows: WIP + commits
+const rows=[{h:'WIP',p:[head.h],a:'你',t:Date.now()/1000,r:[],s:'// 進行中的變更',wip:true},...commits];
+const rowIdx=new Map(rows.map((r,i)=>[r.h,i]));
+
+// ---------- lane layout ----------
+function layout(){
+  let lanes=[]; // hash expected in each column
+  const out=[];
+  for(const c of rows){
+    const before=lanes.slice();
+    let col=before.indexOf(c.h);
+    if(col<0){col=before.indexOf(null);if(col<0)col=before.length;}
+    const merging=[];before.forEach((h,i)=>{if(h===c.h&&i!==col)merging.push(i)});
+    const after=before.slice();
+    while(after.length<=col)after.push(null);
+    merging.forEach(i=>after[i]=null);
+    const ps=c.p.filter(p=>rowIdx.has(p));
+    after[col]=ps[0]||null;
+    const extra=[];
+    for(const p of ps.slice(1)){
+      let j=after.indexOf(p);
+      if(j<0){j=after.indexOf(null);if(j<0){j=after.length;after.push(null)}after[j]=p;}
+      extra.push(j);
+    }
+    while(after.length&&after[after.length-1]===null)after.pop();
+    out.push({col,before,after,extra,merging});
+    lanes=after;
+  }
+  return out;
+}
+const L=layout();
+const maxLanes=Math.max(...L.map(l=>Math.max(l.before.length,l.after.length,l.col+1)));
+
+// ---------- helpers ----------
+const hue=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return h%360};
+const initials=n=>{const p=n.replace(/\[bot\]/,'').split(/[\s\-_.]+/).filter(Boolean);return ((p[0]||'?')[0]+(p[1]?p[1][0]:'')).toUpperCase()};
+const color=i=>T.palette[i%T.palette.length];
+const AV={'Markus Olsson':'niik','Sergio Padrino':'sergiou87','tidy-dev':'tidy-dev','Babak K. Shandiz':'babakks','github-actions[bot]':'github-actions','dependabot[bot]':'dependabot','William Martin':'williammartin'};
+const avatar=n=>AV[n]?`avatars/${AV[n]}.png`:null;
+function rel(t){const d=Math.max(0,Date.now()/1000-t);
+  if(d<3600)return Math.max(1,Math.round(d/60))+' 分鐘前';if(d<86400)return Math.round(d/3600)+' 小時前';
+  if(d<86400*30)return Math.round(d/86400)+' 天前';if(d<86400*365)return Math.round(d/86400/30)+' 個月前';return Math.round(d/86400/365)+' 年前'}
+function alpha(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`}
+
+// ---------- branch focus: unique commits + fork point ----------
+function ancestors(h){const s=new Set,st=[h];while(st.length){const x=st.pop();if(s.has(x)||!rowIdx.has(x))continue;s.add(x);rows[rowIdx.get(x)].p.forEach(p=>st.push(p))}return s}
+const mainSet=ancestors(head.h);
+function focusInfo(h){
+  const anc=ancestors(h);let uniq=[...anc].filter(x=>!mainSet.has(x));
+  let fork=new Set();
+  if(uniq.length){uniq.forEach(u=>rows[rowIdx.get(u)].p.forEach(p=>{if(mainSet.has(p))fork.add(p)}))}
+  else{ // already merged: follow first-parent until it joins a merge
+    let x=h;uniq=[];for(let k=0;k<40&&x&&rowIdx.has(x);k++){uniq.push(x);x=rows[rowIdx.get(x)].p[0]}
+  }
+  return {set:new Set([...uniq,...fork]),fork};
+}
+
+// ---------- render ----------
+function cols(){
+  const gw=Math.min(maxLanes,9)*T.laneW+T.laneW;
+  return {gw,tpl:`160px ${gw}px minmax(200px,1fr) 130px 100px`};
+}
+function renderHead(){
+  const {tpl}=cols();const h=document.getElementById('colhead');h.style.gridTemplateColumns=tpl;
+  h.innerHTML='<div style="text-align:right">分支／標籤</div><div>圖</div><div>提交訊息</div><div>作者</div><div>時間</div>';
+}
+const ICON={
+  head:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg>',
+  local:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>',
+  remote:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/></svg>',
+  tag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg>'};
+function parseRefs(r){return r.filter(x=>x!=='origin/HEAD').map(x=>{
+  if(x.startsWith('HEAD -> '))return{k:'head',n:x.slice(8)};
+  if(x.startsWith('tag: '))return{k:'tag',n:x.slice(5)};
+  if(x.startsWith('origin/'))return{k:'remote',n:x.slice(7)};
+  return{k:'local',n:x}})}
+function mergeRefs(list){ // local+remote same name -> one pill with both icons
+  const m=new Map();for(const r of list){const key=r.k==='tag'?'t:'+r.n:r.n;const e=m.get(key)||{n:r.n,k:new Set};e.k.add(r.k);m.set(key,e)}
+  return [...m.values()];
+}
+function pillHTML(e,c,h){
+  const icons=['head','local','remote','tag'].filter(k=>e.k.has(k)).map(k=>ICON[k]).join('');
+  const isHead=e.k.has('head');
+  if(T.ink){ // 水墨：HEAD 用朱印，其餘只描邊
+    const st=isHead?'background:#b23a2b;border-color:#b23a2b;color:#f6f2e9;border-radius:2px':`background:transparent;border-color:${alpha(c,.45)};color:${c};border-radius:2px`;
+    return `<span class="pill" data-h="${h}" style="${st}" title="${e.n}">${icons}${e.n}</span>`;
+  }
+  const bg=isHead?c:alpha(c,T.light?.12:.18);
+  const fg=isHead?(T.light?'#fff':'#0b0f17'):c;
+  return `<span class="pill" data-h="${h}" style="background:${bg};border-color:${alpha(c,.6)};color:${fg}" title="${e.n}">${icons}${e.n}</span>`;
+}
+
+function render(){
+  T=THEMES[theme];
+  document.getElementById('app').dataset.theme=theme;
+  renderHead();
+  const {gw,tpl}=cols();
+  const R=T.rowH, W=T.laneW, x0=W*0.9;
+  const X=c=>160+x0+c*W;
+  const F=focus?focusInfo(focus):null;
+  let html='';
+  rows.forEach((c,i)=>{
+    const l=L[i];const lc=color(l.col);
+    const refs=mergeRefs(parseRefs(c.r));
+    let refHTML='';
+    if(refs.length){refHTML=pillHTML(refs[0],lc,c.h);if(refs.length>1)refHTML+=`<span class="pill more" style="border-color:${alpha(lc,.4)};color:${lc}">+${refs.length-1}</span>`}
+    const dim=F&&!F.set.has(c.h);
+    const sel=i===selected;
+    const band=sel?`background:linear-gradient(90deg,${alpha(lc,T.bandAlpha+.08)},${alpha(lc,T.bandAlpha)} 40%,var(--sel))`:'';
+    html+=`<div class="row${sel?' sel':''}${dim?' dim':''}${c.wip?' wip':''}" data-i="${i}" style="height:${R}px;grid-template-columns:${tpl};${band}">
+      <div class="refs">${refHTML}</div><div></div>
+      <div class="msg">${c.wip?'<b style="font-style:normal;color:var(--text)">// 進行中的變更</b>　9 個檔案已修改':esc(c.s)}</div>
+      <div class="au">${esc(c.a)}</div><div class="dt">${c.wip?'':rel(c.t)}</div></div>`;
+  });
+  // graph svg
+  let g='';const nodes=[];const forks=[];
+  rows.forEach((c,i)=>{
+    const l=L[i],y0=i*R,yc=y0+R/2,y1=y0+R;
+    const dim=F&&!F.set.has(c.h);
+    let seg='';
+    const P=(d,col,dash)=>seg+=`<path d="${d}" stroke="${color(col)}" ${dash?'stroke-dasharray="3 3"':''}/>`;
+    // top half
+    l.before.forEach((h,k)=>{if(h===null)return;
+      if(h===c.h){P(curve(X(k),y0,X(l.col),yc),k,rows[i-1]?.wip&&k===L[i-1].col)}
+      else P(`M${X(k)} ${y0}V${yc}`,k,rows[i-1]?.wip&&k===L[i-1].col)});
+    // bottom half
+    l.after.forEach((h,k)=>{if(h===null)return;
+      if(k===l.col)P(`M${X(k)} ${yc}V${y1}`,k,c.wip);
+      else if(l.extra.includes(k)&&!(l.before[k]===h))P(curve2(X(l.col),yc,X(k),y1),k,false);
+      else P(`M${X(k)} ${yc}V${y1}`,k,false)});
+    // extra parent landing on an already-existing lane
+    l.extra.forEach(k=>{if(l.before[k]===l.after[k]&&k!==l.col)P(curve2(X(l.col),yc,X(k),y1),k,false)});
+    g+=`<g opacity="${dim?.18:1}">${seg}</g>`;
+    nodes.push({i,c,x:X(l.col),y:yc,col:l.col,dim,merge:c.p.length>1});
+    if(c.r.length)g+=`<path d="M156 ${yc}H${X(l.col)}" stroke="${color(l.col)}" stroke-width="1.2" opacity="${dim?.12:.55}"/>`;
+    if(F&&F.fork.has(c.h))forks.push({x:X(l.col),y:yc});
+  });
+  let nd='';
+  for(const n of nodes){
+    const cc=color(n.col);const op=n.dim?.25:1;
+    if(n.c.wip){nd+=`<circle cx="${n.x}" cy="${n.y}" r="${T.node==='avatar'?T.nodeR-1:6}" fill="var(--bg)" stroke="${cc}" stroke-width="2" stroke-dasharray="3 2.5"/>`;continue}
+    if(T.node==='avatar'&&!n.merge){
+      const hh=hue(n.c.a);
+      const src=avatar(n.c.a),r=T.nodeR;
+      nd+=`<g opacity="${op}"><circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${cc}"/>`+(src?`<image href="${src}" x="${n.x-r+2.2}" y="${n.y-r+2.2}" width="${2*r-4.4}" height="${2*r-4.4}" clip-path="url(#avclip)" preserveAspectRatio="xMidYMid slice"/>`:`<circle cx="${n.x}" cy="${n.y}" r="${r-2.2}" fill="hsl(${hh} 45% ${T.light?55:38}%)"/>
+        <text x="${n.x}" y="${n.y+3.6}" text-anchor="middle" font-size="${r*.82}" font-weight="600" fill="#fff" font-family="Inter,sans-serif">${initials(n.c.a)}</text>`)+`</g>`;
+    }else if(T.node==='avatar'){
+      nd+=`<circle cx="${n.x}" cy="${n.y}" r="5" fill="${cc}" opacity="${op}" stroke="var(--bg)" stroke-width="2"/>`;
+    }else if(T.node==='inkavatar'&&!n.merge){
+      const src=avatar(n.c.a),r=T.nodeR,op2=n.dim?.22:1;
+      nd+=`<g opacity="${op2}"><circle cx="${n.x}" cy="${n.y}" r="${r+.5}" fill="var(--bg)"/>`+
+        (src?`<image href="${src}" x="${n.x-r+2}" y="${n.y-r+2}" width="${2*r-4}" height="${2*r-4}" clip-path="url(#avclip)" filter="url(#inkimg)" preserveAspectRatio="xMidYMid slice"/>`
+            :`<circle cx="${n.x}" cy="${n.y}" r="${r-2}" fill="${alpha(cc,.25)}"/><text x="${n.x}" y="${n.y+3.8}" text-anchor="middle" font-size="${r*.8}" font-weight="700" fill="${cc}" font-family="LXGW WenKai TC,serif">${initials(n.c.a)}</text>`)+
+        `<circle cx="${n.x}" cy="${n.y}" r="${r-.6}" fill="none" stroke="${cc}" stroke-width="2.6" filter="url(#inkdot)"/></g>`;
+    }else if(T.node==='inkavatar'){
+      nd+=`<circle cx="${n.x}" cy="${n.y}" r="4" fill="${cc}" opacity="${n.dim?.2:.92}" filter="url(#inkdot)"/>`;
+    }else if(T.node==='ink'){
+      nd+=`<circle cx="${n.x}" cy="${n.y}" r="${n.merge?3.6:T.nodeR}" fill="${cc}" opacity="${n.dim?.2:.92}" filter="url(#inkdot)"/>`;
+    }else{
+      nd+=`<circle cx="${n.x}" cy="${n.y}" r="${n.merge?3.2:T.nodeR}" fill="${n.merge?cc:'var(--bg)'}" stroke="${cc}" stroke-width="2" opacity="${op}"/>`;
+    }
+    if(n.i===selected)nd+=`<circle cx="${n.x}" cy="${n.y}" r="${(T.node==='avatar'?T.nodeR:T.nodeR)+4}" fill="none" stroke="${cc}" stroke-width="1.5" opacity=".7"/>`;
+  }
+  for(const f of forks)nd+=`<circle cx="${f.x}" cy="${f.y}" r="${T.nodeR+6}" fill="none" stroke="var(--text)" stroke-width="2" stroke-dasharray="4 3"/>`;
+  const H=rows.length*R;
+  const defs=`<defs><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" result="d"/><feGaussianBlur in="d" stdDeviation=".35"/></filter>
+    <filter id="inkdot" x="-50%" y="-50%" width="200%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3" result="d"/><feGaussianBlur in="d" stdDeviation=".6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="d"/></feMerge></filter>
+    <clipPath id="avclip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>
+    <filter id="inkimg"><feColorMatrix type="saturate" values="${T.light?.45:.3}"/><feComponentTransfer><feFuncR type="linear" slope="${T.light?1:.92}"/><feFuncG type="linear" slope="${T.light?.97:.88}"/><feFuncB type="linear" slope="${T.light?.9:.8}"/></feComponentTransfer></filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  const gf=T.ink?' filter="url(#ink)" opacity=".9"':T.glow?' filter="url(#glow)" opacity=".95"':'';
+  const nf=T.glow?' filter="url(#glow)"':'';
+  html+=`<svg class="graph" style="left:0" width="${160+gw}" height="${H}" fill="none" stroke-width="${T.lineW}" stroke-linecap="round">${defs}<g${gf}>${g}</g><g${nf}>${nd}</g></svg>`;
+  for(const f of forks)html+=`<div class="forktag" style="${T.ink?'background:#b23a2b;color:#f6f2e9;border-radius:2px;':''}left:${Math.min(f.x+T.nodeR+10,160+gw-4)}px;top:${f.y}px">分岔點</div>`;
+  document.getElementById('rows').innerHTML=html;
+  renderSide();renderDetail();
+}
+function curve(xa,ya,xb,yb){ // lane (top) -> node (center)
+  if(xa===xb)return `M${xa} ${ya}V${yb}`;
+  if(T.curve==='bezier')return `M${xa} ${ya}C${xa} ${yb} ${xb} ${ya} ${xb} ${yb}`;
+  const r=Math.min(T.elbowR||6,Math.abs(xb-xa),Math.abs(yb-ya)),s=Math.sign(xb-xa);
+  return `M${xa} ${ya}V${yb-r}Q${xa} ${yb} ${xa+s*r} ${yb}H${xb}`;
+}
+function curve2(xa,ya,xb,yb){ // node (center) -> lane (bottom)
+  if(T.curve==='bezier')return `M${xa} ${ya}C${xa} ${yb} ${xb} ${ya} ${xb} ${yb}`;
+  const r=Math.min(T.elbowR||6,Math.abs(xb-xa),Math.abs(yb-ya)),s=Math.sign(xb-xa);
+  return `M${xa} ${ya}H${xb-s*r}Q${xb} ${ya} ${xb} ${ya+r}V${yb}`;
+}
+const esc=s=>s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+// ---------- sidebar ----------
+function renderSide(){
+  const remotes=new Map(),tags=[];
+  rows.forEach((c,i)=>parseRefs(c.r).forEach(r=>{
+    if(r.k==='remote'&&!remotes.has(r.n))remotes.set(r.n,{h:c.h,col:L[i].col});
+    if(r.k==='tag')tags.push({n:r.n,h:c.h,col:L[i].col})}));
+  const it=(n,h,col,cls='')=>`<div class="it ${cls}${focus===h?' on':''}" data-h="${h}"><span class="dot" style="background:${color(col)}"></span>${esc(n)}</div>`;
+  let s=`<h4>本機 <span>1</span></h4>`+it('development',head.h,L[rowIdx.get(head.h)].col,'head');
+  s+=`<h4>遠端 · origin <span>${remotes.size}</span></h4>`;
+  for(const [n,v] of remotes)s+=it(n,v.h,v.col);
+  s+=`<h4>標籤 <span>${tags.length}</span></h4>`;tags.slice(0,8).forEach(t=>s+=it(t.n,t.h,t.col));
+  s+=`<h4>暫存 <span>2</span></h4><div class="it"><span class="dot" style="background:var(--muted)"></span>WIP on development: 側欄調整</div><div class="it"><span class="dot" style="background:var(--muted)"></span>實驗：拖放合併</div>`;
+  document.getElementById('side').innerHTML=s;
+}
+
+// ---------- detail / file tree ----------
+const closed=new Set();
+function buildTree(list){
+  const root={d:{},f:[]};
+  for(const [st,p] of list){const parts=p.split('/');let n=root;for(const d of parts.slice(0,-1)){n.d[d]=n.d[d]||{d:{},f:[]};n=n.d[d]}n.f.push({st,name:parts.at(-1),p})}
+  return root;
+}
+function treeHTML(node,depth,prefix){
+  let h='';
+  for(const [name,child] of Object.entries(node.d).sort()){
+    let nm=name,c=child,key=prefix+name;
+    while(Object.keys(c.d).length===1&&c.f.length===0){const [k,v]=Object.entries(c.d)[0];nm+='/'+k;key+='/'+k;c=v}
+    const cl=closed.has(key);
+    h+=`<div class="tn dir${cl?' closed':''}" data-k="${key}" style="padding-left:${12+depth*14}px"><span class="tw">▼</span><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" opacity=".55"/></svg><span class="nm">${esc(nm)}</span></div>`;
+    if(!cl)h+=treeHTML(c,depth+1,key+'/');
+  }
+  for(const f of node.f.sort((a,b)=>a.name.localeCompare(b.name)))
+    h+=`<div class="tn" style="padding-left:${12+depth*14+14}px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg><span class="nm">${esc(f.name)}</span><span class="st st-${f.st}">${f.st}</span></div>`;
+  return h;
+}
+function listHTML(list){return list.map(([st,p])=>`<div class="tn" style="padding-left:16px"><span class="nm"><span style="color:var(--text)">${esc(p.split('/').at(-1))}</span> <span style="color:var(--muted);font-size:11.5px">${esc(p.split('/').slice(0,-1).join('/'))}</span></span><span class="st st-${st}">${st}</span></div>`).join('')}
+function fileBlock(list){return treeMode==='tree'?treeHTML(buildTree(list),0,''):listHTML(list)}
+const segHTML=()=>`<div class="seg"><span data-m="list" class="${treeMode==='list'?'on':''}">路徑</span><span data-m="tree" class="${treeMode==='tree'?'on':''}">樹狀</span></div>`;
+function renderDetail(){
+  const c=rows[selected];const el=document.getElementById('detail');
+  if(c.wip){
+    const pool=Object.values(files).flat();
+    const uniq=[...new Set(pool.map(x=>x[1]))];
+    const uns=[uniq[3],uniq[9],uniq[14],uniq[21],uniq[27]].map(x=>['M',x]).concat([['A','app/src/ui/history/lane-graph.tsx'],['D','app/src/ui/history/commit-graph-legacy.tsx']]);
+    const stg=[['M',uniq[33]],['A','app/src/ui/history/fork-marker.tsx']];
+    el.innerHTML=`<div class="dsec"><div class="title">進行中的變更</div><div class="meta">development · 9 個檔案</div></div>
+      <div class="grp">未暫存 (${uns.length}) <span style="display:flex;gap:6px">${segHTML()}<span class="btn">全部暫存</span></span></div><div class="tree">${fileBlock(uns)}</div>
+      <div class="grp">已暫存 (${stg.length}) <span class="btn">全部取消</span></div><div class="tree">${fileBlock(stg)}</div>
+      <div class="commitbox"><div>摘要（必填）<br><br>描述…</div><button>提交到 development</button></div>`;
+    return;
+  }
+  const fl=files[c.h];const hh=hue(c.a);
+  el.innerHTML=`<div class="dsec"><div class="title">${esc(c.s)}</div>
+    <div class="meta">${avatar(c.a)?`<img class="av" src="${avatar(c.a)}" style="object-fit:cover;${T.ink?'filter:saturate(.35) sepia(.15)':''}">`:`<div class="av" style="background:hsl(${hh} 45% 42%)">${initials(c.a)}</div>`}<div><div style="color:var(--text);font-weight:500">${esc(c.a)}</div>${new Date(c.t*1000).toLocaleString('zh-TW')}</div></div>
+    <div class="hash"><span>提交 <code>${c.h.slice(0,7)}</code></span><span>父 ${c.p.map(p=>`<code>${p.slice(0,7)}</code>`).join(' ')}</span></div></div>
+    ${fl?`<div class="ftool"><span>${fl.length} 個檔案變更</span>${segHTML()}</div><div class="tree">${fileBlock(fl)}</div>`:`<div class="empty">合併提交 — 合併了 ${c.p.length} 個父提交</div>`}`;
+}
+
+// ---------- events ----------
+document.querySelectorAll('.switcher button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.switcher button').forEach(x=>x.classList.toggle('on',x===b));theme=b.dataset.t;render()});
+document.getElementById('rows').addEventListener('click',e=>{
+  const p=e.target.closest('.pill[data-h]');if(p){focus=focus===p.dataset.h?null:p.dataset.h;render();return}
+  const r=e.target.closest('.row');if(r){selected=+r.dataset.i;render()}});
+document.getElementById('side').addEventListener('click',e=>{
+  const it=e.target.closest('.it[data-h]');if(!it)return;const h=it.dataset.h;
+  focus=focus===h?null:h;selected=rowIdx.get(h);render();scrollToSel()});
+document.getElementById('detail').addEventListener('click',e=>{
+  const m=e.target.closest('.seg span');if(m){treeMode=m.dataset.m;renderDetail();return}
+  const d=e.target.closest('.tn.dir');if(d){const k=d.dataset.k;closed.has(k)?closed.delete(k):closed.add(k);renderDetail()}});
+const sc=document.getElementById('scroller');
+sc.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();selected=Math.max(0,Math.min(rows.length-1,selected+(e.key==='ArrowDown'?1:-1)));render();scrollToSel()}});
+function scrollToSel(){const R=T.rowH,y=selected*R;if(y<sc.scrollTop)sc.scrollTop=y;else if(y+R>sc.scrollTop+sc.clientHeight)sc.scrollTop=y+R-sc.clientHeight}
+{const q=new URLSearchParams(location.hash.slice(1));if(THEMES[q.get('theme')]){theme=q.get('theme');document.querySelectorAll('.switcher button').forEach(x=>x.classList.toggle('on',x.dataset.t===theme))}
+ const f=q.get('focus');if(f){const c=rows.find(r=>r.r.some(x=>x.includes(f)));if(c){focus=c.h;selected=rowIdx.get(c.h)}}
+ if(q.get('sel'))selected=+q.get('sel')}
+render();sc.focus();scrollToSel();
+</script>
+</body>
+</html>

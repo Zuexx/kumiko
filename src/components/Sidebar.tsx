@@ -1,0 +1,74 @@
+import { useState } from "react";
+import type { Ref, Refs, Stash } from "../api";
+
+interface Props {
+  refs: Refs;
+  colorOf: (hash: string) => string;
+  focusTip: string | null;
+  onClickRef: (r: Ref) => void;
+  onCheckout: (r: Ref) => void;
+  onBranchMenu: (r: Ref, x: number, y: number) => void;
+  onStashPop: (s: Stash) => void;
+}
+
+export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop }: Props) {
+  const [closed, setClosed] = useState<Set<string>>(new Set(["tags"]));
+  const toggle = (k: string) => setClosed((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
+
+  const locals = refs.refs.filter((r) => r.kind === "local").sort((a, b) => a.name.localeCompare(b.name));
+  const tags = refs.refs.filter((r) => r.kind === "tag").sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+  const byRemote = new Map<string, Ref[]>();
+  for (const r of refs.refs.filter((r) => r.kind === "remote")) {
+    const k = r.remote ?? "?";
+    if (!byRemote.has(k)) byRemote.set(k, []);
+    byRemote.get(k)!.push(r);
+  }
+
+  const item = (r: Ref, label: string, cls = "") => (
+    <div key={r.kind + r.name} className={`it ${cls}${focusTip === r.hash ? " on" : ""}`} title={r.name}
+      onClick={() => onClickRef(r)}
+      onDoubleClick={() => r.kind !== "tag" && onCheckout(r)}
+      onContextMenu={(e) => { e.preventDefault(); onBranchMenu(r, e.clientX, e.clientY); }}>
+      <span className="dot" style={{ background: colorOf(r.hash) }} />
+      <span className="nm">{label}</span>
+      {r.kind === "local" && (r.ahead > 0 || r.behind > 0 || r.gone) && (
+        <span className="ab">
+          {r.gone ? <span title="上游分支已刪除">⊘</span> : null}
+          {r.ahead > 0 && <span title={`領先 ${r.upstream} ${r.ahead} 個提交`}>↑{r.ahead}</span>}
+          {r.behind > 0 && <span title={`落後 ${r.upstream} ${r.behind} 個提交`}>↓{r.behind}</span>}
+        </span>
+      )}
+    </div>
+  );
+
+  const head = (key: string, title: string, n: number) => (
+    <h4 onClick={() => toggle(key)}><span>{closed.has(key) ? "▸" : "▾"} {title}</span><span>{n}</span></h4>
+  );
+
+  return (
+    <div className="side">
+      {head("local", "本機", locals.length)}
+      {!closed.has("local") && (locals.length ? locals.map((r) => item(r, r.name, r.name === refs.headBranch ? "head" : "")) : <div className="empty">沒有分支</div>)}
+
+      {[...byRemote.entries()].map(([remote, list]) => (
+        <div key={remote}>
+          {head("r:" + remote, `遠端 · ${remote}`, list.length)}
+          {!closed.has("r:" + remote) && list.sort((a, b) => a.name.localeCompare(b.name)).map((r) => item(r, r.name.slice(remote.length + 1)))}
+        </div>
+      ))}
+
+      {head("tags", "標籤", tags.length)}
+      {!closed.has("tags") && tags.map((r) => item(r, r.name))}
+
+      {head("stash", "暫存", refs.stashes.length)}
+      {!closed.has("stash") && (refs.stashes.length
+        ? refs.stashes.map((s) => (
+            <div key={s.name} className="it" title={`${s.name}\n雙擊取出`} onDoubleClick={() => onStashPop(s)}>
+              <span className="dot" style={{ background: "var(--muted)" }} />
+              <span className="nm">{s.message}</span>
+            </div>
+          ))
+        : <div className="empty">沒有暫存</div>)}
+    </div>
+  );
+}

@@ -1,0 +1,25 @@
+import type { SVGProps } from "react";
+
+const base = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+type P = SVGProps<SVGSVGElement>;
+
+export const IcPull = (p: P) => <svg {...base} {...p}><path d="M12 4v12" /><path d="m6 10 6 6 6-6" /><path d="M4 20h16" /></svg>;
+export const IcPush = (p: P) => <svg {...base} {...p}><path d="M12 20V8" /><path d="m6 14 6-6 6 6" /><path d="M4 4h16" /></svg>;
+export const IcFetch = (p: P) => <svg {...base} {...p}><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></svg>;
+export const IcBranch = (p: P) => <svg {...base} {...p}><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="8" r="2" /><path d="M6 7v10" /><path d="M18 10c0 5-12 3-12 7" /></svg>;
+export const IcStash = (p: P) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9" /><path d="M10 13h4" /></svg>;
+export const IcPop = (p: P) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9" /><path d="m10 15 2-2 2 2" /></svg>;
+export const IcPalette = (p: P) => <svg {...base} {...p}><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A4.7 4.7 0 0 0 22 9.7C22 5.9 17.5 3 12 3z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="11" cy="7" r="1" /><circle cx="15.5" cy="7.5" r="1" /></svg>;
+export const IcSearch = (p: P) => <svg {...base} {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
+export const IcClose = (p: P) => <svg {...base} {...p}><path d="M6 6l12 12M18 6 6 18" /></svg>;
+export const IcPlus = (p: P) => <svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>;
+export const IcMinus = (p: P) => <svg {...base} {...p}><path d="M5 12h14" /></svg>;
+export const IcUndo = (p: P) => <svg {...base} {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>;
+export const IcFolder = (p: P) => <svg viewBox="0 0 24 24" fill="currentColor" {...p}><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" opacity=".55" /></svg>;
+export const IcFile = (p: P) => <svg {...base} strokeWidth={1.8} {...p}><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" /><path d="M14 3v5h5" /></svg>;
+
+// 參照標籤用的小圖示
+export const IcHead = (p: P) => <svg {...base} strokeWidth={3} {...p}><path d="m5 12 5 5 9-10" /></svg>;
+export const IcLocal = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21h8" /></svg>;
+export const IcRemote = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z" /></svg>;
+export const IcTag = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1.2" /></svg>;

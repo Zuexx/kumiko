@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, errText, type Commit, type FileChange, type Status } from "../api";
+import { hue, initials } from "../themes";
+import { FileTree, type FileItem } from "./FileTree";
+import { IcMinus, IcPlus, IcUndo } from "./icons";
+
+export type TreeMode = "tree" | "list";
+
+function Seg({ mode, set }: { mode: TreeMode; set: (m: TreeMode) => void }) {
+  return (
+    <div className="seg">
+      <span className={mode === "list" ? "on" : ""} onClick={() => set("list")}>路徑</span>
+      <span className={mode === "tree" ? "on" : ""} onClick={() => set("tree")}>樹狀</span>
+    </div>
+  );
+}
+
+function Avatar({ c }: { c: Commit }) {
+  const [bad, setBad] = useState(false);
+  if (c.avatar && !bad) return <img className="av" src={c.avatar} onError={() => setBad(true)} alt="" />;
+  return <div className="av" style={{ background: `hsl(${hue(c.author)} 45% 42%)` }}>{initials(c.author)}</div>;
+}
+
+// ---------- 提交詳情 ----------
+
+interface CommitProps {
+  repo: string;
+  commit: Commit;
+  treeMode: TreeMode;
+  setTreeMode: (m: TreeMode) => void;
+  selectedKey: string | null;
+  onFile: (f: FileChange) => void;
+  onJump: (hash: string) => void;
+  onCopy: (text: string) => void;
+}
+
+export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedKey, onFile, onJump, onCopy }: CommitProps) {
+  const [files, setFiles] = useState<FileChange[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setFiles(null); setErr(null);
+    api.commitFiles(repo, c.hash).then((f) => live && setFiles(f)).catch((e) => live && setErr(errText(e)));
+    return () => { live = false; };
+  }, [repo, c.hash]);
+  const items: FileItem[] = useMemo(() => (files ?? []).map((f) => ({ key: f.path, path: f.path, status: f.status, origPath: f.origPath })), [files]);
+
+  return (
+    <>
+      <div className="dsec">
+        <div className="title">{c.subject}</div>
+        {c.body && <pre className="body">{c.body}</pre>}
+        <div className="meta">
+          <Avatar c={c} />
+          <div>
+            <div className="who">{c.author}</div>
+            {new Date(c.time * 1000).toLocaleString("zh-TW")}
+          </div>
+        </div>
+        <div className="hash">
+          <span>提交 <code title="複製完整編號" onClick={() => onCopy(c.hash)}>{c.hash.slice(0, 7)}</code></span>
+          {c.parents.length > 0 && (
+            <span>父 {c.parents.map((p) => <code key={p} title="跳到這個提交" onClick={() => onJump(p)} style={{ marginRight: 4 }}>{p.slice(0, 7)}</code>)}</span>
+          )}
+        </div>
+      </div>
+      {err ? <div className="empty">{err}</div>
+        : !files ? <div className="empty">載入中…</div>
+        : (
+          <>
+            <div className="ftool">
+              <span>{files.length} 個檔案變更{c.parents.length > 1 ? "（相對第一個父提交）" : ""}</span>
+              <Seg mode={treeMode} set={setTreeMode} />
+            </div>
+            <FileTree items={items} mode={treeMode} selectedKey={selectedKey}
+              onSelect={(f) => onFile(files.find((x) => x.path === f.path)!)} />
+          </>
+        )}
+    </>
+  );
+}
+
+// ---------- 進行中的變更 ----------
+
+export type WipKind = "unstaged" | "staged" | "conflict";
+export interface WipFile extends FileItem { kind: WipKind; untracked: boolean }
+
+export function wipFiles(status: Status) {
+  const unstaged: WipFile[] = [], staged: WipFile[] = [], conflicts: WipFile[] = [];
+  for (const e of status.entries) {
+    if (e.conflicted) { conflicts.push({ key: "c:" + e.path, path: e.path, status: "U", kind: "conflict", untracked: false }); continue; }
+    if (e.index !== ".") staged.push({ key: "s:" + e.path, path: e.path, origPath: e.origPath, status: e.index, kind: "staged", untracked: false });
+    if (e.untracked) unstaged.push({ key: "u:" + e.path, path: e.path, status: "A", kind: "unstaged", untracked: true });
+    else if (e.worktree !== ".") unstaged.push({ key: "u:" + e.path, path: e.path, status: e.worktree, kind: "unstaged", untracked: false });
+  }
+  return { unstaged, staged, conflicts };
+}
+
+interface WipProps {
+  status: Status;
+  headBranch: string | null;
+  treeMode: TreeMode;
+  setTreeMode: (m: TreeMode) => void;
+  selectedKey: string | null;
+  busy: boolean;
+  summary: string;
+  setSummary: (s: string) => void;
+  description: string;
+  setDescription: (s: string) => void;
+  amend: boolean;
+  setAmend: (b: boolean) => void;
+  onFile: (f: WipFile) => void;
+  onStage: (paths: string[]) => void;
+  onUnstage: (paths: string[]) => void;
+  onDiscard: (files: WipFile[]) => void;
+  onCommit: () => void;
+}
+
+export function WipDetail(p: WipProps) {
+  const { unstaged, staged, conflicts } = useMemo(() => wipFiles(p.status), [p.status]);
+  const total = new Set(p.status.entries.map((e) => e.path)).size;
+  const canCommit = !p.busy && !!p.summary.trim() && conflicts.length === 0 && (staged.length > 0 || unstaged.length > 0 || p.amend);
+  const opName: Record<string, string> = { merge: "合併", rebase: "rebase", "cherry-pick": "cherry-pick", revert: "還原" };
+
+  return (
+    <>
+      <div className="dsec">
+        <div className="title">進行中的變更</div>
+        <div className="meta">{p.headBranch ?? "分離的 HEAD"} · {total} 個檔案</div>
+      </div>
+      {p.status.operation && (
+        <div className="opbanner">正在進行{opName[p.status.operation] ?? p.status.operation}{conflicts.length ? `，還有 ${conflicts.length} 個衝突要解決` : "，衝突都解決了，可以提交"}</div>
+      )}
+      {conflicts.length > 0 && (
+        <>
+          <div className="grp">衝突 ({conflicts.length})</div>
+          <FileTree items={conflicts} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)}
+            actions={(f) => <button className="icobtn" title="標記為已解決（暫存）" onClick={() => p.onStage([f.path])}><IcPlus /></button>} />
+        </>
+      )}
+      <div className="grp">
+        未暫存 ({unstaged.length})
+        <span className="acts">
+          <Seg mode={p.treeMode} set={p.setTreeMode} />
+          <button className="btn danger" disabled={!unstaged.length || p.busy} onClick={() => p.onDiscard(unstaged)}>全部捨棄</button>
+          <button className="btn" disabled={!unstaged.length || p.busy} onClick={() => p.onStage([])}>全部暫存</button>
+        </span>
+      </div>
+      {unstaged.length ? (
+        <FileTree items={unstaged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)}
+          actions={(f) => (
+            <>
+              <button className="icobtn" title="捨棄變更" onClick={() => p.onDiscard([f as WipFile])}><IcUndo /></button>
+              <button className="icobtn" title="暫存" onClick={() => p.onStage([f.path])}><IcPlus /></button>
+            </>
+          )} />
+      ) : <div className="empty">沒有未暫存的變更</div>}
+      <div className="grp">
+        已暫存 ({staged.length})
+        <span className="acts"><button className="btn" disabled={!staged.length || p.busy} onClick={() => p.onUnstage([])}>全部取消</button></span>
+      </div>
+      {staged.length ? (
+        <FileTree items={staged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)}
+          actions={(f) => <button className="icobtn" title="取消暫存" onClick={() => p.onUnstage([f.path])}><IcMinus /></button>} />
+      ) : <div className="empty">把檔案暫存後才會納入提交</div>}
+
+      <div className="commitbox">
+        <input placeholder="摘要（必填）" value={p.summary} onChange={(e) => p.setSummary(e.target.value)} spellCheck={false}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canCommit) p.onCommit(); }} />
+        <div className={`len${p.summary.length > 72 ? " over" : ""}`}>{p.summary.length || ""}</div>
+        <textarea placeholder="描述" value={p.description} onChange={(e) => p.setDescription(e.target.value)} spellCheck={false}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canCommit) p.onCommit(); }} />
+        <div className="foot">
+          <label><input type="checkbox" checked={p.amend} onChange={(e) => p.setAmend(e.target.checked)} />修改上一個提交</label>
+          <button className="btn pri" disabled={!canCommit} onClick={p.onCommit} title="Ctrl+Enter">
+            {staged.length === 0 && unstaged.length > 0 && !p.amend ? "全部暫存並提交" : p.amend ? "修改提交" : `提交到 ${p.headBranch ?? "HEAD"}`}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
