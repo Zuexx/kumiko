@@ -96,7 +96,6 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
       : `M${xa} ${ya}V${yb - r}Q${xa} ${yb} ${xa + s * r} ${yb}H${xb}`; // 上方車道 → 節點
   };
 
-  const inkF = T.ink ? "url(#inkdot)" : undefined;
   const rowEls = [];
   const segs = [];
   const nodes = [];
@@ -155,14 +154,14 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
       );
       nodes.push(
         <g key={c.hash} opacity={op}>
-          <circle cx={x} cy={yc} r={r} fill={lc} filter={inkF} />
+          <circle cx={x} cy={yc} r={r} fill={lc} />
           {img}
         </g>,
       );
     } else if (T.node === "avatar") {
-      nodes.push(<circle key={c.hash} cx={x} cy={yc} r={5} fill={lc} opacity={op} stroke="var(--bg)" strokeWidth={2} filter={inkF} />);
+      nodes.push(<circle key={c.hash} cx={x} cy={yc} r={5} fill={lc} opacity={op} stroke="var(--bg)" strokeWidth={2} />);
     } else {
-      nodes.push(<circle key={c.hash} cx={x} cy={yc} r={merge ? 3.2 : T.nodeR} fill={merge ? lc : "var(--bg)"} stroke={lc} strokeWidth={T.ink ? 2.4 : 2} opacity={op} filter={inkF} />);
+      nodes.push(<circle key={c.hash} cx={x} cy={yc} r={merge ? 3.2 : T.nodeR} fill={merge ? lc : "var(--bg)"} stroke={lc} strokeWidth={2} opacity={op} />);
     }
     if (sel && !c.wip) nodes.push(<circle key={c.hash + "-sel"} cx={x} cy={yc} r={(T.node === "ring" ? T.nodeR : merge ? 5 : T.nodeR) + 4} fill="none" stroke={lc} strokeWidth={1.5} opacity={0.7} />);
     if (focus?.fork.has(c.hash)) forks.push({ x, y: yc });
@@ -210,33 +209,15 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
         }}>
         <div className="rows" style={{ height: H }}>
           {rowEls}
-          <svg className="graph" width={REFW + gw} height={H} fill="none" strokeWidth={T.ink ? T.lineW * 1.35 : T.lineW} strokeLinecap="round">
+          <svg className="graph" width={REFW + gw} height={H} fill="none" strokeWidth={T.lineW} strokeLinecap="round">
             <defs>
               <clipPath id="avclip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5" /></clipPath>
-              <filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
-                {/* 慢速擺動（筆勢）＋細微毛邊＋外暈（墨滲） */}
-                <feTurbulence type="fractalNoise" baseFrequency=".018 .035" numOctaves={1} seed={3} result="n1" />
-                <feDisplacementMap in="SourceGraphic" in2="n1" scale={2.6} result="w" />
-                <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves={1} seed={9} result="n2" />
-                <feDisplacementMap in="w" in2="n2" scale={0.9} result="r" />
-                <feGaussianBlur in="r" stdDeviation=".55" result="d" />
-                <feGaussianBlur in="r" stdDeviation="1.8" result="b" />
-                <feComponentTransfer in="b" result="halo"><feFuncA type="linear" slope=".38" /></feComponentTransfer>
-                <feMerge><feMergeNode in="halo" /><feMergeNode in="d" /></feMerge>
-              </filter>
-              <filter id="inkdot" x="-50%" y="-50%" width="200%" height="200%">
-                <feTurbulence type="fractalNoise" baseFrequency=".25" numOctaves={2} seed={7} result="n" />
-                <feDisplacementMap in="SourceGraphic" in2="n" scale={2} result="d" />
-                <feGaussianBlur in="d" stdDeviation="1.5" result="b" />
-                <feComponentTransfer in="b" result="halo"><feFuncA type="linear" slope=".4" /></feComponentTransfer>
-                <feMerge><feMergeNode in="halo" /><feMergeNode in="d" /></feMerge>
-              </filter>
               <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
                 <feGaussianBlur stdDeviation="3" result="b" />
                 <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
               </filter>
             </defs>
-            <g filter={T.ink ? "url(#ink)" : T.glow ? "url(#glow)" : undefined} opacity={T.ink ? 0.9 : T.glow ? 0.95 : 1}>{segs}</g>
+            <g filter={T.glow ? "url(#glow)" : undefined} opacity={T.glow ? 0.95 : 1}>{segs}</g>
             <g filter={T.glow ? "url(#glow)" : undefined}>{nodes}</g>
           </svg>
         </div>
