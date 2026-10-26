@@ -3,15 +3,15 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：合併衝突編輯器（66ea53e）。
-- 測試：前端 vitest 89 項、後端 Rust 69 項全過。
+- main 最新：衝突編輯器與取消解決都已合併。
+- 測試：前端 vitest 92 項、後端 Rust 77 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）。
 
 ## 衝突編輯器（10/26 完成，user 確認）
 - 版面：C 三欄並排（預設）、A 三窗格、B 單欄卡片，在編輯器標題列切換；工具列「設定」選單可改預設（`gitlane.conflictView`）。
 - 純邏輯 `src/conflict.ts`（解析衝突標記含 diff3、保留 CRLF、逐行／整塊選擇、手動編輯）；畫面 `src/components/ConflictEditor.tsx`；樣式 `src/styles/conflict.css`；兩邊顏色 `--ours`／`--theirs` 在 themes.css。
 - 後端：`conflict_file`、`resolve_conflict`、`resolve_side`（選刪除的那邊就 git rm）、`abort_operation`、`continue_operation`（合併用預設訊息；rebase 等不開編輯器）。
-- 取消解決：狀態多回傳 `resolved`（`git ls-files --resolve-undo` 扣掉仍在衝突的），已暫存區這些檔案滑過去有橘色「取消解決」按鈕，後端 `unresolve` 用 `update-index --unresolve` ＋ `checkout -m`（刪除衝突改放回存在的那邊）。
+- 取消解決：狀態多回傳 `resolved`（`git ls-files --resolve-undo` 扣掉仍在衝突的），已暫存與未暫存區這些檔案滑過去有橘色「取消解決」按鈕，後端 `unresolve` 用 `update-index --unresolve` ＋ `checkout -m`（刪除衝突改放回存在的那邊）。
 - 合併中的安全措施：不帶路徑的 `git reset` 會結束合併，所以操作中「全部取消」改成只重設已暫存的路徑；「全部暫存」跳過衝突檔（`add -A` 的 exclude 管不到衝突檔，改用 `--pathspec-from-file`）；提交前用 `diff --cached --check` 擋衝突標記，前端可選「仍要提交」。
 - 右側「正在合併」橫幅有中止／完成合併（繼續 rebase）按鈕；解決一個檔案後自動開下一個衝突檔。
 - 試驗儲存庫：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\f4008d30-3e25-44ba-99c5-51af5ed7ef46\scratchpad\衝突試驗`（停在合併衝突，含一個刪除／修改衝突）。
