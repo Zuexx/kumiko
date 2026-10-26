@@ -9,8 +9,23 @@ static SEQ: AtomicU32 = AtomicU32::new(0);
 /// 測試用暫存目錄，離開範圍時刪除。
 struct Tmp(PathBuf);
 
+/// 不讓使用者自己的全域 git 設定（gpg 簽章、pull.rebase…）影響測試。
+fn isolate_git_config() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let empty = std::env::temp_dir().join(format!("gitlane-test-{}-gitconfig", std::process::id()));
+        std::fs::write(&empty, "").unwrap();
+        // SAFETY: 會呼叫 git 的測試都先經過 Tmp::new，Once 讓其他執行緒在這裡等，設定期間沒有人讀環境變數
+        unsafe {
+            std::env::set_var("GIT_CONFIG_GLOBAL", &empty);
+            std::env::set_var("GIT_CONFIG_NOSYSTEM", "1");
+        }
+    });
+}
+
 impl Tmp {
     fn new() -> Self {
+        isolate_git_config();
         let p = std::env::temp_dir().join(format!(
             "gitlane-test-{}-{}",
             std::process::id(),
@@ -216,4 +231,591 @@ fn repo_summary_accepts_a_subfolder_of_the_repo() {
     let s = run(repo_summary(format!("{r}/src"))).unwrap();
     assert!(s.exists);
     assert_eq!(s.branch.as_deref(), Some("main"));
+}
+
+// ======================================================================
+// v1 補測（TDD 前就寫好的功能，事後補上）
+// ======================================================================
+
+fn commit_file(repo: &str, file: &str, text: &str, msg: &str) {
+    write(repo, file, text);
+    sh(repo, &["add", "-A"]);
+    sh(repo, &["commit", "-q", "-m", msg]);
+}
+
+fn head(repo: &str) -> String {
+    sh(repo, &["rev-parse", "HEAD"]).trim().to_string()
+}
+
+/// 建一個 bare 遠端，把 r 的 main 推上去並設好上游。
+fn with_remote(t: &Tmp, r: &str) -> String {
+    let remote = t.path("remote.git");
+    std::fs::create_dir_all(&remote).unwrap();
+    sh(&remote, &["init", "-q", "--bare", "-b", "main"]);
+    sh(r, &["remote", "add", "origin", &remote]);
+    sh(r, &["push", "-q", "-u", "origin", "main"]);
+    remote
+}
+
+/// 從遠端另外 clone 一份，模擬別人推了新提交。
+fn clone_of(t: &Tmp, remote: &str, dir: &str) -> String {
+    let d = t.path(dir);
+    sh(&t.path(""), &["clone", "-q", remote, &d]);
+    sh(&d, &["config", "user.name", "別人"]);
+    sh(&d, &["config", "user.email", "other@example.com"]);
+    d
+}
+
+fn sameish(a: &str, b: &str) -> bool {
+    a.replace('\\', "/").to_lowercase() == b.replace('\\', "/").to_lowercase()
+}
+
+// ---------- open_repo ----------
+
+#[test]
+fn open_repo_resolves_toplevel_from_subfolder() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("我的專案"));
+    std::fs::create_dir_all(format!("{r}/a/b")).unwrap();
+    let info = run(open_repo(format!("{r}/a/b"))).unwrap();
+    assert_eq!(info.name, "我的專案");
+    assert!(sameish(&info.root, &r), "{} vs {r}", info.root);
+}
+
+#[test]
+fn open_repo_rejects_plain_folder() {
+    let t = Tmp::new();
+    let d = t.path("plain");
+    std::fs::create_dir_all(&d).unwrap();
+    // 暫存目錄本身不在任何儲存庫裡時才有意義
+    if git(&d, &["rev-parse", "--show-toplevel"]).is_err() {
+        assert_eq!(run(open_repo(d)).err().unwrap(), "這個資料夾不是 git 儲存庫");
+    }
+}
+
+// ---------- log ----------
+
+#[test]
+fn log_lists_all_branches_children_before_parents() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let base = head(&r);
+    sh(&r, &["checkout", "-q", "-b", "side"]);
+    commit_file(&r, "s.txt", "s", "側枝");
+    let side = head(&r);
+    sh(&r, &["checkout", "-q", "main"]);
+    commit_file(&r, "m.txt", "m", "主線\n\n內文第一行\n內文第二行\n");
+    let l = run(log(r.clone(), 100)).unwrap();
+    assert_eq!(l.len(), 3, "沒切過去的分支也要列出");
+    let pos = |h: &str| l.iter().position(|c| c.hash == h).unwrap();
+    assert!(pos(&side) < pos(&base));
+    let main = l.iter().find(|c| c.subject == "主線").unwrap();
+    assert!(pos(&main.hash) < pos(&base));
+    assert_eq!(main.body, "內文第一行\n內文第二行");
+    assert_eq!(main.parents, vec![base.clone()]);
+    assert_eq!(main.author, "測試");
+    assert_eq!(main.email, "test@example.com");
+}
+
+#[test]
+fn log_includes_tags_on_dangling_commits() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "tmp"]);
+    commit_file(&r, "x.txt", "x", "只剩標籤指著");
+    sh(&r, &["tag", "keep"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    sh(&r, &["branch", "-D", "tmp"]);
+    assert!(run(log(r.clone(), 100)).unwrap().iter().any(|c| c.subject == "只剩標籤指著"));
+}
+
+#[test]
+fn log_respects_limit() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    for i in 0..5 {
+        commit_file(&r, "f.txt", &i.to_string(), &format!("c{i}"));
+    }
+    let l = run(log(r.clone(), 3)).unwrap();
+    assert_eq!(l.iter().map(|c| c.subject.as_str()).collect::<Vec<_>>(), vec!["c4", "c3", "c2"]);
+}
+
+#[test]
+fn log_on_empty_repo_is_empty() {
+    let t = Tmp::new();
+    let r = t.path("empty");
+    std::fs::create_dir_all(&r).unwrap();
+    sh(&r, &["init", "-q"]);
+    assert!(run(log(r.clone(), 10)).unwrap().is_empty());
+}
+
+#[test]
+fn avatar_url_handles_github_noreply_and_gravatar() {
+    assert_eq!(avatar_url("123+someone@users.noreply.github.com"), "https://avatars.githubusercontent.com/u/123?s=64");
+    assert_eq!(avatar_url("someone@users.noreply.github.com"), "https://github.com/someone.png?size=64");
+    assert_eq!(avatar_url("dependabot[bot]@users.noreply.github.com"), "https://github.com/dependabot.png?size=64");
+    // md5("test@example.com")，大小寫與前後空白不影響
+    assert_eq!(avatar_url(" Test@Example.com "), "https://www.gravatar.com/avatar/55502f40dc8b7c769880b10874abc9d0?s=64&d=404");
+}
+
+// ---------- refs ----------
+
+#[test]
+fn refs_reports_upstream_ahead_behind_tags_and_head() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    let other = clone_of(&t, &remote, "other");
+    commit_file(&other, "o.txt", "o", "別人的提交");
+    sh(&other, &["push", "-q"]);
+    commit_file(&r, "l.txt", "l", "我的提交");
+    sh(&r, &["fetch", "-q"]);
+    sh(&r, &["tag", "v1.0", "HEAD~1"]);
+    sh(&r, &["tag", "-a", "v1.1", "-m", "附註標籤"]);
+
+    let x = run(refs(r.clone())).unwrap();
+    assert_eq!(x.head_branch.as_deref(), Some("main"));
+    assert_eq!(x.head_hash.as_deref(), Some(head(&r).as_str()));
+    assert_eq!(x.remotes, vec!["origin"]);
+    let main = x.refs.iter().find(|f| f.kind == "local" && f.name == "main").unwrap();
+    assert_eq!(main.upstream.as_deref(), Some("origin/main"));
+    assert_eq!((main.ahead, main.behind, main.gone), (1, 1, false));
+    let rm: Vec<_> = x.refs.iter().filter(|f| f.kind == "remote").collect();
+    assert_eq!(rm.len(), 1, "origin/HEAD 要略過");
+    assert_eq!((rm[0].name.as_str(), rm[0].remote.as_deref()), ("origin/main", Some("origin")));
+    let v11 = x.refs.iter().find(|f| f.kind == "tag" && f.name == "v1.1").unwrap();
+    assert_eq!(v11.hash, head(&r), "附註標籤要解到提交");
+    let v10 = x.refs.iter().find(|f| f.kind == "tag" && f.name == "v1.0").unwrap();
+    assert_eq!(v10.hash, sh(&r, &["rev-parse", "HEAD~1"]).trim());
+}
+
+#[test]
+fn refs_marks_branch_whose_upstream_is_gone() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    with_remote(&t, &r);
+    sh(&r, &["checkout", "-q", "-b", "topic"]);
+    sh(&r, &["push", "-q", "-u", "origin", "topic"]);
+    sh(&r, &["push", "-q", "origin", "--delete", "topic"]);
+    sh(&r, &["fetch", "-q", "--prune"]);
+    let x = run(refs(r.clone())).unwrap();
+    let topic = x.refs.iter().find(|f| f.name == "topic").unwrap();
+    assert!(topic.gone);
+    assert_eq!(topic.upstream, None);
+    let main = x.refs.iter().find(|f| f.name == "main").unwrap();
+    assert!(!main.gone);
+}
+
+#[test]
+fn refs_without_upstream_is_not_gone() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let x = run(refs(r.clone())).unwrap();
+    let main = &x.refs[0];
+    assert_eq!((main.upstream.as_deref(), main.gone), (None, false));
+}
+
+#[test]
+fn refs_lists_stashes_newest_first() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "1");
+    sh(&r, &["stash", "push", "-q", "-m", "第一個"]);
+    write(&r, "README.md", "2");
+    sh(&r, &["stash", "push", "-q", "-m", "第二個"]);
+    let x = run(refs(r.clone())).unwrap();
+    assert_eq!(x.stashes.len(), 2);
+    assert_eq!(x.stashes[0].name, "stash@{0}");
+    assert!(x.stashes[0].message.contains("第二個"));
+    assert_eq!(x.stashes[1].name, "stash@{1}");
+}
+
+#[test]
+fn refs_on_detached_head_has_hash_but_no_branch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "--detach"]);
+    let x = run(refs(r.clone())).unwrap();
+    assert_eq!(x.head_branch, None);
+    assert_eq!(x.head_hash.as_deref(), Some(head(&r).as_str()));
+}
+
+// ---------- status ----------
+
+#[test]
+fn status_reports_staged_rename_with_original_path() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["mv", "README.md", "讀我.md"]);
+    let s = run(status(r.clone())).unwrap();
+    assert_eq!(s.entries.len(), 1);
+    let e = &s.entries[0];
+    assert_eq!((e.path.as_str(), e.orig_path.as_deref(), e.index), ("讀我.md", Some("README.md"), 'R'));
+}
+
+#[test]
+fn status_handles_paths_with_spaces() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "a b.txt", "1", "有空白");
+    write(&r, "a b.txt", "2");
+    let s = run(status(r.clone())).unwrap();
+    assert_eq!(s.entries[0].path, "a b.txt");
+}
+
+#[test]
+fn status_reports_merge_conflict_and_operation() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "other"]);
+    commit_file(&r, "README.md", "other\n", "另一邊");
+    sh(&r, &["checkout", "-q", "main"]);
+    commit_file(&r, "README.md", "main\n", "這一邊");
+    assert!(git(&r, &["merge", "other"]).is_err());
+    let s = run(status(r.clone())).unwrap();
+    assert_eq!(s.operation.as_deref(), Some("merge"));
+    let e = s.entries.iter().find(|e| e.path == "README.md").unwrap();
+    assert!(e.conflicted);
+}
+
+#[test]
+fn status_reports_ahead_behind_against_upstream() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    with_remote(&t, &r);
+    commit_file(&r, "a.txt", "a", "a");
+    commit_file(&r, "b.txt", "b", "b");
+    let s = run(status(r.clone())).unwrap();
+    assert_eq!((s.upstream.as_deref(), s.ahead, s.behind, s.operation), (Some("origin/main"), 2, 0, None));
+}
+
+// ---------- commit_files ----------
+
+#[test]
+fn commit_files_lists_added_modified_deleted_renamed() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "gone.txt", "bye\n", "準備");
+    commit_file(&r, "keep.txt", "內容長一點才認得出是改名\n第二行\n第三行\n", "準備改名");
+    write(&r, "README.md", "changed\n");
+    write(&r, "new.txt", "new\n");
+    std::fs::remove_file(format!("{r}/gone.txt")).unwrap();
+    std::fs::create_dir_all(format!("{r}/dir")).unwrap();
+    sh(&r, &["mv", "keep.txt", "dir/kept.txt"]);
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "混合"]);
+    let mut f = run(commit_files(r.clone(), head(&r))).unwrap();
+    f.sort_by(|a, b| a.path.cmp(&b.path));
+    let got: Vec<(char, &str, Option<&str>)> = f.iter().map(|x| (x.status, x.path.as_str(), x.orig_path.as_deref())).collect();
+    assert_eq!(got, vec![
+        ('M', "README.md", None),
+        ('R', "dir/kept.txt", Some("keep.txt")),
+        ('D', "gone.txt", None),
+        ('A', "new.txt", None),
+    ]);
+}
+
+#[test]
+fn commit_files_of_root_commit_are_all_added() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let f = run(commit_files(r.clone(), head(&r))).unwrap();
+    assert_eq!(f.len(), 1);
+    assert_eq!((f[0].status, f[0].path.as_str()), ('A', "README.md"));
+}
+
+// ---------- diff ----------
+
+#[test]
+fn diff_unstaged_and_staged_show_their_own_changes() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "staged\n");
+    sh(&r, &["add", "README.md"]);
+    write(&r, "README.md", "worktree\n");
+    let st = run(diff(r.clone(), "staged".into(), "README.md".into(), None, None)).unwrap();
+    assert!(st.text.contains("+staged") && st.text.contains("-hello"), "{}", st.text);
+    let un = run(diff(r.clone(), "unstaged".into(), "README.md".into(), None, None)).unwrap();
+    assert!(un.text.contains("-staged") && un.text.contains("+worktree"), "{}", un.text);
+}
+
+#[test]
+fn diff_staged_rename_includes_both_paths() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["mv", "README.md", "讀我.md"]);
+    let d = run(diff(r.clone(), "staged".into(), "讀我.md".into(), Some("README.md".into()), None)).unwrap();
+    assert!(d.text.contains("rename from README.md"), "{}", d.text);
+}
+
+#[test]
+fn diff_untracked_is_synthesized_as_all_added() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "新.txt", "一\n二\n");
+    let d = run(diff(r.clone(), "untracked".into(), "新.txt".into(), None, None)).unwrap();
+    assert_eq!(d.text, "--- /dev/null\n+++ b/新.txt\n@@ -0,0 +1,2 @@\n+一\n+二\n");
+    assert!(!d.binary);
+}
+
+#[test]
+fn diff_untracked_binary_is_flagged() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    std::fs::write(format!("{r}/b.bin"), [0u8, 1, 2, 3]).unwrap();
+    let d = run(diff(r.clone(), "untracked".into(), "b.bin".into(), None, None)).unwrap();
+    assert!(d.binary);
+    assert!(d.text.is_empty());
+}
+
+#[test]
+fn diff_commit_compares_with_first_parent_and_handles_root() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let root = head(&r);
+    commit_file(&r, "README.md", "second\n", "第二");
+    let d = run(diff(r.clone(), "commit".into(), "README.md".into(), None, Some(head(&r)))).unwrap();
+    assert!(d.text.contains("-hello") && d.text.contains("+second"), "{}", d.text);
+    let d0 = run(diff(r.clone(), "commit".into(), "README.md".into(), None, Some(root))).unwrap();
+    assert!(d0.text.contains("+hello"), "{}", d0.text);
+}
+
+#[test]
+fn diff_committed_binary_is_flagged() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    std::fs::write(format!("{r}/b.bin"), [0u8, 1, 2, 3]).unwrap();
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "二進位"]);
+    let d = run(diff(r.clone(), "commit".into(), "b.bin".into(), None, Some(head(&r)))).unwrap();
+    assert!(d.binary);
+}
+
+#[test]
+fn diff_rejects_unknown_mode_and_missing_hash() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert!(run(diff(r.clone(), "nope".into(), "README.md".into(), None, None)).err().unwrap().contains("nope"));
+    assert_eq!(run(diff(r.clone(), "commit".into(), "README.md".into(), None, None)).err().unwrap(), "缺少提交編號");
+}
+
+#[test]
+fn finish_diff_truncates_on_char_boundary() {
+    let big = "中".repeat(DIFF_LIMIT / 3 + 10); // 每字 3 位元組，超過上限
+    let d = finish_diff(big);
+    assert!(d.truncated);
+    assert!(d.text.len() <= DIFF_LIMIT);
+    assert!(d.text.chars().all(|c| c == '中'));
+    let small = finish_diff("+a\n".into());
+    assert!(!small.truncated && !small.binary);
+}
+
+// ---------- 暫存／捨棄／提交 ----------
+
+#[test]
+fn stage_selected_paths_only() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "a.txt", "a\n");
+    write(&r, "b.txt", "b\n");
+    run(stage(r.clone(), vec!["a.txt".into()])).unwrap();
+    let s = run(status(r.clone())).unwrap();
+    assert_eq!(s.entries.iter().find(|e| e.path == "a.txt").unwrap().index, 'A');
+    assert!(s.entries.iter().find(|e| e.path == "b.txt").unwrap().untracked);
+}
+
+#[test]
+fn unstage_selected_paths_keeps_worktree_changes() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "x\n");
+    write(&r, "a.txt", "a\n");
+    run(stage(r.clone(), vec![])).unwrap();
+    run(unstage(r.clone(), vec!["README.md".into()])).unwrap();
+    let s = run(status(r.clone())).unwrap();
+    let readme = s.entries.iter().find(|e| e.path == "README.md").unwrap();
+    assert_eq!((readme.index, readme.worktree), ('.', 'M'));
+    assert_eq!(s.entries.iter().find(|e| e.path == "a.txt").unwrap().index, 'A');
+    run(unstage(r.clone(), vec![])).unwrap();
+    assert!(run(status(r.clone())).unwrap().entries.iter().all(|e| e.index == '.'));
+}
+
+#[test]
+fn unstage_works_before_first_commit() {
+    let t = Tmp::new();
+    let r = t.path("fresh");
+    std::fs::create_dir_all(&r).unwrap();
+    sh(&r, &["init", "-q"]);
+    write(&r, "a.txt", "a\n");
+    write(&r, "b.txt", "b\n");
+    run(stage(r.clone(), vec![])).unwrap();
+    run(unstage(r.clone(), vec!["a.txt".into()])).unwrap();
+    let s = run(status(r.clone())).unwrap();
+    assert!(s.entries.iter().find(|e| e.path == "a.txt").unwrap().untracked);
+    assert!(!s.entries.iter().find(|e| e.path == "b.txt").unwrap().untracked);
+    run(unstage(r.clone(), vec![])).unwrap();
+    assert!(run(status(r.clone())).unwrap().entries.iter().all(|e| e.untracked));
+}
+
+#[test]
+fn discard_restores_tracked_and_deletes_untracked() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "changed\n");
+    write(&r, "junk.txt", "x\n");
+    write(&r, "keep.txt", "x\n");
+    run(discard(r.clone(), vec!["README.md".into()], vec!["junk.txt".into()])).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap().replace("\r\n", "\n"), "hello\n");
+    assert!(!Path::new(&format!("{r}/junk.txt")).exists());
+    let s = run(status(r.clone())).unwrap();
+    assert_eq!(s.entries.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), vec!["keep.txt"], "沒選的不能動");
+}
+
+#[test]
+fn commit_amend_replaces_last_commit() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "a.txt", "a", "打錯字");
+    run(commit(r.clone(), "改好的訊息".into(), true)).unwrap();
+    assert_eq!(sh(&r, &["rev-list", "--count", "HEAD"]).trim(), "2");
+    assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "改好的訊息");
+}
+
+#[test]
+fn commit_with_nothing_staged_fails() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert!(run(commit(r.clone(), "空的".into(), false)).is_err());
+}
+
+// ---------- 分支切換 ----------
+
+#[test]
+fn checkout_switches_branch_and_detaches_on_hash() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let first = head(&r);
+    sh(&r, &["branch", "other"]);
+    run(checkout(r.clone(), "other".into())).unwrap();
+    assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "other");
+    commit_file(&r, "x.txt", "x", "x");
+    run(checkout(r.clone(), first.clone())).unwrap();
+    assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "");
+    assert_eq!(head(&r), first);
+}
+
+#[test]
+fn checkout_remote_creates_tracking_branch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    let other = clone_of(&t, &remote, "other");
+    sh(&other, &["checkout", "-q", "-b", "feature/遠端"]);
+    commit_file(&other, "f.txt", "f", "遠端功能");
+    sh(&other, &["push", "-q", "-u", "origin", "feature/遠端"]);
+    sh(&r, &["fetch", "-q"]);
+    run(checkout_remote(r.clone(), "origin/feature/遠端".into())).unwrap();
+    assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "feature/遠端");
+    assert_eq!(sh(&r, &["rev-parse", "--abbrev-ref", "@{u}"]).trim(), "origin/feature/遠端");
+}
+
+#[test]
+fn create_branch_without_checkout_at_start_point() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let first = head(&r);
+    commit_file(&r, "x.txt", "x", "x");
+    run(create_branch(r.clone(), "old".into(), Some(first.clone()), false)).unwrap();
+    assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "main");
+    assert_eq!(sh(&r, &["rev-parse", "old"]).trim(), first);
+}
+
+// ---------- 同步 ----------
+
+#[test]
+fn fetch_prunes_deleted_remote_branches() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    sh(&r, &["push", "-q", "origin", "main:temp"]);
+    sh(&r, &["fetch", "-q"]);
+    assert!(sh(&r, &["branch", "-r"]).contains("origin/temp"));
+    sh(&remote, &["branch", "-D", "temp"]);
+    run(fetch(r.clone())).unwrap();
+    assert!(!sh(&r, &["branch", "-r"]).contains("origin/temp"));
+}
+
+#[test]
+fn pull_fast_forwards_and_merges_when_diverged() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    let other = clone_of(&t, &remote, "other");
+    commit_file(&other, "o1.txt", "o", "別人一");
+    sh(&other, &["push", "-q"]);
+    run(pull(r.clone())).unwrap();
+    assert_eq!(head(&r), head(&other), "可以快轉就快轉");
+
+    commit_file(&other, "o2.txt", "o", "別人二");
+    sh(&other, &["push", "-q"]);
+    commit_file(&r, "mine.txt", "m", "我的");
+    sh(&r, &["config", "pull.rebase", "true"]); // 使用者設定了也要照 GitKraken 的方式合併
+    run(pull(r.clone())).unwrap();
+    assert_eq!(sh(&r, &["log", "-1", "--format=%P"]).split_whitespace().count(), 2, "分岔時產生合併提交");
+}
+
+#[test]
+fn push_sets_upstream_on_first_push() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    sh(&r, &["checkout", "-q", "-b", "new-branch"]);
+    commit_file(&r, "n.txt", "n", "新分支");
+    run(push(r.clone())).unwrap();
+    assert_eq!(sh(&r, &["rev-parse", "--abbrev-ref", "@{u}"]).trim(), "origin/new-branch");
+    assert_eq!(sh(&remote, &["rev-parse", "new-branch"]).trim(), head(&r));
+    commit_file(&r, "n2.txt", "n", "再一筆");
+    run(push(r.clone())).unwrap();
+    assert_eq!(sh(&remote, &["rev-parse", "new-branch"]).trim(), head(&r));
+}
+
+#[test]
+fn push_reports_missing_remote_and_detached_head() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert_eq!(run(push(r.clone())).err().unwrap(), "這個儲存庫沒有設定遠端");
+    sh(&r, &["checkout", "-q", "--detach"]);
+    assert_eq!(run(push(r.clone())).err().unwrap(), "目前不在任何分支上，無法推送");
+}
+
+#[test]
+fn push_rejected_returns_git_error() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    let other = clone_of(&t, &remote, "other");
+    commit_file(&other, "o.txt", "o", "別人先推");
+    sh(&other, &["push", "-q"]);
+    commit_file(&r, "m.txt", "m", "我的");
+    let err = run(push(r.clone())).err().unwrap();
+    assert!(err.contains("rejected"), "{err}");
+}
+
+// ---------- 暫存區 ----------
+
+#[test]
+fn stash_push_includes_untracked_and_pop_by_name() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "first.txt", "1");
+    run(stash_push(r.clone(), Some("第一個".into()))).unwrap();
+    write(&r, "second.txt", "2");
+    run(stash_push(r.clone(), None)).unwrap();
+    assert!(run(status(r.clone())).unwrap().entries.is_empty(), "未追蹤的檔案也要收進去");
+    run(stash_pop(r.clone(), Some("stash@{1}".into()))).unwrap();
+    let s = run(status(r.clone())).unwrap();
+    assert_eq!(s.entries.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), vec!["first.txt"]);
+    let left = run(refs(r.clone())).unwrap().stashes;
+    assert_eq!(left.len(), 1);
+    assert!(!left[0].message.contains("第一個"));
 }
