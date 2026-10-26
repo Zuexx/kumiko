@@ -900,3 +900,116 @@ fn apply_patch_tolerates_wrong_hunk_counts_and_reports_conflicts() {
     // 內容對不上要回錯誤，不能默默成功
     assert!(run(apply_patch(r.clone(), PART_PATCH.replace(" hello", " nope"), true, false)).is_err());
 }
+
+// ---------- 衝突 ----------
+
+/// main 與 feat 都改了 f.txt 同一行，合併後停在衝突。
+fn merge_conflict(dir: &str) -> String {
+    let r = init_repo(dir);
+    write(&r, "f.txt", "a\nbase\nz\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "base"]);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    write(&r, "f.txt", "a\ntheirs\nz\n");
+    sh(&r, &["commit", "-q", "-am", "feat"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    write(&r, "f.txt", "a\nours\nz\n");
+    sh(&r, &["commit", "-q", "-am", "main"]);
+    assert!(git(&r, &["merge", "feat"]).is_err());
+    r
+}
+
+fn read(repo: &str, file: &str) -> String {
+    std::fs::read_to_string(Path::new(repo).join(file)).unwrap()
+}
+
+fn conflicted(repo: &str) -> Vec<String> {
+    sh(repo, &["diff", "--name-only", "--diff-filter=U"]).lines().map(String::from).collect()
+}
+
+#[test]
+fn conflict_file_returns_marked_text_and_sides() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    let c = run(conflict_file(r.clone(), "f.txt".into())).unwrap();
+    let text = c.text.unwrap();
+    assert!(text.contains("<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feat\n"), "{text}");
+    assert!(c.ours && c.theirs && !c.binary);
+}
+
+#[test]
+fn conflict_file_reports_deleted_side() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "f.txt", "a\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "base"]);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    sh(&r, &["rm", "-q", "f.txt"]);
+    sh(&r, &["commit", "-q", "-m", "刪掉"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    write(&r, "f.txt", "b\n");
+    sh(&r, &["commit", "-q", "-am", "改"]);
+    assert!(git(&r, &["merge", "feat"]).is_err());
+    let c = run(conflict_file(r.clone(), "f.txt".into())).unwrap();
+    assert!(c.ours && !c.theirs);
+    // 選刪除的那邊就把檔案移除
+    run(resolve_side(r.clone(), "f.txt".into(), "theirs".into())).unwrap();
+    assert!(conflicted(&r).is_empty());
+    assert!(!Path::new(&r).join("f.txt").exists());
+}
+
+#[test]
+fn resolve_conflict_writes_content_and_marks_resolved() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    run(resolve_conflict(r.clone(), "f.txt".into(), "a\nours\ntheirs\nz\n".into())).unwrap();
+    assert_eq!(read(&r, "f.txt"), "a\nours\ntheirs\nz\n");
+    assert!(conflicted(&r).is_empty());
+    assert_eq!(sh(&r, &["diff", "--cached", "--name-only"]).trim(), "f.txt");
+}
+
+#[test]
+fn resolve_side_takes_whole_file_from_one_side() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    run(resolve_side(r.clone(), "f.txt".into(), "theirs".into())).unwrap();
+    assert_eq!(read(&r, "f.txt"), "a\ntheirs\nz\n");
+    assert!(conflicted(&r).is_empty());
+    assert!(run(resolve_side(r.clone(), "f.txt".into(), "x".into())).is_err());
+}
+
+#[test]
+fn abort_operation_aborts_merge() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    run(abort_operation(r.clone())).unwrap();
+    assert_eq!(read(&r, "f.txt"), "a\nours\nz\n");
+    assert!(git(&r, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_err());
+    assert!(run(abort_operation(r.clone())).is_err(), "沒有進行中的操作要回報錯誤");
+}
+
+#[test]
+fn continue_operation_finishes_merge_with_default_message() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    run(resolve_side(r.clone(), "f.txt".into(), "ours".into())).unwrap();
+    run(continue_operation(r.clone())).unwrap();
+    assert_eq!(sh(&r, &["rev-list", "--parents", "-n1", "HEAD"]).split_whitespace().count(), 3);
+    assert!(sh(&r, &["log", "-1", "--format=%s"]).contains("feat"));
+}
+
+#[test]
+fn continue_operation_continues_rebase_without_editor() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    sh(&r, &["merge", "--abort"]);
+    sh(&r, &["checkout", "-q", "feat"]);
+    assert!(git(&r, &["rebase", "main"]).is_err());
+    run(resolve_conflict(r.clone(), "f.txt".into(), "a\nboth\nz\n".into())).unwrap();
+    run(continue_operation(r.clone())).unwrap();
+    let gitdir = sh(&r, &["rev-parse", "--absolute-git-dir"]);
+    assert!(!Path::new(gitdir.trim()).join("rebase-merge").exists());
+    assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "feat");
+    assert_eq!(read(&r, "f.txt"), "a\nboth\nz\n");
+}

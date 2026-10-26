@@ -103,6 +103,8 @@ interface WipProps {
   onUnstage: (paths: string[]) => void;
   onDiscard: (files: WipFile[]) => void;
   onCommit: () => void;
+  onAbort: () => void;
+  onContinue: () => void;
 }
 
 export function WipDetail(p: WipProps) {
@@ -118,7 +120,13 @@ export function WipDetail(p: WipProps) {
         <div className="meta">{p.headBranch ?? "分離的 HEAD"} · {total} 個檔案</div>
       </div>
       {p.status.operation && (
-        <div className="opbanner">正在進行{opName[p.status.operation] ?? p.status.operation}{conflicts.length ? `，還有 ${conflicts.length} 個衝突要解決` : "，衝突都解決了，可以提交"}</div>
+        <div className="opbanner">
+          正在進行{opName[p.status.operation] ?? p.status.operation}{conflicts.length ? `，還有 ${conflicts.length} 個衝突要解決，點檔案開啟衝突編輯器` : "，衝突都解決了"}
+          <div className="acts">
+            <button className="btn danger" disabled={p.busy} onClick={p.onAbort}>中止{opName[p.status.operation] ?? ""}</button>
+            {!conflicts.length && <button className="btn pri" disabled={p.busy} onClick={p.onContinue}>{p.status.operation === "merge" ? "完成合併" : `繼續${opName[p.status.operation] ?? ""}`}</button>}
+          </div>
+        </div>
       )}
       {conflicts.length > 0 && (
         <>

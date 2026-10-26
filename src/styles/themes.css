@@ -7,6 +7,7 @@
   --diff-add: rgba(158, 206, 106, .10); --diff-del: rgba(247, 118, 142, .10);
   --diff-add-strong: rgba(158, 206, 106, .22); --diff-del-strong: rgba(247, 118, 142, .22);
   --radius: 10px;
+  --ours: #7aa2f7; --theirs: #bb9af7;
   --font: "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
   --mono: "Noto Sans TC", "Microsoft JhengHei UI", sans-serif;
   --shadow: 0 12px 40px rgba(0, 0, 0, .45);
@@ -20,6 +21,7 @@
   --diff-add: rgba(74, 222, 128, .10); --diff-del: rgba(248, 113, 113, .10);
   --diff-add-strong: rgba(74, 222, 128, .24); --diff-del-strong: rgba(248, 113, 113, .24);
   --radius: 8px;
+  --ours: #60a5fa; --theirs: #f472b6;
 }
 
 [data-theme="C"] {
@@ -29,6 +31,7 @@
   --diff-add: rgba(5, 150, 105, .08); --diff-del: rgba(220, 38, 38, .07);
   --diff-add-strong: rgba(5, 150, 105, .18); --diff-del-strong: rgba(220, 38, 38, .16);
   --shadow: 0 12px 40px rgba(30, 40, 70, .18);
+  --ours: #2563eb; --theirs: #9333ea;
   color-scheme: light;
 }
 
@@ -39,6 +42,7 @@
   --diff-add: rgba(163, 190, 140, .1); --diff-del: rgba(235, 111, 146, .1);
   --diff-add-strong: rgba(163, 190, 140, .22); --diff-del-strong: rgba(235, 111, 146, .22);
   --radius: 14px;
+  --ours: #7fb4ca; --theirs: #c4a7e7;
 }
 
 /* Lofi：暖光暈 + 底片顆粒 */

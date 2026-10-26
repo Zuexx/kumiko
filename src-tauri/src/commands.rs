@@ -286,6 +286,23 @@ pub struct Status {
     operation: Option<String>,
 }
 
+/// 進行中的 rebase／合併／cherry-pick／還原。
+fn operation_of(repo: &str) -> Result<Option<&'static str>, String> {
+    let gitdir = git(repo, &["rev-parse", "--absolute-git-dir"])?.trim().to_string();
+    let g = Path::new(&gitdir);
+    Ok(if g.join("rebase-merge").exists() || g.join("rebase-apply").exists() {
+        Some("rebase")
+    } else if g.join("MERGE_HEAD").exists() {
+        Some("merge")
+    } else if g.join("CHERRY_PICK_HEAD").exists() {
+        Some("cherry-pick")
+    } else if g.join("REVERT_HEAD").exists() {
+        Some("revert")
+    } else {
+        None
+    })
+}
+
 #[tauri::command]
 pub async fn status(repo: String) -> Result<Status, String> {
     blocking(move || {
@@ -338,20 +355,7 @@ pub async fn status(repo: String) -> Result<Status, String> {
                 _ => {}
             }
         }
-        let gitdir = git(&repo, &["rev-parse", "--absolute-git-dir"])?.trim().to_string();
-        let g = Path::new(&gitdir);
-        let operation = if g.join("rebase-merge").exists() || g.join("rebase-apply").exists() {
-            Some("rebase")
-        } else if g.join("MERGE_HEAD").exists() {
-            Some("merge")
-        } else if g.join("CHERRY_PICK_HEAD").exists() {
-            Some("cherry-pick")
-        } else if g.join("REVERT_HEAD").exists() {
-            Some("revert")
-        } else {
-            None
-        }
-        .map(String::from);
+        let operation = operation_of(&repo)?.map(String::from);
         Ok(Status { entries, ahead, behind, upstream, operation })
     })
     .await
@@ -699,6 +703,97 @@ pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String>
             args.push(n);
         }
         git(&repo, &args)?;
+        Ok(())
+    })
+    .await
+}
+
+// ---------- 衝突 ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictFile {
+    /// 工作目錄裡含衝突標記的內容；二進位或檔案已不存在時為 None
+    text: Option<String>,
+    binary: bool,
+    /// 目前這邊（ours）有沒有這個檔案；false 代表這邊刪掉了
+    ours: bool,
+    theirs: bool,
+}
+
+#[tauri::command]
+pub async fn conflict_file(repo: String, path: String) -> Result<ConflictFile, String> {
+    blocking(move || {
+        let stages = git(&repo, &["ls-files", "-u", "-z", "--", &path])?;
+        let has = |n: &str| stages.split('\0').any(|e| e.split_whitespace().nth(2) == Some(n));
+        let (ours, theirs) = (has("2"), has("3"));
+        let (text, binary) = match std::fs::read(Path::new(&repo).join(&path)) {
+            Err(_) => (None, false),
+            Ok(b) if b.contains(&0) => (None, true),
+            Ok(b) => match String::from_utf8(b) {
+                Ok(s) => (Some(s), false),
+                // 不是 UTF-8 就不在編輯器裡改，免得存回去時弄壞編碼
+                Err(_) => (None, true),
+            },
+        };
+        Ok(ConflictFile { text, binary, ours, theirs })
+    })
+    .await
+}
+
+/// 寫入解決後的內容並暫存，等於標記為已解決。
+#[tauri::command]
+pub async fn resolve_conflict(repo: String, path: String, content: String) -> Result<(), String> {
+    blocking(move || {
+        std::fs::write(Path::new(&repo).join(&path), content).map_err(|e| e.to_string())?;
+        git(&repo, &["add", "--", &path])?;
+        Ok(())
+    })
+    .await
+}
+
+/// 整個檔案採用其中一邊。side 為 "ours" 或 "theirs"；那邊刪掉了檔案就刪除。
+#[tauri::command]
+pub async fn resolve_side(repo: String, path: String, side: String) -> Result<(), String> {
+    blocking(move || {
+        let stage = match side.as_str() {
+            "ours" => "2",
+            "theirs" => "3",
+            _ => return Err(format!("不明的一邊：{side}")),
+        };
+        let stages = git(&repo, &["ls-files", "-u", "-z", "--", &path])?;
+        if stages.split('\0').any(|e| e.split_whitespace().nth(2) == Some(stage)) {
+            git(&repo, &["checkout", &format!("--{side}"), "--", &path])?;
+            git(&repo, &["add", "--", &path])?;
+        } else {
+            git(&repo, &["rm", "-q", "--", &path])?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// 中止進行中的合併／rebase／cherry-pick／還原。
+#[tauri::command]
+pub async fn abort_operation(repo: String) -> Result<(), String> {
+    blocking(move || {
+        let op = operation_of(&repo)?.ok_or("目前沒有進行中的合併或 rebase")?;
+        git(&repo, &[op, "--abort"])?;
+        Ok(())
+    })
+    .await
+}
+
+/// 衝突解決後繼續：合併用預設訊息提交，其餘執行 --continue，都不開編輯器。
+#[tauri::command]
+pub async fn continue_operation(repo: String) -> Result<(), String> {
+    blocking(move || {
+        let op = operation_of(&repo)?.ok_or("目前沒有進行中的合併或 rebase")?;
+        if op == "merge" {
+            git(&repo, &["commit", "--no-edit"])?;
+        } else {
+            git(&repo, &["-c", "core.editor=true", op, "--continue"])?;
+        }
         Ok(())
     })
     .await
