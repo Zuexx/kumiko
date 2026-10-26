@@ -3,14 +3,20 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：合併逐行暫存（c9eaca3）。工作目錄乾淨。
-- 測試：前端 vitest 76 項、後端 Rust 62 項全過。
+- main 最新：合併衝突編輯器（66ea53e）。
+- 測試：前端 vitest 89 項、後端 Rust 69 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存。
 
-## 下一步：衝突編輯器（PLAN 第 3 項）
-- 從 main 切 `feat/conflict-editor`，先寫失敗測試再實作，完成後 `--no-ff` 合回 main。
-- 觀感先出小樣讓 user 選，再寫正式畫面。
-- 目前衝突檔在 `App.tsx` 的 `onFile` 裡 `ops` 是 undefined（不能逐行操作），衝突編輯器從這裡接。
+## 衝突編輯器（10/26 合併，待 user 實測）
+- 版面：C 三欄並排（預設）、A 三窗格、B 單欄卡片，在編輯器標題列切換；工具列「設定」選單可改預設（`gitlane.conflictView`）。
+- 純邏輯 `src/conflict.ts`（解析衝突標記含 diff3、保留 CRLF、逐行／整塊選擇、手動編輯）；畫面 `src/components/ConflictEditor.tsx`；樣式 `src/styles/conflict.css`；兩邊顏色 `--ours`／`--theirs` 在 themes.css。
+- 後端：`conflict_file`、`resolve_conflict`、`resolve_side`（選刪除的那邊就 git rm）、`abort_operation`、`continue_operation`（合併用預設訊息；rebase 等不開編輯器）。
+- 右側「正在合併」橫幅有中止／完成合併（繼續 rebase）按鈕；解決一個檔案後自動開下一個衝突檔。
+- 試驗儲存庫：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\f4008d30-3e25-44ba-99c5-51af5ed7ef46\scratchpad\衝突試驗`（停在合併衝突，含一個刪除／修改衝突）。
+- 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
+
+## 下一步
+- 等 user 實測衝突編輯器的回饋。
 - 之後：拖放合併／重定基底、互動式重定基底、多儲存庫分頁、PR 整合。
 
 ## 程式地圖（重點檔案）
