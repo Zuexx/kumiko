@@ -98,3 +98,6 @@
 
 /* 右側「正在合併」橫幅的按鈕 */
 .opbanner .acts { display: flex; gap: 6px; margin-top: 8px; }
+
+/* 已暫存區「取消解決」按鈕 */
+.icobtn.unres { color: var(--conflict); }

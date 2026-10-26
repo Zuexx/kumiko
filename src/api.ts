@@ -48,6 +48,8 @@ export interface Status {
   behind: number;
   upstream: string | null;
   operation: string | null;
+  /** 這次操作中已解決、可以取消解決的檔案 */
+  resolved: string[];
 }
 
 export interface FileChange { status: string; path: string; origPath: string | null }
@@ -86,6 +88,7 @@ export const api = {
   conflictFile: (repo: string, path: string) => invoke<ConflictFile>("conflict_file", { repo, path }),
   resolveConflict: (repo: string, path: string, content: string) => invoke<void>("resolve_conflict", { repo, path, content }),
   resolveSide: (repo: string, path: string, side: "ours" | "theirs") => invoke<void>("resolve_side", { repo, path, side }),
+  unresolve: (repo: string, paths: string[]) => invoke<void>("unresolve", { repo, paths }),
   abortOperation: (repo: string) => invoke<void>("abort_operation", { repo }),
   continueOperation: (repo: string) => invoke<void>("continue_operation", { repo }),
 };

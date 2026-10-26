@@ -4,7 +4,7 @@ import { wipFiles } from "./wip";
 
 const e = (path: string, index: string, worktree: string, extra: Partial<StatusEntry> = {}): StatusEntry =>
   ({ path, origPath: null, index, worktree, untracked: false, conflicted: false, ...extra });
-const st = (...entries: StatusEntry[]): Status => ({ entries, ahead: 0, behind: 0, upstream: null, operation: null });
+const st = (...entries: StatusEntry[]): Status => ({ entries, ahead: 0, behind: 0, upstream: null, operation: null, resolved: [] });
 
 describe("wipFiles", () => {
   it("同一個檔案暫存一部分又改了工作目錄時，兩邊都出現", () => {
@@ -30,5 +30,10 @@ describe("wipFiles", () => {
     expect(w.conflicts).toEqual([{ key: "c:c.ts", path: "c.ts", status: "U", kind: "conflict", untracked: false }]);
     expect(w.staged).toEqual([]);
     expect(w.unstaged.map((x) => [x.path, x.status])).toEqual([["ok.ts", "D"]]);
+  });
+
+  it("合併中已解決的檔案在已暫存區標記 resolved，可以取消解決", () => {
+    const w = wipFiles({ ...st(e("a.ts", "M", "."), e("b.ts", "M", "."), e("gone.ts", "D", ".")), operation: "merge", resolved: ["a.ts", "gone.ts"] });
+    expect(w.staged.map((x) => [x.path, !!x.resolved])).toEqual([["a.ts", true], ["b.ts", false], ["gone.ts", true]]);
   });
 });

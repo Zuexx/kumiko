@@ -33,6 +33,7 @@ pub fn run() {
             commands::conflict_file,
             commands::resolve_conflict,
             commands::resolve_side,
+            commands::unresolve,
             commands::abort_operation,
             commands::continue_operation,
         ])

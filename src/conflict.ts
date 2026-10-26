@@ -53,8 +53,10 @@ export function parseConflicts(text: string): ParsedConflicts {
       (part === "o" ? ours : part === "b" ? base! : theirs).push(l);
     }
     if (end < 0) { ctx([lines[i++]]); continue; }
-    oursLabel ??= lines[i].slice(8).trim() || null;
-    theirsLabel ??= lines[end].slice(8).trim() || null;
+    // 取消解決後 git 重寫的標記只寫 ours／theirs，不是分支名稱
+    const label = (l: string, generic: string) => { const v = l.slice(8).trim(); return v && v !== generic ? v : null; };
+    oursLabel ??= label(lines[i], "ours");
+    theirsLabel ??= label(lines[end], "theirs");
     segs.push({ kind: "conf", ours, theirs, base });
     i = end + 1;
   }
