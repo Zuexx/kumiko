@@ -14,8 +14,6 @@ export interface GraphTheme {
   elbowR?: number;
   bandAlpha: number;
   light?: boolean;
-  /** 水墨線條：線段與節點加墨筆質感，配色不變（E 不提供） */
-  ink?: boolean;
   glow?: boolean;
   palette: string[];
 }
@@ -51,16 +49,6 @@ export function loadTheme(): ThemeId {
 
 export function saveTheme(t: ThemeId) {
   try { localStorage.setItem("gitlane.theme", t); } catch { /* 忽略 */ }
-}
-
-export const inkable = (t: ThemeId) => t !== "E";
-
-export function loadInk(): boolean {
-  try { return localStorage.getItem("gitlane.ink") === "1"; } catch { return false; }
-}
-
-export function saveInk(on: boolean) {
-  try { localStorage.setItem("gitlane.ink", on ? "1" : "0"); } catch { /* 忽略 */ }
 }
 
 export function alpha(hex: string, a: number) {

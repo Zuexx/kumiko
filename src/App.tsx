@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errText, type Commit, type DiffMode, type Ref, type RepoInfo, type Refs, type Status } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
-import { THEMES, THEME_ORDER, inkable, loadInk, loadTheme, saveInk, saveTheme, type ThemeId } from "./themes";
+import { THEMES, THEME_ORDER, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { CommitGraph, DEFAULT_COLS, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
 import { CommitDetail, WipDetail, type TreeMode, type WipFile } from "./components/Detail";
 import { DiffView } from "./components/DiffView";
@@ -29,13 +29,11 @@ function save(key: string, v: unknown) {
 
 export default function App() {
   const [themeId, setThemeId] = useState<ThemeId>(loadTheme);
-  const [ink, setInk] = useState(loadInk);
-  const T = useMemo(() => ({ ...THEMES[themeId], ink: ink && inkable(themeId) }), [themeId, ink]);
+  const T = THEMES[themeId];
   useEffect(() => {
     document.documentElement.dataset.theme = themeId;
     saveTheme(themeId);
   }, [themeId]);
-  useEffect(() => saveInk(ink), [ink]);
 
   const [recent, setRecentState] = useState<RecentRepo[]>(() => store("gitlane.recent", []));
   const setRecent = (f: (l: RecentRepo[]) => RecentRepo[]) => setRecentState((l) => { const n = f(l); save("gitlane.recent", n); return n; });
@@ -345,7 +343,6 @@ export default function App() {
             on: id === themeId, onClick: () => setThemeId(id),
             label: <><span className="swatch">{THEMES[id].palette.slice(0, 4).map((c) => <i key={c} style={{ background: c }} />)}</span>{THEMES[id].label}</>,
           })),
-          ...(inkable(themeId) ? [{ sep: true as const }, { on: ink, onClick: () => setInk(!ink), label: <>水墨線條</> }] : []),
         ] })}><IcPalette />主題</button>
       </div>
 
