@@ -504,7 +504,22 @@ fn with_paths<'a>(base: &[&'a str], paths: &'a [String]) -> Vec<&'a str> {
 pub async fn stage(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         if paths.is_empty() {
-            git(&repo, &["add", "-A"])?;
+            // 全部暫存時跳過還在衝突的檔案，免得連同衝突標記一起被標成已解決
+            // （add -A 的排除條件管不到衝突中的檔案，只能列出其餘要暫存的檔案）
+            let conflicted = unmerged(&repo)?;
+            if conflicted.is_empty() {
+                git(&repo, &["add", "-A"])?;
+            } else {
+                let list: Vec<String> = git(&repo, &["ls-files", "-m", "-o", "-d", "--exclude-standard", "-z"])?
+                    .split('\0')
+                    .filter(|p| !p.is_empty() && !conflicted.iter().any(|c| c == p))
+                    .map(String::from)
+                    .collect();
+                if !list.is_empty() {
+                    let spec = list.join("\0");
+                    git_stdin(&repo, &["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"], Some(spec.as_bytes()))?;
+                }
+            }
         } else {
             git(&repo, &with_paths(&["add", "-A"], &paths))?;
         }
@@ -518,6 +533,19 @@ pub async fn unstage(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         let has_head = git(&repo, &["rev-parse", "--verify", "-q", "HEAD"]).is_ok();
         match (has_head, paths.is_empty()) {
+            // 合併／rebase 中不帶路徑的 reset 會結束整個操作，改成只重設已暫存的檔案
+            (true, true) if operation_of(&repo)?.is_some() => {
+                let conflicted = unmerged(&repo)?;
+                let staged: Vec<String> = git(&repo, &["diff", "--cached", "--name-only", "--no-renames", "-z"])?
+                    .split('\0')
+                    .filter(|p| !p.is_empty() && !conflicted.iter().any(|c| c == p))
+                    .map(String::from)
+                    .collect();
+                if staged.is_empty() {
+                    return Ok(());
+                }
+                git(&repo, &with_paths(&["reset", "-q", "HEAD"], &staged))?
+            }
             (true, true) => git(&repo, &["reset", "-q"])?,
             (true, false) => git(&repo, &with_paths(&["reset", "-q", "HEAD"], &paths))?,
             // 初始提交前沒有 HEAD，只能從索引移除
@@ -572,9 +600,25 @@ pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: boo
     .await
 }
 
+/// 提交被擋下時錯誤訊息的開頭，前端靠它判斷要不要問使用者「仍要提交」。
+pub const MARKERS_ERR: &str = "暫存的檔案裡還有衝突標記";
+
 #[tauri::command]
-pub async fn commit(repo: String, message: String, amend: bool) -> Result<(), String> {
+pub async fn commit(repo: String, message: String, amend: bool, allow_markers: bool) -> Result<(), String> {
     blocking(move || {
+        if !allow_markers {
+            // git diff --check 有問題時結束碼非零，所以直接看輸出
+            let out = crate::git::run(&repo, &["diff", "--cached", "--check"], None)?;
+            let mut files: Vec<String> = String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .filter(|l| l.ends_with("leftover conflict marker"))
+                .filter_map(|l| l.rsplitn(3, ':').nth(2).map(String::from))
+                .collect();
+            files.dedup();
+            if !files.is_empty() {
+                return Err(format!("{MARKERS_ERR}：{}", files.join("、")));
+            }
+        }
         let mut args = vec!["commit", "-F", "-"];
         if amend {
             args.push("--amend");
@@ -774,6 +818,16 @@ pub async fn resolve_side(repo: String, path: String, side: String) -> Result<()
         Ok(())
     })
     .await
+}
+
+/// 目前還在衝突中的檔案。
+fn unmerged(repo: &str) -> Result<Vec<String>, String> {
+    let mut list: Vec<String> = git(repo, &["ls-files", "-u", "-z"])?
+        .split('\0')
+        .filter_map(|e| e.split_once('\t').map(|(_, p)| p.to_string()))
+        .collect();
+    list.dedup();
+    Ok(list)
 }
 
 /// 索引裡記得解決前衝突狀態（resolve-undo）、而且目前不在衝突中的檔案。

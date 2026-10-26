@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { api, errText, type Commit, type DiffMode, type Ref, type RepoInfo, type Refs, type Status } from "./api";
+import { api, errText, MARKERS_ERR, type Commit, type DiffMode, type Ref, type RepoInfo, type Refs, type Status } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import { THEMES, THEME_ORDER, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { CommitGraph, DEFAULT_COLS, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -262,11 +262,23 @@ export default function App() {
     if (!repo || !status) return;
     const msg = description.trim() ? `${summary.trim()}\n\n${description.trim()}` : summary.trim();
     const stagedCount = status.entries.filter((e) => !e.conflicted && e.index !== ".").length;
+    const done = () => { setSummary(""); setDescription(""); setAmend(false); toast("已提交"); };
     run("commit", async () => {
       if (stagedCount === 0 && !amend) await api.stage(repo.root, []);
-      await api.commit(repo.root, msg, amend);
-      setSummary(""); setDescription(""); setAmend(false);
-    }, "已提交");
+      try {
+        await api.commit(repo.root, msg, amend);
+      } catch (e) {
+        if (!errText(e).startsWith(MARKERS_ERR)) throw e;
+        // 衝突標記多半是沒解決完，但也可能是檔案本來就該有，讓使用者決定
+        setDialog({
+          kind: "confirm", danger: true, ok: "仍要提交",
+          title: "檔案裡還有衝突標記", text: `${errText(e)}\n\n通常代表衝突還沒解決完。確定要照樣提交嗎？`,
+          onOk: () => run("commit", () => api.commit(repo.root, msg, amend, true).then(done)),
+        });
+        return;
+      }
+      done();
+    });
   };
 
   const discard = (files: WipFile[]) => setDialog({
