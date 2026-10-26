@@ -38,8 +38,8 @@ export default function App() {
     saveTheme(themeId);
   }, [themeId]);
 
-  const [recent, setRecentState] = useState<RecentRepo[]>(() => store("gitlane.recent", []));
-  const setRecent = (f: (l: RecentRepo[]) => RecentRepo[]) => setRecentState((l) => { const n = f(l); save("gitlane.recent", n); return n; });
+  const [recent, setRecentState] = useState<RecentRepo[]>(() => store("kumiko.recent", []));
+  const setRecent = (f: (l: RecentRepo[]) => RecentRepo[]) => setRecentState((l) => { const n = f(l); save("kumiko.recent", n); return n; });
   const [dragging, setDragging] = useState(false);
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
@@ -49,13 +49,13 @@ export default function App() {
   const [focusTip, setFocusTip] = useState<string | null>(null);
   const [diffTarget, setDiffTarget] = useState<DiffTarget | null>(null);
   const [diffVer, setDiffVer] = useState(0);
-  const [panes, setPanesState] = useState(() => ({ side: 230, detail: 360, ...store<Partial<{ side: number; detail: number }>>("gitlane.panes", {}) }));
-  const setPanes = (p: { side: number; detail: number }) => { setPanesState(p); save("gitlane.panes", p); };
-  const [cols, setColsState] = useState<GraphCols>(() => ({ ...DEFAULT_COLS, ...store<Partial<GraphCols>>("gitlane.cols", {}) }));
-  const setCols = useCallback((c: GraphCols) => { setColsState(c); save("gitlane.cols", c); }, []);
+  const [panes, setPanesState] = useState(() => ({ side: 230, detail: 360, ...store<Partial<{ side: number; detail: number }>>("kumiko.panes", {}) }));
+  const setPanes = (p: { side: number; detail: number }) => { setPanesState(p); save("kumiko.panes", p); };
+  const [cols, setColsState] = useState<GraphCols>(() => ({ ...DEFAULT_COLS, ...store<Partial<GraphCols>>("kumiko.cols", {}) }));
+  const setCols = useCallback((c: GraphCols) => { setColsState(c); save("kumiko.cols", c); }, []);
   const [conflictView, setConflictViewState] = useState<ConflictView>(loadConflictView);
   const setConflictView = (v: ConflictView) => { setConflictViewState(v); saveConflictView(v); };
-  const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("gitlane.treeMode", "tree"));
+  const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("kumiko.treeMode", "tree"));
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -67,7 +67,7 @@ export default function App() {
   const [amend, setAmend] = useState(false);
   const sig = useRef("");
 
-  const setTreeMode = (m: TreeMode) => { setTreeModeState(m); save("gitlane.treeMode", m); };
+  const setTreeMode = (m: TreeMode) => { setTreeModeState(m); save("kumiko.treeMode", m); };
   const toast = useCallback((text: string, err = false) => {
     const id = Date.now() + Math.random();
     setToasts((l) => [...l, { id, text, err }]);
@@ -110,7 +110,7 @@ export default function App() {
       setSelected(null); setFocusTip(null); setDiffTarget(null); setQuery("");
       setCommits([]); setRefs(null); setStatus(null);
       setRecent((l) => addRecent(l, info, Date.now()));
-      getCurrentWindow().setTitle(`${info.name} — Gitlane`).catch(() => {});
+      getCurrentWindow().setTitle(`${info.name} — Kumiko`).catch(() => {});
       await refresh(info.root);
     } catch (e) {
       toast(errText(e), true);
@@ -357,7 +357,7 @@ export default function App() {
           ...(recent.filter((r) => !sameRoot(r.root, repo.root)).length ? [{ sep: true } as MenuItem, { title: "最近開啟" } as MenuItem] : []),
           ...recent.filter((r) => !sameRoot(r.root, repo.root)).map((r) => ({ label: r.name, onClick: () => openRepo(r.root) })),
           { sep: true },
-          { label: "關閉儲存庫", onClick: () => { setRepo(null); getCurrentWindow().setTitle("Gitlane").catch(() => {}); } },
+          { label: "關閉儲存庫", onClick: () => { setRepo(null); getCurrentWindow().setTitle("Kumiko").catch(() => {}); } },
         ] })}>
           <small>儲存庫</small><span>{repo.name}</span>
         </div>

@@ -130,12 +130,12 @@ const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch
 
 export function loadConflictView(s: KV | undefined = ls()): ConflictView {
   try {
-    const v = s?.getItem("gitlane.conflictView");
+    const v = s?.getItem("kumiko.conflictView");
     if (v === "A" || v === "B" || v === "C") return v;
   } catch { /* 無法存取時用預設 */ }
   return "C";
 }
 
 export function saveConflictView(v: ConflictView, s: KV | undefined = ls()) {
-  try { s?.setItem("gitlane.conflictView", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.conflictView", v); } catch { /* 忽略 */ }
 }

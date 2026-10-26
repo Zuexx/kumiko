@@ -52,7 +52,7 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove }: Props) {
         <div className="brand">
           <Logo />
           <div>
-            <h1>Gitlane</h1>
+            <h1>Kumiko</h1>
             <div className="sub">開啟一個 git 儲存庫開始</div>
           </div>
         </div>

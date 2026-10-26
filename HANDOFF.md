@@ -1,14 +1,14 @@
-# Gitlane 交接（2026-10-26）
+# Kumiko 交接（2026-10-26）
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
 - main 最新：衝突編輯器與取消解決都已合併。
-- 測試：前端 vitest 92 項、後端 Rust 77 項全過。
+- 測試：前端 vitest 95 項、後端 Rust 77 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）。
 
 ## 衝突編輯器（10/26 完成，user 確認）
-- 版面：C 三欄並排（預設）、A 三窗格、B 單欄卡片，在編輯器標題列切換；工具列「設定」選單可改預設（`gitlane.conflictView`）。
+- 版面：C 三欄並排（預設）、A 三窗格、B 單欄卡片，在編輯器標題列切換；工具列「設定」選單可改預設（`kumiko.conflictView`）。
 - 純邏輯 `src/conflict.ts`（解析衝突標記含 diff3、保留 CRLF、逐行／整塊選擇、手動編輯）；畫面 `src/components/ConflictEditor.tsx`；樣式 `src/styles/conflict.css`；兩邊顏色 `--ours`／`--theirs` 在 themes.css。
 - 後端：`conflict_file`、`resolve_conflict`、`resolve_side`（選刪除的那邊就 git rm）、`abort_operation`、`continue_operation`（合併用預設訊息；rebase 等不開編輯器）。
 - 取消解決：狀態多回傳 `resolved`（`git ls-files --resolve-undo` 扣掉仍在衝突的），已暫存與未暫存區這些檔案滑過去有橘色「取消解決」按鈕，後端 `unresolve` 用 `update-index --unresolve` ＋ `checkout -m`（刪除衝突改放回存在的那邊）。
@@ -32,7 +32,7 @@
 - `src/App.tsx`：主狀態；`applyLines` 處理逐行暫存／取消暫存／捨棄（新檔先 `intent_to_add`）。
 
 ## 在 Mac 接手
-- 遠端：`git clone git@github.com:Zuexx/kumiko.git`（私有；本機 Windows 的資料夾仍叫 gitlane）。
+- 遠端：`git clone git@github.com:Zuexx/kumiko.git`（私有；Windows 本機在 `D:\Labs\agent-projects\kumiko`）。
 - 需要：Xcode 命令列工具（`xcode-select --install`）、Rust（rustup）、Node 22 以上（Windows 這邊用 25）、pnpm。
 - `pnpm install` → `pnpm tauri dev` 啟動；`pnpm test` 前端測試；`pnpm test:rust` 後端測試。
 - 兩台電腦都會改的話，開工前先拉取，收工前推送，避免分岔。
@@ -42,7 +42,7 @@
 - 回覆 user 一律繁體中文，術語也盡量中文（user 已多次抱怨）。
 - 切換分支後 Vite 會送舊模組或舊樣式，畫面空白或跑版：`find src -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.css" \) -exec touch {} +`。
 - 改支線時用 git worktree，不要切 user 工作目錄的分支（user 一直開著視窗看）。
-- user 自己開著 Gitlane（佔 1420 埠、沒開除錯埠），我這邊無法另開一份截圖；需要看畫面就請 user 截圖。
+- user 自己開著 Kumiko（佔 1420 埠、沒開除錯埠），我這邊無法另開一份截圖；需要看畫面就請 user 截圖。
 - Python heredoc 寫中文會因 Windows 編碼亂掉：中文內容用 Edit 工具。
 - git apply 測試要加 `-c core.autocrlf=false`。
 - 逐行操作只對「進行中的變更」有效，歷史提交的差異沒有按鈕（user 曾誤會）。

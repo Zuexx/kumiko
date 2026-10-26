@@ -1,4 +1,4 @@
-# Gitlane
+# Kumiko
 
 自用 Git 圖形工具，目標是 GitKraken 的觀感，取代漲價後的 GitKraken。
 
@@ -31,7 +31,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - 10/26 v1 完成並實測：提交圖（5000 筆 <1 秒）、分支聚焦＋分岔點、提交詳情與差異、檔案樹、暫存／取消暫存／捨棄、提交（含修改上一筆）、切換分支（含遠端）、建分支、擷取／拉取／推送（無上游自動 -u）、暫存區存入／取出、搜尋、六主題
 - 10/26 字型統一：全介面思源黑體 Noto Sans TC，內文中黑 500、粗體 700，差異內容也用思源
 - 10/26 水墨改為開關：「主題」選單的「水墨線條」只換 A/B/C 的提交圖線條與節點質感，配色不變（E 不提供）；原 D 水墨、F 墨夜兩套主題已刪（比較圖 design/ink_lines_BAC.png）
-- 10/26 user 覺得水墨線條沒用，整個拿掉（開關、濾鏡、gitlane.ink 設定）
+- 10/26 user 覺得水墨線條沒用，整個拿掉（開關、濾鏡、kumiko.ink 設定）
 - 10/26 補測試、修分支聚焦（含已合併分支）、逐行暫存完成；交接見 HANDOFF.md
 - 10/26 衝突編輯器：小樣 design/conflict.html 的三種版面 user 決定全保留，預設 C 三欄並排，「設定」選單可改預設；編輯器內可隨時切換
 - 啟動：在本目錄 `pnpm tauri dev`
@@ -71,7 +71,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 
 上線
 23. ★ 打包安裝檔、程式圖示（Windows 與 macOS）
-24. 改名 Kumiko：視窗標題、歡迎頁、tauri.conf 的 productName／identifier、Cargo 與 package.json 名稱；localStorage 的 `gitlane.*` 設定要搬到新鍵名，舊設定不能丟
+24. ~~改名 Kumiko~~（10/26 完成：文件、視窗標題、歡迎頁、productName／identifier（dev.zuexx.kumiko）、Cargo 與 package.json；舊的 `gitlane.*` 設定啟動時自動搬到 `kumiko.*`，見 src/storage.ts）
 
 ## 正式名稱
-**Kumiko（組子）**：10/26 user 選定。取自日本組子木工，細木條交織成格紋，對應提交圖一條條車道。遠端儲存庫 github.com/Zuexx/kumiko（私有）。程式裡仍叫 Gitlane，改名見待辦 24。
+**Kumiko（組子）**：10/26 user 選定。取自日本組子木工，細木條交織成格紋，對應提交圖一條條車道。遠端儲存庫 github.com/Zuexx/kumiko（私有）。開發代號原為 Gitlane，10/26 全面改名，本機目錄 `D:\Labs\agent-projects\kumiko`。

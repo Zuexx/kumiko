@@ -5,8 +5,8 @@ const r = (root: string, openedAt = 0): RecentRepo => ({ root, name: root.split(
 
 describe("sameRoot", () => {
   it("Windows 路徑不分大小寫、斜線方向", () => {
-    expect(sameRoot("D:/Labs/gitlane", "d:\\labs\\Gitlane")).toBe(true);
-    expect(sameRoot("D:/Labs/gitlane", "D:/Labs/gitlane2")).toBe(false);
+    expect(sameRoot("D:/Labs/kumiko", "d:\\labs\\Kumiko")).toBe(true);
+    expect(sameRoot("D:/Labs/kumiko", "D:/Labs/kumiko2")).toBe(false);
   });
 
   it("結尾斜線不影響", () => {
