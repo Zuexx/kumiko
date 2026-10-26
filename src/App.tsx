@@ -8,6 +8,9 @@ import { THEMES, THEME_ORDER, loadTheme, saveTheme, type ThemeId } from "./theme
 import { CommitGraph, DEFAULT_COLS, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
 import { CommitDetail, WipDetail, type TreeMode, type WipFile } from "./components/Detail";
 import { DiffView, type LineOp } from "./components/DiffView";
+import { ConflictEditor } from "./components/ConflictEditor";
+import { CONFLICT_VIEWS, loadConflictView, saveConflictView, type ConflictView } from "./conflict";
+import { wipFiles } from "./wip";
 import { Sidebar } from "./components/Sidebar";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
@@ -50,6 +53,8 @@ export default function App() {
   const setPanes = (p: { side: number; detail: number }) => { setPanesState(p); save("gitlane.panes", p); };
   const [cols, setColsState] = useState<GraphCols>(() => ({ ...DEFAULT_COLS, ...store<Partial<GraphCols>>("gitlane.cols", {}) }));
   const setCols = useCallback((c: GraphCols) => { setColsState(c); save("gitlane.cols", c); }, []);
+  const [conflictView, setConflictViewState] = useState<ConflictView>(loadConflictView);
+  const setConflictView = (v: ConflictView) => { setConflictViewState(v); saveConflictView(v); };
   const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("gitlane.treeMode", "tree"));
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -296,6 +301,23 @@ export default function App() {
     });
   };
 
+  // ---------- 衝突 ----------
+  const conflictLoad = useCallback(() => api.conflictFile(repo!.root, diffTarget!.path), [diffTarget, repo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openConflict = (path: string) => setDiffTarget({ key: "c:" + path, path, origPath: null, mode: "unstaged", label: "衝突" });
+  // 解決一個檔案後直接打開下一個衝突檔；都解決了就關掉編輯器
+  const resolved = (fn: () => Promise<unknown>) => {
+    if (!repo || !diffTarget || !status) return;
+    const path = diffTarget.path;
+    const next = wipFiles(status).conflicts.find((f) => f.path !== path);
+    run("resolve", fn, next ? `已解決 ${path}` : "衝突都解決了").then(() => (next ? openConflict(next.path) : setDiffTarget(null)));
+  };
+  const abortOp = () => repo && status?.operation && setDialog({
+    kind: "confirm", danger: true, ok: "中止",
+    title: "中止這次操作？", text: "會回到開始之前的狀態，已經解決的衝突也會一起丟掉。",
+    onOk: () => run("abort", () => api.abortOperation(repo.root), "已中止").then(() => setDiffTarget(null)),
+  });
+  const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? "合併完成" : "已繼續");
+
   // ---------- 畫面 ----------
   if (!repo) {
     return (
@@ -358,13 +380,16 @@ export default function App() {
             }} />
           {matches && <span className="count">{matches.size} 筆</span>}
         </div>
-        <button className="tb" title="主題" onClick={(e) => setMenu({ x: e.clientX - 180, y: e.clientY + 12, items: [
+        <button className="tb" title="設定" onClick={(e) => setMenu({ x: e.clientX - 180, y: e.clientY + 12, items: [
           { title: "主題" },
           ...THEME_ORDER.map((id) => ({
             on: id === themeId, onClick: () => setThemeId(id),
             label: <><span className="swatch">{THEMES[id].palette.slice(0, 4).map((c) => <i key={c} style={{ background: c }} />)}</span>{THEMES[id].label}</>,
           })),
-        ] })}><IcPalette />主題</button>
+          { sep: true },
+          { title: "衝突編輯器預設版面" },
+          ...CONFLICT_VIEWS.map((v) => ({ label: v.label, on: v.id === conflictView, onClick: () => setConflictView(v.id) })),
+        ] })}><IcPalette />設定</button>
       </div>
 
       <div className="main" style={{ gridTemplateColumns: `${panes.side}px minmax(0, 1fr) ${panes.detail}px` }}>
@@ -397,7 +422,12 @@ export default function App() {
               onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext}
               cols={cols} onCols={setCols} />
           ) : <div className="loading">讀取中…</div>}
-          {diffTarget && repo && (
+          {diffTarget?.key.startsWith("c:") ? (
+            <ConflictEditor path={diffTarget.path} load={conflictLoad} operation={status?.operation ?? null} headBranch={refs?.headBranch ?? null}
+              defaultView={conflictView} busy={!!busy} onClose={() => setDiffTarget(null)}
+              onSave={(text) => resolved(() => api.resolveConflict(repo.root, diffTarget.path, text))}
+              onSide={(side) => resolved(() => api.resolveSide(repo.root, diffTarget.path, side))} />
+          ) : diffTarget && (
             <DiffView path={diffTarget.path} label={diffTarget.label} load={diffLoad} ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
           )}
         </div>
@@ -407,11 +437,12 @@ export default function App() {
             <WipDetail status={status} headBranch={refs?.headBranch ?? null} treeMode={treeMode} setTreeMode={setTreeMode}
               selectedKey={diffTarget?.key ?? null} busy={!!busy}
               summary={summary} setSummary={setSummary} description={description} setDescription={setDescription} amend={amend} setAmend={setAmend}
-              onFile={(f) => setDiffTarget({
+              onAbort={abortOp} onContinue={continueOp}
+              onFile={(f) => f.kind === "conflict" ? openConflict(f.path) : setDiffTarget({
                 key: f.key, path: f.path, origPath: f.origPath ?? null,
                 mode: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
-                label: f.kind === "staged" ? "已暫存" : f.kind === "conflict" ? "衝突" : f.untracked ? "新檔案" : "未暫存",
-                ops: f.kind === "staged" ? "staged" : f.kind === "unstaged" ? (f.untracked ? "untracked" : "unstaged") : undefined,
+                label: f.kind === "staged" ? "已暫存" : f.untracked ? "新檔案" : "未暫存",
+                ops: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
               })}
               onStage={(p) => run("stage", () => api.stage(repo.root, p))}
               onUnstage={(p) => run("unstage", () => api.unstage(repo.root, p))}

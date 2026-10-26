@@ -52,6 +52,7 @@ export interface Status {
 
 export interface FileChange { status: string; path: string; origPath: string | null }
 export interface Diff { text: string; binary: boolean; truncated: boolean }
+export interface ConflictFile { text: string | null; binary: boolean; ours: boolean; theirs: boolean }
 export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
 
 export const api = {
@@ -82,6 +83,11 @@ export const api = {
   push: (repo: string) => invoke<string>("push", { repo }),
   stashPush: (repo: string, message: string | null) => invoke<void>("stash_push", { repo, message }),
   stashPop: (repo: string, name: string | null) => invoke<void>("stash_pop", { repo, name }),
+  conflictFile: (repo: string, path: string) => invoke<ConflictFile>("conflict_file", { repo, path }),
+  resolveConflict: (repo: string, path: string, content: string) => invoke<void>("resolve_conflict", { repo, path, content }),
+  resolveSide: (repo: string, path: string, side: "ours" | "theirs") => invoke<void>("resolve_side", { repo, path, side }),
+  abortOperation: (repo: string) => invoke<void>("abort_operation", { repo }),
+  continueOperation: (repo: string) => invoke<void>("continue_operation", { repo }),
 };
 
 export const errText = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));
