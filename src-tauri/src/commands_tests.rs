@@ -13,7 +13,7 @@ struct Tmp(PathBuf);
 fn isolate_git_config() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let empty = std::env::temp_dir().join(format!("gitlane-test-{}-gitconfig", std::process::id()));
+        let empty = std::env::temp_dir().join(format!("kumiko-test-{}-gitconfig", std::process::id()));
         std::fs::write(&empty, "").unwrap();
         // SAFETY: 會呼叫 git 的測試都先經過 Tmp::new，Once 讓其他執行緒在這裡等，設定期間沒有人讀環境變數
         unsafe {
@@ -27,7 +27,7 @@ impl Tmp {
     fn new() -> Self {
         isolate_git_config();
         let p = std::env::temp_dir().join(format!(
-            "gitlane-test-{}-{}",
+            "kumiko-test-{}-{}",
             std::process::id(),
             SEQ.fetch_add(1, Ordering::SeqCst)
         ));

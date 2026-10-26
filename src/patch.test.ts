@@ -119,7 +119,7 @@ const dirs: string[] = [];
 afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true }); });
 
 function repo(content: string) {
-  const d = mkdtempSync(join(tmpdir(), "gitlane-patch-"));
+  const d = mkdtempSync(join(tmpdir(), "kumiko-patch-"));
   dirs.push(d);
   const git = (...a: string[]) => execFileSync("git", ["-c", "core.autocrlf=false", ...a], { cwd: d, encoding: "utf8" });
   git("init", "-q");

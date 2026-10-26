@@ -121,7 +121,7 @@ describe("預設版面設定", () => {
     expect(loadConflictView(s)).toBe("C");
     saveConflictView("A", s);
     expect(loadConflictView(s)).toBe("A");
-    m.set("gitlane.conflictView", "Z");
+    m.set("kumiko.conflictView", "Z");
     expect(loadConflictView(s)).toBe("C");
     expect(loadConflictView(undefined)).toBe("C");
   });

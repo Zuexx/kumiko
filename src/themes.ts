@@ -41,14 +41,14 @@ export const THEME_ORDER: ThemeId[] = ["B", "A", "C", "E"];
 
 export function loadTheme(): ThemeId {
   try {
-    const t = localStorage.getItem("gitlane.theme") as ThemeId | null;
+    const t = localStorage.getItem("kumiko.theme") as ThemeId | null;
     if (t && t in THEMES) return t;
   } catch { /* 無法存取時用預設 */ }
   return "B";
 }
 
 export function saveTheme(t: ThemeId) {
-  try { localStorage.setItem("gitlane.theme", t); } catch { /* 忽略 */ }
+  try { localStorage.setItem("kumiko.theme", t); } catch { /* 忽略 */ }
 }
 
 export function alpha(hex: string, a: number) {
