@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 // ---------- 對話框 ----------
 
@@ -84,5 +84,37 @@ export function Toasts({ list, onDismiss }: { list: Toast[]; onDismiss: (id: num
         <div key={t.id} className={`toast${t.err ? " err" : ""}`} onClick={() => onDismiss(t.id)}>{t.text}</div>
       ))}
     </div>
+  );
+}
+
+// ---------- 拖曳調整寬度 ----------
+
+/** 拖曳把手：dir 為 1 表示往右拖變寬，-1 表示往左拖變寬；雙擊還原預設。 */
+export function Resizer({ value, min, max, dir = 1, onChange, onReset, className, style }: {
+  value: number; min: number; max: number; dir?: 1 | -1;
+  onChange: (v: number) => void; onReset?: () => void;
+  className?: string; style?: CSSProperties;
+}) {
+  return (
+    <div className={`resizer${className ? " " + className : ""}`} style={style} title="拖曳調整寬度，雙擊還原"
+      onMouseDown={(e) => e.stopPropagation()}
+      onDoubleClick={onReset}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const el = e.currentTarget, x0 = e.clientX, v0 = value;
+        el.setPointerCapture(e.pointerId);
+        el.classList.add("active");
+        document.body.classList.add("resizing");
+        const move = (ev: PointerEvent) => onChange(Math.round(Math.max(min, Math.min(max, v0 + dir * (ev.clientX - x0)))));
+        const up = () => {
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("pointerup", up);
+          el.classList.remove("active");
+          document.body.classList.remove("resizing");
+        };
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+      }} />
   );
 }

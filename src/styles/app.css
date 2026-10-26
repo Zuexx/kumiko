@@ -32,7 +32,11 @@ input, textarea { font: inherit; color: var(--text); user-select: text; }
 .search .count { font-size: 11px; white-space: nowrap; }
 
 /* ---------- 主區 ---------- */
-.main { display: grid; grid-template-columns: 230px minmax(0, 1fr) 360px; min-height: 0; }
+.main { display: grid; min-height: 0; position: relative; }
+.resizer { position: absolute; top: 0; bottom: 0; width: 9px; margin-left: -4px; cursor: col-resize; z-index: 6; touch-action: none; }
+.resizer::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: transparent; transition: background .12s; }
+.resizer:hover::after, .resizer.active::after { background: var(--accent); }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 .side { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 6px 0 16px; }
 .side h4 { margin: 14px 14px 4px; font-size: 11px; letter-spacing: .06em; color: var(--muted); font-weight: 700; display: flex; justify-content: space-between; cursor: pointer; }
 .side .it { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 26px; cursor: pointer; white-space: nowrap; }
@@ -47,13 +51,14 @@ input, textarea { font: inherit; color: var(--text); user-select: text; }
 
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
 .colhead { display: grid; height: 28px; align-items: center; font-size: 11px; color: var(--muted); letter-spacing: .04em; border-bottom: 1px solid var(--line); background: var(--panel2); flex: none; }
-.colhead div { padding: 0 10px; white-space: nowrap; }
+.colhead > div { padding: 0 10px; white-space: nowrap; position: relative; height: 100%; display: flex; align-items: center; min-width: 0; }
 .scroller { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; outline: none; }
 .rows { position: relative; }
 .row { position: absolute; left: 0; right: 0; display: grid; align-items: center; cursor: default; }
 .row:hover { background: var(--hover); }
 .row.sel { background: var(--sel); }
 .row .refs { display: flex; gap: 4px; padding: 0 6px 0 8px; overflow: hidden; justify-content: flex-end; }
+.row .refs .pill:first-child { flex: 0 1 auto; min-width: 0; }
 .row .msg { padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .au, .row .dt { padding: 0 10px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row.dim .msg, .row.dim .au, .row.dim .dt, .row.dim .refs { opacity: .28; }

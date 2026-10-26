@@ -4,11 +4,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, errText, type Commit, type DiffMode, type Ref, type RepoInfo, type Refs, type Status } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import { THEMES, THEME_ORDER, inkable, loadInk, loadTheme, saveInk, saveTheme, type ThemeId } from "./themes";
-import { CommitGraph, type GraphRowData, type Pill } from "./components/CommitGraph";
+import { CommitGraph, DEFAULT_COLS, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
 import { CommitDetail, WipDetail, type TreeMode, type WipFile } from "./components/Detail";
 import { DiffView } from "./components/DiffView";
 import { Sidebar } from "./components/Sidebar";
-import { Dialog, Menu, Toasts, type DialogSpec, type MenuItem, type Toast } from "./components/ui";
+import { Dialog, Menu, Resizer, Toasts, type DialogSpec, type MenuItem, type Toast } from "./components/ui";
 import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
 
 const LIMIT = 5000;
@@ -41,6 +41,10 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [focusTip, setFocusTip] = useState<string | null>(null);
   const [diffTarget, setDiffTarget] = useState<DiffTarget | null>(null);
+  const [panes, setPanesState] = useState(() => ({ side: 230, detail: 360, ...store<Partial<{ side: number; detail: number }>>("gitlane.panes", {}) }));
+  const setPanes = (p: { side: number; detail: number }) => { setPanesState(p); save("gitlane.panes", p); };
+  const [cols, setColsState] = useState<GraphCols>(() => ({ ...DEFAULT_COLS, ...store<Partial<GraphCols>>("gitlane.cols", {}) }));
+  const setCols = useCallback((c: GraphCols) => { setColsState(c); save("gitlane.cols", c); }, []);
   const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("gitlane.treeMode", "tree"));
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -342,7 +346,11 @@ export default function App() {
         ] })}><IcPalette />主題</button>
       </div>
 
-      <div className="main">
+      <div className="main" style={{ gridTemplateColumns: `${panes.side}px minmax(0, 1fr) ${panes.detail}px` }}>
+        <Resizer style={{ left: panes.side }} value={panes.side} min={160} max={480}
+          onChange={(v) => setPanes({ ...panes, side: v })} onReset={() => setPanes({ ...panes, side: 230 })} />
+        <Resizer style={{ left: `calc(100% - ${panes.detail}px)` }} dir={-1} value={panes.detail} min={280} max={760}
+          onChange={(v) => setPanes({ ...panes, detail: v })} onReset={() => setPanes({ ...panes, detail: 360 })} />
         {refs ? (
           <Sidebar refs={refs} colorOf={colorOf} focusTip={focusTip}
             onClickRef={(r) => { setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
@@ -363,7 +371,8 @@ export default function App() {
           {refs && status ? (
             <CommitGraph rows={rows} layout={graph.rows} maxLanes={graph.maxLanes} theme={T} pills={pills}
               selected={selected} focus={focus} matches={matches} wipText={`${wipCount} 個檔案已變更`} scrollTo={scrollTo}
-              onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext} />
+              onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext}
+              cols={cols} onCols={setCols} />
           ) : <div className="loading">讀取中…</div>}
           {diffTarget && repo && (
             <DiffView path={diffTarget.path} label={diffTarget.label} load={diffLoad} onClose={() => setDiffTarget(null)} />
