@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export interface RepoInfo { root: string; name: string }
+export interface RepoSummary { exists: boolean; branch: string | null; changes: number; lastSubject: string | null; lastTime: number | null }
 
 export interface Commit {
   hash: string;
@@ -55,6 +56,7 @@ export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
 
 export const api = {
   openRepo: (path: string) => invoke<RepoInfo>("open_repo", { path }),
+  repoSummary: (root: string) => invoke<RepoSummary>("repo_summary", { root }),
   log: (repo: string, limit: number) => invoke<Commit[]>("log", { repo, limit }),
   refs: (repo: string) => invoke<Refs>("refs", { repo }),
   status: (repo: string) => invoke<Status>("status", { repo }),

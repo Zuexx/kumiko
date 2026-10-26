@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errText, type Commit, type DiffMode, type Ref, type RepoInfo, type Refs, type Status } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import { THEMES, THEME_ORDER, inkable, loadInk, loadTheme, saveInk, saveTheme, type ThemeId } from "./themes";
@@ -8,6 +9,8 @@ import { CommitGraph, DEFAULT_COLS, type GraphCols, type GraphRowData, type Pill
 import { CommitDetail, WipDetail, type TreeMode, type WipFile } from "./components/Detail";
 import { DiffView } from "./components/DiffView";
 import { Sidebar } from "./components/Sidebar";
+import { Welcome } from "./components/Welcome";
+import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
 import { Dialog, Menu, Resizer, Toasts, type DialogSpec, type MenuItem, type Toast } from "./components/ui";
 import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
 
@@ -33,7 +36,9 @@ export default function App() {
   }, [themeId]);
   useEffect(() => saveInk(ink), [ink]);
 
-  const [recent, setRecent] = useState<RepoInfo[]>(() => store("gitlane.recent", []));
+  const [recent, setRecentState] = useState<RecentRepo[]>(() => store("gitlane.recent", []));
+  const setRecent = (f: (l: RecentRepo[]) => RecentRepo[]) => setRecentState((l) => { const n = f(l); save("gitlane.recent", n); return n; });
+  const [dragging, setDragging] = useState(false);
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -99,13 +104,31 @@ export default function App() {
       setRepo(info);
       setSelected(null); setFocusTip(null); setDiffTarget(null); setQuery("");
       setCommits([]); setRefs(null); setStatus(null);
-      setRecent((l) => { const n = [info, ...l.filter((x) => x.root !== info.root)].slice(0, 12); save("gitlane.recent", n); return n; });
+      setRecent((l) => addRecent(l, info, Date.now()));
       getCurrentWindow().setTitle(`${info.name} — Gitlane`).catch(() => {});
       await refresh(info.root);
     } catch (e) {
       toast(errText(e), true);
     }
   }, [refresh, toast]);
+
+  // 拖資料夾進視窗就開啟；Ctrl+O 開啟對話框
+  useEffect(() => {
+    const un = getCurrentWebview().onDragDropEvent((e) => {
+      const p = e.payload;
+      if (p.type === "enter" || p.type === "over") setDragging(true);
+      else if (p.type === "leave") setDragging(false);
+      else if (p.type === "drop") { setDragging(false); if (p.paths[0]) openRepo(p.paths[0]); }
+    });
+    return () => { un.then((f) => f()).catch(() => {}); };
+  }, [openRepo]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "o") { e.preventDefault(); pickRepo(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const pickRepo = async () => {
     const dir = await open({ directory: true, title: "選擇 git 儲存庫資料夾" });
@@ -289,30 +312,11 @@ export default function App() {
   // ---------- 畫面 ----------
   if (!repo) {
     return (
-      <div className="welcome">
-        <div className="card">
-          <h1>Gitlane</h1>
-          <div className="sub">開啟一個 git 儲存庫開始</div>
-          <button className="btn pri" onClick={pickRepo}>開啟儲存庫…</button>
-          {recent.length > 0 && (
-            <>
-              <h4>最近開啟</h4>
-              <div className="recent">
-                {recent.map((r) => (
-                  <div key={r.root} className="r" onClick={() => openRepo(r.root)}>
-                    <div style={{ minWidth: 0 }}><b>{r.name}</b><small>{r.root}</small></div>
-                    <button className="icobtn x" title="從清單移除" onClick={(e) => {
-                      e.stopPropagation();
-                      setRecent((l) => { const n = l.filter((x) => x.root !== r.root); save("gitlane.recent", n); return n; });
-                    }}>×</button>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+      <>
+        <Welcome recent={recent} dragging={dragging} onOpen={openRepo} onPick={pickRepo}
+          onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
         <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
-      </div>
+      </>
     );
   }
 
@@ -329,8 +333,8 @@ export default function App() {
       <div className="toolbar">
         <div className="tb-group" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY + 12, items: [
           { label: "開啟其他儲存庫…", onClick: pickRepo },
-          ...(recent.filter((r) => r.root !== repo.root).length ? [{ sep: true } as MenuItem, { title: "最近開啟" } as MenuItem] : []),
-          ...recent.filter((r) => r.root !== repo.root).map((r) => ({ label: r.name, onClick: () => openRepo(r.root) })),
+          ...(recent.filter((r) => !sameRoot(r.root, repo.root)).length ? [{ sep: true } as MenuItem, { title: "最近開啟" } as MenuItem] : []),
+          ...recent.filter((r) => !sameRoot(r.root, repo.root)).map((r) => ({ label: r.name, onClick: () => openRepo(r.root) })),
           { sep: true },
           { label: "關閉儲存庫", onClick: () => { setRepo(null); getCurrentWindow().setTitle("Gitlane").catch(() => {}); } },
         ] })}>

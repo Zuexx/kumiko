@@ -144,19 +144,46 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .diffnote { padding: 24px; color: var(--muted); }
 
 /* ---------- 歡迎頁 ---------- */
-.welcome { height: 100%; display: grid; place-items: center; }
-.welcome .card { width: 520px; max-width: calc(100% - 32px); }
-.welcome h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: .02em; }
-.welcome .sub { color: var(--muted); margin-bottom: 28px; }
-.welcome .btn { font-size: 13px; padding: 9px 16px; }
-.welcome h4 { color: var(--muted); font-size: 11px; letter-spacing: .06em; margin: 28px 0 8px; font-weight: 700; }
-.recent { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel); }
-.recent .r { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.welcome { height: 100%; display: grid; place-items: center; overflow: auto; position: relative;
+  background: radial-gradient(900px 480px at 50% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
+.welcome .card { width: 600px; max-width: calc(100% - 32px); padding: 48px 0; }
+.welcome .brand { display: flex; align-items: center; gap: 16px; }
+.welcome .logo { width: 52px; height: 52px; flex: none; }
+.welcome h1 { font-size: 30px; margin: 0; letter-spacing: .02em; line-height: 1.15; }
+.welcome .sub { color: var(--muted); margin-top: 2px; }
+.welcome .acts { display: flex; align-items: center; gap: 14px; margin-top: 28px; }
+.welcome .acts .btn { font-size: 13px; padding: 9px 14px; display: inline-flex; align-items: center; gap: 8px; }
+.welcome .acts .btn svg { width: 16px; height: 16px; }
+.welcome kbd { font: inherit; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(0, 0, 0, .18); opacity: .8; }
+.welcome .hint { color: var(--muted); font-size: 12px; }
+.welcome .rhead { display: flex; align-items: center; justify-content: space-between; margin: 34px 0 8px; }
+.welcome h4 { color: var(--muted); font-size: 11px; letter-spacing: .06em; margin: 0; font-weight: 700; }
+.rfilter { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 8px; color: var(--muted); }
+.rfilter svg { width: 13px; height: 13px; }
+.rfilter input { border: 0; outline: 0; background: transparent; width: 140px; font-size: 12px; }
+.recent { border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; max-height: min(56vh, 620px); background: var(--panel); }
+.recent .r { display: flex; align-items: center; gap: 12px; padding: 11px 14px 11px 16px; cursor: pointer; border-bottom: 1px solid var(--line); position: relative; }
 .recent .r:last-child { border-bottom: 0; }
-.recent .r:hover { background: var(--hover); }
-.recent .r b { font-weight: 700; }
-.recent .r small { color: var(--muted); display: block; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.recent .r .x { margin-left: auto; }
+.recent .r.cur { background: var(--hover); }
+.recent .r.cur::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.recent .r.missing { cursor: default; opacity: .5; }
+.recent .rmain { min-width: 0; flex: 1; }
+.recent .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.recent .l1 b { font-weight: 700; font-size: 14px; white-space: nowrap; }
+.recent .rb { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--accent); background: var(--sel); padding: 1px 7px; border-radius: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent .rb svg { width: 11px; height: 11px; flex: none; }
+.recent .rb.detached { color: var(--mod); }
+.recent .rc { font-size: 11px; color: var(--mod); white-space: nowrap; }
+.recent .l2 { color: var(--text); opacity: .8; font-size: 12px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent .l2 .t { color: var(--muted); }
+.recent .l3 { color: var(--muted); font-size: 11px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent .rside { display: flex; align-items: center; gap: 4px; flex: none; }
+.recent .opened { color: var(--muted); font-size: 11px; }
+.recent .x { opacity: 0; }
+.recent .r:hover .x { opacity: 1; }
+.dropzone { position: absolute; inset: 16px; border: 2px dashed var(--accent); border-radius: calc(var(--radius) + 4px); display: grid; place-content: center; justify-items: center; gap: 10px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--accent); font-weight: 700; font-size: 15px; pointer-events: none; }
+.dropzone svg { width: 40px; height: 40px; }
 
 /* ---------- 浮層 ---------- */
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); display: grid; place-items: center; z-index: 50; }
