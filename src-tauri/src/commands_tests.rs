@@ -1102,3 +1102,15 @@ fn commit_refuses_conflict_markers_unless_allowed() {
     run(commit(r.clone(), "有標記".into(), false, true)).unwrap();
     assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "有標記");
 }
+
+#[test]
+fn unresolve_works_after_unstaging_resolved_file() {
+    let t = Tmp::new();
+    let r = merge_conflict(&t.path("r"));
+    run(resolve_conflict(r.clone(), "f.txt".into(), "選錯了\n".into())).unwrap();
+    run(unstage(r.clone(), vec![])).unwrap();
+    assert_eq!(run(status(r.clone())).unwrap().resolved, vec!["f.txt"], "取消暫存後仍可取消解決");
+    run(unresolve(r.clone(), vec!["f.txt".into()])).unwrap();
+    assert_eq!(conflicted(&r), vec!["f.txt"]);
+    assert!(read(&r, "f.txt").contains("ours\n=======\ntheirs\n"));
+}

@@ -36,4 +36,9 @@ describe("wipFiles", () => {
     const w = wipFiles({ ...st(e("a.ts", "M", "."), e("b.ts", "M", "."), e("gone.ts", "D", ".")), operation: "merge", resolved: ["a.ts", "gone.ts"] });
     expect(w.staged.map((x) => [x.path, !!x.resolved])).toEqual([["a.ts", true], ["b.ts", false], ["gone.ts", true]]);
   });
+
+  it("解決後又取消暫存的檔案，在未暫存區也標記 resolved", () => {
+    const w = wipFiles({ ...st(e("a.ts", ".", "M"), e("b.ts", ".", "M"), e("gone.ts", ".", "D")), operation: "merge", resolved: ["a.ts", "gone.ts"] });
+    expect(w.unstaged.map((x) => [x.path, !!x.resolved])).toEqual([["a.ts", true], ["b.ts", false], ["gone.ts", true]]);
+  });
 });
