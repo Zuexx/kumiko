@@ -18,7 +18,7 @@
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
 ## 下一步
-- PLAN 第 4 項：拖放合併／重定基底、互動式重定基底（先出小樣）。
+- 10/26 user 要求在這裡交接。下一項 PLAN 第 4 項：先做拖放合併（先出小樣）；rebase 類 user 很少用、不太懂概念，延後，做的話要在介面上圖解說明結果。
 - 之後：多儲存庫分頁、PR 整合。
 
 ## 程式地圖（重點檔案）
