@@ -450,11 +450,18 @@ pub async fn diff(
                 }
                 let content = String::from_utf8_lossy(&bytes);
                 let lines: Vec<&str> = content.lines().collect();
-                let mut text = format!("--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{} @@\n", lines.len());
+                // 和 git diff 一樣的完整檔頭，逐行暫存時組出的 patch 才能直接套用
+                let mut text = format!(
+                    "diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{} @@\n",
+                    lines.len()
+                );
                 for l in &lines {
                     text.push('+');
                     text.push_str(l);
                     text.push('\n');
+                }
+                if !content.is_empty() && !content.ends_with('\n') {
+                    text.push_str("\\ No newline at end of file\n");
                 }
                 return Ok(finish_diff(text));
             }
@@ -525,6 +532,34 @@ pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>)
         if !untracked.is_empty() {
             git(&repo, &with_paths(&["clean", "-f", "-q"], &untracked))?;
         }
+        Ok(())
+    })
+    .await
+}
+
+/// 把未追蹤的檔案標成「打算加入」（git add -N），之後就能像一般修改一樣逐行暫存。
+#[tauri::command]
+pub async fn intent_to_add(repo: String, paths: Vec<String>) -> Result<(), String> {
+    blocking(move || {
+        git(&repo, &with_paths(&["add", "-N"], &paths))?;
+        Ok(())
+    })
+    .await
+}
+
+/// 套用部分差異：cached 套到暫存區、否則套到工作目錄；reverse 為反向套用（取消暫存、捨棄）。
+#[tauri::command]
+pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: bool) -> Result<(), String> {
+    blocking(move || {
+        let mut args = vec!["apply", "--recount", "--whitespace=nowarn"];
+        if cached {
+            args.push("--cached");
+        }
+        if reverse {
+            args.push("-R");
+        }
+        args.push("-");
+        git_stdin(&repo, &args, Some(patch.as_bytes()))?;
         Ok(())
     })
     .await

@@ -554,8 +554,45 @@ fn diff_untracked_is_synthesized_as_all_added() {
     let r = init_repo(&t.path("r"));
     write(&r, "新.txt", "一\n二\n");
     let d = run(diff(r.clone(), "untracked".into(), "新.txt".into(), None, None)).unwrap();
-    assert_eq!(d.text, "--- /dev/null\n+++ b/新.txt\n@@ -0,0 +1,2 @@\n+一\n+二\n");
+    // 要有完整的檔頭，逐行暫存組出來的 patch 才套得上
+    assert_eq!(d.text, "diff --git a/新.txt b/新.txt\nnew file mode 100644\n--- /dev/null\n+++ b/新.txt\n@@ -0,0 +1,2 @@\n+一\n+二\n");
     assert!(!d.binary);
+}
+
+#[test]
+fn diff_untracked_marks_missing_final_newline() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "n.txt", "a\nb");
+    let d = run(diff(r.clone(), "untracked".into(), "n.txt".into(), None, None)).unwrap();
+    assert!(d.text.ends_with("+a\n+b\n\\ No newline at end of file\n"), "{}", d.text);
+}
+
+#[test]
+fn intent_to_add_then_partial_patch_stages_some_lines_of_new_file() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "new.txt", "a\nb\nc\n");
+    run(intent_to_add(r.clone(), vec!["new.txt".into()])).unwrap();
+    // 前端從未追蹤差異只選 b 時組出的 patch
+    let patch = "diff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,1 @@\n+b\n";
+    run(apply_patch(r.clone(), patch.into(), true, false)).unwrap();
+    assert_eq!(sh(&r, &["show", ":new.txt"]), "b\n");
+    let s = run(status(r.clone())).unwrap();
+    let e = s.entries.iter().find(|e| e.path == "new.txt").unwrap();
+    assert_eq!((e.index, e.worktree, e.untracked), ('A', 'M', false));
+}
+
+#[test]
+fn intent_to_add_shows_file_as_unstaged_addition() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "new.txt", "a\n");
+    run(intent_to_add(r.clone(), vec!["new.txt".into()])).unwrap();
+    let e = run(status(r.clone())).unwrap().entries.into_iter().find(|e| e.path == "new.txt").unwrap();
+    assert_eq!((e.index, e.worktree, e.untracked), ('.', 'A', false));
+    let d = run(diff(r.clone(), "unstaged".into(), "new.txt".into(), None, None)).unwrap();
+    assert!(d.text.contains("+a"), "{}", d.text);
 }
 
 #[test]
@@ -818,4 +855,48 @@ fn stash_push_includes_untracked_and_pop_by_name() {
     let left = run(refs(r.clone())).unwrap().stashes;
     assert_eq!(left.len(), 1);
     assert!(!left[0].message.contains("第一個"));
+}
+
+// ---------- 逐行暫存 ----------
+
+const PART_PATCH: &str = "--- a/README.md\n+++ b/README.md\n@@ -1,1 +1,2 @@\n hello\n+one\n";
+
+#[test]
+fn apply_patch_to_index_stages_only_the_patch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\ntwo\n");
+    run(apply_patch(r.clone(), PART_PATCH.into(), true, false)).unwrap();
+    assert_eq!(sh(&r, &["show", ":README.md"]).replace("\r\n", "\n"), "hello\none\n");
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "hello\none\ntwo\n");
+}
+
+#[test]
+fn apply_patch_reverse_on_index_unstages() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\n");
+    sh(&r, &["add", "README.md"]);
+    run(apply_patch(r.clone(), PART_PATCH.into(), true, true)).unwrap();
+    assert_eq!(sh(&r, &["show", ":README.md"]).replace("\r\n", "\n"), "hello\n");
+}
+
+#[test]
+fn apply_patch_reverse_on_worktree_discards() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\n");
+    run(apply_patch(r.clone(), PART_PATCH.into(), false, true)).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap().replace("\r\n", "\n"), "hello\n");
+}
+
+#[test]
+fn apply_patch_tolerates_wrong_hunk_counts_and_reports_conflicts() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\n");
+    // 行數寫錯也要能套（--recount）
+    run(apply_patch(r.clone(), PART_PATCH.replace("-1,1 +1,2", "-1,9 +1,9"), true, false)).unwrap();
+    // 內容對不上要回錯誤，不能默默成功
+    assert!(run(apply_patch(r.clone(), PART_PATCH.replace(" hello", " nope"), true, false)).is_err());
 }

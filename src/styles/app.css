@@ -142,6 +142,21 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .dl.add .ln { background: var(--diff-add-strong); }
 .dl.del .ln { background: var(--diff-del-strong); }
 .diffnote { padding: 24px; color: var(--muted); }
+.diffhint { font-size: 11.5px; color: var(--muted); }
+.hunk { display: flex; align-items: center; gap: 8px; }
+.hunk .ht { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hunk .hacts { display: flex; gap: 6px; flex: none; font-family: var(--font); opacity: .75; transition: opacity .12s; }
+.hunk:hover .hacts { opacity: 1; }
+.diffbody.ops .dl.add .ln, .diffbody.ops .dl.add .sg, .diffbody.ops .dl.del .ln, .diffbody.ops .dl.del .sg { cursor: pointer; }
+.diffbody.ops .dl.add:hover .ln, .diffbody.ops .dl.del:hover .ln { opacity: 1; color: var(--text); }
+.dl.sel { box-shadow: inset 3px 0 0 var(--accent); }
+.dl.sel .ln, .dl.sel .sg { background: color-mix(in srgb, var(--accent) 38%, transparent); color: var(--text); opacity: 1; }
+.selbar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px 8px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .35); font-size: 12.5px; white-space: nowrap; }
+.selbar > span { margin-right: 6px; font-weight: 700; }
+.selbar .btn { font-size: 12px; padding: 5px 12px; display: inline-flex; align-items: center; gap: 6px; }
+.selbar kbd { font: inherit; font-size: 10px; padding: 0 5px; border-radius: 4px; background: var(--panel2); color: var(--muted); }
 
 /* ---------- 歡迎頁 ---------- */
 .welcome { height: 100%; display: grid; place-items: center; overflow: auto; position: relative;
