@@ -55,6 +55,14 @@ export interface Status {
 export interface FileChange { status: string; path: string; origPath: string | null }
 export interface Diff { text: string; binary: boolean; truncated: boolean }
 export interface ConflictFile { text: string | null; binary: boolean; ours: boolean; theirs: boolean }
+export interface MergePreview {
+  kind: "merge" | "ff" | "included";
+  sourceOnly: number;
+  targetOnly: number;
+  needSwitch: boolean;
+  dirty: boolean;
+}
+export interface MergeOutcome { conflict: boolean; stashed: boolean; popFailed: boolean }
 export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
 
 export const api = {
@@ -92,9 +100,14 @@ export const api = {
   unresolve: (repo: string, paths: string[]) => invoke<void>("unresolve", { repo, paths }),
   abortOperation: (repo: string) => invoke<void>("abort_operation", { repo }),
   continueOperation: (repo: string) => invoke<void>("continue_operation", { repo }),
+  mergePreview: (repo: string, source: string, target: string) => invoke<MergePreview>("merge_preview", { repo, source, target }),
+  merge: (repo: string, source: string, target: string, noFf: boolean, stash: boolean) =>
+    invoke<MergeOutcome>("merge", { repo, source, target, noFf, stash }),
 };
 
 /** 後端 MARKERS_ERR：暫存內容還有衝突標記，提交被擋下 */
 export const MARKERS_ERR = "暫存的檔案裡還有衝突標記";
+/** 後端 AUTO_STASH_MSG：拖放合併前自動存入的暫存訊息 */
+export const AUTO_STASH_MSG = "Kumiko：拖放合併前自動存入";
 
 export const errText =(e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));

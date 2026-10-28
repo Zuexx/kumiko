@@ -946,6 +946,57 @@ pub async fn merge_preview(repo: String, source: String, target: String) -> Resu
     .await
 }
 
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeOutcome {
+    /// 停在合併中等使用者解決衝突
+    conflict: bool,
+    /// 合併前存入了暫存區
+    stashed: bool,
+    /// 合併成功但取出暫存時衝突，暫存還留著
+    pop_failed: bool,
+}
+
+/// 把 source 合併進本機分支 target：需要時先存入暫存區、切換，合併成功再取出。
+/// 衝突時停在合併中，暫存區不取出，留給使用者完成或中止合併後再處理。
+#[tauri::command]
+pub async fn merge(repo: String, source: String, target: String, no_ff: bool, stash: bool) -> Result<MergeOutcome, String> {
+    blocking(move || {
+        let stashed = stash && tracked_dirty(&repo)?;
+        if stashed {
+            git(&repo, &["stash", "push", "-m", AUTO_STASH_MSG])?;
+        }
+        // 合併沒開始就失敗：把暫存放回去再回報
+        let bail = |e: String| -> Result<MergeOutcome, String> {
+            if stashed {
+                let _ = git(&repo, &["stash", "pop"]);
+            }
+            Err(e)
+        };
+        if current_branch(&repo).as_deref() != Some(target.as_str()) {
+            if let Err(e) = git(&repo, &["switch", &target]) {
+                return bail(e);
+            }
+        }
+        let mut args = vec!["merge", "--no-edit"];
+        if no_ff {
+            args.push("--no-ff");
+        }
+        args.push(&source);
+        let out = run(&repo, &args, None)?;
+        if out.code != 0 {
+            if operation_of(&repo)? == Some("merge") {
+                return Ok(MergeOutcome { conflict: true, stashed, pop_failed: false });
+            }
+            let msg = out.stderr.trim();
+            return bail(if msg.is_empty() { String::from_utf8_lossy(&out.stdout).trim().to_string() } else { msg.to_string() });
+        }
+        let pop_failed = stashed && git(&repo, &["stash", "pop"]).is_err();
+        Ok(MergeOutcome { conflict: false, stashed, pop_failed })
+    })
+    .await
+}
+
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;
