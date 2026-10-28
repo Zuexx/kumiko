@@ -15,6 +15,9 @@ import { Sidebar } from "./components/Sidebar";
 import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
 import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./components/ui";
 import { TabFrame } from "./components/RepoTabs";
+import { prByBranch } from "./pr";
+import { usePullRequests } from "./usePullRequests";
+import { PrList } from "./components/PrList";
 import type { TabView } from "./tabs";
 import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
 
@@ -71,6 +74,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [description, setDescription] = useState("");
   const [amend, setAmend] = useState(false);
   const sig = useRef("");
+  const prs = usePullRequests(repo?.root ?? null, active);
+  const [prOpen, setPrOpen] = useState<{ kind: "detail"; number: number } | { kind: "create"; head: string | null } | null>(null);
 
   const jump = useCallback((hash: string) => { setSelected(hash); setScrollTo({ hash, n: Date.now() }); }, []);
 
@@ -146,21 +151,32 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
   const matches = useMemo(() => searchCommits(commits, query), [query, commits]);
+  const prMap = useMemo(() => prByBranch(prs.prs), [prs.prs]);
+  const prOf = useCallback((p: Pill) =>
+    (p.local ? prMap.get(p.local) : undefined) ?? (p.remote ? prMap.get(p.remote.slice(p.remote.indexOf("/") + 1)) : undefined), [prMap]);
+  const openPr = useCallback((n: number) => setPrOpen({ kind: "detail", number: n }), []);
+  // PR 在別處被合併或關閉後就從清單消失，詳情跟著關
+  useEffect(() => {
+    if (prOpen?.kind === "detail" && prs.gh?.kind === "ok" && !prs.prs.some((p) => p.number === prOpen.number)) setPrOpen(null);
+  }, [prs.prs, prs.gh, prOpen]);
 
   // ---------- 動作 ----------
-  const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string) => {
-    if (!repo) return;
+  const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string): Promise<boolean> => {
+    if (!repo) return false;
     setBusy(label);
     try {
       await fn();
       if (ok) toast(ok);
+      return true;
     } catch (e) {
       toast(errText(e), true);
+      return false;
     } finally {
       setBusy(null);
       refresh(repo.root).catch((e) => toast(errText(e), true));
+      if (label === "fetch" || label === "pull" || label === "push" || label.startsWith("pr-")) prs.refresh();
     }
-  }, [repo, refresh, toast]);
+  }, [repo, refresh, toast, prs.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
@@ -214,6 +230,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const selectRow = useCallback((h: string) => {
     setSelected(h);
     setDiffTarget(null);
+    setPrOpen(null);
   }, []);
   const move = useCallback((d: number) => {
     const i = rows.findIndex((r) => r.hash === selected);
@@ -445,11 +462,13 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             onBranchMenu={(r, x, y) => setMenu({ x, y, items: [
               ...(r.kind !== "tag" ? [{ label: "切換到這個分支", onClick: () => checkoutRef(r) }] : []),
               { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
+              ...(r.kind === "local" && prs.gh?.kind === "ok" ? [{ label: "為這個分支開 PR…", onClick: () => setPrOpen({ kind: "create", head: r.name }) }] : []),
               { sep: true },
               { label: "複製名稱", onClick: () => copy(r.name) },
               ...(r.kind === "remote" || (r.kind === "local" && r.name !== refs.headBranch)
                 ? [{ sep: true } as MenuItem, { label: "刪除分支…", onClick: () => deleteRef(r) }] : []),
             ] })}
+            extra={<PrList state={prs} selected={prOpen?.kind === "detail" ? prOpen.number : null} onOpen={openPr} onNew={() => setPrOpen({ kind: "create", head: null })} />}
             onStashPop={(s) => setDialog({
               kind: "confirm", title: "取出這個暫存？", text: `${s.name}\n${s.message}`, ok: "取出",
               onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
@@ -460,7 +479,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           {refs && status ? (
             <CommitGraph rows={rows} layout={graph.rows} maxLanes={graph.maxLanes} theme={T} pills={pills}
               selected={selected} focus={focus} matches={matches} wipText={`${wipCount} 個檔案已變更`} scrollTo={scrollTo}
-              onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext}
+              onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext} prOf={prOf} onPr={openPr}
               cols={cols} onCols={setCols} />
           ) : <div className="loading">讀取中…</div>}
           {diffTarget?.key.startsWith("c:") ? (
