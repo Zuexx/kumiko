@@ -373,6 +373,62 @@ pub fn exec(repo: &str, actions: &[Action]) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- 工作目錄快照 ----------
+
+/// 暫存用的索引檔（複製自真正的暫存區），避免動到使用者的暫存區
+fn scratch_index(repo: &str) -> Result<String, String> {
+    let dir = PathBuf::from(git_dir(repo)?);
+    let p = dir.join("kumiko").join("snap.index");
+    std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+    let real = dir.join("index");
+    if real.exists() {
+        std::fs::copy(&real, &p).map_err(|e| e.to_string())?;
+    } else {
+        let _ = std::fs::remove_file(&p);
+    }
+    Ok(p.to_string_lossy().into_owned())
+}
+
+pub fn snapshot(repo: &str) -> Result<Wip, String> {
+    let idx = scratch_index(repo)?;
+    let env = [("GIT_INDEX_FILE", idx.as_str())];
+    git_env(repo, &["add", "-A"], &env)?;
+    let work = git_env(repo, &["write-tree"], &env)?.trim().to_string();
+    let index = git(repo, &["write-tree"]).map_err(|_| "有衝突中的檔案，無法建立備份".to_string())?.trim().to_string();
+    Ok(Wip { work, index })
+}
+
+pub fn objects_exist(repo: &str, w: &Wip) -> bool {
+    [&w.work, &w.index].iter().all(|t| git(repo, &["cat-file", "-e", &format!("{t}^{{tree}}")]).is_ok())
+}
+
+/// 把工作目錄與暫存區放回快照的樣子
+pub fn restore(repo: &str, want: &Wip) -> Result<(), String> {
+    if !objects_exist(repo, want) {
+        return Err("備份已過期（超過兩週被 git 清掉），無法放回".into());
+    }
+    let cur = snapshot(repo)?;
+    let names = |filter: &str| -> Result<Vec<String>, String> {
+        let out = git(repo, &["diff-tree", "-r", "-z", "--no-renames", "--name-only", &format!("--diff-filter={filter}"), &cur.work, &want.work])?;
+        Ok(out.split('\0').filter(|s| !s.is_empty()).map(String::from).collect())
+    };
+    // diff-tree 現在 快照：D＝現在有、快照沒有 → 刪掉；AMT＝從快照寫回
+    for p in names("D")? {
+        let _ = std::fs::remove_file(std::path::Path::new(repo).join(&p));
+    }
+    let write = names("AMT")?;
+    if !write.is_empty() {
+        let idx = scratch_index(repo)?;
+        let env = [("GIT_INDEX_FILE", idx.as_str())];
+        git_env(repo, &["read-tree", &want.work], &env)?;
+        let mut args = vec!["checkout-index", "-f", "--"];
+        args.extend(write.iter().map(|s| s.as_str()));
+        git_env(repo, &args, &env)?;
+    }
+    git(repo, &["read-tree", &want.index])?;
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "undo_tests.rs"]
 mod tests;

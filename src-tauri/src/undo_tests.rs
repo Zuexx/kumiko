@@ -178,3 +178,48 @@ fn exec_runs_actions_in_real_repo() {
     exec(&r, &[Action::Switch(Head::Branch("main".into())), Action::Delete { branch: "x".into(), sha: c1 }]).unwrap();
     assert!(!capture(&r).unwrap().branches.contains_key("x"));
 }
+
+// ---------- 工作目錄快照 ----------
+
+#[test]
+fn snapshot_is_stable_and_sees_untracked() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let a = snapshot(&r).unwrap();
+    assert_eq!(a, snapshot(&r).unwrap());
+    write(&r, "new.txt", "新檔\n");
+    let b = snapshot(&r).unwrap();
+    assert_ne!(a.work, b.work);
+    assert_eq!(a.index, b.index);
+    // 快照不能動到真正的暫存區
+    assert!(sh(&r, &["status", "--porcelain"]).contains("?? new.txt"));
+}
+
+#[test]
+fn restore_brings_back_untracked() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "new.txt", "新檔\n");
+    let before = snapshot(&r).unwrap();
+    std::fs::remove_file(format!("{r}/new.txt")).unwrap();
+    restore(&r, &before).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/new.txt")).unwrap(), "新檔\n");
+    assert_eq!(snapshot(&r).unwrap(), before);
+}
+
+#[test]
+fn restore_tracked_change_and_index() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "改過\n");
+    write(&r, "staged.txt", "已暫存\n");
+    sh(&r, &["add", "staged.txt"]);
+    let before = snapshot(&r).unwrap();
+    sh(&r, &["checkout", "--", "README.md"]);
+    write(&r, "extra.txt", "之後才有\n");
+    restore(&r, &before).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "改過\n");
+    assert!(!std::path::Path::new(&format!("{r}/extra.txt")).exists());
+    assert!(sh(&r, &["diff", "--cached", "--name-only"]).contains("staged.txt"));
+    assert_eq!(snapshot(&r).unwrap(), before);
+}
