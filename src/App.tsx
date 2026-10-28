@@ -7,6 +7,7 @@ import { THEMES, THEME_ORDER, loadTheme, saveTheme, type ThemeId } from "./theme
 import { DEFAULT_COLS, type GraphCols } from "./components/CommitGraph";
 import type { TreeMode } from "./components/Detail";
 import { CONFLICT_VIEWS, loadConflictView, saveConflictView, type ConflictView } from "./conflict";
+import { loadPrView, PR_VIEWS, savePrView, type PrView } from "./pr";
 import { MERGE_VIEWS, loadMergeView, saveMergeView, type MergeView } from "./merge";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
@@ -45,6 +46,8 @@ export default function App() {
   const setConflictView = (v: ConflictView) => { setConflictViewState(v); saveConflictView(v); };
   const [mergeView, setMergeViewState] = useState<MergeView>(loadMergeView);
   const setMergeView = (v: MergeView) => { setMergeViewState(v); saveMergeView(v); };
+  const [prView, setPrViewState] = useState<PrView>(loadPrView);
+  const setPrView = (v: PrView) => { setPrViewState(v); savePrView(v); };
   const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("kumiko.treeMode", "tree"));
   const setTreeMode = (m: TreeMode) => { setTreeModeState(m); save("kumiko.treeMode", m); };
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -123,6 +126,9 @@ export default function App() {
     { sep: true },
     { title: "儲存庫分頁的位置" },
     ...TAB_VIEWS.map((v) => ({ label: v.label, on: v.id === tabView, onClick: () => setTabView(v.id) })),
+    { sep: true },
+    { title: "PR 詳情的位置" },
+    ...PR_VIEWS.map((v) => ({ label: v.label, on: v.id === prView, onClick: () => setPrView(v.id) })),
   ];
   const repoMenu = (t: Tab): MenuItem[] => {
     const others = recent.filter((r) => !t.root || !sameRoot(r.root, t.root));
@@ -160,7 +166,7 @@ export default function App() {
             <div key={t.id} {...pageAttrs(on)}>
               {t.root ? (
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
-                  conflictView={conflictView} mergeView={mergeView} treeMode={treeMode} setTreeMode={setTreeMode}
+                  conflictView={conflictView} mergeView={mergeView} prView={prView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} settingsMenu={settingsMenu}
                   tabView={tabView} tabs={inner} onClose={() => close(t.id)}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />

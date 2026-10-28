@@ -8,7 +8,7 @@ fn e2s(e: git2::Error) -> String {
     e.message().to_string()
 }
 
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f)
@@ -999,4 +999,4 @@ pub async fn merge(repo: String, source: String, target: String, no_ff: bool, st
 
 #[cfg(test)]
 #[path = "commands_tests.rs"]
-mod tests;
+pub(crate) mod tests;

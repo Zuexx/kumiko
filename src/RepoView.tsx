@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, AUTO_STASH_MSG, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type Ref, type RepoInfo, type Refs, type Status } from "./api";
+import { api, AUTO_STASH_MSG, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type Ref, type RepoInfo, type Refs, type Status, type PrSummary } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import type { GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -15,6 +15,12 @@ import { Sidebar } from "./components/Sidebar";
 import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
 import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./components/ui";
 import { TabFrame } from "./components/RepoTabs";
+import { prByBranch, type PrView } from "./pr";
+import { usePullRequests } from "./usePullRequests";
+import { PrList, PrRows } from "./components/PrList";
+import { PrDetail } from "./components/PrDetail";
+import { PrFrame } from "./components/PrFrame";
+import { PrCreate } from "./components/PrCreate";
 import type { TabView } from "./tabs";
 import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
 
@@ -33,7 +39,7 @@ export interface RepoViewProps {
   T: GraphTheme;
   panes: Panes; setPanes: (p: Panes) => void;
   cols: GraphCols; setCols: (c: GraphCols) => void;
-  conflictView: ConflictView; mergeView: MergeView;
+  conflictView: ConflictView; mergeView: MergeView; prView: PrView;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
   toast: (text: string, err?: boolean) => void;
   /** 工具列「儲存庫」區塊的選單 */
@@ -52,7 +58,7 @@ export interface RepoViewProps {
 }
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active, tabView, tabs, onMeta, onClose }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, prView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active, tabView, tabs, onMeta, onClose }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -71,6 +77,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [description, setDescription] = useState("");
   const [amend, setAmend] = useState(false);
   const sig = useRef("");
+  const prs = usePullRequests(repo?.root ?? null, active);
+  const [prOpen, setPrOpen] = useState<{ kind: "detail"; number: number } | { kind: "create"; head: string | null } | null>(null);
 
   const jump = useCallback((hash: string) => { setSelected(hash); setScrollTo({ hash, n: Date.now() }); }, []);
 
@@ -146,21 +154,37 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
   const matches = useMemo(() => searchCommits(commits, query), [query, commits]);
+  const prMap = useMemo(() => prByBranch(prs.prs), [prs.prs]);
+  const prOf = useCallback((p: Pill) =>
+    (p.local ? prMap.get(p.local) : undefined) ?? (p.remote ? prMap.get(p.remote.slice(p.remote.indexOf("/") + 1)) : undefined), [prMap]);
+  const openPr = useCallback((n: number) => setPrOpen({ kind: "detail", number: n }), []);
+  // PR 在別處被合併或關閉後就從清單消失，詳情跟著關
+  // 剛建立的 PR 要等清單第一次包含它，之前不關
+  const justCreated = useRef<number | null>(null);
+  useEffect(() => {
+    if (prOpen?.kind !== "detail" || prs.gh?.kind !== "ok") return;
+    const found = prs.prs.some((p) => p.number === prOpen.number);
+    if (found) { if (justCreated.current === prOpen.number) justCreated.current = null; return; }
+    if (justCreated.current !== prOpen.number) setPrOpen(null);
+  }, [prs.prs, prs.gh, prOpen]);
 
   // ---------- 動作 ----------
-  const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string) => {
-    if (!repo) return;
+  const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string): Promise<boolean> => {
+    if (!repo) return false;
     setBusy(label);
     try {
       await fn();
       if (ok) toast(ok);
+      return true;
     } catch (e) {
       toast(errText(e), true);
+      return false;
     } finally {
       setBusy(null);
       refresh(repo.root).catch((e) => toast(errText(e), true));
+      if (label === "fetch" || label === "pull" || label === "push" || label.startsWith("pr-")) prs.refresh();
     }
-  }, [repo, refresh, toast]);
+  }, [repo, refresh, toast, prs.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
@@ -214,6 +238,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const selectRow = useCallback((h: string) => {
     setSelected(h);
     setDiffTarget(null);
+    setPrOpen(null);
   }, []);
   const move = useCallback((d: number) => {
     const i = rows.findIndex((r) => r.hash === selected);
@@ -367,6 +392,60 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (repo) metaRef.current({ name: repo.name, branch: metaBranch, wip: wipCount > 0 });
   }, [repo, metaBranch, wipCount > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---------- PR ----------
+  const ghRepo = prs.gh?.kind === "ok" ? prs.gh.repo : null;
+  const openedPr = prOpen?.kind === "detail" ? prs.prs.find((p) => p.number === prOpen.number) : undefined;
+  const closePr = useCallback(() => setPrOpen(null), []);
+  const prCheckout = (p: PrSummary, then?: () => void) => {
+    if (!repo) return;
+    const go = () => run("pr-checkout", () => api.prCheckout(repo.root, p.number), `已取出 #${p.number}`).then((ok) => { if (ok) then?.(); });
+    if (!wipCount) return go();
+    setDialog({
+      kind: "confirm", title: "有未提交的變更", ok: "存入暫存區後繼續",
+      text: "取出 PR 會切換分支。先把目前的變更存入暫存區，之後可以從側欄的「暫存」取回。",
+      onOk: () => run("stash", () => api.stashPush(repo.root, `Kumiko：取出 #${p.number} 前自動存入`)).then((ok) => { if (ok) go(); }),
+    });
+  };
+  const prResolve = (p: PrSummary) => prCheckout(p, () => repo && run("merge", async () => {
+    await api.fetch(repo.root);
+    const r = await api.refs(repo.root);
+    if (!r.headBranch) throw "取出後不在任何分支上";
+    const remote = r.remotes.includes("origin") ? "origin" : r.remotes[0];
+    const o = await api.merge(repo.root, `${remote}/${p.base}`, r.headBranch, false, false);
+    if (o.conflict) {
+      toast(`和 ${p.base} 有衝突。解決後按「完成合併」，再推送，PR 就會更新`);
+      const s = await api.status(repo.root);
+      const first = s.entries.find((e) => e.conflicted);
+      setPrOpen(null);
+      setSelected(WIP);
+      if (first) openConflict(first.path);
+    } else {
+      toast(`已把 ${p.base} 合併進來，推送後 PR 就會更新`);
+    }
+  }));
+  const prMerged = (p: PrSummary) => {
+    if (!repo) return;
+    const remote = refs?.remotes.includes("origin") ? "origin" : refs?.remotes[0];
+    run("fetch", () => api.fetch(repo.root));
+    if (p.crossRepo || !remote) return;
+    setDialog({
+      kind: "confirm", danger: true, ok: "刪除遠端分支",
+      title: `要刪除遠端分支 ${p.head} 嗎？`, text: "PR 已經合併。只刪 GitHub 上的分支，本機分支不受影響。",
+      onOk: () => run("delete", () => api.deleteRemoteBranch(repo.root, remote, p.head), `已刪除 ${remote}/${p.head}`),
+    });
+  };
+  const prPane = !ghRepo || !repo ? null
+    : prOpen?.kind === "create" && refs ? (
+      <PrCreate root={repo.root} repo={ghRepo} refs={refs} initialHead={prOpen.head} existing={(h) => prMap.get(h)}
+        busy={!!busy} run={run} onCancel={closePr}
+        onCreated={(n) => { toast(`已建立 #${n}`); justCreated.current = n; setPrOpen({ kind: "detail", number: n }); }} />
+    ) : openedPr ? (
+      <PrDetail root={repo.root} repo={ghRepo} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
+        onChanged={() => prs.refresh()} onCheckout={() => prCheckout(openedPr)} onResolve={() => prResolve(openedPr)}
+        onMerged={() => prMerged(openedPr)} />
+    ) : null;
+  const prList = ghRepo ? <PrRows prs={prs.prs} viewer={ghRepo.viewer} selected={openedPr?.number ?? null} onOpen={openPr} /> : null;
+
   // ---------- 畫面 ----------
   if (missing !== null) return (
     <TabFrame view={tabView} tabs={tabs} side={panes.side}>
@@ -445,11 +524,13 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             onBranchMenu={(r, x, y) => setMenu({ x, y, items: [
               ...(r.kind !== "tag" ? [{ label: "切換到這個分支", onClick: () => checkoutRef(r) }] : []),
               { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
+              ...(r.kind === "local" && prs.gh?.kind === "ok" ? [{ label: "為這個分支開 PR…", onClick: () => setPrOpen({ kind: "create", head: r.name }) }] : []),
               { sep: true },
               { label: "複製名稱", onClick: () => copy(r.name) },
               ...(r.kind === "remote" || (r.kind === "local" && r.name !== refs.headBranch)
                 ? [{ sep: true } as MenuItem, { label: "刪除分支…", onClick: () => deleteRef(r) }] : []),
             ] })}
+            extra={<PrList state={prs} selected={prOpen?.kind === "detail" ? prOpen.number : null} onOpen={openPr} onNew={() => setPrOpen({ kind: "create", head: null })} />}
             onStashPop={(s) => setDialog({
               kind: "confirm", title: "取出這個暫存？", text: `${s.name}\n${s.message}`, ok: "取出",
               onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
@@ -460,7 +541,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           {refs && status ? (
             <CommitGraph rows={rows} layout={graph.rows} maxLanes={graph.maxLanes} theme={T} pills={pills}
               selected={selected} focus={focus} matches={matches} wipText={`${wipCount} 個檔案已變更`} scrollTo={scrollTo}
-              onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext}
+              onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext} prOf={prOf} onPr={openPr}
               cols={cols} onCols={setCols} />
           ) : <div className="loading">讀取中…</div>}
           {diffTarget?.key.startsWith("c:") ? (
@@ -476,9 +557,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
               busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
           )}
+          {prView === "B" && prPane && <PrFrame view="B" active={active} onClose={closePr}>{prPane}</PrFrame>}
         </div>
 
         <div className="detail">
+          {prView === "A" && prPane ? <PrFrame view="A" active={active} onClose={closePr}>{prPane}</PrFrame> : (
+            <>
           {selected === WIP && status ? (
             <WipDetail status={status} headBranch={refs?.headBranch ?? null} treeMode={treeMode} setTreeMode={setTreeMode}
               selectedKey={diffTarget?.key ?? null} busy={!!busy}
@@ -503,6 +587,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           ) : (
             <div className="empty" style={{ padding: 24 }}>選一個提交查看內容{wipCount > 0 ? "，或點最上面的「進行中的變更」" : ""}</div>
           )}
+            </>
+          )}
         </div>
       </div>
 
@@ -511,6 +597,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
               busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
       )}
+      {prView === "C" && prPane && <PrFrame view="C" active={active} onClose={closePr} list={prOpen?.kind === "create" ? undefined : prList}>{prPane}</PrFrame>}
       {dragHint}
       {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}

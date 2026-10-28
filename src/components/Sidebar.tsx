@@ -11,9 +11,11 @@ interface Props {
   onStashPop: (s: Stash) => void;
   /** 畫在最上方的內容（C 版的儲存庫清單） */
   top?: ReactNode;
+  /** 畫在遠端之後、標籤之前（拉取要求區） */
+  extra?: ReactNode;
 }
 
-export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop, top }: Props) {
+export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop, top, extra }: Props) {
   const [closed, setClosed] = useState<Set<string>>(new Set(["tags"]));
   const toggle = (k: string) => setClosed((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
@@ -60,6 +62,8 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
           {!closed.has("r:" + remote) && list.sort((a, b) => a.name.localeCompare(b.name)).map((r) => item(r, r.name.slice(remote.length + 1)))}
         </div>
       ))}
+
+      {extra}
 
       {head("tags", "標籤", tags.length)}
       {!closed.has("tags") && tags.map((r) => item(r, r.name))}

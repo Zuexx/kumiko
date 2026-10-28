@@ -3,9 +3,18 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：拖放合併已合併；`feat/repo-tabs`（多儲存庫分頁）待合併。
-- 測試：前端 vitest 140 項、後端 Rust 88 項全過。
+- main 最新：多儲存庫分頁已合併；`feat/pr-integration`（PR 整合）待 user 確認觀感後合併。
+- 測試：前端 vitest 158 項、後端 Rust 120 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）、拖放合併。
+
+## PR 整合（10/28 完成）
+- 透過 gh：後端 `src-tauri/src/gh.rs`（找執行檔，PATH 沒有時補 `/opt/homebrew/bin`、`/usr/local/bin`；「沒裝」「沒登入」轉成 `GH_MISSING`／`GH_AUTH`）、`github.rs`（純函式：`parse_remote`、GraphQL 查詢與解析、寫入參數）、`pr.rs`（指令）。測試 `pr_tests.rs` 用假的 gh 腳本記錄參數與 stdin，fixture 在 `src-tauri/tests/fixtures/`。
+- 讀取：`gh api graphql`；檔案差異 `gh api …/pulls/N/files --paginate --jq '.[]'`。寫入：`gh pr create／merge／review／comment／ready／update-branch／checkout`、`gh run rerun --failed`。長文字一律 stdin（`--body-file -`）。
+- 合併後刪分支只刪遠端（沿用 `delete_remote_branch`），不要用 `gh pr merge --delete-branch`（會刪本機分支並切換）。
+- 前端：純邏輯 `src/pr.ts`（`mergeState` 以 GitHub 的 mergeStateStatus 為準）；`src/usePullRequests.ts` 每個分頁一份，定時更新至少隔 60 秒、只在目前分頁；元件 `PrList`、`PrDetail`、`PrCreate`、`PrFrame`、`Avatar`；Markdown `src/markdown.ts`（marked＋DOMPurify，連結用 opener 開瀏覽器）。
+- 版面 A／B／C（`kumiko.prView`），合併方式記在 `kumiko.prMergeWay`。
+- 開新 PR 後清單還沒包含新編號時，`justCreated` 讓詳情先不關（RepoView）。
+- 「在本機解決」＝ `gh pr checkout` 後把 `origin/<base>` 合併進來，有衝突就進衝突編輯器，解決後要自己推送。
 
 ## 多儲存庫分頁（10/28 完成）
 - 分頁位置三種：A 頂部分頁列、B 工具列內、C 側欄上方清單（預設），「設定」→「儲存庫分頁的位置」可改（`kumiko.tabView`）。
@@ -35,7 +44,8 @@
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
 ## 下一步
-- 下一項 PLAN 第 6 項：PR 整合（GitHub，先出小樣）。
+- PR 整合待 user 看過 A／B／C 與開新 PR 表單的觀感後合回 main。
+- 之後從 PLAN 待辦清單挑：建議 ★ 7 復原上一步、★ 9–11 提交右鍵選單（揀選、反轉、重設）。
 - rebase 類 user 很少用、不太懂概念，延後；做的話接在確認窗已預留、目前停用的「重定基底」分頁，用圖解說明結果。
 
 ## 程式地圖（重點檔案）

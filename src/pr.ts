@@ -1,0 +1,149 @@
+// PR 整合的純邏輯：檢查與審查狀態的白話文字、能不能合併、分支對應、預設標題、版面設定。
+
+import type { CheckState, GhRepo, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, Ref } from "./api";
+import { relTime } from "./themes";
+
+export type PrView = "A" | "B" | "C";
+export const PR_VIEWS: { id: PrView; label: string }[] = [
+  { id: "A", label: "右側面板" },
+  { id: "B", label: "主區域整頁" },
+  { id: "C", label: "大型浮動視窗" },
+];
+
+type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
+
+export function loadPrView(s: KV | undefined = ls()): PrView {
+  try {
+    const v = s?.getItem("kumiko.prView");
+    if (v === "A" || v === "B" || v === "C") return v;
+  } catch { /* 無法存取時用預設 */ }
+  return "A";
+}
+
+export function savePrView(v: PrView, s: KV | undefined = ls()) {
+  try { s?.setItem("kumiko.prView", v); } catch { /* 忽略 */ }
+}
+
+export const MERGE_WAYS: { id: MergeWay; label: string; hint: string }[] = [
+  { id: "merge", label: "合併提交", hint: "保留全部提交，另外加一個合併點" },
+  { id: "squash", label: "壓縮成一個提交", hint: "把 PR 的提交合成一個再接上去" },
+  { id: "rebase", label: "重定基底後合併", hint: "把提交逐一接到目標分支後面，不留合併點" },
+];
+
+/** 上次選的合併方式；儲存庫不允許時用第一個允許的 */
+export function loadMergeWay(allowed: MergeWay[], s: KV | undefined = ls()): MergeWay {
+  try {
+    const v = s?.getItem("kumiko.prMergeWay") as MergeWay | null;
+    if (v && allowed.includes(v)) return v;
+  } catch { /* 無法存取時用預設 */ }
+  return allowed[0] ?? "merge";
+}
+
+export function saveMergeWay(v: MergeWay, s: KV | undefined = ls()) {
+  try { s?.setItem("kumiko.prMergeWay", v); } catch { /* 忽略 */ }
+}
+
+export const CK_ICON: Record<CheckState | "none", string> = { ok: "✓", bad: "✕", run: "●", skip: "–", none: "" };
+
+export interface CheckSummary { state: CheckState | "none"; passed: number; total: number }
+
+/** 略過的檢查不算進總數 */
+export function checkSummary(checks: CheckState[]): CheckSummary {
+  const counted = checks.filter((c) => c !== "skip");
+  const passed = counted.filter((c) => c === "ok").length;
+  const state = counted.length === 0 ? "none" : counted.includes("bad") ? "bad" : counted.includes("run") ? "run" : "ok";
+  return { state, passed, total: counted.length };
+}
+
+export function reviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "chg" | "ask" | "wait"; text: string } | null {
+  if (pr.isDraft) return null;
+  if (pr.reviewDecision === "APPROVED") return { cls: "ok", text: "已核准" };
+  if (pr.reviewDecision === "CHANGES_REQUESTED") return { cls: "chg", text: "要求修改" };
+  if (pr.requested.includes(viewer)) return { cls: "ask", text: "等你審查" };
+  if (pr.reviewDecision === "REVIEW_REQUIRED") return { cls: "wait", text: "等待審查" };
+  return null;
+}
+
+export type PrAction = "merge" | "auto" | "disableAuto" | "ready" | "update" | "resolve";
+export interface MergeState { ok: boolean; title: string; actions: PrAction[] }
+
+/** 合併區的白話狀態與可用動作；以 GitHub 算好的 mergeStateStatus 為準 */
+export function mergeState(pr: PrSummary, repo: GhRepo): MergeState {
+  const auto: PrAction[] = repo.autoMerge ? ["auto"] : [];
+  if (pr.isDraft) return { ok: false, title: "這是草稿，標成可審查後才能合併", actions: ["ready"] };
+  if (pr.autoMerge) return { ok: false, title: "檢查通過後會自動合併", actions: ["disableAuto"] };
+  if (pr.mergeable === "CONFLICTING" || pr.mergeState === "DIRTY") return { ok: false, title: `和 ${pr.base} 有衝突，要先解決`, actions: ["resolve"] };
+  switch (pr.mergeState) {
+    case "CLEAN":
+    case "HAS_HOOKS":
+      return { ok: true, title: "可以合併", actions: ["merge"] };
+    case "UNSTABLE":
+      return { ok: true, title: "有檢查沒通過，但規則允許合併", actions: ["merge"] };
+    case "BEHIND":
+      return { ok: false, title: `落後 ${pr.base}，要先更新分支`, actions: ["update"] };
+    case "BLOCKED": {
+      const c = checkSummary(pr.checks).state;
+      const title = c === "bad" ? "有檢查失敗"
+        : c === "run" ? "等檢查跑完"
+        : pr.reviewDecision === "CHANGES_REQUESTED" ? "有人要求修改"
+        : pr.reviewDecision === "REVIEW_REQUIRED" ? "需要審查核准"
+        : "被保護規則擋住";
+      return { ok: false, title, actions: c === "bad" ? [] : auto };
+    }
+    default:
+      return { ok: false, title: "GitHub 還在計算能不能合併", actions: [] };
+  }
+}
+
+/** 同儲存庫 PR 的 head 分支 → PR；清單已依更新時間排序，同名取第一個 */
+export function prByBranch(prs: PrSummary[]): Map<string, PrSummary> {
+  const m = new Map<string, PrSummary>();
+  for (const p of prs) if (!p.crossRepo && !m.has(p.head)) m.set(p.head, p);
+  return m;
+}
+
+export function defaultTitle(subjects: string[], branch: string): string {
+  if (subjects.length === 1) return subjects[0];
+  const tail = branch.slice(branch.lastIndexOf("/") + 1);
+  return tail.replace(/[-_]+/g, " ").trim() || branch;
+}
+
+/** 本機分支還沒推送、上游不見了、或有沒推送的提交 */
+export function needsPush(ref: Ref | undefined): boolean {
+  return !ref || !ref.upstream || ref.gone || ref.ahead > 0;
+}
+
+export type TimelineItem =
+  | { kind: "comment"; at: string; c: PrComment }
+  | { kind: "review"; at: string; r: PrReview }
+  | { kind: "inline"; at: string; c: PrComment };
+
+/** 留言、審查、行內留言依時間排；沒有內文的「留下審查意見」只顯示它的行內留言 */
+export function timeline(d: PrDetail): TimelineItem[] {
+  const items: TimelineItem[] = d.comments.map((c) => ({ kind: "comment", at: c.at, c }));
+  for (const r of d.reviews) {
+    if (r.body.trim() || r.state !== "COMMENTED") items.push({ kind: "review", at: r.at, r });
+    for (const c of r.comments) items.push({ kind: "inline", at: c.at, c });
+  }
+  return items.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+export function reviewText(state: string): string {
+  return state === "APPROVED" ? "核准了這個 PR"
+    : state === "CHANGES_REQUESTED" ? "要求修改"
+    : state === "DISMISSED" ? "的審查已被撤銷"
+    : "留下審查意見";
+}
+
+export const isoRel = (iso: string) => (iso ? relTime(Date.parse(iso) / 1000) : "");
+
+export function duration(a: string | null, b: string | null): string {
+  if (!a || !b) return "";
+  const s = Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`;
+}
+
+export function failedRunIds(checks: PrCheck[]): number[] {
+  return [...new Set(checks.filter((c) => c.state === "bad" && c.runId !== null).map((c) => c.runId!))];
+}

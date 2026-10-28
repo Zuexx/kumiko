@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Commit } from "../api";
+import type { Commit, PrSummary } from "../api";
+import { checkSummary, CK_ICON } from "../pr";
 import { edgeLit, type RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
 import { IcHead, IcLocal, IcRemote, IcTag } from "./icons";
@@ -38,6 +39,9 @@ interface Props {
   onMove: (delta: number) => void;
   onPill: (p: Pill, dbl: boolean) => void;
   onContext: (hash: string, x: number, y: number) => void;
+  /** 分支標籤對應的 PR（同儲存庫的 head 分支） */
+  prOf?: (p: Pill) => PrSummary | undefined;
+  onPr?: (n: number) => void;
   cols: GraphCols;
   onCols: (c: GraphCols) => void;
 }
@@ -174,7 +178,20 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
         style={{ top: y0, height: R, gridTemplateColumns: tpl, ...band }}
         onMouseDown={() => props.onSelect(c.hash)}
         onContextMenu={(e) => { e.preventDefault(); props.onSelect(c.hash); if (!c.wip) props.onContext(c.hash, e.clientX, e.clientY); }}>
-        <div className="refs">{rp?.length ? <PillView pills={rp} color={lc} T={T} onPill={props.onPill} /> : null}</div>
+        <div className="refs">
+          {rp?.length ? <PillView pills={rp} color={lc} T={T} onPill={props.onPill} /> : null}
+          {(() => {
+            const pr = rp && props.prOf ? rp.map(props.prOf).find(Boolean) : undefined;
+            if (!pr) return null;
+            const st = checkSummary(pr.checks).state;
+            return (
+              <span className={`prbadge ${st}`} title={`#${pr.number} ${pr.title}`}
+                onMouseDown={(e) => e.stopPropagation()} onClick={() => props.onPr?.(pr.number)}>
+                #{pr.number}{st !== "none" && <i>{CK_ICON[st]}</i>}
+              </span>
+            );
+          })()}
+        </div>
         <div />
         <div className="msg">{focus?.fork.has(c.hash) && <span className="forktag">分岔點</span>}{c.wip ? <><b>// 進行中的變更</b>　{props.wipText}</> : cm?.subject}</div>
         <div className="au">{cm?.author}</div>

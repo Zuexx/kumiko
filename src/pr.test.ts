@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import type { GhRepo, PrDetail, PrSummary, Ref } from "./api";
+import {
+  checkSummary, defaultTitle, duration, failedRunIds, loadMergeWay, loadPrView, mergeState, needsPush,
+  prByBranch, reviewLabel, saveMergeWay, savePrView, timeline,
+} from "./pr";
+
+const kv = (init: Record<string, string> = {}) => {
+  const m = new Map(Object.entries(init));
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m };
+};
+
+const repo: GhRepo = { host: "github.com", owner: "Zuexx", name: "kumiko", defaultBranch: "main", mergeWays: ["merge", "squash"], autoMerge: true, viewer: "Zuexx" };
+const pr = (o: Partial<PrSummary> = {}): PrSummary => ({
+  number: 42, title: "t", url: "u", isDraft: false, updatedAt: "2026-10-28T00:00:00Z", author: { login: "mei", avatar: "" },
+  head: "feat/x", base: "main", crossRepo: false, reviewDecision: null, requested: [], mergeable: "MERGEABLE",
+  mergeState: "CLEAN", autoMerge: false, viewerIsAuthor: false, checks: ["ok"], ...o,
+});
+
+describe("設定", () => {
+  it("PR 版面預設 A，壞值也回 A", () => {
+    expect(loadPrView(kv())).toBe("A");
+    expect(loadPrView(kv({ "kumiko.prView": "Z" }))).toBe("A");
+    const s = kv(); savePrView("C", s); expect(loadPrView(s)).toBe("C");
+  });
+  it("合併方式記住上次的，但儲存庫不允許就用第一個允許的", () => {
+    const s = kv(); saveMergeWay("squash", s);
+    expect(loadMergeWay(["merge", "squash"], s)).toBe("squash");
+    expect(loadMergeWay(["rebase"], s)).toBe("rebase");
+    expect(loadMergeWay([], kv())).toBe("merge");
+  });
+});
+
+describe("checkSummary", () => {
+  it("略過的不算，有失敗就是失敗，否則有執行中就是執行中", () => {
+    expect(checkSummary(["ok", "skip", "ok"])).toEqual({ state: "ok", passed: 2, total: 2 });
+    expect(checkSummary(["ok", "run", "bad"])).toEqual({ state: "bad", passed: 1, total: 3 });
+    expect(checkSummary(["ok", "run"])).toEqual({ state: "run", passed: 1, total: 2 });
+    expect(checkSummary([])).toEqual({ state: "none", passed: 0, total: 0 });
+    expect(checkSummary(["skip"]).state).toBe("none");
+  });
+});
+
+describe("reviewLabel", () => {
+  it("核准、要求修改、等你審查、等待審查、草稿不顯示", () => {
+    expect(reviewLabel(pr({ reviewDecision: "APPROVED" }), "Zuexx")).toEqual({ cls: "ok", text: "已核准" });
+    expect(reviewLabel(pr({ reviewDecision: "CHANGES_REQUESTED" }), "Zuexx")).toEqual({ cls: "chg", text: "要求修改" });
+    expect(reviewLabel(pr({ reviewDecision: "REVIEW_REQUIRED", requested: ["Zuexx"] }), "Zuexx")).toEqual({ cls: "ask", text: "等你審查" });
+    expect(reviewLabel(pr({ reviewDecision: "REVIEW_REQUIRED" }), "Zuexx")).toEqual({ cls: "wait", text: "等待審查" });
+    expect(reviewLabel(pr({ isDraft: true, reviewDecision: "APPROVED" }), "Zuexx")).toBeNull();
+    expect(reviewLabel(pr(), "Zuexx")).toBeNull();
+  });
+});
+
+describe("mergeState", () => {
+  it("可以合併", () => {
+    expect(mergeState(pr(), repo)).toEqual({ ok: true, title: "可以合併", actions: ["merge"] });
+    expect(mergeState(pr({ mergeState: "UNSTABLE" }), repo).actions).toEqual(["merge"]);
+  });
+  it("草稿、自動合併中、衝突、落後", () => {
+    expect(mergeState(pr({ isDraft: true, mergeState: "DRAFT" }), repo).actions).toEqual(["ready"]);
+    expect(mergeState(pr({ autoMerge: true, mergeState: "BLOCKED" }), repo)).toMatchObject({ title: "檢查通過後會自動合併", actions: ["disableAuto"] });
+    expect(mergeState(pr({ mergeable: "CONFLICTING", mergeState: "DIRTY" }), repo)).toMatchObject({ title: "和 main 有衝突，要先解決", actions: ["resolve"] });
+    expect(mergeState(pr({ mergeState: "BEHIND" }), repo)).toMatchObject({ title: "落後 main，要先更新分支", actions: ["update"] });
+  });
+  it("被擋住時寫出原因，允許自動合併就提供", () => {
+    expect(mergeState(pr({ mergeState: "BLOCKED", checks: ["bad"] }), repo)).toEqual({ ok: false, title: "有檢查失敗", actions: [] });
+    expect(mergeState(pr({ mergeState: "BLOCKED", checks: ["run"] }), repo)).toEqual({ ok: false, title: "等檢查跑完", actions: ["auto"] });
+    expect(mergeState(pr({ mergeState: "BLOCKED", reviewDecision: "REVIEW_REQUIRED" }), repo).title).toBe("需要審查核准");
+    expect(mergeState(pr({ mergeState: "BLOCKED", reviewDecision: "CHANGES_REQUESTED" }), repo).title).toBe("有人要求修改");
+    expect(mergeState(pr({ mergeState: "BLOCKED", checks: ["run"] }), { ...repo, autoMerge: false }).actions).toEqual([]);
+  });
+  it("GitHub 還沒算好", () => {
+    expect(mergeState(pr({ mergeable: "UNKNOWN", mergeState: "UNKNOWN" }), repo)).toEqual({ ok: false, title: "GitHub 還在計算能不能合併", actions: [] });
+  });
+});
+
+describe("prByBranch", () => {
+  it("同儲存庫的 PR 依 head 分支對應，分叉的不算，同名取第一個（最新）", () => {
+    const m = prByBranch([pr({ number: 2, head: "a" }), pr({ number: 1, head: "a" }), pr({ number: 3, head: "main", crossRepo: true })]);
+    expect(m.get("a")?.number).toBe(2);
+    expect(m.has("main")).toBe(false);
+  });
+});
+
+describe("defaultTitle", () => {
+  it("一個提交用它的訊息，否則用分支名稱", () => {
+    expect(defaultTitle(["修正登入"], "fix/login")).toBe("修正登入");
+    expect(defaultTitle(["a", "b"], "feat/pr-panel_v2")).toBe("pr panel v2");
+    expect(defaultTitle([], "hotfix")).toBe("hotfix");
+  });
+});
+
+describe("needsPush", () => {
+  const ref = (o: Partial<Ref>): Ref => ({ name: "feat/x", kind: "local", remote: null, hash: "h", upstream: "origin/feat/x", ahead: 0, behind: 0, gone: false, ...o });
+  it("沒有上游、上游不見、領先時要推送", () => {
+    expect(needsPush(undefined)).toBe(true);
+    expect(needsPush(ref({ upstream: null }))).toBe(true);
+    expect(needsPush(ref({ gone: true }))).toBe(true);
+    expect(needsPush(ref({ ahead: 2 }))).toBe(true);
+    expect(needsPush(ref({}))).toBe(false);
+  });
+});
+
+describe("timeline", () => {
+  const p = { login: "mei", avatar: "" };
+  const d: PrDetail = {
+    body: "", createdAt: "2026-10-27T00:00:00Z", commits: [], checks: [],
+    comments: [{ author: p, body: "c", at: "2026-10-27T03:00:00Z", path: null, line: null }],
+    reviews: [
+      { author: p, state: "COMMENTED", body: "", at: "2026-10-27T02:00:00Z", comments: [{ author: p, body: "i", at: "2026-10-27T02:00:00Z", path: "a.ts", line: 3 }] },
+      { author: p, state: "APPROVED", body: "", at: "2026-10-27T04:00:00Z", comments: [] },
+    ],
+  };
+  it("依時間排序；沒有內文的「留下審查意見」只留行內留言", () => {
+    expect(timeline(d).map((x) => x.kind)).toEqual(["inline", "comment", "review"]);
+  });
+});
+
+describe("duration 與 failedRunIds", () => {
+  it("耗時", () => {
+    expect(duration("2026-10-27T01:00:00Z", "2026-10-27T01:01:52Z")).toBe("1 分 52 秒");
+    expect(duration("2026-10-27T01:00:00Z", "2026-10-27T01:00:58Z")).toBe("58 秒");
+    expect(duration(null, "x")).toBe("");
+  });
+  it("失敗檢查的工作流程編號，去重複", () => {
+    expect(failedRunIds([
+      { name: "a", state: "bad", startedAt: null, completedAt: null, url: null, runId: 1 },
+      { name: "b", state: "bad", startedAt: null, completedAt: null, url: null, runId: 1 },
+      { name: "c", state: "ok", startedAt: null, completedAt: null, url: null, runId: 2 },
+      { name: "d", state: "bad", startedAt: null, completedAt: null, url: null, runId: null },
+    ])).toEqual([1]);
+  });
+});

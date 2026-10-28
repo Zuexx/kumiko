@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 static SEQ: AtomicU32 = AtomicU32::new(0);
 
 /// 測試用暫存目錄，離開範圍時刪除。
-struct Tmp(PathBuf);
+pub(crate) struct Tmp(pub(crate) PathBuf);
 
 /// 不讓使用者自己的全域 git 設定（gpg 簽章、pull.rebase…）影響測試。
 fn isolate_git_config() {
@@ -24,7 +24,7 @@ fn isolate_git_config() {
 }
 
 impl Tmp {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         isolate_git_config();
         let p = std::env::temp_dir().join(format!(
             "kumiko-test-{}-{}",
@@ -35,7 +35,7 @@ impl Tmp {
         std::fs::create_dir_all(&p).unwrap();
         Tmp(p)
     }
-    fn path(&self, sub: &str) -> String {
+    pub(crate) fn path(&self, sub: &str) -> String {
         self.0.join(sub).to_string_lossy().replace('\\', "/")
     }
 }
@@ -46,12 +46,12 @@ impl Drop for Tmp {
     }
 }
 
-fn sh(repo: &str, args: &[&str]) -> String {
+pub(crate) fn sh(repo: &str, args: &[&str]) -> String {
     git(repo, args).unwrap_or_else(|e| panic!("git {args:?} 失敗：{e}"))
 }
 
 /// 建一個有一筆初始提交的 main 分支儲存庫。
-fn init_repo(dir: &str) -> String {
+pub(crate) fn init_repo(dir: &str) -> String {
     std::fs::create_dir_all(dir).unwrap();
     sh(dir, &["init", "-q", "-b", "main"]);
     sh(dir, &["config", "user.name", "測試"]);
@@ -62,7 +62,7 @@ fn init_repo(dir: &str) -> String {
     dir.to_string()
 }
 
-fn write(repo: &str, file: &str, text: &str) {
+pub(crate) fn write(repo: &str, file: &str, text: &str) {
     std::fs::write(Path::new(repo).join(file), text).unwrap();
 }
 
@@ -70,7 +70,7 @@ fn branches(repo: &str) -> Vec<String> {
     sh(repo, &["branch", "--format=%(refname:short)"]).lines().map(String::from).collect()
 }
 
-fn run<F: std::future::Future>(f: F) -> F::Output {
+pub(crate) fn run<F: std::future::Future>(f: F) -> F::Output {
     tauri::async_runtime::block_on(f)
 }
 
@@ -237,7 +237,7 @@ fn repo_summary_accepts_a_subfolder_of_the_repo() {
 // v1 補測（TDD 前就寫好的功能，事後補上）
 // ======================================================================
 
-fn commit_file(repo: &str, file: &str, text: &str, msg: &str) {
+pub(crate) fn commit_file(repo: &str, file: &str, text: &str, msg: &str) {
     write(repo, file, text);
     sh(repo, &["add", "-A"]);
     sh(repo, &["commit", "-q", "-m", msg]);

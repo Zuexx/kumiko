@@ -64,6 +64,31 @@ export interface MergePreview {
 }
 export interface MergeOutcome { conflict: boolean; stashed: boolean; popFailed: boolean }
 export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
+export type CheckState = "ok" | "bad" | "run" | "skip";
+export type MergeWay = "merge" | "squash" | "rebase";
+export type ReviewKind = "approve" | "request-changes" | "comment";
+export interface Person { login: string; avatar: string }
+export interface GhRepo { host: string; owner: string; name: string; defaultBranch: string; mergeWays: MergeWay[]; autoMerge: boolean; viewer: string }
+export type GhRepoResult = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string };
+export interface PrSummary {
+  number: number; title: string; url: string; isDraft: boolean; updatedAt: string; author: Person;
+  head: string; base: string;
+  /** 來自分叉：head 分支不在這個儲存庫 */
+  crossRepo: boolean;
+  reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
+  requested: string[];
+  mergeable: string;
+  /** GitHub 的 mergeStateStatus */
+  mergeState: string;
+  autoMerge: boolean; viewerIsAuthor: boolean; checks: CheckState[];
+}
+export interface PrComment { author: Person; body: string; at: string; path: string | null; line: number | null }
+export interface PrReview { author: Person; state: string; body: string; at: string; comments: PrComment[] }
+export interface PrCommit { oid: string; headline: string; author: Person }
+export interface PrCheck { name: string; state: CheckState; startedAt: string | null; completedAt: string | null; url: string | null; runId: number | null }
+export interface PrDetail { body: string; createdAt: string; comments: PrComment[]; reviews: PrReview[]; commits: PrCommit[]; checks: PrCheck[] }
+export interface PrFile { path: string; status: string; additions: number; deletions: number; patch: string | null }
+export interface LocalCommit { hash: string; subject: string }
 
 export const api = {
   openRepo: (path: string) => invoke<RepoInfo>("open_repo", { path }),
@@ -103,6 +128,22 @@ export const api = {
   mergePreview: (repo: string, source: string, target: string) => invoke<MergePreview>("merge_preview", { repo, source, target }),
   merge: (repo: string, source: string, target: string, noFf: boolean, stash: boolean) =>
     invoke<MergeOutcome>("merge", { repo, source, target, noFf, stash }),
+  ghRepo: (repo: string) => invoke<GhRepoResult>("gh_repo", { repo }),
+  prList: (repo: string) => invoke<PrSummary[]>("pr_list", { repo }),
+  prDetail: (repo: string, number: number) => invoke<PrDetail>("pr_detail", { repo, number }),
+  prFiles: (repo: string, number: number) => invoke<PrFile[]>("pr_files", { repo, number }),
+  prTemplate: (repo: string) => invoke<string | null>("pr_template", { repo }),
+  prCommitsLocal: (repo: string, base: string, head: string) => invoke<LocalCommit[]>("pr_commits_local", { repo, base, head }),
+  prCreate: (repo: string, head: string, base: string, title: string, body: string, draft: boolean, push: boolean) =>
+    invoke<number>("pr_create", { repo, head, base, title, body, draft, push }),
+  prMerge: (repo: string, number: number, way: MergeWay, auto: boolean) => invoke<void>("pr_merge", { repo, number, way, auto }),
+  prDisableAuto: (repo: string, number: number) => invoke<void>("pr_disable_auto", { repo, number }),
+  prReview: (repo: string, number: number, kind: ReviewKind, body: string) => invoke<void>("pr_review", { repo, number, kind, body }),
+  prComment: (repo: string, number: number, body: string) => invoke<void>("pr_comment", { repo, number, body }),
+  prReady: (repo: string, number: number) => invoke<void>("pr_ready", { repo, number }),
+  prUpdateBranch: (repo: string, number: number) => invoke<void>("pr_update_branch", { repo, number }),
+  prRerunFailed: (repo: string, runIds: number[]) => invoke<void>("pr_rerun_failed", { repo, runIds }),
+  prCheckout: (repo: string, number: number) => invoke<void>("pr_checkout", { repo, number }),
 };
 
 /** 後端 MARKERS_ERR：暫存內容還有衝突標記，提交被擋下 */

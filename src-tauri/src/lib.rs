@@ -1,5 +1,8 @@
 mod commands;
+mod gh;
 mod git;
+mod github;
+mod pr;
 
 /// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
 #[cfg(target_os = "macos")]
@@ -41,6 +44,21 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             commands::open_repo,
+            pr::gh_repo,
+            pr::pr_list,
+            pr::pr_detail,
+            pr::pr_files,
+            pr::pr_template,
+            pr::pr_commits_local,
+            pr::pr_create,
+            pr::pr_merge,
+            pr::pr_disable_auto,
+            pr::pr_review,
+            pr::pr_comment,
+            pr::pr_ready,
+            pr::pr_update_branch,
+            pr::pr_checkout,
+            pr::pr_rerun_failed,
             commands::repo_summary,
             commands::log,
             commands::refs,
