@@ -58,6 +58,17 @@ pub async fn pr_list(repo: String) -> Result<Vec<PrSummary>, String> {
     blocking(move || pr_list_with(&Gh::find(), &repo)).await
 }
 
+pub(crate) fn pr_detail_with(gh: &Gh, repo: &str, number: u64) -> Result<PrDetail, String> {
+    let id = repo_id(repo)?;
+    let out = gh.run(repo, &graphql_args(&id, &detail_query(), Some(number)), None)?;
+    Ok(parse_detail(&data(&out)?))
+}
+
+#[tauri::command]
+pub async fn pr_detail(repo: String, number: u64) -> Result<PrDetail, String> {
+    blocking(move || pr_detail_with(&Gh::find(), &repo, number)).await
+}
+
 #[cfg(test)]
 #[path = "pr_tests.rs"]
 mod tests;

@@ -206,3 +206,118 @@ pub fn parse_list(d: &Value) -> Vec<PrSummary> {
         })
         .collect()
 }
+
+pub fn detail_query() -> String {
+    let who = "author{login avatarUrl}";
+    format!("query($owner:String!,$name:String!,$number:Int!){{repository(owner:$owner,name:$name){{pullRequest(number:$number){{body createdAt comments(first:100){{nodes{{{who} body createdAt}}}} reviews(first:100){{nodes{{{who} state body submittedAt comments(first:100){{nodes{{{who} body createdAt path line originalLine}}}}}}}} commits(first:250){{nodes{{commit{{oid messageHeadline author{{name user{{login avatarUrl}}}}}}}}}} lastCommit:commits(last:1){{nodes{{commit{{{ROLLUP}}}}}}}}}}}}}")
+}
+
+#[derive(Serialize, Debug)]
+pub struct PrComment {
+    pub author: Person,
+    pub body: String,
+    pub at: String,
+    /// 行內留言的檔案與行號；一般留言為 None
+    pub path: Option<String>,
+    pub line: Option<u64>,
+}
+
+#[derive(Serialize, Debug)]
+pub struct PrReview {
+    pub author: Person,
+    /// APPROVED／CHANGES_REQUESTED／COMMENTED／DISMISSED
+    pub state: String,
+    pub body: String,
+    pub at: String,
+    pub comments: Vec<PrComment>,
+}
+
+#[derive(Serialize, Debug)]
+pub struct PrCommit {
+    pub oid: String,
+    pub headline: String,
+    pub author: Person,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PrCheck {
+    pub name: String,
+    pub state: String,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+    pub url: Option<String>,
+    /// GitHub Actions 的工作流程執行編號，重跑失敗的檢查用
+    pub run_id: Option<u64>,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct PrDetail {
+    pub body: String,
+    pub created_at: String,
+    pub comments: Vec<PrComment>,
+    pub reviews: Vec<PrReview>,
+    pub commits: Vec<PrCommit>,
+    pub checks: Vec<PrCheck>,
+}
+
+fn comment(c: &Value) -> PrComment {
+    PrComment {
+        author: person(&c["author"]),
+        body: s(c, "body"),
+        at: s(c, "createdAt"),
+        path: c["path"].as_str().map(String::from),
+        line: c["line"].as_u64().or_else(|| c["originalLine"].as_u64()),
+    }
+}
+
+fn opt(v: &Value, k: &str) -> Option<String> {
+    v[k].as_str().map(String::from)
+}
+
+pub fn parse_detail(d: &Value) -> PrDetail {
+    let p = &d["repository"]["pullRequest"];
+    PrDetail {
+        body: s(p, "body"),
+        created_at: s(p, "createdAt"),
+        comments: nodes(&p["comments"]).iter().map(comment).collect(),
+        reviews: nodes(&p["reviews"])
+            .iter()
+            .filter(|r| r["state"].as_str() != Some("PENDING"))
+            .map(|r| PrReview {
+                author: person(&r["author"]),
+                state: s(r, "state"),
+                body: s(r, "body"),
+                at: s(r, "submittedAt"),
+                comments: nodes(&r["comments"]).iter().map(comment).collect(),
+            })
+            .collect(),
+        commits: nodes(&p["commits"])
+            .iter()
+            .map(|n| {
+                let c = &n["commit"];
+                let u = &c["author"]["user"];
+                PrCommit {
+                    oid: s(c, "oid"),
+                    headline: s(c, "messageHeadline"),
+                    author: if u.is_null() { Person { login: s(&c["author"], "name"), avatar: String::new() } } else { person(u) },
+                }
+            })
+            .collect(),
+        checks: rollup(p, "lastCommit")
+            .iter()
+            .map(|n| {
+                let status = n["__typename"].as_str() == Some("StatusContext");
+                PrCheck {
+                    name: if status { s(n, "context") } else { s(n, "name") },
+                    state: check_state(n).to_string(),
+                    started_at: if status { opt(n, "createdAt") } else { opt(n, "startedAt") },
+                    completed_at: if status { None } else { opt(n, "completedAt") },
+                    url: if status { opt(n, "targetUrl") } else { opt(n, "detailsUrl") },
+                    run_id: n["checkSuite"]["workflowRun"]["databaseId"].as_u64(),
+                }
+            })
+            .collect(),
+    }
+}

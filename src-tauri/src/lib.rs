@@ -46,6 +46,7 @@ pub fn run() {
             commands::open_repo,
             pr::gh_repo,
             pr::pr_list,
+            pr::pr_detail,
             commands::repo_summary,
             commands::log,
             commands::refs,

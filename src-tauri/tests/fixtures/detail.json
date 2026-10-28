@@ -1,0 +1,16 @@
+{"data":{"repository":{"pullRequest":{"body":"把畫面搬進 `RepoView`","createdAt":"2026-10-27T01:00:00Z",
+"comments":{"nodes":[{"author":{"login":"mei","avatarUrl":"https://a/2"},"body":"看起來不錯","createdAt":"2026-10-27T03:00:00Z"}]},
+"reviews":{"nodes":[
+ {"author":{"login":"mei","avatarUrl":"https://a/2"},"state":"COMMENTED","body":"","submittedAt":"2026-10-27T02:00:00Z",
+  "comments":{"nodes":[{"author":{"login":"mei","avatarUrl":"https://a/2"},"body":"這行要大小寫不分","createdAt":"2026-10-27T02:00:00Z","path":"src/tabs.ts","line":48,"originalLine":47}]}},
+ {"author":null,"state":"APPROVED","body":"OK","submittedAt":"2026-10-27T04:00:00Z","comments":{"nodes":[]}},
+ {"author":{"login":"Zuexx","avatarUrl":""},"state":"PENDING","body":"","submittedAt":null,"comments":{"nodes":[]}}
+]},
+"commits":{"nodes":[{"commit":{"oid":"9a529a4aaaa","messageHeadline":"分頁列三種版面","author":{"name":"Zuexx","user":{"login":"Zuexx","avatarUrl":"https://a/1"}}}},
+                    {"commit":{"oid":"554102fbbbb","messageHeadline":"重開恢復","author":{"name":"某人","user":null}}}]},
+"lastCommit":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"nodes":[
+ {"__typename":"CheckRun","name":"建置（macOS）","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-10-27T01:00:00Z","completedAt":"2026-10-27T01:01:52Z","detailsUrl":"https://github.com/x/runs/1","checkSuite":{"workflowRun":{"databaseId":111}}},
+ {"__typename":"CheckRun","name":"測試","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-10-27T01:00:00Z","completedAt":"2026-10-27T01:00:58Z","detailsUrl":"https://github.com/x/runs/2","checkSuite":{"workflowRun":{"databaseId":111}}},
+ {"__typename":"StatusContext","context":"vercel","state":"PENDING","targetUrl":null,"createdAt":"2026-10-27T01:00:00Z"}
+]}}}}]}
+}}}}

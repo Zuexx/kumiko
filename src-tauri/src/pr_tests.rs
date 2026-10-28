@@ -242,3 +242,40 @@ fn pr_list_queries_open_prs_of_origin() {
     assert!(a.iter().any(|x| x.starts_with("query=") && x.contains("states:OPEN")));
     assert!(a.contains(&"name=kumiko".to_string()));
 }
+
+// ---------- PR 詳情 ----------
+
+#[test]
+fn parse_detail_reads_comments_reviews_and_inline() {
+    let d = parse_detail(&data(include_str!("../tests/fixtures/detail.json")).unwrap());
+    assert_eq!(d.body, "把畫面搬進 `RepoView`");
+    assert_eq!(d.comments.len(), 1);
+    assert_eq!(d.comments[0].path, None);
+    assert_eq!(d.reviews.len(), 2, "PENDING 的審查不算");
+    let inline = &d.reviews[0].comments[0];
+    assert_eq!((inline.path.as_deref(), inline.line), (Some("src/tabs.ts"), Some(48)));
+    assert_eq!(d.reviews[1].author.login, "ghost");
+    assert_eq!(d.reviews[1].state, "APPROVED");
+}
+
+#[test]
+fn parse_detail_reads_commits_and_checks() {
+    let d = parse_detail(&data(include_str!("../tests/fixtures/detail.json")).unwrap());
+    assert_eq!(d.commits[0].author.login, "Zuexx");
+    assert_eq!(d.commits[1].author.login, "某人", "沒有 GitHub 帳號時用提交者姓名");
+    assert_eq!(d.checks.len(), 3);
+    assert_eq!((d.checks[1].name.as_str(), d.checks[1].state.as_str(), d.checks[1].run_id), ("測試", "bad", Some(111)));
+    assert_eq!((d.checks[2].name.as_str(), d.checks[2].state.as_str(), d.checks[2].run_id), ("vercel", "run", None));
+    assert_eq!(d.checks[0].url.as_deref(), Some("https://github.com/x/runs/1"));
+}
+
+#[cfg(unix)]
+#[test]
+fn pr_detail_passes_number() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", "https://github.com/Zuexx/kumiko.git"]);
+    let gh = fake_gh(&t, include_str!("../tests/fixtures/detail.json"), 0, "");
+    assert_eq!(pr_detail_with(&gh, &r, 42).unwrap().commits.len(), 2);
+    assert!(gh_args(&t).contains(&"number=42".to_string()));
+}
