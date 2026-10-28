@@ -52,3 +52,9 @@ body.tab-dragging, body.tab-dragging * { cursor: grabbing !important; -webkit-us
 .rtabs-b .rt.on { background: var(--panel2); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
 .rtabs-b .col { display: flex; flex-direction: column; min-width: 0; }
 .rtabs-b .addtab { width: 26px; height: 26px; margin: 0 2px; }
+
+.missing-repo { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+.missing-repo h3 { margin: 0; font-size: 16px; }
+.missing-repo .path { font-family: var(--mono); font-size: 12px; color: var(--text); -webkit-user-select: text; user-select: text; word-break: break-all; }
+.missing-repo .why { color: var(--muted); font-size: 12px; }
+.missing-repo .acts { display: flex; gap: 8px; margin-top: 10px; }

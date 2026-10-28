@@ -11,7 +11,7 @@ import { MERGE_VIEWS, loadMergeView, saveMergeView, type MergeView } from "./mer
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
 import { Menu, Toasts, type MenuItem, type Toast } from "./components/ui";
-import { TAB_VIEWS, activate, activeTab, blank, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, moveTab, newTab, openRoot, saveTabView, tabName, type Tab, type TabState, type TabView } from "./tabs";
+import { TAB_VIEWS, activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 
@@ -57,7 +57,8 @@ export default function App() {
   const [tabView, setTabViewState] = useState<TabView>(loadTabView);
   const setTabView = (v: TabView) => { setTabViewState(v); saveTabView(v); };
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  const [tabs, setTabs] = useState<TabState>(() => blank(newId()));
+  const [tabs, setTabs] = useState<TabState>(() => loadTabs(newId));
+  useEffect(() => saveTabs(tabs), [tabs]);
   const [meta, setMeta] = useState<Record<string, TabMeta>>({});
   // 點開過的分頁才建立，之後一直保留
   const seen = useRef(new Set<string>());

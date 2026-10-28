@@ -52,7 +52,7 @@ export interface RepoViewProps {
 }
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active, tabView, tabs, onMeta }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active, tabView, tabs, onMeta, onClose }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -110,13 +110,20 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   // 切走時關掉右鍵選單（它聽 window 的 mousedown／Esc）
   useEffect(() => { if (!active) setMenu(null); }, [active]);
 
+  const [missing, setMissing] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    setMissing(null);
     api.openRepo(root)
-      .then((info) => { if (!live) return; setRepo(info); return refresh(info.root); })
-      .catch((e) => live && toast(errText(e), true));
+      .then((info) => {
+        if (!live) return;
+        setRepo(info);
+        refresh(info.root).catch((e) => toast(errText(e), true));
+      })
+      .catch((e) => live && setMissing(errText(e)));
     return () => { live = false; };
-  }, [root, refresh, toast]);
+  }, [root, refresh, toast, attempt]);
 
   // ---------- 衍生資料 ----------
   const wipCount = status ? new Set(status.entries.map((e) => e.path)).size : 0;
@@ -361,6 +368,19 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   }, [repo, metaBranch, wipCount > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- 畫面 ----------
+  if (missing !== null) return (
+    <TabFrame view={tabView} tabs={tabs} side={panes.side}>
+      <div className="missing-repo">
+        <h3>找不到這個儲存庫</h3>
+        <div className="path">{root}</div>
+        <div className="why">{missing}</div>
+        <div className="acts">
+          <button className="btn" onClick={onClose}>移除分頁</button>
+          <button className="btn pri" onClick={() => setAttempt((n) => n + 1)}>重試</button>
+        </div>
+      </div>
+    </TabFrame>
+  );
   if (!repo) return <TabFrame view={tabView} tabs={tabs} side={panes.side}><div className="loading">讀取中…</div></TabFrame>;
 
   const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
