@@ -3,9 +3,18 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：拖放合併已合併。
-- 測試：前端 vitest 104 項、後端 Rust 88 項全過。
+- main 最新：拖放合併已合併；`feat/repo-tabs`（多儲存庫分頁）待合併。
+- 測試：前端 vitest 138 項、後端 Rust 88 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）、拖放合併。
+
+## 多儲存庫分頁（10/28 完成）
+- 分頁位置三種：A 頂部分頁列、B 工具列內、C 側欄上方清單（預設），「設定」→「儲存庫分頁的位置」可改（`kumiko.tabView`）。
+- 純邏輯 `src/tabs.ts`（開啟、關閉、移動、切換、快捷鍵判斷、存讀 `kumiko.tabs`／`kumiko.activeTab`），測試 `src/tabs.test.ts`。同一個儲存庫（大小寫、結尾斜線不同也算）只開一個分頁。
+- `src/App.tsx` 只剩外殼：全域設定、分頁狀態、快捷鍵。每個分頁一個 `src/RepoView.tsx`（原本 App 的儲存庫畫面），點開過的才建立，切走後用 `visibility: hidden` 藏起來、狀態保留。
+- `active` 參數管住藏起來的分頁：鍵盤（Esc 等）、拖放合併、確認窗的點外面關閉、定時重新整理都只在目前分頁作用。新增視窗層級的監聽時記得也要看 `active`。
+- 分頁列元件 `src/components/RepoTabs.tsx`（含拖曳排序、`TabFrame`）；樣式 `src/styles/tabs.css`。
+- 快捷鍵：⌘T／Ctrl+T 新分頁、⌘W／Ctrl+W 關分頁（最後一個會留一個空白分頁）、⌘O／Ctrl+O 開啟、⌘1–9／Ctrl+1–9 跳分頁、Ctrl+Tab 切換。
+- 儲存庫資料夾不見了：該分頁顯示「找不到這個儲存庫」，可移除分頁或重試。
 
 ## 拖放合併（10/28 完成，user 確認）
 - 來源：提交圖上的分支標籤、側欄的本機或遠端分支（`data-branch`）；目標只能是別的本機分支（`data-drop`，`canDrop` 判斷）。拖曳用 pointer 事件（`src/components/useBranchDrag.tsx`，移動 5px 才開始；放開後吃掉一次 click，避免變成點選）。
@@ -26,7 +35,7 @@
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
 ## 下一步
-- 下一項 PLAN 第 5 項：多儲存庫分頁（先出小樣）；之後 PR 整合。
+- 下一項 PLAN 第 6 項：PR 整合（GitHub，先出小樣）。
 - rebase 類 user 很少用、不太懂概念，延後；做的話接在確認窗已預留、目前停用的「重定基底」分頁，用圖解說明結果。
 
 ## 程式地圖（重點檔案）
@@ -37,7 +46,9 @@
 - `src/patch.ts`：逐行暫存的部分修補產生器 `buildPatch`；`patch.test.ts` 用真的 git apply 驗證。
 - `src/diff.ts`、`src/filetree.ts`、`src/wip.ts`、`src/refs.ts`：從元件抽出的純邏輯，各有測試。
 - `src/components/DiffView.tsx`：差異檢視＋選行（點行號、拖曳、按住上檔鍵延伸、Esc 先清選取再關閉）。
-- `src/App.tsx`：主狀態；`applyLines` 處理逐行暫存／取消暫存／捨棄（新檔先 `intent_to_add`）。
+- `src/App.tsx`：外殼（全域設定、分頁、快捷鍵）。
+- `src/tabs.ts`：分頁純邏輯；`src/components/RepoTabs.tsx`：分頁列三種版面。
+- `src/RepoView.tsx`：單一儲存庫的畫面與狀態；`applyLines` 處理逐行暫存／取消暫存／捨棄（新檔先 `intent_to_add`）。
 
 ## 在 Mac 接手
 - 遠端：`git clone git@github.com:Zuexx/kumiko.git`（私有；Windows 本機在 `D:\Labs\agent-projects\kumiko`）。
@@ -49,6 +60,8 @@
 - Mac 位置：`~/Documents/labs/ai-projects/kumiko`。
 
 ## 已知坑
+- Mac 為了讓 ⌘W 只關分頁，`src-tauri/src/lib.rs` 的 `mac_menu` 自訂了選單，拿掉了「關閉視窗」；要關視窗用 ⌘Q 或紅色按鈕。
+- 終端機跑 `pnpm tauri dev` 找不到 cargo：先 `export PATH="$HOME/.cargo/bin:$PATH"`。
 - 回覆 user 一律繁體中文，術語也盡量中文（user 已多次抱怨）。
 - 切換分支後 Vite 會送舊模組或舊樣式，畫面空白或跑版：`find src -type f \( -name "*.ts" -o -name "*.tsx" -o -name "*.css" \) -exec touch {} +`。
 - 改支線時用 git worktree，不要切 user 工作目錄的分支（user 一直開著視窗看）。
