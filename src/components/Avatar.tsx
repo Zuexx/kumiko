@@ -8,7 +8,7 @@ const sized = (url: string, px: number) => url + (url.includes("?") ? "&" : "?")
 export function Avatar({ p, size = 16 }: { p: Person; size?: number }) {
   const [bad, setBad] = useState(false);
   if (p.avatar && !bad) {
-    return <img className="av" src={sized(p.avatar, size * 2)} width={size} height={size} alt="" title={p.login} onError={() => setBad(true)} />;
+    return <img className="av" src={sized(p.avatar, size * 2)} width={size} height={size} style={{ width: size, height: size }} alt="" title={p.login} onError={() => setBad(true)} />;
   }
   return (
     <span className="av" title={p.login}
