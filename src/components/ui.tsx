@@ -75,13 +75,17 @@ export function Menu({ x, y, items, onClose }: { x: number; y: number; items: Me
 
 // ---------- 通知 ----------
 
-export interface Toast { id: number; text: string; err?: boolean }
+export interface ToastAction { label: string; onClick: () => void }
+export interface Toast { id: number; text: string; err?: boolean; action?: ToastAction }
 
 export function Toasts({ list, onDismiss }: { list: Toast[]; onDismiss: (id: number) => void }) {
   return (
     <div className="toasts">
       {list.map((t) => (
-        <div key={t.id} className={`toast${t.err ? " err" : ""}`} onClick={() => onDismiss(t.id)}>{t.text}</div>
+        <div key={t.id} className={`toast${t.err ? " err" : ""}`} onClick={() => onDismiss(t.id)}>
+          {t.text}
+          {t.action && <button className="btn sm act" onClick={(e) => { e.stopPropagation(); onDismiss(t.id); t.action!.onClick(); }}>{t.action.label}</button>}
+        </div>
       ))}
     </div>
   );

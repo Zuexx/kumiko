@@ -13,9 +13,11 @@ interface Props {
   top?: ReactNode;
   /** 畫在遠端之後、標籤之前（拉取要求區） */
   extra?: ReactNode;
+  /** 畫在拉取要求區之後、標籤之前（最近操作） */
+  undoSlot?: { count: number; body: ReactNode };
 }
 
-export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop, top, extra }: Props) {
+export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop, top, extra, undoSlot }: Props) {
   const [closed, setClosed] = useState<Set<string>>(new Set(["tags"]));
   const toggle = (k: string) => setClosed((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
@@ -64,6 +66,10 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
       ))}
 
       {extra}
+      {undoSlot && <>
+        {head("undo", "最近操作", undoSlot.count)}
+        {!closed.has("undo") && undoSlot.body}
+      </>}
 
       {head("tags", "標籤", tags.length)}
       {!closed.has("tags") && tags.map((r) => item(r, r.name))}

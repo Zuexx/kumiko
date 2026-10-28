@@ -9,9 +9,10 @@ import type { TreeMode } from "./components/Detail";
 import { CONFLICT_VIEWS, loadConflictView, saveConflictView, type ConflictView } from "./conflict";
 import { loadPrView, PR_VIEWS, savePrView, type PrView } from "./pr";
 import { MERGE_VIEWS, loadMergeView, saveMergeView, type MergeView } from "./merge";
+import { UNDO_VIEWS, loadUndoView, saveUndoView, type UndoView } from "./undo";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
-import { Menu, Toasts, type MenuItem, type Toast } from "./components/ui";
+import { Menu, Toasts, type MenuItem, type Toast, type ToastAction } from "./components/ui";
 import { TAB_VIEWS, activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
@@ -46,15 +47,17 @@ export default function App() {
   const setConflictView = (v: ConflictView) => { setConflictViewState(v); saveConflictView(v); };
   const [mergeView, setMergeViewState] = useState<MergeView>(loadMergeView);
   const setMergeView = (v: MergeView) => { setMergeViewState(v); saveMergeView(v); };
+  const [undoView, setUndoViewState] = useState<UndoView>(loadUndoView);
+  const setUndoView = (v: UndoView) => { setUndoViewState(v); saveUndoView(v); };
   const [prView, setPrViewState] = useState<PrView>(loadPrView);
   const setPrView = (v: PrView) => { setPrViewState(v); savePrView(v); };
   const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("kumiko.treeMode", "tree"));
   const setTreeMode = (m: TreeMode) => { setTreeModeState(m); save("kumiko.treeMode", m); };
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const toast = useCallback((text: string, err = false) => {
+  const toast = useCallback((text: string, err = false, action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setToasts((l) => [...l, { id, text, err }]);
-    setTimeout(() => setToasts((l) => l.filter((t) => t.id !== id)), err ? 9000 : 3500);
+    setToasts((l) => [...l, { id, text, err, action }]);
+    setTimeout(() => setToasts((l) => l.filter((t) => t.id !== id)), err ? 9000 : action ? 6000 : 3500);
   }, []);
 
   const [tabView, setTabViewState] = useState<TabView>(loadTabView);
@@ -129,6 +132,9 @@ export default function App() {
     { sep: true },
     { title: "PR 詳情的位置" },
     ...PR_VIEWS.map((v) => ({ label: v.label, on: v.id === prView, onClick: () => setPrView(v.id) })),
+    { sep: true },
+    { title: "操作歷史的位置" },
+    ...UNDO_VIEWS.map((v) => ({ label: v.label, on: v.id === undoView, onClick: () => setUndoView(v.id) })),
   ];
   const repoMenu = (t: Tab): MenuItem[] => {
     const others = recent.filter((r) => !t.root || !sameRoot(r.root, t.root));
@@ -166,7 +172,7 @@ export default function App() {
             <div key={t.id} {...pageAttrs(on)}>
               {t.root ? (
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
-                  conflictView={conflictView} mergeView={mergeView} prView={prView} treeMode={treeMode} setTreeMode={setTreeMode}
+                  conflictView={conflictView} mergeView={mergeView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} settingsMenu={settingsMenu}
                   tabView={tabView} tabs={inner} onClose={() => close(t.id)}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />

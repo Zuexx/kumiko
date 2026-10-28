@@ -17,6 +17,8 @@ export const IcMinus = (p: P) => <svg {...base} {...p}><path d="M5 12h14" /></sv
 /** 取消解決：逆時針箭頭圍著驚嘆號，表示回到衝突 */
 export const IcUnresolve = (p: P) => <svg {...base} {...p}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 8v5" /><path d="M12 16.5v.01" /></svg>;
 export const IcUndo =(p: P) => <svg {...base} {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>;
+export const IcRedo = (p: P) => <svg {...base} {...p}><path d="m15 14 5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h3" /></svg>;
+export const IcHistory = (p: P) => <svg {...base} {...p}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></svg>;
 export const IcFolder = (p: P) => <svg viewBox="0 0 24 24" fill="currentColor" {...p}><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" opacity=".55" /></svg>;
 export const IcFile = (p: P) => <svg {...base} strokeWidth={1.8} {...p}><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" /><path d="M14 3v5h5" /></svg>;
 

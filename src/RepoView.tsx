@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, AUTO_STASH_MSG, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type Ref, type RepoInfo, type Refs, type Status, type PrSummary } from "./api";
+import { api, AUTO_STASH_MSG, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type Ref, type RepoInfo, type Refs, type Status, type PrSummary, type UndoStep } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import type { GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -21,8 +21,12 @@ import { PrList, PrRows } from "./components/PrList";
 import { PrDetail } from "./components/PrDetail";
 import { PrFrame } from "./components/PrFrame";
 import { PrCreate } from "./components/PrCreate";
-import type { TabView } from "./tabs";
-import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
+import { isMac, type TabView } from "./tabs";
+import { IcBranch, IcFetch, IcHistory, IcPalette, IcPop, IcPull, IcPush, IcRedo, IcSearch, IcStash, IcUndo } from "./components/icons";
+import { backRange, isTypingTarget, stepPlain, type UndoView } from "./undo";
+import { UndoHistory } from "./components/UndoHistory";
+import { BackConfirm, PushedChoice } from "./components/UndoDialogs";
+import type { ToastAction } from "./components/ui";
 
 const LIMIT = 5000;
 const WIP = "WIP";
@@ -39,9 +43,9 @@ export interface RepoViewProps {
   T: GraphTheme;
   panes: Panes; setPanes: (p: Panes) => void;
   cols: GraphCols; setCols: (c: GraphCols) => void;
-  conflictView: ConflictView; mergeView: MergeView; prView: PrView;
+  conflictView: ConflictView; mergeView: MergeView; prView: PrView; undoView: UndoView;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
-  toast: (text: string, err?: boolean) => void;
+  toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
   repoMenu: MenuItem[];
   /** 工具列「設定」按鈕的選單 */
@@ -58,7 +62,7 @@ export interface RepoViewProps {
 }
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, prView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active, tabView, tabs, onMeta, onClose }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active, tabView, tabs, onMeta, onClose }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -77,8 +81,18 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [description, setDescription] = useState("");
   const [amend, setAmend] = useState(false);
   const sig = useRef("");
+  const statusSig = useRef("");
   const prs = usePullRequests(repo?.root ?? null, active);
   const [prOpen, setPrOpen] = useState<{ kind: "detail"; number: number } | { kind: "create"; head: string | null } | null>(null);
+  const [undoSteps, setUndoSteps] = useState<UndoStep[]>([]);
+  // A 下拉、C 面板是否打開；B 側欄是否顯示全部
+  const [undoOpen, setUndoOpen] = useState(false);
+  const [undoAll, setUndoAll] = useState(false);
+  const [undoAsk, setUndoAsk] = useState<
+    | { kind: "back"; steps: UndoStep[] }
+    | { kind: "pushed"; step: UndoStep; canRevert: boolean; rest: number }
+    | null>(null);
+  const undoRef = useRef<HTMLDivElement>(null);
 
   const jump = useCallback((hash: string) => { setSelected(hash); setScrollTo({ hash, n: Date.now() }); }, []);
 
@@ -87,18 +101,25 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     const [c, r, s] = await Promise.all([api.log(root, LIMIT), api.refs(root), api.status(root)]);
     sig.current = JSON.stringify([r.headHash, r.refs.map((x) => x.name + x.hash), r.stashes.length]);
     setCommits(c); setRefs(r); setStatus(s);
+    api.undoHistory(root).then(setUndoSteps).catch(() => {});
   }, []);
 
   // 輪詢：狀態每 4 秒；參照變了（外部提交、切換分支）才重讀提交記錄
   const poll = useCallback(async (root: string) => {
     const [r, s] = await Promise.all([api.refs(root), api.status(root)]);
-    setStatus((old) => (JSON.stringify(old) === JSON.stringify(s) ? old : s));
+    const st = JSON.stringify(s);
+    let changed = st !== statusSig.current;
+    statusSig.current = st;
+    setStatus((old) => (JSON.stringify(old) === st ? old : s));
     const ns = JSON.stringify([r.headHash, r.refs.map((x) => x.name + x.hash), r.stashes.length]);
     if (ns !== sig.current) {
       sig.current = ns;
+      changed = true;
       setRefs(r);
       setCommits(await api.log(root, LIMIT));
     }
+    // 外部操作（終端機提交、重設）也要進歷史清單
+    if (changed) api.undoHistory(root).then(setUndoSteps).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -392,6 +413,80 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (repo) metaRef.current({ name: repo.name, branch: metaBranch, wip: wipCount > 0 });
   }, [repo, metaBranch, wipCount > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---------- 復原／重做 ----------
+  const nextUndo = undoSteps.find((s) => !s.undone) ?? null;
+  const nextRedo = [...undoSteps].reverse().find((s) => s.undone) ?? null;
+  // 確認窗包成 Promise：按確定是 true，取消或點外面是 false
+  const dialogDone = useRef<((ok: boolean) => void) | null>(null);
+  const confirmAsync = (title: string, text: string, ok: string) => new Promise<boolean>((res) => {
+    dialogDone.current = res;
+    setDialog({ kind: "confirm", title, text, ok, onOk: () => { dialogDone.current = null; res(true); } });
+  });
+  const closeDialog = () => { setDialog(null); dialogDone.current?.(false); dialogDone.current = null; };
+
+  /** 退回 n 步：一步一步做，遇到已推送的停下來問 */
+  const undoSteps_ = async (n: number) => {
+    if (!repo) return;
+    let done = 0, last: UndoStep | null = null;
+    for (let k = 0; k < n; k++) {
+      let c;
+      try { c = await api.undoCheck(repo.root); } catch (e) { toast(errText(e), true); break; }
+      if (c.blocked) { toast(c.blocked, true); break; }
+      if (c.pushed && c.step) { setUndoAsk({ kind: "pushed", step: c.step, canRevert: c.canRevert, rest: n - k - 1 }); break; }
+      const s = c.step;
+      if (s?.kind === "deleteRemote" && !(await confirmAsync(`要把 ${s.detail.remote}/${s.detail.branch} 推回遠端嗎？`, "復原刪除遠端分支會把它推回遠端，其他人也會再看到。", "推回遠端"))) break;
+      if (!(await run("undo", async () => { last = await api.undo(repo.root, "local"); }))) break;
+      done++;
+    }
+    const redo = { label: "重做", onClick: () => redoN(done) };
+    if (done === 1 && last) toast(`已復原：${stepPlain(last)}`, false, redo);
+    else if (done > 1) toast(`已退回 ${done} 步`, false, redo);
+  };
+  const redoN = async (n: number) => {
+    if (!repo) return;
+    let done = 0, last: UndoStep | null = null;
+    for (let k = 0; k < n; k++) {
+      if (!(await run("redo", async () => { last = await api.redo(repo.root); }))) break;
+      done++;
+    }
+    if (done === 1 && last) toast(`已重做：${stepPlain(last)}`);
+    else if (done > 1) toast(`已重做 ${done} 步`);
+  };
+  const onBack = (i: number) => {
+    const steps = backRange(undoSteps, i);
+    if (steps.length === 1) undoSteps_(1);
+    else if (steps.length > 1) setUndoAsk({ kind: "back", steps });
+  };
+  // 從第 i 步到「目前狀態」之間已復原的步驟都重做
+  const onRedoTo = (i: number) => redoN(undoSteps.slice(i).filter((s) => s.undone).length);
+  const pickWay = (way: "local" | "revert") => {
+    if (!repo || undoAsk?.kind !== "pushed") return;
+    const rest = undoAsk.rest;
+    setUndoAsk(null);
+    run("undo", () => api.undo(repo.root, way), way === "revert" ? "已新增反轉提交" : "已在本機退回，要讓 GitHub 一致請強制推送")
+      .then((ok) => { if (ok && rest > 0) undoSteps_(rest); });
+  };
+
+  // ⌘Z 復原、⇧⌘Z 重做；焦點在輸入框時留給文字復原
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || e.altKey) return;
+      if (isTypingTarget(document.activeElement) || busy || undoAsk || dialog || merging) return;
+      e.preventDefault();
+      if (e.shiftKey) { if (nextRedo) redoN(1); } else if (nextUndo) undoSteps_(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  // A 下拉：點外面關閉；切走分頁時也關
+  useEffect(() => {
+    if (!undoOpen || undoView !== "A" || !active) return;
+    const away = (e: MouseEvent) => { if (!undoRef.current?.contains(e.target as Node)) setUndoOpen(false); };
+    window.addEventListener("mousedown", away);
+    return () => window.removeEventListener("mousedown", away);
+  }, [undoOpen, undoView, active]);
+
   // ---------- PR ----------
   const ghRepo = prs.gh?.kind === "ok" ? prs.gh.repo : null;
   const openedPr = prOpen?.kind === "detail" ? prs.prs.find((p) => p.number === prOpen.number) : undefined;
@@ -464,6 +559,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
 
   const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
   const headRef = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch);
+  const undoKey = isMac() ? "⌘" : "Ctrl+";
+  const undoHist = (compact: boolean, detail?: boolean) => (
+    <UndoHistory steps={compact && !undoAll ? undoSteps.slice(0, 8) : undoSteps} compact={compact} detail={detail} busy={!!busy}
+      onBack={onBack} onRedoTo={onRedoTo} />
+  );
+  const undoPanel = undoView === "C" && undoOpen;
   const tbBtn = (key: string, label: string, Icon: typeof IcPull, onClick: () => void, badge?: number, disabled?: boolean) => (
     <button className={`tb${busy === key ? " busy" : ""}`} onClick={onClick} disabled={!!busy || disabled}>
       <Icon />{label}{badge ? <span className="badge">{badge}</span> : null}
@@ -486,6 +587,21 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         ] })}>
           <small>分支</small><span>{refs?.headBranch ?? (refs?.headHash ? `分離於 ${refs.headHash.slice(0, 7)}` : "—")}</span>
         </div>
+        <div className="undo-split" ref={undoRef}>
+          <button className={`tb${busy === "undo" ? " busy" : ""}`} disabled={!nextUndo || !!busy} title={nextUndo ? `復原：${stepPlain(nextUndo)}（${undoKey}Z）` : "沒有可以復原的步驟"}
+            onClick={() => undoSteps_(1)}><IcUndo />復原</button>
+          {undoView === "A" && <span className={`dd${undoOpen ? " on" : ""}`} title="操作歷史" onClick={() => setUndoOpen(!undoOpen)}>▾</span>}
+          {undoView === "A" && undoOpen && (
+            <div className="undo-drop">
+              <div className="hd">操作歷史<span className="r">滑過一步可以退回到它之前</span></div>
+              {undoHist(false)}
+            </div>
+          )}
+        </div>
+        <button className={`tb${busy === "redo" ? " busy" : ""}`} disabled={!nextRedo || !!busy} title={nextRedo ? `重做：${stepPlain(nextRedo)}（⇧${undoKey}Z）` : "沒有可以重做的步驟"}
+          onClick={() => redoN(1)}><IcRedo />重做</button>
+        {undoView === "C" && <button className={`tb${undoOpen ? " on" : ""}`} onClick={() => setUndoOpen(!undoOpen)}><IcHistory />歷史</button>}
+        <span className="vsep" />
         {tbBtn("fetch", "擷取", IcFetch, () => run("fetch", () => api.fetch(repo.root), "已擷取所有遠端"))}
         {tbBtn("pull", "拉取", IcPull, () => run("pull", () => api.pull(repo.root), "已拉取"), status?.behind || headRef?.behind, !headRef?.upstream)}
         {tbBtn("push", "推送", IcPush, () => run("push", () => api.push(repo.root), "已推送"), status?.ahead || headRef?.ahead, !refs?.headBranch)}
@@ -512,10 +628,10 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         <button className="tb" title="設定" onClick={(e) => setMenu({ x: e.clientX - 180, y: e.clientY + 12, items: settingsMenu })}><IcPalette />設定</button>
       </div>
 
-      <div className="main" style={{ gridTemplateColumns: `${panes.side}px minmax(0, 1fr) ${panes.detail}px` }}>
+      <div className="main" style={{ gridTemplateColumns: `${panes.side}px minmax(0, 1fr) ${panes.detail}px${undoPanel ? " 380px" : ""}` }}>
         <Resizer style={{ left: panes.side }} value={panes.side} min={160} max={480}
           onChange={(v) => setPanes({ ...panes, side: v })} onReset={() => setPanes({ ...panes, side: 230 })} />
-        <Resizer style={{ left: `calc(100% - ${panes.detail}px)` }} dir={-1} value={panes.detail} min={280} max={760}
+        <Resizer style={{ left: `calc(100% - ${panes.detail + (undoPanel ? 380 : 0)}px)` }} dir={-1} value={panes.detail} min={280} max={760}
           onChange={(v) => setPanes({ ...panes, detail: v })} onReset={() => setPanes({ ...panes, detail: 360 })} />
         {refs ? (
           <Sidebar top={tabView === "C" ? tabs : null} refs={refs} colorOf={colorOf} focusTip={focusTip}
@@ -530,6 +646,10 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               ...(r.kind === "remote" || (r.kind === "local" && r.name !== refs.headBranch)
                 ? [{ sep: true } as MenuItem, { label: "刪除分支…", onClick: () => deleteRef(r) }] : []),
             ] })}
+            undoSlot={undoView === "B" ? { count: undoSteps.length, body: <>
+              {undoHist(true)}
+              {undoSteps.length > 8 && <div className="undo-more" onClick={() => setUndoAll(!undoAll)}>{undoAll ? "收起" : "顯示全部（最多 50 步）"}</div>}
+            </> } : undefined}
             extra={<PrList state={prs} selected={prOpen?.kind === "detail" ? prOpen.number : null} onOpen={openPr} onNew={() => setPrOpen({ kind: "create", head: null })} />}
             onStashPop={(s) => setDialog({
               kind: "confirm", title: "取出這個暫存？", text: `${s.name}\n${s.message}`, ok: "取出",
@@ -590,6 +710,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             </>
           )}
         </div>
+        {undoPanel && (
+          <div className="undo-panel">
+            <div className="ph"><IcHistory width={16} height={16} /><b>操作歷史</b><span className="x" onClick={() => setUndoOpen(false)}>✕</span></div>
+            <div className="pb">{undoHist(false, true)}</div>
+          </div>
+        )}
       </div>
 
       {merging && mergeView !== "C" && (
@@ -599,7 +725,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       )}
       {prView === "C" && prPane && <PrFrame view="C" active={active} onClose={closePr} list={prOpen?.kind === "create" ? undefined : prList}>{prPane}</PrFrame>}
       {dragHint}
-      {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
+      {undoAsk?.kind === "back" && (
+        <BackConfirm active={active} steps={undoAsk.steps} onCancel={() => setUndoAsk(null)}
+          onOk={() => { const n = undoAsk.steps.length; setUndoAsk(null); undoSteps_(n); }} />
+      )}
+      {undoAsk?.kind === "pushed" && (
+        <PushedChoice active={active} step={undoAsk.step} canRevert={undoAsk.canRevert} onPick={pickWay} onCancel={() => setUndoAsk(null)} />
+      )}
+      {dialog && <Dialog spec={dialog} onClose={closeDialog} />}
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
     </div>
   );
