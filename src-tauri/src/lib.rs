@@ -45,6 +45,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::open_repo,
             pr::gh_repo,
+            pr::pr_list,
             commands::repo_summary,
             commands::log,
             commands::refs,

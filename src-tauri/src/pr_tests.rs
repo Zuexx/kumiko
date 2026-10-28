@@ -195,3 +195,50 @@ fn origin_url_prefers_origin_then_first_remote() {
     assert_eq!(origin_url(&r).as_deref(), Some("https://github.com/a/mine.git"));
     assert_eq!(remote_name(&r).as_deref(), Some("origin"));
 }
+
+// ---------- PR 清單 ----------
+
+#[test]
+fn check_state_maps_check_runs_and_statuses() {
+    let v: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/list.json")).unwrap();
+    let ctx = rollup(&v["data"]["repository"]["pullRequests"]["nodes"][0], "commits");
+    let got: Vec<&str> = ctx.iter().map(check_state).collect();
+    assert_eq!(got, ["ok", "bad", "run", "skip", "run", "bad"]);
+}
+
+#[test]
+fn parse_list_reads_summary_fields() {
+    let prs = parse_list(&data(include_str!("../tests/fixtures/list.json")).unwrap());
+    assert_eq!(prs.len(), 2);
+    let a = &prs[0];
+    assert_eq!((a.number, a.head.as_str(), a.base.as_str()), (42, "feat/repo-tabs", "main"));
+    assert_eq!(a.author.login, "mei");
+    assert_eq!(a.requested, ["Zuexx"]);
+    assert_eq!(a.review_decision.as_deref(), Some("REVIEW_REQUIRED"));
+    assert_eq!((a.mergeable.as_str(), a.merge_state.as_str()), ("MERGEABLE", "BLOCKED"));
+    assert!(!a.cross_repo && !a.is_draft && !a.auto_merge && !a.viewer_is_author);
+    assert_eq!(a.checks, ["ok", "bad", "run", "skip", "run", "bad"]);
+}
+
+#[test]
+fn parse_list_handles_fork_ghost_and_no_checks() {
+    let prs = parse_list(&data(include_str!("../tests/fixtures/list.json")).unwrap());
+    let b = &prs[1];
+    assert!(b.cross_repo && b.is_draft && b.auto_merge);
+    assert_eq!(b.author.login, "ghost");
+    assert_eq!(b.review_decision, None);
+    assert!(b.checks.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn pr_list_queries_open_prs_of_origin() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", "https://github.com/Zuexx/kumiko.git"]);
+    let gh = fake_gh(&t, include_str!("../tests/fixtures/list.json"), 0, "");
+    assert_eq!(pr_list_with(&gh, &r).unwrap().len(), 2);
+    let a = gh_args(&t);
+    assert!(a.iter().any(|x| x.starts_with("query=") && x.contains("states:OPEN")));
+    assert!(a.contains(&"name=kumiko".to_string()));
+}

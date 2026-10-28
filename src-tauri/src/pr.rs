@@ -47,6 +47,17 @@ pub async fn gh_repo(repo: String) -> Result<GhRepoResult, String> {
     blocking(move || gh_repo_with(&Gh::find(), &repo)).await
 }
 
+pub(crate) fn pr_list_with(gh: &Gh, repo: &str) -> Result<Vec<PrSummary>, String> {
+    let id = repo_id(repo)?;
+    let out = gh.run(repo, &graphql_args(&id, &list_query(), None), None)?;
+    Ok(parse_list(&data(&out)?))
+}
+
+#[tauri::command]
+pub async fn pr_list(repo: String) -> Result<Vec<PrSummary>, String> {
+    blocking(move || pr_list_with(&Gh::find(), &repo)).await
+}
+
 #[cfg(test)]
 #[path = "pr_tests.rs"]
 mod tests;

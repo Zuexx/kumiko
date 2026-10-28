@@ -1,0 +1,20 @@
+{"data":{"repository":{"pullRequests":{"nodes":[
+{"number":42,"title":"多儲存庫分頁","url":"https://github.com/Zuexx/kumiko/pull/42","isDraft":false,"updatedAt":"2026-10-28T08:00:00Z",
+ "author":{"login":"mei","avatarUrl":"https://avatars.githubusercontent.com/u/2?v=4"},
+ "headRefName":"feat/repo-tabs","baseRefName":"main","isCrossRepository":false,
+ "reviewDecision":"REVIEW_REQUIRED","mergeable":"MERGEABLE","mergeStateStatus":"BLOCKED","autoMergeRequest":null,"viewerDidAuthor":false,
+ "reviewRequests":{"nodes":[{"requestedReviewer":{"login":"Zuexx"}},{"requestedReviewer":{}}]},
+ "commits":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"nodes":[
+   {"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"},
+   {"__typename":"CheckRun","status":"COMPLETED","conclusion":"FAILURE"},
+   {"__typename":"CheckRun","status":"IN_PROGRESS","conclusion":null},
+   {"__typename":"CheckRun","status":"COMPLETED","conclusion":"SKIPPED"},
+   {"__typename":"StatusContext","state":"PENDING"},
+   {"__typename":"StatusContext","state":"ERROR"}
+ ]}}}}]}},
+{"number":37,"title":"修正 Windows 路徑","url":"https://github.com/Zuexx/kumiko/pull/37","isDraft":true,"updatedAt":"2026-10-20T08:00:00Z",
+ "author":null,"headRefName":"main","baseRefName":"main","isCrossRepository":true,
+ "reviewDecision":null,"mergeable":"UNKNOWN","mergeStateStatus":"DRAFT","autoMergeRequest":{"enabledAt":"2026-10-21T00:00:00Z"},"viewerDidAuthor":false,
+ "reviewRequests":{"nodes":[]},
+ "commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}
+]}}}}
