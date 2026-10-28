@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 拖放合併小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;--conflict:#ff9e64;
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.switch label{display:flex;align-items:center;gap:5px;color:var(--muted);padding:0 8px;cursor:pointer}
+.app{height:100%;display:grid;grid-template-columns:230px 1fr;padding-top:52px}
+.side{background:var(--panel);border-right:1px solid var(--line);padding-bottom:12px}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.sb{display:flex;align-items:center;gap:8px;padding:0 14px;height:28px;cursor:grab;border-radius:6px;margin:0 6px}
+.sb:hover{background:var(--hover)}
+.sb .dot{width:8px;height:8px;border-radius:50%}
+.sb .head{margin-left:auto;font-size:10px;color:var(--accent);font-weight:700}
+.sb.remote{color:var(--muted)}
+.main{display:flex;flex-direction:column;min-width:0;position:relative}
+.bar{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px}
+.bar b{color:var(--text)}
+.demo{margin-left:auto;display:flex;gap:6px}
+.btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--muted)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.sm{font-size:11px;padding:3px 9px}
+.graph{position:relative;padding:8px 0}
+.row{position:relative;display:flex;align-items:center;height:28px;padding-left:90px}
+.row:hover{background:var(--hover)}
+.row .msg{margin-left:10px}
+.row .who{margin-left:auto;margin-right:16px;color:var(--muted);font-size:12px}
+.graph svg.lanes{position:absolute;left:0;top:8px;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:1px 8px;border-radius:5px;margin-right:4px;cursor:grab;border:1px solid transparent;transition:transform .12s,box-shadow .12s}
+.chip.head::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.remote{opacity:.7;font-weight:500}
+.ref{color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+/* 拖曳中 */
+body.dragging,body.dragging *{cursor:grabbing!important}
+body.dragging .can-drop{outline:1px dashed color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:2px}
+.drop-hot{box-shadow:0 0 0 2px var(--accent),0 0 18px color-mix(in srgb,var(--accent) 50%,transparent)!important;transform:scale(1.06)}
+.sb.drop-hot{transform:none;background:var(--sel)}
+.drag-src{opacity:.35}
+.ghost{position:fixed;z-index:60;pointer-events:none;display:flex;flex-direction:column;gap:6px;transform:translate(12px,10px)}
+.ghost .tip{background:#000d;border:1px solid var(--line);border-radius:7px;padding:5px 9px;font-size:12px;color:var(--muted);box-shadow:var(--shadow)}
+.ghost .tip b{color:var(--text)}
+/* 共用：合併說明內容 */
+.mtitle{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;flex-wrap:wrap}
+.mode{display:flex;gap:2px;background:var(--bg);border-radius:7px;padding:2px;width:max-content}
+.mode span{padding:3px 10px;border-radius:5px;font-size:11.5px;color:var(--muted)}
+.mode span.on{background:var(--panel2);color:var(--text);font-weight:700}
+.mode span.off{opacity:.5}
+.lead{line-height:1.7;color:#c4c4cc}
+.lead b{color:var(--text)}
+.dia{display:flex;align-items:center;gap:4px;justify-content:center;background:var(--bg);border-radius:8px;padding:10px 6px}
+.dia figure{margin:0;text-align:center}
+.dia figcaption{font-size:11px;color:var(--muted);margin-bottom:2px}
+.dia .arrow{color:var(--muted);font-size:18px}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.steps li{display:flex;gap:8px;align-items:flex-start;line-height:1.5;color:#c4c4cc}
+.steps li i{flex:none;width:18px;height:18px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-style:normal;font-size:10.5px;display:grid;place-items:center;color:var(--muted);margin-top:1px}
+.steps li.note{color:var(--muted);font-size:12px}
+.steps li.note i{border:0;background:none}
+.opt{display:flex;gap:8px;align-items:flex-start;color:#c4c4cc;cursor:pointer;line-height:1.5}
+.opt input{margin-top:3px;accent-color:var(--accent)}
+.opt small{display:block;color:var(--muted)}
+.warn{border-radius:8px;padding:10px 12px;background:color-mix(in srgb,var(--conflict) 12%,transparent);color:var(--conflict);line-height:1.6}
+.warn b{color:var(--text)}
+.acts{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.acts .kbd{margin-right:auto;color:var(--muted);font-size:11px}
+/* A：中央對話框 */
+.backdrop{position:fixed;inset:0;background:#0009;z-index:40;display:grid;place-items:center;animation:fade .15s}
+.modal{width:580px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px;animation:pop .18s}
+/* B：就地展開 */
+.pop{position:fixed;z-index:40;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:14px;display:flex;flex-direction:column;gap:11px;animation:pop .15s}
+.pop::before{content:"";position:absolute;top:-6px;left:var(--ax,30px);width:10px;height:10px;background:var(--panel);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+.pop.up::before{top:auto;bottom:-6px;transform:rotate(225deg)}
+.pop.side::before{top:var(--ay);left:-6px;transform:rotate(-45deg)}
+.pop .mtitle{font-size:13.5px}
+.pop .lead{font-size:12.5px}
+.pop .dia,.drawer .dia{flex-direction:column;gap:2px}
+.pop .dia .arrow,.drawer .dia .arrow{transform:rotate(90deg)}
+/* C：側邊面板 */
+.drawer{position:absolute;top:0;right:0;bottom:0;width:380px;z-index:40;background:var(--panel);border-left:1px solid var(--line);box-shadow:-20px 0 40px #0006;padding:18px;display:flex;flex-direction:column;gap:16px;animation:slide .2s ease-out;overflow:auto}
+.drawer .acts{margin-top:auto}
+.drawer h5{margin:0;font-size:11px;letter-spacing:.06em;color:var(--muted)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:70;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 16px;box-shadow:var(--shadow);animation:pop .15s}
+.toast b{color:var(--add)}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+</style>
+</head>
+<body>
+<div class="switch" id="sw">
+  <button data-s="A" class="on">A 中央對話框</button>
+  <button data-s="B">B 就地展開</button>
+  <button data-s="C">C 側邊面板</button>
+  <span class="sep"></span>
+  <label><input type="checkbox" id="dirty"> 有未提交的變更</label>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <h4>本機分支</h4>
+    <div id="local"></div>
+    <h4>遠端 origin</h4>
+    <div id="remote"></div>
+  </aside>
+  <main class="main" id="main">
+    <div class="bar">
+      <span>把任一分支（圖上的標籤或左側清單）<b>拖到另一個本機分支</b>上放開</span>
+      <span class="demo">
+        <button class="btn sm" data-demo="feature/login,main">示範：一般合併</button>
+        <button class="btn sm" data-demo="main,release">示範：快轉</button>
+        <button class="btn sm" data-demo="main,fix/typo">示範：要先切換</button>
+        <button class="btn sm" data-demo="release,main">示範：已包含</button>
+      </span>
+    </div>
+    <div class="graph" id="graph"></div>
+  </main>
+</div>
+
+<script>
+// 假資料：c6 最舊。lane 決定車道。
+const COMMITS = [
+  {id:"c1", msg:"登入表單驗證", who:"Zuexx", parents:["c3"], lane:1},
+  {id:"c2", msg:"修正首頁標題", who:"Zuexx", parents:["c5"], lane:0},
+  {id:"c3", msg:"新增登入頁", who:"Mina", parents:["c5"], lane:1},
+  {id:"c4", msg:"修錯字", who:"Mina", parents:["c6"], lane:2},
+  {id:"c5", msg:"更新說明文件", who:"Zuexx", parents:["c6"], lane:0},
+  {id:"c6", msg:"初始化專案", who:"Zuexx", parents:[], lane:0},
+];
+const BRANCHES = {"main":"c2","feature/login":"c1","fix/typo":"c4","release":"c5"};
+const REMOTES = {"origin/main":"c5"};
+const HEAD = "main";
+const LANE = ["var(--l0)","var(--l1)","var(--l2)","var(--l3)"];
+const byId = Object.fromEntries(COMMITS.map(c => [c.id, c]));
+const tipOf = b => BRANCHES[b] || REMOTES[b];
+const laneOf = b => byId[tipOf(b)].lane;
+
+function reach(id){
+  const out = new Set(), st = [id];
+  while (st.length){ const x = st.pop(); if (out.has(x)) continue; out.add(x); st.push(...byId[x].parents); }
+  return out;
+}
+function analyze(s, t){
+  const S = reach(tipOf(s)), T = reach(tipOf(t));
+  const sOnly = [...S].filter(x => !T.has(x)).length;
+  const tOnly = [...T].filter(x => !S.has(x)).length;
+  const kind = sOnly === 0 ? "included" : tOnly === 0 ? "ff" : "merge";
+  return {kind, sOnly, tOnly, needSwitch: t !== HEAD};
+}
+
+const chip = (b, cls="") => `<span class="chip ref ${cls}" style="--c:${LANE[laneOf(b)]}">${b}</span>`;
+
+// ---------- 畫面 ----------
+function renderSide(){
+  const item = (b, remote) => `<div class="sb ${remote ? "remote" : "can-drop"}" data-b="${b}" ${remote ? "" : 'data-drop="1"'}>
+    <span class="dot" style="background:${LANE[laneOf(b)]}"></span>${b}${b === HEAD ? '<span class="head">目前</span>' : ""}</div>`;
+  local.innerHTML = Object.keys(BRANCHES).map(b => item(b, false)).join("");
+  remote.innerHTML = Object.keys(REMOTES).map(b => item(b, true)).join("");
+}
+function renderGraph(){
+  const H = 28, W = 16, X = l => 18 + l * W, Y = i => i * H + H / 2;
+  const idx = Object.fromEntries(COMMITS.map((c, i) => [c.id, i]));
+  let paths = "", nodes = "";
+  COMMITS.forEach((c, i) => {
+    c.parents.forEach(p => {
+      const j = idx[p], pc = byId[p], x1 = X(c.lane), x2 = X(pc.lane), y1 = Y(i), y2 = Y(j);
+      const col = LANE[c.lane === pc.lane ? c.lane : c.lane];
+      const d = x1 === x2 ? `M${x1},${y1}V${y2}` : `M${x1},${y1}V${y2 - 10}Q${x1},${y2} ${x2 + (x1 > x2 ? 10 : -10)},${y2}H${x2}`;
+      paths += `<path d="${d}" stroke="${col}" stroke-width="1.6" fill="none"/>`;
+    });
+    nodes += `<circle cx="${X(c.lane)}" cy="${Y(i)}" r="4.5" fill="var(--bg)" stroke="${LANE[c.lane]}" stroke-width="2"/>`;
+  });
+  const svg = `<svg class="lanes" width="90" height="${COMMITS.length * H}">${paths}${nodes}</svg>`;
+  graph.innerHTML = svg + COMMITS.map(c => {
+    const refs = Object.keys(BRANCHES).filter(b => BRANCHES[b] === c.id).map(b => chip(b, (b === HEAD ? "head " : "") + "can-drop").replace("<span", `<span data-b="${b}" data-drop="1"`)).join("")
+      + Object.keys(REMOTES).filter(b => REMOTES[b] === c.id).map(b => chip(b, "remote").replace("<span", `<span data-b="${b}"`)).join("");
+    return `<div class="row">${refs}<span class="msg">${c.msg}</span><span class="who">${c.who}</span></div>`;
+  }).join("");
+}
+
+// ---------- 示意圖 ----------
+// 由下往上畫：底部是分岔點，越上面越新。目標分支的標籤放車道左邊，來源分支放右邊。
+function diagram({kind, sOnly, tOnly}, s, t, after, noff){
+  const cs = LANE[laneOf(s)], ct = LANE[laneOf(t)];
+  const n = Math.min(sOnly, 3), m = Math.min(tOnly, 3), G = 24, base = 0;
+  const x0 = 100, x1 = 136;
+  let g = "", minY = 0;
+  const node = (x, y, c, hl) => { minY = Math.min(minY, y);
+    return `<circle cx="${x}" cy="${y}" r="${hl ? 6 : 4.5}" fill="${hl ? "var(--accent)" : "var(--bg)"}" stroke="${hl ? "var(--accent)" : c}" stroke-width="2"/>`; };
+  // side: -1 放左邊（靠右對齊），1 放右邊；ghost：移動前的位置，淡化虛線
+  const label = (x, y, text, c, side, mode) => {
+    const w = text.length * 6.6 + 14, rx = side < 0 ? x - 12 - w : x + 12;
+    const st = mode === "moved" ? `fill-opacity=".3" stroke="${c}"` : mode === "ghost" ? `fill-opacity="0" stroke="${c}" stroke-dasharray="3 2" opacity=".45"` : `fill-opacity=".15"`;
+    return `<g ${mode === "ghost" ? 'opacity=".5"' : ""}><rect x="${rx}" y="${y - 9}" width="${w}" height="18" rx="5" fill="${c}" ${st}/><text x="${rx + 7}" y="${y + 4}" font-size="11" font-weight="700" fill="${c}">${text}</text></g>`;
+  };
+  const line = d => c => `<path d="${d}" stroke="${c}" stroke-width="1.8" fill="none"/>`;
+  g += node(x0, base, "var(--muted)");
+  if (kind === "merge" || (kind === "ff" && after && noff)){
+    const tTop = base - m * G, sTop = base - n * G;
+    if (m) g += line(`M${x0},${base}V${tTop}`)(ct);
+    g += line(`M${x0},${base}Q${x1},${base} ${x1},${base - 14}V${sTop}`)(cs);
+    for (let i = 1; i <= m; i++) g += node(x0, base - i * G, ct);
+    for (let i = 1; i <= n; i++) g += node(x1, base - i * G, cs);
+    if (after){
+      const top = Math.min(tTop, sTop) - G;
+      g += line(`M${x0},${tTop}V${top}`)(ct) + line(`M${x1},${sTop}V${top + 14}Q${x1},${top} ${x0},${top}`)(cs);
+      g += node(x0, top, ct, true);
+      g += label(x0, top, t, ct, -1, "moved") + label(x1, sTop, s, cs, 1);
+      if (m) g += label(x0, tTop, t, ct, -1, "ghost"); else g += label(x0, base, t, ct, -1, "ghost");
+    } else {
+      g += label(x0, tTop, t, ct, -1) + label(x1, sTop, s, cs, 1);
+    }
+  } else {
+    // 快轉或已包含：一直線
+    const ff = kind === "ff", ahead = ff ? n : Math.min(tOnly, 3), tipY = base - ahead * G, c = ff ? cs : ct;
+    g += line(`M${x0},${base}V${tipY}`)(c);
+    for (let i = 1; i <= ahead; i++) g += node(x0, base - i * G, c, ff && after && i === ahead);
+    if (ff){
+      if (after) g += label(x0, tipY, t, ct, -1, "moved") + label(x0, tipY, s, cs, 1) + label(x0, base, t, ct, -1, "ghost");
+      else g += label(x0, base, t, ct, -1) + label(x0, tipY, s, cs, 1);
+    } else g += label(x0, tipY, t, ct, -1) + label(x0, base, s, cs, 1);
+  }
+  const top = minY - 16, h = base + 16 - top;
+  return `<svg width="250" height="${h}" viewBox="0 ${top} 250 ${h}">${g}</svg>`;
+}
+
+// ---------- 說明內容（三種樣式共用） ----------
+let current = null; // {s, t, noff}
+function body(compact){
+  const {s, t, noff} = current, a = analyze(s, t), dirty = document.getElementById("dirty").checked;
+  const plural = n => `${n} 筆提交`;
+  let lead, ok = "合併", steps = [];
+  if (a.kind === "merge"){
+    lead = `<b>${t}</b> 會多一筆<b>合併提交</b>，把 ${s} 的 ${plural(a.sOnly)}帶進來。${s} 本身不會變。`;
+  } else if (a.kind === "ff"){
+    lead = noff
+      ? `<b>${t}</b> 會多一筆<b>合併提交</b>，把 ${s} 的 ${plural(a.sOnly)}帶進來，歷史上看得出這裡曾經是一條分支。`
+      : `<b>${t}</b> 沒有自己的新提交，會直接<b>往前移</b>到 ${s} 的位置（快轉），不產生合併提交。`;
+    if (!noff) ok = "快轉";
+  } else {
+    lead = `<b>${t}</b> 已經包含 ${s} 的所有提交，不需要合併。`;
+  }
+  if (a.kind !== "included"){
+    if (a.needSwitch) steps.push(`先切換到 <b>${t}</b>（目前在 ${HEAD}）`);
+    steps.push(a.kind === "ff" && !noff ? `把 ${t} 往前移到 ${s}` : `把 ${s} 合併進 ${t}`);
+  }
+  const blocked = a.needSwitch && dirty && a.kind !== "included";
+  const dia = `<div class="dia"><figure><figcaption>現在</figcaption>${diagram(a, s, t, false, noff)}</figure>
+    ${a.kind === "included" ? "" : `<span class="arrow">→</span><figure><figcaption>${ok === "快轉" ? "快轉後" : "合併後"}</figcaption>${diagram(a, s, t, true, noff)}</figure>`}</div>`;
+  const stepHtml = steps.length ? `<ol class="steps">${steps.map((x, i) => `<li><i>${i + 1}</i><span>${x}</span></li>`).join("")}
+    ${a.kind === "merge" || noff ? '<li class="note"><i>!</i><span>如果兩邊改到同一段，會開啟衝突編輯器讓你決定</span></li>' : ""}</ol>` : "";
+  const ff = a.kind === "ff" ? `<label class="opt"><input type="checkbox" id="noff" ${noff ? "checked" : ""}><span>仍產生一筆合併提交<small>保留「這裡曾是分支」的痕跡，歷史比較好讀</small></span></label>` : "";
+  const warn = blocked ? `<div class="warn">你有 <b>3 個檔案</b>還沒提交，要切換到 ${t} 之前得先處理。<br>可以先存入暫存區，合併完再自動取出。</div>` : "";
+  const acts = a.kind === "included"
+    ? `<div class="acts"><button class="btn pri" data-act="close">知道了</button></div>`
+    : `<div class="acts">${compact ? "" : '<span class="kbd">Enter 確定　Esc 取消</span>'}<button class="btn" data-act="close">取消</button>
+       ${blocked ? `<button class="btn pri" data-act="ok">存入暫存區並${ok}</button>` : `<button class="btn pri" data-act="ok">${a.needSwitch ? `切換並${ok}` : ok}</button>`}</div>`;
+  const mode = `<div class="mode"><span class="on">合併</span><span class="off" title="之後加入">重定基底（之後加入）</span></div>`;
+  return {title: `<div class="mtitle">把 ${chip(s)} 合併進 ${chip(t)}</div>`, mode, lead: `<div class="lead">${lead}</div>`, dia, stepHtml, ff, warn, acts};
+}
+
+let style = "A", layer = null, anchor = null;
+function open(s, t, el){
+  current = {s, t, noff: false}; anchor = el;
+  draw();
+}
+function draw(){
+  close(true);
+  const b = body(style === "B");
+  if (style === "A"){
+    layer = document.createElement("div"); layer.className = "backdrop";
+    layer.innerHTML = `<div class="modal">${b.title}${b.mode}${b.lead}${b.dia}${b.stepHtml}${b.ff}${b.warn}${b.acts}</div>`;
+    layer.addEventListener("pointerdown", e => { if (e.target === layer) close(); });
+    document.body.append(layer);
+  } else if (style === "B"){
+    layer = document.createElement("div"); layer.className = "pop";
+    layer.innerHTML = `${b.title}${b.lead}${b.dia}${b.stepHtml}${b.ff}${b.warn}${b.acts}`;
+    document.body.append(layer);
+    const r = (anchor || graph).getBoundingClientRect(), h = layer.offsetHeight;
+    let top = r.bottom + 10, up = false, side = false, left = Math.min(Math.max(10, r.left - 20), innerWidth - 350);
+    if (top + h > innerHeight - 10){ top = r.top - h - 10; up = true; }
+    if (top < 60){ side = true; up = false; top = Math.min(Math.max(60, r.top - 40), innerHeight - h - 10); left = r.right + 14; }
+    Object.assign(layer.style, {top: top + "px", left: left + "px"});
+    layer.style.setProperty("--ax", Math.max(16, r.left - left + 14) + "px");
+    layer.classList.toggle("up", up); layer.classList.toggle("side", side);
+    if (side) layer.style.setProperty("--ay", (r.top + r.height / 2 - top - 5) + "px");
+  } else {
+    layer = document.createElement("div"); layer.className = "drawer";
+    layer.innerHTML = `${b.title}${b.mode}${b.lead}<h5>會發生什麼</h5>${b.dia}${b.stepHtml ? "<h5>步驟</h5>" + b.stepHtml : ""}${b.ff}${b.warn}${b.acts}`;
+    document.getElementById("main").append(layer);
+  }
+  layer.addEventListener("click", e => {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "close") close();
+    if (act === "ok") done();
+  });
+  layer.querySelector("#noff")?.addEventListener("change", e => { current.noff = e.target.checked; draw(); });
+}
+function close(keep){ layer?.remove(); layer = null; if (!keep) current = null; }
+function done(){
+  const {s, t, noff} = current, a = analyze(s, t);
+  close();
+  const t1 = document.createElement("div"); t1.className = "toast";
+  t1.innerHTML = `<b>✓</b> 已把 ${s} ${a.kind === "ff" && !noff ? "快轉進" : "合併進"} ${t}（小樣，沒有真的執行）`;
+  document.body.append(t1); setTimeout(() => t1.remove(), 2200);
+}
+
+// ---------- 拖曳 ----------
+let drag = null;
+document.addEventListener("pointerdown", e => {
+  const el = e.target.closest("[data-b]");
+  if (!el || layer) return;
+  drag = {s: el.dataset.b, el, x: e.clientX, y: e.clientY, on: false};
+});
+document.addEventListener("pointermove", e => {
+  if (!drag) return;
+  if (!drag.on){
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+    drag.on = true; document.body.classList.add("dragging"); drag.el.classList.add("drag-src");
+    drag.ghost = document.createElement("div"); drag.ghost.className = "ghost";
+    document.body.append(drag.ghost);
+  }
+  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-drop]");
+  document.querySelectorAll(".drop-hot").forEach(x => x.classList.remove("drop-hot"));
+  const ok = over && over.dataset.b !== drag.s;
+  if (ok) over.classList.add("drop-hot");
+  drag.target = ok ? over : null;
+  drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px";
+  drag.ghost.innerHTML = chip(drag.s) + `<div class="tip">${ok ? `放開：把 <b>${drag.s}</b> 合併進 <b>${over.dataset.b}</b>` : "拖到要合併進去的本機分支上"}</div>`;
+});
+document.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  document.body.classList.remove("dragging"); d.el.classList.remove("drag-src"); d.ghost?.remove();
+  document.querySelectorAll(".drop-hot").forEach(x => x.classList.remove("drop-hot"));
+  if (d.on && d.target) open(d.s, d.target.dataset.b, d.target);
+});
+document.addEventListener("keydown", e => {
+  if (!layer) return;
+  if (e.key === "Escape") close();
+  if (e.key === "Enter") layer.querySelector('[data-act="ok"]')?.click() ?? close();
+});
+
+// ---------- 切換與示範 ----------
+sw.addEventListener("click", e => {
+  const s = e.target.closest("button")?.dataset.s; if (!s) return;
+  style = s; sw.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  if (current) draw();
+});
+dirty.addEventListener("change", () => { if (current) draw(); });
+document.querySelectorAll("[data-demo]").forEach(b => b.addEventListener("click", () => {
+  const [s, t] = b.dataset.demo.split(",");
+  open(s, t, graph.querySelector(`.chip[data-b="${t}"]`));
+}));
+
+renderSide(); renderGraph();
+// 網址參數方便截圖：#style=B&demo=feature/login,main&dirty=1&noff=1
+const q = new URLSearchParams(location.hash.slice(1));
+if (q.get("style")){ style = q.get("style"); sw.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.s === style)); }
+if (q.get("dirty")) dirty.checked = true;
+if (q.get("demo")){ const [s, t] = q.get("demo").split(","); open(s, t, graph.querySelector(`.chip[data-b="${t}"]`)); if (q.get("noff")){ current.noff = true; draw(); } }
+</script>
+</body>
+</html>
