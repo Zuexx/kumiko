@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -11,7 +11,9 @@ import { MERGE_VIEWS, loadMergeView, saveMergeView, type MergeView } from "./mer
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
 import { Toasts, type MenuItem, type Toast } from "./components/ui";
-import { RepoView, type Panes } from "./RepoView";
+import { activate, activeTab, blank, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, moveTab, newTab, openRoot, tabName, type Tab, type TabState, type TabView } from "./tabs";
+import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
+import { RepoView, type Panes, type TabMeta } from "./RepoView";
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -19,6 +21,10 @@ function store<T>(key: string, fallback: T): T {
 function save(key: string, v: unknown) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* 忽略 */ }
 }
+
+const MAC = isMac();
+let seq = 0;
+const newId = () => `t${++seq}`;
 
 export default function App() {
   const [themeId, setThemeId] = useState<ThemeId>(loadTheme);
@@ -31,7 +37,6 @@ export default function App() {
   const [recent, setRecentState] = useState<RecentRepo[]>(() => store("kumiko.recent", []));
   const setRecent = (f: (l: RecentRepo[]) => RecentRepo[]) => setRecentState((l) => { const n = f(l); save("kumiko.recent", n); return n; });
   const [dragging, setDragging] = useState(false);
-  const [root, setRoot] = useState<string | null>(null);
   const [panes, setPanesState] = useState<Panes>(() => ({ side: 230, detail: 360, ...store<Partial<Panes>>("kumiko.panes", {}) }));
   const setPanes = (p: Panes) => { setPanesState(p); save("kumiko.panes", p); };
   const [cols, setColsState] = useState<GraphCols>(() => ({ ...DEFAULT_COLS, ...store<Partial<GraphCols>>("kumiko.cols", {}) }));
@@ -49,12 +54,22 @@ export default function App() {
     setTimeout(() => setToasts((l) => l.filter((t) => t.id !== id)), err ? 9000 : 3500);
   }, []);
 
+  const tabView = "C" as TabView; // Task 7 改成可設定
+  const [tabs, setTabs] = useState<TabState>(() => blank(newId()));
+  const [meta, setMeta] = useState<Record<string, TabMeta>>({});
+  // 點開過的分頁才建立，之後一直保留
+  const seen = useRef(new Set<string>());
+  seen.current.add(tabs.active);
+  const cur = activeTab(tabs);
+  const curName = cur.root ? meta[cur.id]?.name ?? tabName(cur.root) : null;
+  useEffect(() => { getCurrentWindow().setTitle(curName ? `${curName} — Kumiko` : "Kumiko").catch(() => {}); }, [curName]);
+  const close = (id: string) => setTabs((s) => closeTab(s, id, newId()));
+
   const openRepo = useCallback(async (path: string) => {
     try {
       const info = await api.openRepo(path);
-      setRoot(info.root);
+      setTabs((s) => openRoot(s, info.root, newId()));
       setRecent((l) => addRecent(l, info, Date.now()));
-      getCurrentWindow().setTitle(`${info.name} — Kumiko`).catch(() => {});
     } catch (e) {
       toast(errText(e), true);
     }
@@ -72,7 +87,14 @@ export default function App() {
   }, [openRepo]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "o") { e.preventDefault(); pickRepo(); }
+      const a = keyAction(e, MAC);
+      if (!a) return;
+      e.preventDefault();
+      if (a.kind === "open") pickRepo();
+      else setTabs((s) =>
+        a.kind === "new" ? newTab(s, newId()) :
+        a.kind === "close" ? closeTab(s, s.active, newId()) :
+        a.kind === "jump" ? jumpTo(s, a.n) : cycle(s, a.d));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -96,26 +118,56 @@ export default function App() {
     { title: "拖放合併的確認方式" },
     ...MERGE_VIEWS.map((v) => ({ label: v.label, on: v.id === mergeView, onClick: () => setMergeView(v.id) })),
   ];
-  const others = recent.filter((r) => !root || !sameRoot(r.root, root));
-  const repoMenu: MenuItem[] = [
-    { label: "開啟其他儲存庫…", onClick: pickRepo },
-    ...(others.length ? [{ sep: true } as MenuItem, { title: "最近開啟" } as MenuItem] : []),
-    ...others.map((r) => ({ label: r.name, onClick: () => openRepo(r.root) })),
-    { sep: true },
-    { label: "關閉儲存庫", onClick: () => { setRoot(null); getCurrentWindow().setTitle("Kumiko").catch(() => {}); } },
-  ];
+  const repoMenu = (t: Tab): MenuItem[] => {
+    const others = recent.filter((r) => !t.root || !sameRoot(r.root, t.root));
+    return [
+      { label: "開啟其他儲存庫…", onClick: pickRepo },
+      ...(others.length ? [{ sep: true } as MenuItem, { title: "最近開啟" } as MenuItem] : []),
+      ...others.map((r) => ({ label: r.name, onClick: () => openRepo(r.root) })),
+      { sep: true },
+      { label: t.root ? "關閉儲存庫" : "關閉分頁", onClick: () => close(t.id) },
+    ];
+  };
+
+  const items: TabItem[] = tabs.list.map((t) => {
+    const m = meta[t.id];
+    return t.root === null
+      ? { id: t.id, name: "新分頁", branch: null, wip: false, blank: true }
+      : { id: t.id, name: m?.name ?? tabName(t.root), branch: m?.branch ?? null, wip: !!m?.wip, blank: false };
+  });
+  const tabBar = (view: TabView) => (
+    <RepoTabs view={view} items={items} active={tabs.active} palette={T.palette} mac={MAC}
+      onSelect={(id) => setTabs((s) => activate(s, id))} onClose={close}
+      onNew={() => setTabs((s) => newTab(s, newId()))}
+      onMove={(id, to) => setTabs((s) => moveTab(s, id, to))}
+      onContext={() => {}} />
+  );
+  const inner = tabView === "A" ? null : tabBar(tabView);
 
   return (
-    <>
-      {root ? (
-        <RepoView key={root} root={root} active T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
-          conflictView={conflictView} mergeView={mergeView} treeMode={treeMode} setTreeMode={setTreeMode}
-          toast={toast} repoMenu={repoMenu} settingsMenu={settingsMenu} />
-      ) : (
-        <Welcome recent={recent} dragging={dragging} onOpen={openRepo} onPick={pickRepo}
-          onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
-      )}
+    <div className="app">
+      <div className="pages">
+        {tabs.list.filter((t) => seen.current.has(t.id)).map((t) => {
+          const on = t.id === tabs.active;
+          return (
+            <div key={t.id} className={`page${on ? "" : " hidden"}`}>
+              {t.root ? (
+                <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
+                  conflictView={conflictView} mergeView={mergeView} treeMode={treeMode} setTreeMode={setTreeMode}
+                  toast={toast} repoMenu={repoMenu(t)} settingsMenu={settingsMenu}
+                  tabView={tabView} tabs={inner} onClose={() => close(t.id)}
+                  onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />
+              ) : (
+                <TabFrame view={tabView} tabs={inner} side={panes.side}>
+                  <Welcome recent={recent} dragging={dragging && on} onOpen={openRepo} onPick={pickRepo} mac={MAC}
+                    isOpen={(r) => isOpen(tabs, r)} onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
+                </TabFrame>
+              )}
+            </div>
+          );
+        })}
+      </div>
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
-    </>
+    </div>
   );
 }

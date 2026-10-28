@@ -1,0 +1,33 @@
+/* ---------- 多儲存庫分頁 ---------- */
+.app { height: 100%; display: flex; flex-direction: column; }
+.pages { flex: 1; min-height: 0; position: relative; }
+/* 沒在看的分頁疊在同一位置藏起來；不用 display: none，Mac WebView 會把捲動位置歸零 */
+.page { position: absolute; inset: 0; }
+.page.hidden { visibility: hidden; }
+.tframe-c { height: 100%; display: grid; }
+.tframe-body { position: relative; height: 100%; min-height: 0; overflow: hidden; }
+
+.rtabs [data-tab] { -webkit-user-select: none; user-select: none; }
+.rt .wip { width: 6px; height: 6px; border-radius: 50%; background: var(--mod); flex: none; }
+.rt .x { width: 18px; height: 18px; border-radius: 4px; display: none; place-items: center; flex: none; border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted); }
+.rt .x svg { width: 12px; height: 12px; }
+.rt:hover .x { display: grid; }
+.rt .x:hover { background: var(--line); color: var(--text); }
+.rt .nm { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt .br { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* C：側欄最上方的儲存庫清單 */
+.rtabs-c { margin: 0 8px 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); padding: 3px; }
+.rtabs-c .rt { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 8px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.rtabs-c .rt:hover { background: var(--hover); color: var(--text); }
+.rtabs-c .rt.on { background: var(--panel2); color: var(--text); }
+.rtabs-c .av { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--accent-fg); flex: none; }
+.rtabs-c .av svg { width: 12px; height: 12px; }
+.rtabs-c .col { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.rtabs-c .end { margin-left: auto; display: flex; align-items: center; }
+.rtabs-c .kbd { font-size: 10px; opacity: .5; }
+/* 滑過時 × 取代快捷鍵提示與橘點 */
+.rtabs-c .rt:hover .end > :not(.x) { display: none; }
+.rtabs-c .rt.add { height: 30px; justify-content: center; gap: 6px; font-size: 12px; }
+.rtabs-c .rt.add svg { width: 13px; height: 13px; }
+.welcome .rin { font-size: 11px; color: var(--accent); }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, AUTO_STASH_MSG, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type Ref, type RepoInfo, type Refs, type Status } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import type { GraphTheme } from "./themes";
@@ -14,6 +14,8 @@ import { useBranchDrag } from "./components/useBranchDrag";
 import { Sidebar } from "./components/Sidebar";
 import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
 import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./components/ui";
+import { TabFrame } from "./components/RepoTabs";
+import type { TabView } from "./tabs";
 import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
 
 const LIMIT = 5000;
@@ -22,6 +24,9 @@ const WIP = "WIP";
 interface DiffTarget { key: string; mode: DiffMode; path: string; origPath: string | null; hash?: string; label: string; ops?: "unstaged" | "staged" | "untracked" }
 
 export type Panes = { side: number; detail: number };
+
+/** 分頁上要顯示的名稱、分支、有沒有未提交變更 */
+export interface TabMeta { name: string; branch: string | null; wip: boolean }
 
 export interface RepoViewProps {
   root: string;
@@ -37,10 +42,17 @@ export interface RepoViewProps {
   settingsMenu: MenuItem[];
   /** 是不是目前分頁 */
   active: boolean;
+  tabView: TabView;
+  /** 分頁元件；A 版由外殼畫在上方，這裡收到 null */
+  tabs: ReactNode;
+  /** 分頁上要顯示的名稱、分支、有沒有未提交變更 */
+  onMeta: (m: TabMeta) => void;
+  /** 關掉這個分頁 */
+  onClose: () => void;
 }
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active, tabView, tabs, onMeta }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -341,8 +353,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     }).catch(() => {});
   }
 
+  const metaRef = useRef(onMeta);
+  metaRef.current = onMeta;
+  const metaBranch = refs ? refs.headBranch ?? (refs.headHash ? refs.headHash.slice(0, 7) : null) : null;
+  useEffect(() => {
+    if (repo) metaRef.current({ name: repo.name, branch: metaBranch, wip: wipCount > 0 });
+  }, [repo, metaBranch, wipCount > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- 畫面 ----------
-  if (!repo) return <div className="shell"><div className="toolbar" /><div className="loading" style={{ position: "relative" }}>讀取中…</div></div>;
+  if (!repo) return <TabFrame view={tabView} tabs={tabs} side={panes.side}><div className="loading">讀取中…</div></TabFrame>;
 
   const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
   const headRef = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch);
@@ -398,7 +417,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         <Resizer style={{ left: `calc(100% - ${panes.detail}px)` }} dir={-1} value={panes.detail} min={280} max={760}
           onChange={(v) => setPanes({ ...panes, detail: v })} onReset={() => setPanes({ ...panes, detail: 360 })} />
         {refs ? (
-          <Sidebar refs={refs} colorOf={colorOf} focusTip={focusTip}
+          <Sidebar top={tabView === "C" ? tabs : null} refs={refs} colorOf={colorOf} focusTip={focusTip}
             onClickRef={(r) => { setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
             onCheckout={checkoutRef}
             onBranchMenu={(r, x, y) => setMenu({ x, y, items: [
@@ -413,7 +432,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               kind: "confirm", title: "取出這個暫存？", text: `${s.name}\n${s.message}`, ok: "取出",
               onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
             })} />
-        ) : <div className="side" />}
+        ) : <div className="side">{tabView === "C" ? tabs : null}</div>}
 
         <div className="center">
           {refs && status ? (
