@@ -339,3 +339,66 @@ fn commits_local_prefers_remote_base() {
     let c = commits_local(&r, "main", "feat").unwrap();
     assert_eq!(c.len(), 2, "以 origin/main 為基準，本機 main 的新提交也會進 PR");
 }
+
+// ---------- 寫入 ----------
+
+#[test]
+fn merge_args_by_way_and_auto() {
+    let base = ["pr", "merge", "42", "-R", "github.com/Zuexx/kumiko"];
+    assert_eq!(merge_args(&id(), 42, "merge", false).unwrap(), [&base[..], &["--merge"]].concat());
+    assert_eq!(merge_args(&id(), 42, "squash", true).unwrap(), [&base[..], &["--squash", "--auto"]].concat());
+    assert_eq!(merge_args(&id(), 42, "rebase", false).unwrap(), [&base[..], &["--rebase"]].concat());
+    assert!(merge_args(&id(), 42, "octopus", false).is_err());
+    assert!(!merge_args(&id(), 42, "merge", false).unwrap().iter().any(|a| a.contains("delete")), "不能讓 gh 刪本機分支");
+    assert_eq!(disable_auto_args(&id(), 42), [&base[..], &["--disable-auto"]].concat());
+}
+
+#[test]
+fn review_args_by_kind_read_body_from_stdin() {
+    let pre = ["pr", "review", "7", "-R", "github.com/Zuexx/kumiko"];
+    for (k, flag) in [("approve", "--approve"), ("request-changes", "--request-changes"), ("comment", "--comment")] {
+        assert_eq!(review_args(&id(), 7, k).unwrap(), [&pre[..], &[flag, "--body-file", "-"]].concat());
+    }
+    assert!(review_args(&id(), 7, "lgtm").is_err());
+    assert_eq!(comment_args(&id(), 7), ["pr", "comment", "7", "-R", "github.com/Zuexx/kumiko", "--body-file", "-"]);
+}
+
+#[test]
+fn other_write_args() {
+    let r = "github.com/Zuexx/kumiko";
+    assert_eq!(ready_args(&id(), 3), ["pr", "ready", "3", "-R", r]);
+    assert_eq!(update_branch_args(&id(), 3), ["pr", "update-branch", "3", "-R", r]);
+    assert_eq!(rerun_args(&id(), 111), ["run", "rerun", "111", "-R", r, "--failed"]);
+    assert_eq!(checkout_args(&id(), 3), ["pr", "checkout", "3", "-R", r]);
+    assert_eq!(create_args(&id(), "feat/x", "main", "標題", true),
+        ["pr", "create", "-R", r, "--head", "feat/x", "--base", "main", "--title", "標題", "--body-file", "-", "--draft"]);
+    assert!(!create_args(&id(), "feat/x", "main", "標題", false).contains(&"--draft".to_string()));
+}
+
+#[test]
+fn pr_number_from_create_output() {
+    assert_eq!(pr_number_from_url("https://github.com/Zuexx/kumiko/pull/43\n"), Some(43));
+    assert_eq!(pr_number_from_url("Warning: 1 uncommitted change\nhttps://github.com/Zuexx/kumiko/pull/7"), Some(7));
+    assert_eq!(pr_number_from_url("沒有網址"), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn pr_create_pushes_first_and_sends_body_via_stdin() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let bare = t.path("remote.git");
+    std::fs::create_dir_all(&bare).unwrap();
+    sh(&bare, &["init", "-q", "--bare", "-b", "main"]);
+    // 抓取網址是 GitHub（判斷儲存庫用），推送網址指向本機的 bare（測推送）
+    sh(&r, &["remote", "add", "origin", "https://github.com/Zuexx/kumiko.git"]);
+    sh(&r, &["remote", "set-url", "--push", "origin", &bare]);
+    sh(&r, &["checkout", "-q", "-b", "feat/x"]);
+    commit_file(&r, "x.txt", "x\n", "功能 x");
+    let gh = fake_gh(&t, "https://github.com/Zuexx/kumiko/pull/43\n", 0, "");
+    let body = "第一行\n- 第二行 \"引號\" $HOME";
+    assert_eq!(pr_create_with(&gh, &r, "feat/x", "main", "功能 x", body, false, true).unwrap(), 43);
+    assert!(sh(&bare, &["branch", "--list", "feat/x"]).contains("feat/x"), "應該先推送");
+    assert_eq!(gh_stdin(&t), body);
+    assert!(gh_args(&t).contains(&"--head".to_string()));
+}

@@ -123,6 +123,84 @@ pub async fn pr_commits_local(repo: String, base: String, head: String) -> Resul
     blocking(move || commits_local(&repo, &base, &head)).await
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn pr_create_with(gh: &Gh, repo: &str, head: &str, base: &str, title: &str, body: &str, draft: bool, push: bool) -> Result<u64, String> {
+    let id = repo_id(repo)?;
+    if push {
+        let remote = remote_name(repo).ok_or("這個儲存庫沒有設定遠端")?;
+        git(repo, &["push", "-u", &remote, head])?;
+    }
+    let out = gh.run(repo, &create_args(&id, head, base, title, draft), Some(body))?;
+    pr_number_from_url(&out).ok_or_else(|| format!("建立了 PR，但看不懂 gh 的回應：{}", out.trim()))
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn pr_create(repo: String, head: String, base: String, title: String, body: String, draft: bool, push: bool) -> Result<u64, String> {
+    blocking(move || pr_create_with(&Gh::find(), &repo, &head, &base, &title, &body, draft, push)).await
+}
+
+/// 執行一個只需要儲存庫與參數的 gh 寫入指令
+async fn gh_write(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String> + Send + 'static, stdin: Option<String>) -> Result<(), String> {
+    blocking(move || {
+        let id = repo_id(&repo)?;
+        Gh::find().run(&repo, &args(&id)?, stdin.as_deref()).map(|_| ())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn pr_merge(repo: String, number: u64, way: String, auto: bool) -> Result<(), String> {
+    gh_write(repo, move |id| merge_args(id, number, &way, auto), None).await
+}
+
+#[tauri::command]
+pub async fn pr_disable_auto(repo: String, number: u64) -> Result<(), String> {
+    gh_write(repo, move |id| Ok(disable_auto_args(id, number)), None).await
+}
+
+#[tauri::command]
+pub async fn pr_review(repo: String, number: u64, kind: String, body: String) -> Result<(), String> {
+    gh_write(repo, move |id| review_args(id, number, &kind), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn pr_comment(repo: String, number: u64, body: String) -> Result<(), String> {
+    gh_write(repo, move |id| Ok(comment_args(id, number)), Some(body)).await
+}
+
+#[tauri::command]
+pub async fn pr_ready(repo: String, number: u64) -> Result<(), String> {
+    gh_write(repo, move |id| Ok(ready_args(id, number)), None).await
+}
+
+#[tauri::command]
+pub async fn pr_update_branch(repo: String, number: u64) -> Result<(), String> {
+    gh_write(repo, move |id| Ok(update_branch_args(id, number)), None).await
+}
+
+#[tauri::command]
+pub async fn pr_checkout(repo: String, number: u64) -> Result<(), String> {
+    gh_write(repo, move |id| Ok(checkout_args(id, number)), None).await
+}
+
+/// 同一個工作流程執行裡的多項檢查只重跑一次
+#[tauri::command]
+pub async fn pr_rerun_failed(repo: String, run_ids: Vec<u64>) -> Result<(), String> {
+    blocking(move || {
+        let id = repo_id(&repo)?;
+        let gh = Gh::find();
+        let mut ids = run_ids;
+        ids.sort_unstable();
+        ids.dedup();
+        for r in ids {
+            gh.run(&repo, &rerun_args(&id, r), None)?;
+        }
+        Ok(())
+    })
+    .await
+}
+
 #[cfg(test)]
 #[path = "pr_tests.rs"]
 mod tests;

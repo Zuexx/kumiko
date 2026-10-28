@@ -356,3 +356,80 @@ pub fn parse_files(raw: &str) -> Result<Vec<PrFile>, String> {
         })
         .collect()
 }
+
+fn pr_cmd(sub: &str, id: &RepoId, n: u64) -> Vec<String> {
+    vec!["pr".into(), sub.into(), n.to_string(), "-R".into(), id.slug()]
+}
+
+pub fn create_args(id: &RepoId, head: &str, base: &str, title: &str, draft: bool) -> Vec<String> {
+    let mut a: Vec<String> = vec![
+        "pr".into(), "create".into(), "-R".into(), id.slug(),
+        "--head".into(), head.into(), "--base".into(), base.into(),
+        "--title".into(), title.into(), "--body-file".into(), "-".into(),
+    ];
+    if draft {
+        a.push("--draft".into());
+    }
+    a
+}
+
+/// 故意不支援 --delete-branch：它會刪本機分支並切換，動到使用者的工作目錄
+pub fn merge_args(id: &RepoId, n: u64, way: &str, auto: bool) -> Result<Vec<String>, String> {
+    let flag = match way {
+        "merge" => "--merge",
+        "squash" => "--squash",
+        "rebase" => "--rebase",
+        _ => return Err(format!("不認得的合併方式：{way}")),
+    };
+    let mut a = pr_cmd("merge", id, n);
+    a.push(flag.into());
+    if auto {
+        a.push("--auto".into());
+    }
+    Ok(a)
+}
+
+pub fn disable_auto_args(id: &RepoId, n: u64) -> Vec<String> {
+    let mut a = pr_cmd("merge", id, n);
+    a.push("--disable-auto".into());
+    a
+}
+
+pub fn review_args(id: &RepoId, n: u64, kind: &str) -> Result<Vec<String>, String> {
+    let flag = match kind {
+        "approve" => "--approve",
+        "request-changes" => "--request-changes",
+        "comment" => "--comment",
+        _ => return Err(format!("不認得的審查類型：{kind}")),
+    };
+    let mut a = pr_cmd("review", id, n);
+    a.extend([flag.into(), "--body-file".into(), "-".into()]);
+    Ok(a)
+}
+
+pub fn comment_args(id: &RepoId, n: u64) -> Vec<String> {
+    let mut a = pr_cmd("comment", id, n);
+    a.extend(["--body-file".into(), "-".into()]);
+    a
+}
+
+pub fn ready_args(id: &RepoId, n: u64) -> Vec<String> {
+    pr_cmd("ready", id, n)
+}
+
+pub fn update_branch_args(id: &RepoId, n: u64) -> Vec<String> {
+    pr_cmd("update-branch", id, n)
+}
+
+pub fn checkout_args(id: &RepoId, n: u64) -> Vec<String> {
+    pr_cmd("checkout", id, n)
+}
+
+pub fn rerun_args(id: &RepoId, run_id: u64) -> Vec<String> {
+    vec!["run".into(), "rerun".into(), run_id.to_string(), "-R".into(), id.slug(), "--failed".into()]
+}
+
+/// gh pr create 最後一行印出新 PR 的網址
+pub fn pr_number_from_url(out: &str) -> Option<u64> {
+    out.lines().rev().find_map(|l| l.trim().rsplit_once("/pull/").and_then(|(_, n)| n.parse().ok()))
+}
