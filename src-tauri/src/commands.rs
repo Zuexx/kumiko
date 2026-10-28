@@ -893,6 +893,59 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
     .await
 }
 
+// ---------- 拖放合併 ----------
+
+/// 前端靠這段訊息找出合併前自動存入的暫存。
+pub const AUTO_STASH_MSG: &str = "Kumiko：拖放合併前自動存入";
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct MergePreview {
+    /// merge：兩邊都有新提交；ff：目標可以直接往前移；included：目標已包含來源
+    kind: &'static str,
+    source_only: u32,
+    target_only: u32,
+    /// 目標不是目前分支，要先切換
+    need_switch: bool,
+    /// 已追蹤的檔案有未提交的變更（未追蹤檔不算）
+    dirty: bool,
+}
+
+/// 分支名（本機或遠端）→ 提交。
+fn commit_of(r: &Repository, name: &str) -> Result<Oid, String> {
+    r.revparse_single(name)
+        .and_then(|o| o.peel_to_commit())
+        .map(|c| c.id())
+        .map_err(|_| format!("找不到分支 {name}"))
+}
+
+fn current_branch(repo: &str) -> Option<String> {
+    git(repo, &["symbolic-ref", "-q", "--short", "HEAD"]).ok().map(|s| s.trim().to_string())
+}
+
+fn tracked_dirty(repo: &str) -> Result<bool, String> {
+    Ok(!git(repo, &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty())
+}
+
+#[tauri::command]
+pub async fn merge_preview(repo: String, source: String, target: String) -> Result<MergePreview, String> {
+    blocking(move || {
+        let r = Repository::open(&repo).map_err(e2s)?;
+        r.find_branch(&target, BranchType::Local).map_err(|_| format!("只能合併進本機分支，{target} 不是本機分支"))?;
+        let (s, t) = (commit_of(&r, &source)?, commit_of(&r, &target)?);
+        let (so, to) = r.graph_ahead_behind(s, t).map_err(e2s)?;
+        let kind = if so == 0 { "included" } else if to == 0 { "ff" } else { "merge" };
+        Ok(MergePreview {
+            kind,
+            source_only: so as u32,
+            target_only: to as u32,
+            need_switch: current_branch(&repo).as_deref() != Some(target.as_str()),
+            dirty: tracked_dirty(&repo)?,
+        })
+    })
+    .await
+}
+
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;

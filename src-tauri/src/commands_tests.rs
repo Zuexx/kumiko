@@ -1121,3 +1121,68 @@ fn unresolve_works_after_unstaging_resolved_file() {
     assert_eq!(conflicted(&r), vec!["f.txt"]);
     assert!(read(&r, "f.txt").contains("ours\n=======\ntheirs\n"));
 }
+
+// ---------- 拖放合併 ----------
+
+/// main 與 feat 各有一筆對方沒有的提交；old 停在初始提交（落後 main）。
+fn diverged(dir: &str) -> String {
+    let r = init_repo(dir);
+    sh(&r, &["branch", "old"]);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    write(&r, "feat.txt", "feat\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "feat"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    write(&r, "main.txt", "main\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "main"]);
+    r
+}
+
+fn preview(r: &str, s: &str, t: &str) -> MergePreview {
+    run(merge_preview(r.into(), s.into(), t.into())).unwrap()
+}
+
+#[test]
+fn merge_preview_reports_kinds() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    let p = preview(&r, "feat", "main");
+    assert_eq!((p.kind, p.source_only, p.target_only, p.need_switch, p.dirty), ("merge", 1, 1, false, false));
+    let p = preview(&r, "main", "feat");
+    assert_eq!((p.kind, p.need_switch), ("merge", true));
+    let p = preview(&r, "main", "old");
+    assert_eq!((p.kind, p.source_only, p.target_only), ("ff", 1, 0));
+    let p = preview(&r, "old", "main");
+    assert_eq!((p.kind, p.source_only), ("included", 0));
+}
+
+#[test]
+fn merge_preview_dirty_counts_tracked_changes_only() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    write(&r, "新檔.txt", "x\n");
+    assert!(!preview(&r, "feat", "main").dirty, "未追蹤檔不算");
+    write(&r, "README.md", "changed\n");
+    assert!(preview(&r, "feat", "main").dirty);
+}
+
+#[test]
+fn merge_preview_accepts_remote_source() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    let feat = sh(&r, &["rev-parse", "feat"]);
+    sh(&r, &["update-ref", "refs/remotes/origin/feat", feat.trim()]);
+    let p = preview(&r, "origin/feat", "main");
+    assert_eq!((p.kind, p.source_only), ("merge", 1));
+}
+
+#[test]
+fn merge_preview_rejects_non_local_target_and_missing_source() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    let feat = sh(&r, &["rev-parse", "feat"]);
+    sh(&r, &["update-ref", "refs/remotes/origin/feat", feat.trim()]);
+    assert!(run(merge_preview(r.clone(), "main".into(), "origin/feat".into())).is_err());
+    assert!(run(merge_preview(r.clone(), "沒這個".into(), "main".into())).is_err());
+}

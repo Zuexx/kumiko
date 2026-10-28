@@ -36,6 +36,7 @@ pub fn run() {
             commands::unresolve,
             commands::abort_operation,
             commands::continue_operation,
+            commands::merge_preview,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
