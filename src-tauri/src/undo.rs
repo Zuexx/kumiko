@@ -42,9 +42,55 @@ pub struct Mark {
     pub msg: String,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    Commit,
+    Amend,
+    Merge,
+    Pull,
+    Checkout,
+    CreateBranch,
+    DeleteBranch,
+    DeleteRemote,
+    Discard,
+    StashPush,
+    StashPop,
+    Revert,
+}
+
+impl Kind {
+    fn name(self) -> String {
+        serde_json::to_value(self).unwrap().as_str().unwrap().to_string()
+    }
+    /// 復原時分支用 reset --soft（變更留在已暫存區）
+    pub fn soft(self) -> bool {
+        matches!(self, Kind::Commit | Kind::Amend)
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Detail {
+    pub branch: Option<String>,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub subject: Option<String>,
+    pub source: Option<String>,
+    pub remote: Option<String>,
+    pub sha: Option<String>,
+    pub files: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Entry {
     pub id: u64,
+    pub time: i64,
+    pub kind: Kind,
+    pub detail: Detail,
+    pub before: State,
+    pub after: State,
+    pub marks: (Option<Mark>, Option<Mark>),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -427,6 +473,202 @@ pub fn restore(repo: &str, want: &Wip) -> Result<(), String> {
     }
     git(repo, &["read-tree", &want.index])?;
     Ok(())
+}
+
+// ---------- 記錄與時間軸 ----------
+
+fn now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+fn capture_with(repo: &str, wip: bool) -> Result<State, String> {
+    let mut s = capture(repo)?;
+    if wip {
+        s.wip = Some(snapshot(repo)?);
+    }
+    Ok(s)
+}
+
+/// 執行 f，成功就記一筆。記錄失敗不影響操作本身
+pub fn track<T>(repo: &str, kind: Kind, detail: Detail, wip: bool, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    track_if(repo, kind, detail, wip, f, |_| true)
+}
+
+/// 同 track，但 keep 回傳 false 時不記（例如合併停在衝突）
+pub fn track_if<T>(
+    repo: &str,
+    kind: Kind,
+    detail: Detail,
+    wip: bool,
+    f: impl FnOnce() -> Result<T, String>,
+    keep: impl Fn(&T) -> bool,
+) -> Result<T, String> {
+    let before = capture_with(repo, wip);
+    let m0 = top(repo);
+    let out = f()?;
+    if !keep(&out) {
+        return Ok(out);
+    }
+    if let Ok(before) = before {
+        if let Ok(after) = capture_with(repo, wip) {
+            let mut j = load(repo);
+            j.seq += 1;
+            // 做了新操作：可重做的步驟作廢
+            let redo = std::mem::take(&mut j.redo);
+            j.consumed.extend(redo);
+            j.entries.push(Entry { id: j.seq, time: now(), kind, detail, before, after, marks: (m0, top(repo)) });
+            trim(&mut j);
+            let _ = save(repo, &j);
+        }
+    }
+    Ok(out)
+}
+
+fn trim(j: &mut Journal) {
+    let n = j.entries.len();
+    if n > LIMIT {
+        j.entries.drain(..n - LIMIT);
+    }
+    let n = j.covers.len();
+    if n > 4 * LIMIT {
+        j.covers.drain(..n - 4 * LIMIT);
+    }
+    let n = j.consumed.len();
+    if n > 4 * LIMIT {
+        j.consumed.drain(..n - 4 * LIMIT);
+    }
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Step {
+    pub id: String,
+    pub kind: String,
+    pub time: i64,
+    pub external: bool,
+    pub undone: bool,
+    pub detail: Detail,
+    /// Kumiko 外步驟的原始 git 紀錄（例如 "reset: moving to HEAD~1"）
+    pub message: Option<String>,
+}
+
+fn ext_kind(e: &Ext) -> &'static str {
+    match e {
+        Ext::Commit { .. } => "commit",
+        Ext::Amend { .. } => "amend",
+        Ext::Initial => "initial",
+        Ext::Checkout { .. } => "checkout",
+        Ext::Reset { .. } => "reset",
+        Ext::Merge { .. } => "merge",
+        Ext::Pull => "pull",
+        Ext::CherryPick { .. } => "cherryPick",
+        Ext::Revert { .. } => "revert",
+        Ext::Rebase => "rebase",
+        Ext::Other { .. } => "other",
+    }
+}
+
+/// 內部用：一個步驟加上退回需要的資料
+#[derive(Clone, Debug)]
+pub enum Source {
+    Entry(Entry),
+    Ext(ExtStep),
+}
+
+#[derive(Clone, Debug)]
+pub struct Item {
+    pub step: Step,
+    pub src: Source,
+}
+
+fn ext_detail(e: &ExtStep) -> Detail {
+    let mut d = Detail { branch: e.branch.clone(), sha: Some(e.new.clone()), ..Default::default() };
+    match &e.kind {
+        Ext::Commit { subject } | Ext::Amend { subject } | Ext::CherryPick { subject } | Ext::Revert { subject } => {
+            d.subject = Some(subject.clone())
+        }
+        Ext::Checkout { from, to } => {
+            d.from = Some(from.clone());
+            d.to = Some(to.clone());
+        }
+        Ext::Reset { to } => d.to = Some(to.clone()),
+        Ext::Merge { source } => d.source = source.clone(),
+        _ => {}
+    }
+    d
+}
+
+/// 時間軸：已復原的在前（最近復原的在最下面），其餘依時間由新到舊；最多 LIMIT 步
+pub fn items(repo: &str) -> Result<(Vec<Item>, Journal), String> {
+    let mut j = load(repo);
+    let raws = read_reflog(repo);
+    let mut ranges: Vec<_> = j.entries.iter().map(|e| e.marks.clone()).collect();
+    ranges.extend(j.covers.iter().cloned());
+    let cov = covered(&raws, &ranges);
+    let head = capture(repo)?.head;
+    // 復原後又出現 Kumiko 外的新紀錄：重做作廢
+    if !j.redo.is_empty() {
+        if let (Some(r0), Some(m)) = (raws.first(), j.redo_mark.as_ref()) {
+            if !same(r0, m) && !cov[0] {
+                let redo = std::mem::take(&mut j.redo);
+                j.consumed.extend(redo);
+                save(repo, &j)?;
+            }
+        }
+    }
+    // 排序依 reflog 的先後（比秒數精確）：Kumiko 外的步驟用它在 reflog 的位置，
+    // Kumiko 的步驟放在「執行前最上面那筆」之上；同位置的依日誌順序
+    let pos_of = |m: &Option<Mark>| m.as_ref().and_then(|m| raws.iter().position(|r| same(r, m))).unwrap_or(raws.len());
+    let mut all: Vec<(u64, u64, Item)> = Vec::new();
+    for e in &j.entries {
+        let step = Step {
+            id: format!("k{}", e.id),
+            kind: e.kind.name(),
+            time: e.time,
+            external: false,
+            undone: false,
+            detail: e.detail.clone(),
+            message: None,
+        };
+        all.push((2 * pos_of(&e.marks.0) as u64, u64::MAX - e.id, Item { step, src: Source::Entry(e.clone()) }));
+    }
+    for x in external_steps(&raws, &cov, &head) {
+        let step = Step {
+            id: x.id.clone(),
+            kind: ext_kind(&x.kind).into(),
+            time: x.time,
+            external: true,
+            undone: false,
+            detail: ext_detail(&x),
+            message: Some(x.msg.clone()),
+        };
+        let i = raws.iter().position(|r| r.new == x.new && r.time == x.time && r.msg == x.msg).unwrap_or(raws.len());
+        all.push((2 * i as u64 + 1, 0, Item { step, src: Source::Ext(x) }));
+    }
+    all.retain(|(_, _, it)| !j.consumed.contains(&it.step.id));
+    all.sort_by_key(|a| (a.0, a.1));
+    let mut undone: Vec<Item> = Vec::new();
+    for id in j.redo.iter().rev() {
+        if let Some(pos) = all.iter().position(|(_, _, it)| &it.step.id == id) {
+            let (_, _, mut it) = all.remove(pos);
+            it.step.undone = true;
+            undone.insert(0, it);
+        }
+    }
+    // undone 依 redo 順序：redo 最後一個（最近復原的）放最下面，貼著「目前狀態」
+    let mut out: Vec<Item> = undone;
+    out.extend(all.into_iter().map(|(_, _, it)| it));
+    out.truncate(LIMIT);
+    Ok((out, j))
+}
+
+pub fn history(repo: &str) -> Result<Vec<Step>, String> {
+    Ok(items(repo)?.0.into_iter().map(|i| i.step).collect())
+}
+
+#[tauri::command]
+pub async fn undo_history(repo: String) -> Result<Vec<Step>, String> {
+    crate::commands::blocking(move || history(&repo)).await
 }
 
 #[cfg(test)]

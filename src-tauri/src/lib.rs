@@ -45,6 +45,7 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             commands::open_repo,
+            undo::undo_history,
             pr::gh_repo,
             pr::pr_list,
             pr::pr_detail,

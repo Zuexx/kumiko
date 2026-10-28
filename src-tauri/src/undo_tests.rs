@@ -223,3 +223,83 @@ fn restore_tracked_change_and_index() {
     assert!(sh(&r, &["diff", "--cached", "--name-only"]).contains("staged.txt"));
     assert_eq!(snapshot(&r).unwrap(), before);
 }
+
+// ---------- 記錄 Kumiko 操作、時間軸 ----------
+
+use crate::commands;
+
+fn kinds(r: &str) -> Vec<(String, bool)> {
+    history(r).unwrap().into_iter().map(|s| (s.kind, s.external)).collect()
+}
+
+#[test]
+fn kumiko_ops_appear_as_internal_steps() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "a.txt", "a\n");
+    run(commands::stage(r.clone(), vec![])).unwrap();
+    run(commands::commit(r.clone(), "加 a".into(), false, false)).unwrap();
+    run(commands::create_branch(r.clone(), "x".into(), None, true)).unwrap();
+    run(commands::checkout(r.clone(), "main".into())).unwrap();
+    run(commands::delete_branch(r.clone(), "x".into(), false)).unwrap();
+    write(&r, "a.txt", "改\n");
+    run(commands::discard(r.clone(), vec!["a.txt".into()], vec![])).unwrap();
+    let k = kinds(&r);
+    assert_eq!(&k[..5], &[
+        ("discard".into(), false),
+        ("deleteBranch".into(), false),
+        ("checkout".into(), false),
+        ("createBranch".into(), false),
+        ("commit".into(), false),
+    ]);
+    // 初始提交在 Kumiko 外
+    assert_eq!(k[5], ("initial".into(), true));
+    assert_eq!(k.len(), 6);
+}
+
+#[test]
+fn terminal_ops_appear_as_external() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "a.txt", "a\n", "終端機提交");
+    sh(&r, &["reset", "-q", "--hard", "HEAD~1"]);
+    let s = history(&r).unwrap();
+    assert_eq!((s[0].kind.as_str(), s[0].external), ("reset", true));
+    assert_eq!((s[1].kind.as_str(), s[1].external), ("commit", true));
+}
+
+#[test]
+fn failed_op_is_not_recorded() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert!(run(commands::checkout(r.clone(), "沒有這個".into())).is_err());
+    assert!(load(&r).entries.is_empty());
+}
+
+#[test]
+fn merge_conflict_is_not_recorded() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "README.md", "feat\n", "feat");
+    sh(&r, &["checkout", "-q", "main"]);
+    commit_file(&r, "README.md", "main\n", "main");
+    let o = run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false)).unwrap();
+    assert!(format!("{o:?}").contains("conflict: true"));
+    assert!(load(&r).entries.is_empty());
+}
+
+#[test]
+fn history_keeps_latest_50() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    for i in 0..55 {
+        write(&r, "a.txt", &format!("{i}\n"));
+        run(commands::stage(r.clone(), vec![])).unwrap();
+        run(commands::commit(r.clone(), format!("第 {i} 筆"), false, false)).unwrap();
+    }
+    let s = history(&r).unwrap();
+    assert_eq!(s.len(), LIMIT);
+    assert_eq!(s[0].detail.subject.as_deref(), Some("第 54 筆"));
+    assert!(load(&r).entries.len() <= LIMIT);
+}
