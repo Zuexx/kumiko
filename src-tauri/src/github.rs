@@ -321,3 +321,38 @@ pub fn parse_detail(d: &Value) -> PrDetail {
             .collect(),
     }
 }
+
+#[derive(Serialize, Debug)]
+pub struct PrFile {
+    pub path: String,
+    /// added／modified／removed／renamed …
+    pub status: String,
+    pub additions: u64,
+    pub deletions: u64,
+    /// 大檔或二進位檔 GitHub 不給 patch
+    pub patch: Option<String>,
+}
+
+pub fn files_args(id: &RepoId, number: u64) -> Vec<String> {
+    vec![
+        "api".into(), "--hostname".into(), id.host.clone(), "--paginate".into(), "--jq".into(), ".[]".into(),
+        format!("repos/{}/{}/pulls/{number}/files?per_page=100", id.owner, id.name),
+    ]
+}
+
+/// --jq '.[]' 讓每個檔案一行 JSON，分頁也不用合併陣列
+pub fn parse_files(raw: &str) -> Result<Vec<PrFile>, String> {
+    raw.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            let v: Value = serde_json::from_str(l).map_err(|e| format!("看不懂 GitHub 的回應：{e}"))?;
+            Ok(PrFile {
+                path: s(&v, "filename"),
+                status: s(&v, "status"),
+                additions: v["additions"].as_u64().unwrap_or(0),
+                deletions: v["deletions"].as_u64().unwrap_or(0),
+                patch: v["patch"].as_str().map(String::from),
+            })
+        })
+        .collect()
+}

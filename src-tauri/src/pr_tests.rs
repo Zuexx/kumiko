@@ -1,7 +1,6 @@
 // PR 整合的測試：純函式直接測；要呼叫 gh 的用假的 gh 腳本，記下參數與 stdin，不連 GitHub。
 
 use super::*;
-#[allow(unused_imports)]
 use crate::commands::tests::{commit_file, init_repo, sh, Tmp};
 use crate::gh::{locate, Gh, GH_AUTH, GH_MISSING};
 
@@ -278,4 +277,65 @@ fn pr_detail_passes_number() {
     let gh = fake_gh(&t, include_str!("../tests/fixtures/detail.json"), 0, "");
     assert_eq!(pr_detail_with(&gh, &r, 42).unwrap().commits.len(), 2);
     assert!(gh_args(&t).contains(&"number=42".to_string()));
+}
+
+// ---------- 檔案、範本、本機提交 ----------
+
+#[test]
+fn files_args_use_paginate_and_jq() {
+    assert_eq!(files_args(&id(), 42), ["api", "--hostname", "github.com", "--paginate", "--jq", ".[]", "repos/Zuexx/kumiko/pulls/42/files?per_page=100"]);
+}
+
+#[test]
+fn parse_files_keeps_missing_patch() {
+    let raw = "{\"filename\":\"src/a.ts\",\"status\":\"modified\",\"additions\":3,\"deletions\":1,\"patch\":\"@@ -1 +1 @@\\n-a\\n+b\"}\n{\"filename\":\"logo.png\",\"status\":\"added\",\"additions\":0,\"deletions\":0}\n";
+    let f = parse_files(raw).unwrap();
+    assert_eq!(f.len(), 2);
+    assert_eq!((f[0].path.as_str(), f[0].additions, f[0].deletions), ("src/a.ts", 3, 1));
+    assert_eq!(f[0].patch.as_deref(), Some("@@ -1 +1 @@\n-a\n+b"));
+    assert_eq!(f[1].patch, None);
+    assert!(parse_files("").unwrap().is_empty());
+}
+
+#[test]
+fn find_template_is_case_insensitive_and_ordered() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert_eq!(find_template(std::path::Path::new(&r)), None);
+    std::fs::create_dir_all(format!("{r}/docs")).unwrap();
+    std::fs::write(format!("{r}/docs/pull_request_template.md"), "docs 版").unwrap();
+    assert_eq!(find_template(std::path::Path::new(&r)).as_deref(), Some("docs 版"));
+    std::fs::create_dir_all(format!("{r}/.github")).unwrap();
+    std::fs::write(format!("{r}/.github/PULL_REQUEST_TEMPLATE.md"), "## 改了什麼\n").unwrap();
+    assert_eq!(find_template(std::path::Path::new(&r)).as_deref(), Some("## 改了什麼\n"));
+}
+
+#[test]
+fn commits_local_lists_head_only_commits() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "a.txt", "a\n", "第一筆");
+    commit_file(&r, "b.txt", "b\n", "第二筆");
+    let c = commits_local(&r, "main", "feat").unwrap();
+    assert_eq!(c.iter().map(|x| x.subject.as_str()).collect::<Vec<_>>(), ["第二筆", "第一筆"]);
+    assert_eq!(c[0].hash.len(), 40);
+    assert!(commits_local(&r, "feat", "main").unwrap().is_empty());
+}
+
+#[test]
+fn commits_local_prefers_remote_base() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = t.path("remote.git");
+    std::fs::create_dir_all(&remote).unwrap();
+    sh(&remote, &["init", "-q", "--bare", "-b", "main"]);
+    sh(&r, &["remote", "add", "origin", &remote]);
+    sh(&r, &["push", "-q", "-u", "origin", "main"]);
+    // 本機 main 往前走但沒推送；PR 的 base 是遠端的 main
+    commit_file(&r, "local.txt", "x\n", "本機 main 的新提交");
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "f.txt", "f\n", "功能");
+    let c = commits_local(&r, "main", "feat").unwrap();
+    assert_eq!(c.len(), 2, "以 origin/main 為基準，本機 main 的新提交也會進 PR");
 }
