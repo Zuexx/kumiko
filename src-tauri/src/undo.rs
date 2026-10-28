@@ -671,6 +671,213 @@ pub async fn undo_history(repo: String) -> Result<Vec<Step>, String> {
     crate::commands::blocking(move || history(&repo)).await
 }
 
+// ---------- 復原與重做 ----------
+
+/// 某一步「之前」與「之後」的狀態（Kumiko 外的步驟從 reflog 推）
+fn states(src: &Source) -> Option<(State, State, bool, bool)> {
+    // 回傳 (before, after, soft, wip)
+    match src {
+        Source::Entry(e) => Some((e.before.clone(), e.after.clone(), e.kind.soft(), e.after.wip.is_some())),
+        Source::Ext(x) => {
+            let soft = matches!(x.kind, Ext::Commit { .. } | Ext::Amend { .. });
+            match &x.kind {
+                Ext::Initial => None,
+                Ext::Checkout { from, to } => {
+                    let h = |n: &str, sha: &str| if is_sha(n) { Head::Detached(sha.to_string()) } else { Head::Branch(n.to_string()) };
+                    let mk = |head| State { head, branches: BTreeMap::new(), stash: None, wip: None };
+                    Some((mk(h(from, &x.old)), mk(h(to, &x.new)), false, false))
+                }
+                _ => {
+                    let (b, a) = match &x.branch {
+                        Some(b) => {
+                            let mk = |sha: &str| State { head: Head::Branch(b.clone()), branches: [(b.clone(), sha.to_string())].into(), stash: None, wip: None };
+                            (mk(&x.old), mk(&x.new))
+                        }
+                        None => {
+                            let mk = |sha: &str| State { head: Head::Detached(sha.to_string()), branches: BTreeMap::new(), stash: None, wip: None };
+                            (mk(&x.old), mk(&x.new))
+                        }
+                    };
+                    Some((b, a, soft, false))
+                }
+            }
+        }
+    }
+}
+
+fn kind_of(src: &Source) -> Option<Kind> {
+    match src { Source::Entry(e) => Some(e.kind), Source::Ext(_) => None }
+}
+
+/// 從 cur 走到 want 前，確認 cur 和 from 一致；回傳擋下的原因
+fn check_move(repo: &str, src: &Source, from: &State, want: &State) -> Result<Option<String>, String> {
+    if let Some(op) = crate::commands::operation_name(repo)? {
+        return Ok(Some(format!("正在{op}，請先完成或中止")));
+    }
+    let cur = capture(repo)?;
+    let (b, h) = touched(from, want);
+    if !matches(&cur, from, &b, h) {
+        return Ok(Some("這之後狀態又變了，無法安全復原".into()));
+    }
+    match kind_of(src) {
+        Some(Kind::StashPush) if cur.stash != from.stash => return Ok(Some("暫存區最上面那筆已經不是當時的，無法安全復原".into())),
+        Some(Kind::StashPop) if cur.stash != from.stash => return Ok(Some("暫存區已經變了，無法安全復原".into())),
+        _ => {}
+    }
+    if let (Some(fw), Some(ww)) = (&from.wip, &want.wip) {
+        if !objects_exist(repo, ww) { return Ok(Some("備份已過期（超過兩週被 git 清掉），無法放回".into())); }
+        if &snapshot(repo)? != fw { return Ok(Some("這之後檔案狀態又變了，無法安全復原".into())); }
+    }
+    Ok(None)
+}
+
+/// 實際走一步：分支／HEAD 用 plan，工作目錄用快照，暫存區另外處理
+fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool) -> Result<(), String> {
+    let cur = capture(repo)?;
+    match (kind_of(src), src) {
+        (Some(Kind::DeleteRemote), Source::Entry(e)) => {
+            let (remote, branch) = (e.detail.remote.clone().unwrap_or_default(), e.detail.branch.clone().unwrap_or_default());
+            if want == &e.before {
+                let sha = e.detail.sha.clone().ok_or("沒有記到原本的位置，無法推回去")?;
+                git(repo, &["push", &remote, &format!("{sha}:refs/heads/{branch}")])?;
+            } else {
+                git(repo, &["push", &remote, "--delete", &branch])?;
+            }
+            return Ok(());
+        }
+        (Some(Kind::StashPush), Source::Entry(e)) => {
+            if want == &e.before { git(repo, &["stash", "pop", "-q"])?; }
+            else {
+                let mut args = vec!["stash", "push", "--include-untracked"];
+                let m = e.detail.subject.clone().unwrap_or_default();
+                if !m.is_empty() { args.extend(["-m", m.as_str()]); }
+                git(repo, &args)?;
+            }
+            return Ok(());
+        }
+        (Some(Kind::StashPop), Source::Entry(e)) => {
+            if want == &e.before {
+                let sha = e.before.stash.clone().ok_or("沒有記到暫存的內容")?;
+                restore(repo, want.wip.as_ref().unwrap())?;
+                git(repo, &["stash", "store", "-m", "Kumiko：復原取出", &sha])?;
+            } else {
+                git(repo, &["stash", "pop", "-q"])?;
+            }
+            return Ok(());
+        }
+        _ => {}
+    }
+    let (b, h) = touched(from, want);
+    exec(repo, &plan(&cur, want, &b, h, soft))?;
+    if let Some(w) = &want.wip { restore(repo, w)?; }
+    Ok(())
+}
+
+fn next_done(list: &[Item]) -> Option<&Item> { list.iter().find(|i| !i.step.undone) }
+
+fn pushed(repo: &str, src: &Source) -> bool {
+    // 這一步新產生了提交，而且已經在上游裡
+    let new_commit = match src {
+        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Amend | Kind::Merge | Kind::Revert),
+        Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Amend { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
+    };
+    if !new_commit { return false; }
+    let Some((_, after, _, _)) = states(src) else { return false };
+    let (sha, branch) = match &after.head {
+        Head::Branch(b) => (after.branches.get(b).cloned().or_else(|| capture(repo).ok().and_then(|s| s.branches.get(b).cloned())), b.clone()),
+        Head::Detached(_) => return false,
+    };
+    let Some(sha) = sha else { return false };
+    git(repo, &["merge-base", "--is-ancestor", &sha, &format!("{branch}@{{upstream}}")]).is_ok()
+}
+
+fn can_revert(src: &Source) -> bool {
+    match src {
+        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Merge | Kind::Revert),
+        Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoCheck { pub blocked: Option<String>, pub pushed: bool, pub can_revert: bool, pub step: Option<Step> }
+
+pub fn check(repo: &str) -> Result<UndoCheck, String> {
+    let (list, _) = items(repo)?;
+    let Some(it) = next_done(&list) else { return Ok(UndoCheck { blocked: Some("沒有可以復原的步驟".into()), pushed: false, can_revert: false, step: None }) };
+    let Some((before, after, _, _)) = states(&it.src) else {
+        return Ok(UndoCheck { blocked: Some("這是儲存庫的第一筆提交，無法復原".into()), pushed: false, can_revert: false, step: Some(it.step.clone()) });
+    };
+    let blocked = check_move(repo, &it.src, &after, &before)?;
+    Ok(UndoCheck { blocked, pushed: pushed(repo, &it.src), can_revert: can_revert(&it.src), step: Some(it.step.clone()) })
+}
+
+/// 執行 f 並把它產生的 reflog 記成「復原自己做的」
+fn covering(repo: &str, j: &mut Journal, f: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    let m0 = top(repo);
+    let r = f();
+    let m1 = top(repo);
+    if m0 != m1 { j.covers.push((m0, m1.clone())); }
+    j.redo_mark = m1;
+    r
+}
+
+pub fn undo_one(repo: &str, way: &str) -> Result<Step, String> {
+    let c = check(repo)?;
+    if let Some(b) = c.blocked { return Err(b); }
+    let (list, mut j) = items(repo)?;
+    let it = next_done(&list).cloned().ok_or("沒有可以復原的步驟")?;
+    if way == "revert" {
+        let (_, after, _, _) = states(&it.src).ok_or("無法反轉")?;
+        let sha = match &after.head { Head::Branch(b) => after.branches.get(b).cloned(), Head::Detached(s) => Some(s.clone()) }.ok_or("找不到要反轉的提交")?;
+        let merge = git(repo, &["rev-list", "--parents", "-n", "1", &sha])?.split_whitespace().count() > 2;
+        let subject = git(repo, &["log", "-1", "--format=%s", &sha])?.trim().to_string();
+        track(repo, Kind::Revert, Detail { branch: crate::commands::current_branch_name(repo), subject: Some(subject), sha: Some(sha.clone()), ..Default::default() }, false, || {
+            let mut args = vec!["revert", "--no-edit"];
+            if merge { args.extend(["-m", "1"]); }
+            args.push(&sha);
+            git(repo, &args).map(|_| ())
+        })?;
+        let mut s = history(repo)?.into_iter().next().ok_or("反轉後找不到紀錄")?;
+        s.undone = false;
+        return Ok(s);
+    }
+    let (before, after, soft, _) = states(&it.src).ok_or("無法復原")?;
+    covering(repo, &mut j, || apply(repo, &it.src, &after, &before, soft))?;
+    j.redo.push(it.step.id.clone());
+    save(repo, &j)?;
+    Ok(it.step)
+}
+
+pub fn redo_one(repo: &str) -> Result<Step, String> {
+    let (list, mut j) = items(repo)?;
+    let id = j.redo.last().cloned().ok_or("沒有可以重做的步驟")?;
+    let it = list.iter().find(|i| i.step.id == id).cloned().ok_or("沒有可以重做的步驟")?;
+    let (before, after, soft, _) = states(&it.src).ok_or("無法重做")?;
+    if let Some(b) = check_move(repo, &it.src, &before, &after)? { return Err(b); }
+    covering(repo, &mut j, || apply(repo, &it.src, &before, &after, soft))?;
+    j.redo.pop();
+    save(repo, &j)?;
+    let mut s = it.step;
+    s.undone = false;
+    Ok(s)
+}
+
+#[tauri::command]
+pub async fn undo_check(repo: String) -> Result<UndoCheck, String> {
+    crate::commands::blocking(move || check(&repo)).await
+}
+
+#[tauri::command]
+pub async fn undo(repo: String, way: String) -> Result<Step, String> {
+    crate::commands::blocking(move || undo_one(&repo, &way)).await
+}
+
+#[tauri::command]
+pub async fn redo(repo: String) -> Result<Step, String> {
+    crate::commands::blocking(move || redo_one(&repo)).await
+}
+
 #[cfg(test)]
 #[path = "undo_tests.rs"]
 mod tests;

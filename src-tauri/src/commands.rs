@@ -978,6 +978,21 @@ fn commit_of(r: &Repository, name: &str) -> Result<Oid, String> {
         .map_err(|_| format!("找不到分支 {name}"))
 }
 
+/// 進行中的操作的中文名稱（合併、重定基底…）；沒有就 None
+pub(crate) fn operation_name(repo: &str) -> Result<Option<&'static str>, String> {
+    Ok(operation_of(repo)?.map(|op| match op {
+        "merge" => "合併",
+        "rebase" => "重定基底",
+        "cherry-pick" => "揀選",
+        "revert" => "反轉",
+        _ => "進行其他操作",
+    }))
+}
+
+pub(crate) fn current_branch_name(repo: &str) -> Option<String> {
+    current_branch(repo)
+}
+
 fn current_branch(repo: &str) -> Option<String> {
     git(repo, &["symbolic-ref", "-q", "--short", "HEAD"]).ok().map(|s| s.trim().to_string())
 }

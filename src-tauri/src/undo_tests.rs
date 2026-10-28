@@ -303,3 +303,238 @@ fn history_keeps_latest_50() {
     assert_eq!(s[0].detail.subject.as_deref(), Some("第 54 筆"));
     assert!(load(&r).entries.len() <= LIMIT);
 }
+
+// ---------- 復原與重做 ----------
+
+use crate::commands::tests::with_remote;
+
+fn undo1(r: &str) -> Result<Step, String> { run(undo(r.into(), "local".into())) }
+fn redo1(r: &str) -> Result<Step, String> { run(redo(r.into())) }
+
+#[test]
+fn undo_redo_commit() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let c1 = head(&r);
+    write(&r, "a.txt", "a\n");
+    run(commands::stage(r.clone(), vec![])).unwrap();
+    run(commands::commit(r.clone(), "加 a".into(), false, false)).unwrap();
+    let c2 = head(&r);
+    assert_eq!(undo1(&r).unwrap().kind, "commit");
+    assert_eq!(head(&r), c1);
+    assert!(sh(&r, &["diff", "--cached", "--name-only"]).contains("a.txt"));
+    assert!(history(&r).unwrap()[0].undone);
+    redo1(&r).unwrap();
+    assert_eq!(head(&r), c2);
+    assert!(!history(&r).unwrap()[0].undone);
+}
+
+#[test]
+fn undo_redo_drag_merge_with_switch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "f.txt", "f\n", "功能");
+    let m1 = sh(&r, &["rev-parse", "main"]);
+    run(commands::merge(r.clone(), "feat".into(), "main".into(), true, false)).unwrap();
+    undo1(&r).unwrap();
+    assert_eq!(sh(&r, &["rev-parse", "main"]), m1);
+    assert_eq!(capture(&r).unwrap().head, Head::Branch("feat".into()));
+    redo1(&r).unwrap();
+    assert_ne!(sh(&r, &["rev-parse", "main"]), m1);
+    assert_eq!(capture(&r).unwrap().head, Head::Branch("main".into()));
+}
+
+#[test]
+fn undo_create_and_delete_branch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(commands::create_branch(r.clone(), "x".into(), None, true)).unwrap();
+    undo1(&r).unwrap();
+    let s = capture(&r).unwrap();
+    assert_eq!(s.head, Head::Branch("main".into()));
+    assert!(!s.branches.contains_key("x"));
+    sh(&r, &["branch", "gone"]);
+    run(commands::delete_branch(r.clone(), "gone".into(), false)).unwrap();
+    undo1(&r).unwrap();
+    assert!(capture(&r).unwrap().branches.contains_key("gone"));
+}
+
+#[test]
+fn undo_discard_restores_files() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "改過\n");
+    write(&r, "new.txt", "新檔\n");
+    run(commands::discard(r.clone(), vec!["README.md".into()], vec!["new.txt".into()])).unwrap();
+    undo1(&r).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "改過\n");
+    assert_eq!(std::fs::read_to_string(format!("{r}/new.txt")).unwrap(), "新檔\n");
+    redo1(&r).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "hello\n");
+    assert!(!std::path::Path::new(&format!("{r}/new.txt")).exists());
+}
+
+#[test]
+fn undo_discard_blocked_after_further_edits() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "改過\n");
+    run(commands::discard(r.clone(), vec!["README.md".into()], vec![])).unwrap();
+    write(&r, "README.md", "又改了\n");
+    let c = run(undo_check(r.clone())).unwrap();
+    assert!(c.blocked.unwrap().contains("狀態又變了"));
+    assert!(undo1(&r).is_err());
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "又改了\n");
+}
+
+#[test]
+fn undo_stash_push_and_pop() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "改過\n");
+    run(commands::stash_push(r.clone(), None)).unwrap();
+    undo1(&r).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "改過\n");
+    assert!(capture(&r).unwrap().stash.is_none());
+    run(commands::stash_push(r.clone(), None)).unwrap();
+    run(commands::stash_pop(r.clone(), None)).unwrap();
+    undo1(&r).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "hello\n");
+    assert!(capture(&r).unwrap().stash.is_some());
+}
+
+#[test]
+fn undo_external_commit_reset_checkout() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let c1 = head(&r);
+    commit_file(&r, "a.txt", "a\n", "終端機提交");
+    let c2 = head(&r);
+    sh(&r, &["reset", "-q", "--hard", "HEAD~1"]);
+    sh(&r, &["checkout", "-q", "-b", "x"]);
+    undo1(&r).unwrap();
+    assert_eq!(capture(&r).unwrap().head, Head::Branch("main".into()));
+    undo1(&r).unwrap(); // 退回 reset
+    assert_eq!(head(&r), c2);
+    undo1(&r).unwrap(); // 退回提交
+    assert_eq!(head(&r), c1);
+}
+
+#[test]
+fn undo_external_rebase_as_one_step() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "f1.txt", "1\n", "f1");
+    commit_file(&r, "f2.txt", "2\n", "f2");
+    let before = head(&r);
+    sh(&r, &["checkout", "-q", "main"]);
+    commit_file(&r, "m.txt", "m\n", "m");
+    sh(&r, &["checkout", "-q", "feat"]);
+    sh(&r, &["rebase", "-q", "main"]);
+    assert_eq!(history(&r).unwrap()[0].kind, "rebase");
+    undo1(&r).unwrap();
+    assert_eq!(head(&r), before);
+    assert_eq!(capture(&r).unwrap().head, Head::Branch("feat".into()));
+}
+
+#[test]
+fn undo_targets_newest_even_if_external() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "a.txt", "a\n");
+    run(commands::stage(r.clone(), vec![])).unwrap();
+    run(commands::commit(r.clone(), "Kumiko 提交".into(), false, false)).unwrap();
+    let k = head(&r);
+    commit_file(&r, "b.txt", "b\n", "終端機提交");
+    let s = undo1(&r).unwrap();
+    assert!(s.external);
+    assert_eq!(head(&r), k);
+}
+
+#[test]
+fn undo_does_not_create_external_steps() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(commands::create_branch(r.clone(), "x".into(), None, true)).unwrap();
+    write(&r, "a.txt", "a\n");
+    run(commands::stage(r.clone(), vec![])).unwrap();
+    run(commands::commit(r.clone(), "a".into(), false, false)).unwrap();
+    undo1(&r).unwrap();
+    undo1(&r).unwrap();
+    redo1(&r).unwrap();
+    let ext: Vec<_> = history(&r).unwrap().into_iter().filter(|s| s.external).map(|s| s.kind).collect();
+    assert_eq!(ext, vec!["initial"]);
+}
+
+#[test]
+fn new_op_clears_redo() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(commands::create_branch(r.clone(), "x".into(), None, false)).unwrap();
+    undo1(&r).unwrap();
+    run(commands::create_branch(r.clone(), "y".into(), None, false)).unwrap();
+    assert!(redo1(&r).is_err());
+    assert!(history(&r).unwrap().iter().all(|s| !s.undone));
+    // 終端機的新操作也會清掉
+    undo1(&r).unwrap();
+    commit_file(&r, "b.txt", "b\n", "終端機");
+    assert!(redo1(&r).is_err());
+}
+
+#[test]
+fn undo_blocked_during_merge() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "README.md", "feat\n", "feat");
+    sh(&r, &["checkout", "-q", "main"]);
+    commit_file(&r, "README.md", "main\n", "main");
+    let _ = crate::git::run(&r, &["merge", "feat"], None);
+    let c = run(undo_check(r.clone())).unwrap();
+    assert!(c.blocked.unwrap().contains("合併"));
+}
+
+#[test]
+fn undo_merge_blocked_by_overlapping_change() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "README.md", "feat\n", "feat");
+    sh(&r, &["checkout", "-q", "main"]);
+    run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false)).unwrap();
+    write(&r, "README.md", "合併後又改\n");
+    let before = head(&r);
+    assert!(undo1(&r).is_err());
+    assert_eq!(head(&r), before);
+    assert_eq!(std::fs::read_to_string(format!("{r}/README.md")).unwrap(), "合併後又改\n");
+}
+
+#[test]
+fn pushed_commit_detected_and_revertable() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    with_remote(&t, &r);
+    write(&r, "a.txt", "a\n");
+    run(commands::stage(r.clone(), vec![])).unwrap();
+    run(commands::commit(r.clone(), "加 a".into(), false, false)).unwrap();
+    assert!(!run(undo_check(r.clone())).unwrap().pushed);
+    sh(&r, &["push", "-q"]);
+    let c = run(undo_check(r.clone())).unwrap();
+    assert!(c.pushed && c.can_revert);
+    let c2 = head(&r);
+    run(undo(r.clone(), "revert".into())).unwrap();
+    assert_ne!(head(&r), c2);
+    assert!(!std::path::Path::new(&format!("{r}/a.txt")).exists());
+    let h = history(&r).unwrap();
+    assert_eq!(h[0].kind, "revert");
+    assert!(!h[1].undone);
+}
+
+#[test]
+fn undo_initial_commit_is_blocked() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert!(run(undo_check(r.clone())).unwrap().blocked.is_some());
+}
