@@ -2,10 +2,43 @@ mod commands;
 mod git;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
+#[cfg(target_os = "macos")]
+fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
+    use tauri::menu::{Menu, PredefinedMenuItem as P, Submenu};
+    let name = app.package_info().name.clone();
+    Menu::with_items(app, &[
+        &Submenu::with_items(app, name, true, &[
+            &P::about(app, None, None)?,
+            &P::separator(app)?,
+            &P::services(app, None)?,
+            &P::separator(app)?,
+            &P::hide(app, None)?,
+            &P::hide_others(app, None)?,
+            &P::separator(app)?,
+            &P::quit(app, None)?,
+        ])?,
+        &Submenu::with_items(app, "Edit", true, &[
+            &P::undo(app, None)?,
+            &P::redo(app, None)?,
+            &P::separator(app)?,
+            &P::cut(app, None)?,
+            &P::copy(app, None)?,
+            &P::paste(app, None)?,
+            &P::select_all(app, None)?,
+        ])?,
+        &Submenu::with_items(app, "View", true, &[&P::fullscreen(app, None)?])?,
+        &Submenu::with_items(app, "Window", true, &[&P::minimize(app, None)?, &P::maximize(app, None)?])?,
+    ])
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu);
+    builder
         .invoke_handler(tauri::generate_handler![
             commands::open_repo,
             commands::repo_summary,
