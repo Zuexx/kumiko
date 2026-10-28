@@ -10,12 +10,15 @@ interface Props {
   onOpen: (root: string) => void;
   onPick: () => void;
   onRemove: (root: string) => void;
+  /** 已經開在某個分頁裡 */
+  isOpen: (root: string) => boolean;
+  mac: boolean;
 }
 
 /** 清單超過這個數量才出現篩選框 */
 const FILTER_AT = 6;
 
-export function Welcome({ recent, dragging, onOpen, onPick, onRemove }: Props) {
+export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac }: Props) {
   const [sums, setSums] = useState<Record<string, RepoSummary>>({});
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(0);
@@ -58,7 +61,7 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove }: Props) {
         </div>
 
         <div className="acts">
-          <button className="btn pri" onClick={onPick}><IcFolder />開啟儲存庫…<kbd>Ctrl O</kbd></button>
+          <button className="btn pri" onClick={onPick}><IcFolder />開啟儲存庫…<kbd>{mac ? "⌘O" : "Ctrl O"}</kbd></button>
           <span className="hint">或把資料夾拖進視窗</span>
         </div>
 
@@ -81,7 +84,7 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove }: Props) {
                     onMouseEnter={() => setCur(i)} onClick={() => !missing && onOpen(r.root)}>
                     <div className="rmain">
                       <div className="l1">
-                        <b>{r.name}</b>
+                        <b>{r.name}</b>{isOpen(r.root) && <span className="rin">已在分頁中</span>}
                         {s?.exists && (s.branch
                           ? <span className="rb"><IcBranch />{s.branch}</span>
                           : <span className="rb detached">分離 HEAD</span>)}

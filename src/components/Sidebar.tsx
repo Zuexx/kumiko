@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Ref, Refs, Stash } from "../api";
 
 interface Props {
@@ -9,9 +9,11 @@ interface Props {
   onCheckout: (r: Ref) => void;
   onBranchMenu: (r: Ref, x: number, y: number) => void;
   onStashPop: (s: Stash) => void;
+  /** 畫在最上方的內容（C 版的儲存庫清單） */
+  top?: ReactNode;
 }
 
-export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop }: Props) {
+export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop, top }: Props) {
   const [closed, setClosed] = useState<Set<string>>(new Set(["tags"]));
   const toggle = (k: string) => setClosed((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
@@ -48,6 +50,7 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
 
   return (
     <div className="side">
+      {top}
       {head("local", "本機", locals.length)}
       {!closed.has("local") && (locals.length ? locals.map((r) => item(r, r.name, r.name === refs.headBranch ? "head" : "")) : <div className="empty">沒有分支</div>)}
 

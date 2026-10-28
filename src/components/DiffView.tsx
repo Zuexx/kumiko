@@ -15,9 +15,11 @@ interface Props {
   busy?: boolean;
   onApply?: (patch: string, op: LineOp, lines: number) => void;
   onClose: () => void;
+  /** 所在分頁是不是目前分頁；不是就不聽鍵盤 */
+  active?: boolean;
 }
 
-export function DiffView({ path, label, load, ops, busy, onApply, onClose }: Props) {
+export function DiffView({ path, label, load, ops, busy, onApply, onClose, active = true }: Props) {
   const [diff, setDiff] = useState<Diff | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<number>>(new Set());
@@ -40,7 +42,7 @@ export function DiffView({ path, label, load, ops, busy, onApply, onClose }: Pro
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || !active) return;
       if (sel.size) setSel(new Set());
       else onClose();
     };
@@ -48,7 +50,7 @@ export function DiffView({ path, label, load, ops, busy, onApply, onClose }: Pro
     window.addEventListener("keydown", esc);
     window.addEventListener("mouseup", up);
     return () => { window.removeEventListener("keydown", esc); window.removeEventListener("mouseup", up); };
-  }, [onClose, sel]);
+  }, [onClose, sel, active]);
 
   const lines = useMemo(() => (diff && !diff.binary ? parseDiff(diff.text) : []), [diff]);
   const adds = lines.filter((l) => l.kind === "add").length;
