@@ -36,7 +36,8 @@
 - 需要：Xcode 命令列工具（`xcode-select --install`）、Rust（rustup）、Node 22 以上（Windows 這邊用 25）、pnpm。
 - `pnpm install` → `pnpm tauri dev` 啟動；`pnpm test` 前端測試；`pnpm test:rust` 後端測試。
 - 兩台電腦都會改的話，開工前先拉取，收工前推送，避免分岔。
-- Mac 上沒試跑過；`src-tauri/src/git.rs` 有 Windows 專用的隱藏視窗設定（`cfg(windows)`），照理不影響 Mac，第一次跑有問題先看這裡。
+- 10/28 Mac 已跑通（Rust 1.99.1、Node 24）：前端 95、後端 77 項全過，`pnpm tauri dev` 正常，user 確認畫面無誤。`src-tauri/src/git.rs` 的 `cfg(windows)` 隱藏視窗設定不影響 Mac。
+- Mac 位置：`~/Documents/labs/ai-projects/kumiko`。
 
 ## 已知坑
 - 回覆 user 一律繁體中文，術語也盡量中文（user 已多次抱怨）。
@@ -44,6 +45,7 @@
 - 改支線時用 git worktree，不要切 user 工作目錄的分支（user 一直開著視窗看）。
 - user 自己開著 Kumiko（佔 1420 埠、沒開除錯埠），我這邊無法另開一份截圖；需要看畫面就請 user 截圖。
 - Python heredoc 寫中文會因 Windows 編碼亂掉：中文內容用 Edit 工具。
+- macOS 暫存目錄 `/var` 是 `/private/var` 的捷徑，git 回傳解析後的路徑；測試比對路徑要用 `sameish`（會先解析捷徑），不要直接比字串。
 - git apply 測試要加 `-c core.autocrlf=false`。
 - 逐行操作只對「進行中的變更」有效，歷史提交的差異沒有按鈕（user 曾誤會）。
 - 試驗用儲存庫（有未提交變更）：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\7378c741-9306-4ca1-8c20-278eecf5bdcc\scratchpad\逐行暫存試驗`（暫存目錄，可能被清掉，需要時重建）。
