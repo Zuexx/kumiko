@@ -11,7 +11,7 @@ import { MERGE_VIEWS, loadMergeView, saveMergeView, type MergeView } from "./mer
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
 import { Menu, Toasts, type MenuItem, type Toast } from "./components/ui";
-import { TAB_VIEWS, activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
+import { TAB_VIEWS, activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 
@@ -157,7 +157,7 @@ export default function App() {
         {tabs.list.filter((t) => seen.current.has(t.id)).map((t) => {
           const on = t.id === tabs.active;
           return (
-            <div key={t.id} className={`page${on ? "" : " hidden"}`}>
+            <div key={t.id} {...pageAttrs(on)}>
               {t.root ? (
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
                   conflictView={conflictView} mergeView={mergeView} treeMode={treeMode} setTreeMode={setTreeMode}

@@ -124,3 +124,6 @@ export function loadTabs(newId: () => string, kv: KV | undefined = ls()): TabSta
   const hit = typeof act === "string" ? list.find((t) => sameRoot(t.root, act)) : undefined;
   return { list, active: (hit ?? list[0]).id };
 }
+
+// 藏起來的分頁設 inert：焦點、鍵盤、滑鼠都進不去（只靠 visibility 時焦點會留在裡面）
+export const pageAttrs = (on: boolean) => ({ className: on ? "page" : "page hidden", inert: !on });

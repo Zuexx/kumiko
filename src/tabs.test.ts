@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activate, activeTab, blank, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs,
-  moveTab, newTab, openRoot, saveTabView, saveTabs, tabName, type TabState,
+  moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type TabState,
 } from "./tabs";
 
 const st = (roots: (string | null)[], active = 0): TabState => {
@@ -196,4 +196,13 @@ describe("loadTabView／saveTabView", () => {
 
 it("blank 是一個空白分頁", () => {
   expect(blank("x")).toEqual({ list: [{ id: "x", root: null }], active: "x" });
+});
+
+describe("pageAttrs", () => {
+  it("藏起來的分頁不能拿到焦點或鍵盤（inert），避免在看不到的分頁按到確認", () => {
+    expect(pageAttrs(false)).toEqual({ className: "page hidden", inert: true });
+  });
+  it("目前分頁可操作", () => {
+    expect(pageAttrs(true)).toEqual({ className: "page", inert: false });
+  });
 });
