@@ -1,0 +1,197 @@
+// PR 整合的測試：純函式直接測；要呼叫 gh 的用假的 gh 腳本，記下參數與 stdin，不連 GitHub。
+
+use super::*;
+#[allow(unused_imports)]
+use crate::commands::tests::{commit_file, init_repo, sh, Tmp};
+use crate::gh::{locate, Gh, GH_AUTH, GH_MISSING};
+
+/// 假的 gh：把參數一行一個寫進 args.txt、stdin 寫進 stdin.txt，印出 stdout／stderr 後以 code 結束。
+#[cfg(unix)]
+pub(crate) fn fake_gh(t: &Tmp, stdout: &str, code: i32, stderr: &str) -> Gh {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = t.path("fakegh");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(format!("{dir}/out.txt"), stdout).unwrap();
+    std::fs::write(format!("{dir}/err.txt"), stderr).unwrap();
+    let script = format!(
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{dir}/args.txt'\ncat > '{dir}/stdin.txt'\ncat '{dir}/out.txt'\ncat '{dir}/err.txt' >&2\nexit {code}\n"
+    );
+    let p = format!("{dir}/gh");
+    std::fs::write(&p, script).unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    Gh { program: p.into() }
+}
+
+#[cfg(unix)]
+pub(crate) fn gh_args(t: &Tmp) -> Vec<String> {
+    std::fs::read_to_string(t.path("fakegh/args.txt")).unwrap().lines().map(String::from).collect()
+}
+
+#[cfg(unix)]
+pub(crate) fn gh_stdin(t: &Tmp) -> String {
+    std::fs::read_to_string(t.path("fakegh/stdin.txt")).unwrap_or_default()
+}
+
+fn id() -> RepoId {
+    RepoId { host: "github.com".into(), owner: "Zuexx".into(), name: "kumiko".into() }
+}
+
+// ---------- 遠端網址 ----------
+
+#[test]
+fn parse_remote_https_and_ssh_forms() {
+    for url in [
+        "https://github.com/Zuexx/kumiko.git",
+        "https://github.com/Zuexx/kumiko",
+        "https://github.com/Zuexx/kumiko/",
+        "https://user@github.com/Zuexx/kumiko.git",
+        "git@github.com:Zuexx/kumiko.git",
+        "ssh://git@github.com/Zuexx/kumiko.git",
+        "ssh://git@github.com:22/Zuexx/kumiko",
+    ] {
+        assert_eq!(parse_remote(url), Some(id()), "{url}");
+    }
+}
+
+#[test]
+fn parse_remote_enterprise_host() {
+    let r = parse_remote("git@github.mycorp.com:team/app.git").unwrap();
+    assert_eq!((r.host.as_str(), r.owner.as_str(), r.name.as_str()), ("github.mycorp.com", "team", "app"));
+    assert_eq!(r.slug(), "github.mycorp.com/team/app");
+}
+
+#[test]
+fn parse_remote_rejects_non_github() {
+    for url in [
+        "https://gitlab.com/a/b.git",
+        "git@bitbucket.org:a/b.git",
+        "/tmp/remote.git",
+        "C:\\repos\\remote.git",
+        "https://github.com/onlyowner",
+        "https://github.com/a/b/c",
+    ] {
+        assert_eq!(parse_remote(url), None, "{url}");
+    }
+}
+
+// ---------- 找 gh 與執行 ----------
+
+#[test]
+fn locate_finds_gh_on_path() {
+    let t = Tmp::new();
+    let dir = t.path("bin");
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = if cfg!(windows) { "gh.exe" } else { "gh" };
+    std::fs::write(format!("{dir}/{exe}"), "").unwrap();
+    assert_eq!(locate(Some(dir.clone().into()), &[]), Some(std::path::Path::new(&dir).join(exe)));
+}
+
+#[test]
+fn locate_falls_back_to_extra_dirs() {
+    let t = Tmp::new();
+    let dir = t.path("brew");
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = if cfg!(windows) { "gh.exe" } else { "gh" };
+    std::fs::write(format!("{dir}/{exe}"), "").unwrap();
+    // PATH 只有 /usr/bin 這類系統目錄（從 Dock 啟動時的情況）
+    assert_eq!(locate(Some(t.path("empty").into()), &[dir.as_str()]), Some(std::path::Path::new(&dir).join(exe)));
+    assert_eq!(locate(None, &[t.path("nothing").as_str()]), None);
+}
+
+#[test]
+fn run_missing_program_is_gh_missing() {
+    let t = Tmp::new();
+    let gh = Gh { program: t.path("no-such-gh").into() };
+    assert_eq!(gh.run(&t.path(""), &["--version".into()], None), Err(GH_MISSING.to_string()));
+}
+
+#[cfg(unix)]
+#[test]
+fn run_not_logged_in_is_gh_auth() {
+    let t = Tmp::new();
+    let gh = fake_gh(&t, "", 4, "To get started with GitHub CLI, please run:  gh auth login");
+    assert_eq!(gh.run(&t.path(""), &["api".into()], None), Err(GH_AUTH.to_string()));
+}
+
+#[cfg(unix)]
+#[test]
+fn run_other_failure_returns_stderr_and_passes_stdin() {
+    let t = Tmp::new();
+    let gh = fake_gh(&t, "", 1, "GraphQL: Could not resolve to a PullRequest\n");
+    assert_eq!(gh.run(&t.path(""), &["pr".into(), "view".into()], Some("內文")), Err("GraphQL: Could not resolve to a PullRequest".to_string()));
+    assert_eq!(gh_stdin(&t), "內文");
+}
+
+// ---------- GraphQL ----------
+
+#[test]
+fn data_returns_graphql_error_message() {
+    assert_eq!(data(r#"{"data":null,"errors":[{"message":"壞掉了"}]}"#).unwrap_err(), "壞掉了");
+    assert!(data("不是 JSON").unwrap_err().starts_with("看不懂 GitHub 的回應"));
+    assert_eq!(data(r#"{"data":{"x":1}}"#).unwrap()["x"], 1);
+}
+
+#[test]
+fn graphql_args_pass_owner_name_and_number() {
+    let a = graphql_args(&id(), "query{x}", Some(42));
+    assert_eq!(a, ["api", "graphql", "--hostname", "github.com", "-f", "query=query{x}", "-f", "owner=Zuexx", "-f", "name=kumiko", "-F", "number=42"]);
+    assert!(!graphql_args(&id(), "q", None).contains(&"-F".to_string()));
+}
+
+#[test]
+fn parse_repo_reads_merge_ways_and_viewer() {
+    let r = parse_repo(&id(), &data(include_str!("../tests/fixtures/repo.json")).unwrap());
+    assert_eq!(r.default_branch, "main");
+    assert_eq!(r.merge_ways, ["merge", "squash"]);
+    assert!(r.auto_merge);
+    assert_eq!(r.viewer, "Zuexx");
+}
+
+// ---------- gh_repo ----------
+
+#[test]
+fn gh_repo_without_github_origin_is_not_github() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let gh = Gh { program: t.path("no-such-gh").into() };
+    assert!(matches!(gh_repo_with(&gh, &r), Ok(GhRepoResult::NotGithub)));
+    sh(&r, &["remote", "add", "origin", "https://gitlab.com/a/b.git"]);
+    assert!(matches!(gh_repo_with(&gh, &r), Ok(GhRepoResult::NotGithub)));
+}
+
+#[test]
+fn gh_repo_without_gh_is_missing() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", "git@github.com:Zuexx/kumiko.git"]);
+    let gh = Gh { program: t.path("no-such-gh").into() };
+    assert!(matches!(gh_repo_with(&gh, &r), Ok(GhRepoResult::Missing)));
+}
+
+#[cfg(unix)]
+#[test]
+fn gh_repo_reads_repo_through_gh() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", "git@github.com:Zuexx/kumiko.git"]);
+    let gh = fake_gh(&t, include_str!("../tests/fixtures/repo.json"), 0, "");
+    match gh_repo_with(&gh, &r).unwrap() {
+        GhRepoResult::Ok { repo } => assert_eq!((repo.owner.as_str(), repo.default_branch.as_str()), ("Zuexx", "main")),
+        _ => panic!("應該是 Ok"),
+    }
+    assert!(gh_args(&t).contains(&"owner=Zuexx".to_string()));
+    let gh = fake_gh(&t, "", 4, "gh auth login");
+    assert!(matches!(gh_repo_with(&gh, &r), Ok(GhRepoResult::Auth { host }) if host == "github.com"));
+}
+
+#[test]
+fn origin_url_prefers_origin_then_first_remote() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert_eq!(origin_url(&r), None);
+    sh(&r, &["remote", "add", "upstream", "https://github.com/a/up.git"]);
+    assert_eq!(origin_url(&r).as_deref(), Some("https://github.com/a/up.git"));
+    sh(&r, &["remote", "add", "origin", "https://github.com/a/mine.git"]);
+    assert_eq!(origin_url(&r).as_deref(), Some("https://github.com/a/mine.git"));
+    assert_eq!(remote_name(&r).as_deref(), Some("origin"));
+}
