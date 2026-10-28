@@ -103,6 +103,171 @@ pub fn capture(repo: &str) -> Result<State, String> {
     Ok(State { head, branches, stash, wip: None })
 }
 
+// ---------- reflog ----------
+
+/// reflog 的一筆（最新在前）
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Raw {
+    pub old: String,
+    pub new: String,
+    pub time: i64,
+    pub msg: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum Ext {
+    Commit { subject: String },
+    Amend { subject: String },
+    Initial,
+    Checkout { from: String, to: String },
+    Reset { to: String },
+    Merge { source: Option<String> },
+    Pull,
+    CherryPick { subject: String },
+    Revert { subject: String },
+    Rebase,
+    Other { msg: String },
+}
+
+pub fn parse(msg: &str) -> Ext {
+    let rest = |p: &str| msg.strip_prefix(p).map(|s| s.trim().to_string());
+    // 「pull --rebase (start)」這類是重定基底；「pull --no-rebase:」是一般拉取
+    let verb = msg.split(':').next().unwrap_or("");
+    if msg.starts_with("rebase") || (verb.starts_with("pull") && verb.contains('(')) {
+        return Ext::Rebase;
+    }
+    if rest("commit (initial):").is_some() {
+        return Ext::Initial;
+    }
+    if let Some(s) = rest("commit (amend):") {
+        return Ext::Amend { subject: s };
+    }
+    if rest("commit (merge):").is_some() {
+        return Ext::Merge { source: None };
+    }
+    if let Some(s) = rest("commit:") {
+        return Ext::Commit { subject: s };
+    }
+    if let Some((f, t)) = rest("checkout: moving from ").as_deref().and_then(|s| s.split_once(" to ")) {
+        return Ext::Checkout { from: f.into(), to: t.into() };
+    }
+    if let Some(s) = rest("reset: moving to") {
+        return Ext::Reset { to: s };
+    }
+    if msg.starts_with("pull") {
+        return Ext::Pull;
+    }
+    if let Some(s) = rest("merge ") {
+        let src = s.split_once(':').map(|(a, _)| a.trim().to_string());
+        return Ext::Merge { source: src };
+    }
+    if let Some(s) = rest("cherry-pick:") {
+        return Ext::CherryPick { subject: s };
+    }
+    if let Some(s) = rest("revert:") {
+        return Ext::Revert { subject: s };
+    }
+    Ext::Other { msg: msg.to_string() }
+}
+
+fn same(r: &Raw, m: &Mark) -> bool {
+    r.new == m.new && r.time == m.time && r.msg == m.msg
+}
+
+/// 每個範圍涵蓋「before 之後、到 after 為止」的紀錄
+pub fn covered(raws: &[Raw], ranges: &[(Option<Mark>, Option<Mark>)]) -> Vec<bool> {
+    let mut out = vec![false; raws.len()];
+    for (before, after) in ranges {
+        let Some(after) = after else { continue };
+        let Some(a) = raws.iter().position(|r| same(r, after)) else { continue };
+        let b = match before {
+            Some(m) => match raws.iter().position(|r| same(r, m)) {
+                Some(i) => i,
+                None => continue,
+            },
+            None => raws.len(),
+        };
+        for c in out.iter_mut().take(b).skip(a) {
+            *c = true;
+        }
+    }
+    out
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtStep {
+    pub id: String,
+    pub kind: Ext,
+    pub old: String,
+    pub new: String,
+    pub time: i64,
+    /// 當時所在的分支；分離 HEAD 為 None
+    pub branch: Option<String>,
+    pub msg: String,
+}
+
+fn is_sha(s: &str) -> bool {
+    s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// 沒被涵蓋的 reflog 整理成步驟。head 是目前的 HEAD，用來往回推每一筆當時在哪個分支
+pub fn external_steps(raws: &[Raw], covered: &[bool], head: &Head) -> Vec<ExtStep> {
+    let mut branch = match head {
+        Head::Branch(b) => Some(b.clone()),
+        Head::Detached(_) => None,
+    };
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < raws.len() {
+        let r = &raws[i];
+        let kind = parse(&r.msg);
+        // 同一次 rebase 的連續紀錄合成一步：往舊的方向吃到 (start) 為止
+        let mut j = i;
+        if kind == Ext::Rebase {
+            while j + 1 < raws.len() && parse(&raws[j + 1].msg) == Ext::Rebase && !raws[j].msg.contains("(start)") {
+                j += 1;
+            }
+        }
+        if !covered[i..=j].iter().all(|c| *c) {
+            out.push(ExtStep {
+                id: format!("r{}-{}", r.new, r.time),
+                kind,
+                old: raws[j].old.clone(),
+                new: r.new.clone(),
+                time: r.time,
+                branch: branch.clone(),
+                msg: r.msg.clone(),
+            });
+        }
+        // 往前推：切換之前在 from 分支（from 是提交編號代表分離 HEAD）
+        for r in &raws[i..=j] {
+            if let Ext::Checkout { from, .. } = parse(&r.msg) {
+                branch = if is_sha(&from) { None } else { Some(from) };
+            }
+        }
+        i = j + 1;
+    }
+    out
+}
+
+pub fn read_reflog(repo: &str) -> Vec<Raw> {
+    let Ok(r) = Repository::open(repo) else { return vec![] };
+    let Ok(log) = r.reflog("HEAD") else { return vec![] };
+    log.iter()
+        .map(|e| Raw {
+            old: e.id_old().to_string(),
+            new: e.id_new().to_string(),
+            time: e.committer().when().seconds(),
+            msg: String::from_utf8_lossy(e.message_bytes().unwrap_or(b"")).into_owned(),
+        })
+        .collect()
+}
+
+pub fn top(repo: &str) -> Option<Mark> {
+    read_reflog(repo).into_iter().next().map(|r| Mark { new: r.new, time: r.time, msg: r.msg })
+}
+
 #[cfg(test)]
 #[path = "undo_tests.rs"]
 mod tests;

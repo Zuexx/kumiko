@@ -27,3 +27,68 @@ fn journal_round_trips_in_git_dir() {
     assert_eq!(load(&r).seq, 7);
     assert!(std::path::Path::new(&git_dir(&r).unwrap()).join("kumiko/undo.json").exists());
 }
+
+// ---------- reflog 解析與時間軸 ----------
+
+fn raw(old: &str, new: &str, time: i64, msg: &str) -> Raw {
+    Raw { old: old.into(), new: new.into(), time, msg: msg.into() }
+}
+
+#[test]
+fn parse_reflog_messages() {
+    assert_eq!(parse("commit: 修正標題"), Ext::Commit { subject: "修正標題".into() });
+    assert_eq!(parse("commit (amend): 修正"), Ext::Amend { subject: "修正".into() });
+    assert_eq!(parse("commit (initial): 初始"), Ext::Initial);
+    assert_eq!(parse("commit (merge): Merge branch 'x'"), Ext::Merge { source: None });
+    assert_eq!(parse("checkout: moving from main to feat/a"), Ext::Checkout { from: "main".into(), to: "feat/a".into() });
+    assert_eq!(parse("reset: moving to HEAD~1"), Ext::Reset { to: "HEAD~1".into() });
+    assert_eq!(parse("merge feat/a: Fast-forward"), Ext::Merge { source: Some("feat/a".into()) });
+    assert_eq!(parse("pull --no-rebase --no-edit: Fast-forward"), Ext::Pull);
+    assert_eq!(parse("cherry-pick: 加按鈕"), Ext::CherryPick { subject: "加按鈕".into() });
+    assert_eq!(parse("revert: Revert \"加按鈕\""), Ext::Revert { subject: "Revert \"加按鈕\"".into() });
+    assert_eq!(parse("rebase (finish): returning to refs/heads/x"), Ext::Rebase);
+    assert_eq!(parse("rebase -i (pick): x"), Ext::Rebase);
+    assert_eq!(parse("pull --rebase (start): checkout abc"), Ext::Rebase);
+    assert_eq!(parse("branch: whatever"), Ext::Other { msg: "branch: whatever".into() });
+}
+
+#[test]
+fn covered_marks_ranges_between_marks() {
+    let raws = vec![raw("c", "d", 4, "commit: d"), raw("b", "c", 3, "reset: moving to c"), raw("a", "b", 2, "commit: b"), raw("0", "a", 1, "commit: a")];
+    let m = |r: &Raw| Some(Mark { new: r.new.clone(), time: r.time, msg: r.msg.clone() });
+    // 一個操作：之前最上面是 b，之後最上面是 c → 只涵蓋 c 那筆
+    let cov = covered(&raws, &[(m(&raws[2]), m(&raws[1]))]);
+    assert_eq!(cov, vec![false, true, false, false]);
+    // 之前沒有 reflog（新儲存庫）→ 涵蓋到底
+    let cov = covered(&raws, &[(None, m(&raws[2]))]);
+    assert_eq!(cov, vec![false, false, true, true]);
+    // 前後相同 → 沒涵蓋
+    assert_eq!(covered(&raws, &[(m(&raws[0]), m(&raws[0]))]), vec![false; 4]);
+}
+
+#[test]
+fn external_steps_group_rebase_and_track_branch() {
+    // 最新在前：rebase 三筆 → 一步；之前從 main 切到 feat
+    let raws = vec![
+        raw("r2", "r3", 9, "rebase (finish): returning to refs/heads/feat"),
+        raw("r1", "r2", 9, "rebase (pick): b"),
+        raw("f0", "r1", 9, "rebase (start): checkout main"),
+        raw("m0", "f0", 8, "checkout: moving from main to feat"),
+        raw("m-", "m0", 7, "commit: m"),
+    ];
+    let steps = external_steps(&raws, &[false; 5], &Head::Branch("feat".into()));
+    assert_eq!(steps.len(), 3);
+    assert_eq!(steps[0].kind, Ext::Rebase);
+    assert_eq!((steps[0].old.as_str(), steps[0].new.as_str()), ("f0", "r3"));
+    assert_eq!(steps[0].branch.as_deref(), Some("feat"));
+    assert_eq!(steps[1].kind, Ext::Checkout { from: "main".into(), to: "feat".into() });
+    assert_eq!(steps[2].branch.as_deref(), Some("main"));
+}
+
+#[test]
+fn external_steps_skip_covered() {
+    let raws = vec![raw("a", "b", 2, "commit: b"), raw("0", "a", 1, "commit: a")];
+    let steps = external_steps(&raws, &[true, false], &Head::Branch("main".into()));
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0].new, "a");
+}
