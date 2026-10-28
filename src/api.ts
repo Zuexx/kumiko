@@ -63,6 +63,12 @@ export interface MergePreview {
   dirty: boolean;
 }
 export interface MergeOutcome { conflict: boolean; stashed: boolean; popFailed: boolean }
+export interface UndoDetail {
+  branch: string | null; from: string | null; to: string | null; subject: string | null;
+  source: string | null; remote: string | null; sha: string | null; files: string[];
+}
+export interface UndoStep { id: string; kind: string; time: number; external: boolean; undone: boolean; detail: UndoDetail; message: string | null }
+export interface UndoCheck { blocked: string | null; pushed: boolean; canRevert: boolean; step: UndoStep | null }
 export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
 export type CheckState = "ok" | "bad" | "run" | "skip";
 export type MergeWay = "merge" | "squash" | "rebase";
@@ -144,6 +150,10 @@ export const api = {
   prUpdateBranch: (repo: string, number: number) => invoke<void>("pr_update_branch", { repo, number }),
   prRerunFailed: (repo: string, runIds: number[]) => invoke<void>("pr_rerun_failed", { repo, runIds }),
   prCheckout: (repo: string, number: number) => invoke<void>("pr_checkout", { repo, number }),
+  undoHistory: (repo: string) => invoke<UndoStep[]>("undo_history", { repo }),
+  undoCheck: (repo: string) => invoke<UndoCheck>("undo_check", { repo }),
+  undo: (repo: string, way: "local" | "revert") => invoke<UndoStep>("undo", { repo, way }),
+  redo: (repo: string) => invoke<UndoStep>("redo", { repo }),
 };
 
 /** 後端 MARKERS_ERR：暫存內容還有衝突標記，提交被擋下 */
