@@ -1,4 +1,5 @@
 use crate::git::{git, git_stdin, run};
+use crate::undo::{track, track_if, Detail, Kind};
 use git2::{BranchType, Delta, DiffFindOptions, Oid, Repository, Sort};
 use md5::{Digest, Md5};
 use serde::Serialize;
@@ -561,13 +562,16 @@ pub async fn unstage(repo: String, paths: Vec<String>) -> Result<(), String> {
 #[tauri::command]
 pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>) -> Result<(), String> {
     blocking(move || {
-        if !tracked.is_empty() {
-            git(&repo, &with_paths(&["checkout"], &tracked))?;
-        }
-        if !untracked.is_empty() {
-            git(&repo, &with_paths(&["clean", "-f", "-q"], &untracked))?;
-        }
-        Ok(())
+        let files = tracked.iter().chain(&untracked).cloned().collect();
+        track(&repo, Kind::Discard, Detail { files, ..Default::default() }, true, || {
+            if !tracked.is_empty() {
+                git(&repo, &with_paths(&["checkout"], &tracked))?;
+            }
+            if !untracked.is_empty() {
+                git(&repo, &with_paths(&["clean", "-f", "-q"], &untracked))?;
+            }
+            Ok(())
+        })
     })
     .await
 }
@@ -594,8 +598,18 @@ pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: boo
             args.push("-R");
         }
         args.push("-");
-        git_stdin(&repo, &args, Some(patch.as_bytes()))?;
-        Ok(())
+        let apply = || git_stdin(&repo, &args, Some(patch.as_bytes())).map(|_| ());
+        if cached || !reverse {
+            return apply();
+        }
+        // 逐行捨棄：可以復原
+        let files = patch
+            .lines()
+            .filter_map(|l| l.strip_prefix("diff --git a/"))
+            .filter_map(|l| l.split(" b/").next())
+            .map(String::from)
+            .collect();
+        track(&repo, Kind::Discard, Detail { files, ..Default::default() }, true, apply)
     })
     .await
 }
@@ -619,12 +633,26 @@ pub async fn commit(repo: String, message: String, amend: bool, allow_markers: b
                 return Err(format!("{MARKERS_ERR}：{}", files.join("、")));
             }
         }
-        let mut args = vec!["commit", "-F", "-"];
-        if amend {
-            args.push("--amend");
-        }
-        git_stdin(&repo, &args, Some(message.as_bytes()))?;
-        Ok(())
+        let kind = if amend {
+            Kind::Amend
+        } else if operation_of(&repo)? == Some("merge") {
+            Kind::Merge
+        } else {
+            Kind::Commit
+        };
+        let detail = Detail {
+            branch: current_branch(&repo),
+            subject: Some(message.lines().next().unwrap_or("").to_string()),
+            ..Default::default()
+        };
+        track(&repo, kind, detail, false, || {
+            let mut args = vec!["commit", "-F", "-"];
+            if amend {
+                args.push("--amend");
+            }
+            git_stdin(&repo, &args, Some(message.as_bytes()))?;
+            Ok(())
+        })
     })
     .await
 }
@@ -632,8 +660,11 @@ pub async fn commit(repo: String, message: String, amend: bool, allow_markers: b
 #[tauri::command]
 pub async fn checkout(repo: String, branch: String) -> Result<(), String> {
     blocking(move || {
-        git(&repo, &["checkout", &branch])?;
-        Ok(())
+        let detail = Detail { from: current_branch(&repo), to: Some(branch.clone()), ..Default::default() };
+        track(&repo, Kind::Checkout, detail, false, || {
+            git(&repo, &["checkout", &branch])?;
+            Ok(())
+        })
     })
     .await
 }
@@ -642,8 +673,17 @@ pub async fn checkout(repo: String, branch: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn checkout_remote(repo: String, remote_branch: String) -> Result<(), String> {
     blocking(move || {
-        git(&repo, &["checkout", "--track", &remote_branch])?;
-        Ok(())
+        let short = remote_branch.split_once('/').map_or(remote_branch.as_str(), |(_, b)| b).to_string();
+        let detail = Detail {
+            from: current_branch(&repo),
+            to: Some(short),
+            source: Some(remote_branch.clone()),
+            ..Default::default()
+        };
+        track(&repo, Kind::Checkout, detail, false, || {
+            git(&repo, &["checkout", "--track", &remote_branch])?;
+            Ok(())
+        })
     })
     .await
 }
@@ -655,8 +695,11 @@ pub async fn create_branch(repo: String, name: String, start: Option<String>, ch
         if let Some(s) = start.as_deref() {
             args.push(s);
         }
-        git(&repo, &args)?;
-        Ok(())
+        let detail = Detail { branch: Some(name.clone()), sha: start.clone(), ..Default::default() };
+        track(&repo, Kind::CreateBranch, detail, false, || {
+            git(&repo, &args)?;
+            Ok(())
+        })
     })
     .await
 }
@@ -666,8 +709,10 @@ pub async fn create_branch(repo: String, name: String, start: Option<String>, ch
 pub async fn delete_branch(repo: String, name: String, force: bool) -> Result<(), String> {
     blocking(move || {
         let flag = if force { "-D" } else { "-d" };
-        git(&repo, &["branch", flag, &name])?;
-        Ok(())
+        track(&repo, Kind::DeleteBranch, Detail { branch: Some(name.clone()), ..Default::default() }, false, || {
+            git(&repo, &["branch", flag, &name])?;
+            Ok(())
+        })
     })
     .await
 }
@@ -676,8 +721,12 @@ pub async fn delete_branch(repo: String, name: String, force: bool) -> Result<()
 #[tauri::command]
 pub async fn delete_remote_branch(repo: String, remote: String, branch: String) -> Result<(), String> {
     blocking(move || {
-        git(&repo, &["push", &remote, "--delete", &branch])?;
-        Ok(())
+        let sha = git(&repo, &["rev-parse", &format!("refs/remotes/{remote}/{branch}")]).ok().map(|s| s.trim().to_string());
+        let detail = Detail { remote: Some(remote.clone()), branch: Some(branch.clone()), sha, ..Default::default() };
+        track(&repo, Kind::DeleteRemote, detail, false, || {
+            git(&repo, &["push", &remote, "--delete", &branch])?;
+            Ok(())
+        })
     })
     .await
 }
@@ -695,8 +744,10 @@ pub async fn fetch(repo: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn pull(repo: String) -> Result<(), String> {
     blocking(move || {
-        git(&repo, &["pull", "--no-rebase", "--no-edit"])?;
-        Ok(())
+        track(&repo, Kind::Pull, Detail { branch: current_branch(&repo), ..Default::default() }, false, || {
+            git(&repo, &["pull", "--no-rebase", "--no-edit"])?;
+            Ok(())
+        })
     })
     .await
 }
@@ -736,8 +787,10 @@ pub async fn stash_push(repo: String, message: Option<String>) -> Result<(), Str
         if let Some(m) = message.as_deref().filter(|m| !m.is_empty()) {
             args.extend(["-m", m]);
         }
-        git(&repo, &args)?;
-        Ok(())
+        track(&repo, Kind::StashPush, Detail { subject: message.clone(), ..Default::default() }, false, || {
+            git(&repo, &args)?;
+            Ok(())
+        })
     })
     .await
 }
@@ -749,8 +802,12 @@ pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String>
         if let Some(n) = name.as_deref() {
             args.push(n);
         }
-        git(&repo, &args)?;
-        Ok(())
+        // 記下取出的是哪一筆，復原時才放回同一筆
+        let sha = git(&repo, &["rev-parse", "--verify", "-q", name.as_deref().unwrap_or("stash@{0}")]).ok().map(|s| s.trim().to_string());
+        track(&repo, Kind::StashPop, Detail { subject: name.clone(), sha, ..Default::default() }, true, || {
+            git(&repo, &args)?;
+            Ok(())
+        })
     })
     .await
 }
@@ -872,7 +929,7 @@ pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
 pub async fn abort_operation(repo: String) -> Result<(), String> {
     blocking(move || {
         let op = operation_of(&repo)?.ok_or("目前沒有進行中的合併或 rebase")?;
-        git(&repo, &[op, "--abort"])?;
+        crate::undo::untracked(&repo, || git(&repo, &[op, "--abort"]))?;
         Ok(())
     })
     .await
@@ -884,7 +941,11 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
     blocking(move || {
         let op = operation_of(&repo)?.ok_or("目前沒有進行中的合併或 rebase")?;
         if op == "merge" {
-            git(&repo, &["commit", "--no-edit"])?;
+            let subject = std::fs::read_to_string(std::path::Path::new(&crate::undo::git_dir(&repo)?).join("MERGE_MSG"))
+                .ok()
+                .and_then(|m| m.lines().next().map(String::from));
+            let detail = Detail { branch: current_branch(&repo), subject, ..Default::default() };
+            track(&repo, Kind::Merge, detail, false, || git(&repo, &["commit", "--no-edit"]))?;
         } else {
             git(&repo, &["-c", "core.editor=true", op, "--continue"])?;
         }
@@ -917,6 +978,21 @@ fn commit_of(r: &Repository, name: &str) -> Result<Oid, String> {
         .and_then(|o| o.peel_to_commit())
         .map(|c| c.id())
         .map_err(|_| format!("找不到分支 {name}"))
+}
+
+/// 進行中的操作的中文名稱（合併、重定基底…）；沒有就 None
+pub(crate) fn operation_name(repo: &str) -> Result<Option<&'static str>, String> {
+    Ok(operation_of(repo)?.map(|op| match op {
+        "merge" => "合併",
+        "rebase" => "重定基底",
+        "cherry-pick" => "揀選",
+        "revert" => "反轉",
+        _ => "進行其他操作",
+    }))
+}
+
+pub(crate) fn current_branch_name(repo: &str) -> Option<String> {
+    current_branch(repo)
 }
 
 fn current_branch(repo: &str) -> Option<String> {
@@ -962,19 +1038,27 @@ pub struct MergeOutcome {
 #[tauri::command]
 pub async fn merge(repo: String, source: String, target: String, no_ff: bool, stash: bool) -> Result<MergeOutcome, String> {
     blocking(move || {
-        let stashed = stash && tracked_dirty(&repo)?;
+        let detail = Detail { source: Some(source.clone()), branch: Some(target.clone()), ..Default::default() };
+        track_if(&repo, Kind::Merge, detail, false, || merge_now(&repo, &source, &target, no_ff, stash), |o| !o.conflict)
+    })
+    .await
+}
+
+fn merge_now(repo: &str, source: &str, target: &str, no_ff: bool, stash: bool) -> Result<MergeOutcome, String> {
+    {
+        let stashed = stash && tracked_dirty(repo)?;
         if stashed {
-            git(&repo, &["stash", "push", "-m", AUTO_STASH_MSG])?;
+            git(repo, &["stash", "push", "-m", AUTO_STASH_MSG])?;
         }
         // 合併沒開始就失敗：把暫存放回去再回報
         let bail = |e: String| -> Result<MergeOutcome, String> {
             if stashed {
-                let _ = git(&repo, &["stash", "pop"]);
+                let _ = git(repo, &["stash", "pop"]);
             }
             Err(e)
         };
-        if current_branch(&repo).as_deref() != Some(target.as_str()) {
-            if let Err(e) = git(&repo, &["switch", &target]) {
+        if current_branch(repo).as_deref() != Some(target) {
+            if let Err(e) = git(repo, &["switch", target]) {
                 return bail(e);
             }
         }
@@ -982,19 +1066,18 @@ pub async fn merge(repo: String, source: String, target: String, no_ff: bool, st
         if no_ff {
             args.push("--no-ff");
         }
-        args.push(&source);
-        let out = run(&repo, &args, None)?;
+        args.push(source);
+        let out = run(repo, &args, None)?;
         if out.code != 0 {
-            if operation_of(&repo)? == Some("merge") {
+            if operation_of(repo)? == Some("merge") {
                 return Ok(MergeOutcome { conflict: true, stashed, pop_failed: false });
             }
             let msg = out.stderr.trim();
             return bail(if msg.is_empty() { String::from_utf8_lossy(&out.stdout).trim().to_string() } else { msg.to_string() });
         }
-        let pop_failed = stashed && git(&repo, &["stash", "pop"]).is_err();
+        let pop_failed = stashed && git(repo, &["stash", "pop"]).is_err();
         Ok(MergeOutcome { conflict: false, stashed, pop_failed })
-    })
-    .await
+    }
 }
 
 #[cfg(test)]

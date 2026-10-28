@@ -4,7 +4,7 @@
 
 ## 現況
 - main 最新：PR 整合已合併（10/28 用 Kumiko 自己開 PR #1、在 Kumiko 裡合併，開新 PR、推送、合併都實測過）。
-- 測試：前端 vitest 158 項、後端 Rust 120 項全過。
+- 測試：前端 vitest 170 項、後端 Rust 163 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）、拖放合併。
 
 ## PR 整合（10/28 完成）
@@ -43,18 +43,17 @@
 - 試驗儲存庫：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\f4008d30-3e25-44ba-99c5-51af5ed7ef46\scratchpad\衝突試驗`（停在合併衝突，含一個刪除／修改衝突）。
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
-## 進行中：★ 7 復原上一步（10/28 設計中，尚未寫程式）
-- 已定（user 同意）：
-  - 範圍＝兩者合併：Kumiko 自己的操作事前記一筆（說明精準、捨棄前備份檔案可救回）＋ git 移動紀錄（HEAD reflog）裡 Kumiko 外的操作（終端機或 Claude 下的提交、切換、重設、合併）也列出、可退回，標「Kumiko 外」。user 特別在意終端機這塊（他常用終端機／Claude 操作 git）。
-  - 功能：復原＋重做＋歷史清單（點某一步＝依序退回它之後的全部，先列出會退哪幾步）。
-  - 可復原：提交／修改上一筆（reset --soft，變更留已暫存）、合併／拉取（退回，保留未提交變更，衝突就擋）、切換分支、建立／刪除分支、刪除遠端分支（推回去，先確認）、捨棄（從備份放回）、暫存區存入／取出。不列入：暫存／取消暫存、推送、擷取、PR、衝突解決過程。
-  - 只能從最新往回退；紀錄存在各儲存庫 `.git` 內、保留 50 步；復原後做新操作就清掉重做紀錄。
-  - 已推送的提交：跳窗讓 user 選「新增反轉提交（建議）」或「只在本機退回（之後要強制推送）」，每個選項配 GitHub／本機小圖，說明要白話清楚。
-- 小樣 `design/undo.html`（網址可加 `#s=A&open=1`、`#dlg=pushed`、`#dlg=back`）：歷史清單位置 A 工具列下拉、B 側欄區塊、C 右側面板（可展開細節）。**還沒給 user 看**，下一步請 user 開來選版面；小圖「只在本機退回」的「C 拿掉」標籤位置略偏，可再修。
-- 之後：寫設計文件 `docs/superpowers/specs/2026-10-28-undo-design.md` → user 看過 → writing-plans → 切 `feat/undo` 實作（TDD）。
+## 復原上一步（10/28 完成）
+- 後端 `src-tauri/src/undo.rs`：Kumiko 自己的操作用 `track`／`track_if` 包起來（commands.rs），事前事後各記一次狀態（分支、HEAD，需要時加工作目錄快照）寫進日誌 `.git/kumiko/undo.json`，保留 50 步。時間軸＝日誌＋HEAD reflog 裡沒被日誌涵蓋的紀錄（標「Kumiko 外」），依 reflog 位置排序。
+- 退回／重做：`plan` 算出從目前狀態走到目標要動哪些分支與 HEAD，工作目錄用快照放回；目前狀態和紀錄不符就擋下（`check_move`）。提交類用 soft，變更留在已暫存區。
+- 快照是沒有參照指著的物件，`git gc` 約兩週後可能清掉；`objects_exist` 會檢查，不在就擋下並說明。
+- 已推送：`undo_check` 回傳 `pushed`／`canRevert`，前端問「新增反轉提交（建議）」或「只在本機退回」；刪除遠端分支的復原會先確認再推回去。
+- 前端：純邏輯 `src/undo.ts`（說明文字、退回範圍、`isTypingTarget`、`kumiko.undoView`）；`UndoHistory.tsx`（清單）、`UndoDialogs.tsx`（退回 N 步、已推送選擇）、樣式 `src/styles/undo.css`；接線在 `RepoView`（`undoSteps_`／`redoN` 一步一步做，輪詢時狀態或參照變了就重讀歷史）。成功提示帶「重做」按鈕（toast 的 `action` 參數）。
+- ⌘Z／⇧⌘Z（Windows Ctrl）：焦點在輸入框時不攔，留給文字復原。Mac 選單仍用內建 Undo/Redo——前端 keydown 有 preventDefault 時選單不會再收到；若實測 ⌘Z 沒反應，改成自訂選單項目送事件給前端。
+- 測試：後端 `src-tauri/src/undo_tests.rs`（真的儲存庫，含已推送、合併衝突不記錄、Kumiko 外的提交／重設／重定基底）；前端 `src/undo.test.ts`。
 
 ## 下一步
-- 先把上面的復原做完。
+- 請 user 實測復原（⌘Z、終端機提交出現在清單）。
 - PR 詳情的 B、C 版面還沒請 user 實際看過；有空可在「設定 → PR 詳情的位置」切換看看。
 - 之後從 PLAN 待辦清單挑：★ 9–11 提交右鍵選單（揀選、反轉、重設）；反轉可和復原的「新增反轉提交」共用。
 - rebase 類 user 很少用、不太懂概念，延後；做的話接在確認窗已預留、目前停用的「重定基底」分頁，用圖解說明結果。

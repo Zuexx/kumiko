@@ -17,6 +17,10 @@ pub struct Output {
 }
 
 pub fn run(repo: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<Output, String> {
+    run_env(repo, args, stdin, &[])
+}
+
+pub fn run_env(repo: &str, args: &[&str], stdin: Option<&[u8]>, env: &[(&str, &str)]) -> Result<Output, String> {
     let mut cmd = Command::new("git");
     cmd.current_dir(repo)
         .args(["-c", "core.quotepath=false", "-c", "color.ui=false"])
@@ -27,6 +31,9 @@ pub fn run(repo: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<Output, St
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
 
@@ -58,6 +65,15 @@ pub fn git_stdin(repo: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<Stri
         } else {
             msg.to_string()
         });
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// 帶環境變數執行 git（例如用另一個索引檔），非零結束碼視為錯誤。
+pub fn git_env(repo: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
+    let out = run_env(repo, args, None, env)?;
+    if out.code != 0 {
+        return Err(out.stderr.trim().to_string());
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }

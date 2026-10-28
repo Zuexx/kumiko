@@ -8,6 +8,7 @@ import "./styles/conflict.css";
 import "./styles/merge.css";
 import "./styles/tabs.css";
 import "./styles/pr.css";
+import "./styles/undo.css";
 import App from "./App";
 import { migrateKeys } from "./storage";
 
