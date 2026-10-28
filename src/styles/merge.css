@@ -37,8 +37,9 @@
 .macts .kbd { margin-right: auto; color: var(--muted); font-size: 11px; }
 .macts .btn { padding: 6px 14px; font-size: 12.5px; }
 
-/* 拖曳中 */
-body.branch-dragging, body.branch-dragging * { cursor: grabbing !important; user-select: none; }
+/* 拖曳中；Mac 的 WebView 要加 -webkit- 前綴才不會選到字 */
+[data-branch] { -webkit-user-select: none; user-select: none; }
+body.branch-dragging, body.branch-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 body.branch-dragging [data-drop] { outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
 .drop-hot { box-shadow: 0 0 0 2px var(--accent), 0 0 16px color-mix(in srgb, var(--accent) 45%, transparent) !important; }
 .side .it.drop-hot { box-shadow: inset 0 0 0 2px var(--accent) !important; background: var(--sel); }

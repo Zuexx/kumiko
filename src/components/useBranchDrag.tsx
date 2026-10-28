@@ -30,6 +30,7 @@ export function useBranchDrag(opts: Opts): ReactNode {
         document.body.classList.add("branch-dragging");
         d.el.classList.add("drag-src");
       }
+      window.getSelection()?.removeAllRanges();
       const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-drop]") ?? null;
       const target = over?.dataset.drop ?? null;
       const ok = o.current.canDrop(d.source, target);
