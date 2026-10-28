@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 復原小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;--run:#7dcfff;
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;
+  --ext:#7dcfff;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.app{height:100%;display:grid;grid-template-rows:52px 56px 1fr;}
+.toolbar{display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);position:relative}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;margin-right:8px;border-right:1px solid var(--line);border-radius:6px}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.tb{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 10px;border-radius:6px;color:var(--muted);font-size:11px;cursor:pointer;border:0;background:none}
+.tb:hover:not(:disabled){background:var(--hover);color:var(--text)}
+.tb:disabled{opacity:.35;cursor:default}
+.tb svg{width:18px;height:18px}
+.tb.on{background:var(--sel);color:var(--accent)}
+.undo-split{display:flex;align-items:stretch;border-radius:6px}
+.undo-split .tb{border-radius:6px 0 0 6px}
+.undo-split .dd{display:grid;place-items:center;width:16px;border-radius:0 6px 6px 0;color:var(--muted);cursor:pointer;font-size:10px}
+.undo-split .dd:hover,.undo-split .dd.on{background:var(--hover);color:var(--text)}
+.vsep{width:1px;height:30px;background:var(--line);margin:0 6px}
+.spacer{flex:1}
+.tip{position:absolute;z-index:70;background:#000;border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:12px;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow)}
+.tip small{color:var(--muted);margin-left:8px;font-family:var(--mono)}
+.main{display:grid;grid-template-columns:230px 1fr auto;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding-bottom:12px}
+.side h4{display:flex;align-items:center;margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.side h4 .cnt{margin-left:6px;background:var(--panel2);border-radius:8px;padding:0 6px;font-size:10px}
+.sb{display:flex;align-items:center;gap:8px;padding:0 14px;height:28px;border-radius:6px;margin:0 6px;cursor:pointer}
+.sb:hover{background:var(--hover)}
+.sb .dot{width:8px;height:8px;border-radius:50%}
+.sb .head{margin-left:auto;font-size:10px;color:var(--accent);font-weight:700}
+.graph{position:relative;padding:8px 0;overflow:auto;min-width:0}
+.row{position:relative;display:flex;align-items:center;height:28px;padding-left:90px}
+.row:hover{background:var(--hover)}
+.row .msg{margin-left:10px;white-space:nowrap}
+.row .who{margin-left:auto;margin-right:16px;color:var(--muted);font-size:12px}
+.graph svg.lanes{position:absolute;left:0;top:8px;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:1px 8px;border-radius:5px;margin-right:4px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+.chip.head::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* 歷史清單（共用） */
+.hist{display:flex;flex-direction:column}
+.h{display:grid;grid-template-columns:22px 1fr auto;gap:2px 8px;align-items:start;padding:7px 12px;cursor:pointer;position:relative}
+.h:hover{background:var(--hover)}
+.h .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);font-size:11px;color:var(--muted);grid-row:span 2}
+.h .t{line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.h .t code{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.h .w{color:var(--muted);font-size:11px;white-space:nowrap}
+.h .s{grid-column:2 / 4;color:var(--muted);font-size:11.5px;display:flex;gap:6px;align-items:center;min-width:0}
+.h .s span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ext{font-size:10px;font-weight:700;padding:0 6px;border-radius:4px;color:var(--ext);background:color-mix(in srgb,var(--ext) 14%,transparent);flex:none}
+.pushed{font-size:10px;font-weight:700;padding:0 6px;border-radius:4px;color:var(--mod);background:color-mix(in srgb,var(--mod) 14%,transparent);flex:none}
+.h.undone{opacity:.45}
+.h.undone .t{text-decoration:line-through;text-decoration-color:#71717a88}
+.h.cur::after{content:"";position:absolute;left:0;right:0;bottom:-1px;border-bottom:2px solid var(--accent)}
+.h.hl{background:color-mix(in srgb,var(--del) 9%,transparent)}
+.h .back{display:none;position:absolute;right:8px;top:6px}
+.h:hover .back{display:block}
+.h:hover .w{visibility:hidden}
+.nowline{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--accent);padding:2px 12px;font-weight:700}
+.nowline::after{content:"";flex:1;height:1px;background:var(--accent);opacity:.5}
+.btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.sm{font-size:11px;padding:3px 9px}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+
+/* A：下拉 */
+.drop{position:absolute;z-index:60;top:52px;width:400px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px 0;animation:pop .15s}
+.drop .hd{display:flex;align-items:center;padding:4px 12px 8px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em;border-bottom:1px solid var(--line);margin-bottom:4px}
+.drop .hd .r{margin-left:auto;font-weight:500;letter-spacing:0}
+/* B：側欄 */
+.side .hist .h{padding:5px 12px 5px 14px;margin:0 6px;border-radius:6px}
+.side .hist .h .ic{width:18px;height:18px;font-size:10px}
+.side .hist .h .s{display:none}
+.side .more{margin:4px 20px;color:var(--muted);font-size:11.5px;cursor:pointer}
+/* C：右側面板 */
+.rpanel{width:380px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;animation:slide .18s ease-out}
+.rpanel .ph{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.rpanel .ph b{font-size:14px}
+.rpanel .ph .x{margin-left:auto;color:var(--muted);cursor:pointer;padding:2px 6px;border-radius:5px}
+.rpanel .pb{flex:1;overflow:auto;padding:6px 0}
+.rpanel .h .s{white-space:normal}
+.rpanel .det{grid-column:2 / 4;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:11.5px;color:#c4c4cc;line-height:1.7}
+.rpanel .det code{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.rpanel .det .f{font-family:var(--mono);font-size:11px}
+.rpanel .det .f::before{content:"● ";color:var(--mod)}
+.rpanel .det .acts{display:flex;gap:6px;margin-top:6px}
+
+/* 對話框 */
+.backdrop{position:fixed;inset:0;background:#0009;z-index:85;display:grid;place-items:center;animation:fade .15s}
+.dlg{width:min(640px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);animation:pop .18s;overflow:hidden}
+.dlg .dh{padding:18px 20px 6px;font-size:16px;font-weight:700}
+.dlg .dsub{padding:0 20px 14px;color:var(--muted);line-height:1.7}
+.dlg .dsub b{color:var(--text)}
+.dlg .db{padding:0 20px 6px;display:flex;flex-direction:column;gap:10px}
+.dlg .df{display:flex;gap:8px;justify-content:flex-end;padding:14px 20px;border-top:1px solid var(--line);margin-top:12px;background:var(--panel2)}
+.choice{display:grid;grid-template-columns:20px 1fr 190px;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;background:var(--panel2);align-items:start}
+.choice:hover{border-color:var(--muted)}
+.choice.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--panel2))}
+.choice .rd{width:16px;height:16px;border-radius:50%;border:2px solid var(--muted);margin-top:2px}
+.choice.on .rd{border-color:var(--accent);background:radial-gradient(var(--accent) 45%,transparent 50%)}
+.choice .ct b{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.choice .ct .rec{font-size:10.5px;color:var(--add);background:color-mix(in srgb,var(--add) 14%,transparent);padding:0 6px;border-radius:4px}
+.choice .ct ul{margin:6px 0 0;padding-left:16px;color:#c4c4cc;line-height:1.75;font-size:12px}
+.choice .ct li.warn{color:var(--mod)}
+.mini{background:var(--bg);border-radius:8px;padding:8px 6px 6px;font-size:10.5px;color:var(--muted)}
+.mini svg{display:block}
+.steps{border:1px solid var(--line);border-radius:10px;background:var(--panel2);overflow:hidden}
+.steps .st{display:grid;grid-template-columns:22px 1fr;gap:2px 10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.steps .st:last-child{border-bottom:0}
+.steps .st .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-size:11px;color:var(--muted);grid-row:span 2}
+.steps .st .r{color:var(--muted);font-size:12px;line-height:1.6}
+.steps .st .r.warn{color:var(--mod)}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:70;color:var(--muted);font-size:12px;background:#000a;border:1px solid var(--line);border-radius:8px;padding:6px 12px;max-width:90vw;text-align:center}
+.toast{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:95;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 12px 9px 16px;box-shadow:var(--shadow);animation:pop .15s;display:flex;gap:12px;align-items:center}
+.toast small{display:block;color:var(--muted)}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+@keyframes slide{from{transform:translateX(30px);opacity:0}}
+</style>
+</head>
+<body>
+<div class="switch" id="sw">
+  <button data-s="A" class="on">A 工具列下拉</button>
+  <button data-s="B">B 側欄區塊</button>
+  <button data-s="C">C 右側面板</button>
+  <span class="sep"></span>
+  <button id="demoPushed">示範：復原已推送的提交</button>
+  <button id="reset">重來</button>
+</div>
+<div class="app">
+  <div></div>
+  <div class="toolbar" id="tb"></div>
+  <div class="main" id="main"></div>
+</div>
+<div class="note" id="note"></div>
+<script>
+const COLORS = ["var(--l0)","var(--l1)","var(--l2)","var(--l3)"];
+const IC = {
+  undo:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>`,
+  redo:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>`,
+  hist:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`,
+  fetch:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/></svg>`,
+  pull:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v14m-5-5 5 5 5-5"/></svg>`,
+  push:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 20V6m-5 5 5-5 5 5"/></svg>`,
+  branch:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></svg>`,
+};
+// 最新在前。kind 對應圖示；ext＝Kumiko 外
+const BASE = [
+  {k:"提",t:"提交「PR 面板：詳情分頁」",s:"復原後：分支退回上一筆，變更留在已暫存區",w:"剛剛",det:`分支 <code>feat/pr-panel</code>：<code>a1b2c3d</code> → <code>9f0e1d2</code><br>3 個檔案的變更會回到已暫存區，不會遺失。`},
+  {k:"捨",t:"捨棄 3 個檔案的變更",s:"復原後：從備份把檔案放回來",w:"4 分鐘前",det:`<div class="f">src/components/PrDetail.tsx</div><div class="f">src/styles/pr.css</div><div class="f">src/pr.ts</div>捨棄前已備份，復原會原樣放回（含未暫存的修改）。<div class="acts"><button class="btn sm">先看備份內容</button></div>`},
+  {k:"重",t:"重設 <code>feat/pr-panel</code> 到 <code>9f0e1d2</code>",ext:true,s:"終端機 · git reset --hard HEAD~1",w:"12 分鐘前",det:`在 Kumiko 外做的（終端機或其他工具）。<br>復原會把分支指回 <code>5c6d7e8</code>。<br><span style="color:var(--mod)">重設時捨棄的未提交變更 git 沒有留下，這部分救不回來。</span>`},
+  {k:"換",t:"切換到 <code>feat/pr-panel</code>",s:"復原後：切回 main",w:"20 分鐘前",det:`從 <code>main</code> 切換過來。未提交的變更會跟著帶回。`},
+  {k:"併",t:"合併 <code>feat/repo-tabs</code> 到 <code>main</code>",s:"復原後：main 退回合併前",pushed:true,w:"25 分鐘前",det:`<code>main</code>：<code>4b3a291</code> → <code>e8f7a6b</code>（合併提交）<br><span style="color:var(--mod)">已推送到 GitHub，復原時會讓你選做法。</span>`},
+  {k:"刪",t:"刪除分支 <code>fix/typo</code>",s:"復原後：在原位置重建",w:"1 小時前",det:`原本指向 <code>77aa0c1</code>，復原會在同一個位置重建。`},
+  {k:"提",t:"提交「修正樣式」",ext:true,s:"終端機 · commit",w:"1 小時前",det:`在 Kumiko 外做的提交。復原後分支退回上一筆，變更留在已暫存區。`},
+  {k:"建",t:"建立分支 <code>feat/pr-panel</code>",s:"復原後：刪掉這個分支",w:"2 小時前",det:`從 <code>main</code> 的 <code>4b3a291</code> 建立。`},
+];
+let style="A", undone=0, open=false, hover=null, expand=0, pushedDemo=false;
+const $=s=>document.querySelector(s);
+const items=()=>BASE.map((e,i)=>({...e,i,undone:i<undone}));
+const next=()=>BASE[undone], redoItem=()=>undone?BASE[undone-1]:null;
+const plain=h=>h.replace(/<[^>]+>/g,"");
+
+function hRow(e,opts={}){
+  const tag = e.ext?'<span class="ext">Kumiko 外</span>':e.pushed?'<span class="pushed">已推送</span>':"";
+  const backBtn = !e.undone && e.i>undone-1 ? `<button class="btn sm back" data-back="${e.i}">${e.i===undone?"復原這一步":"退回到這一步之前"}</button>`:
+    e.undone ? `<button class="btn sm back" data-redoto="${e.i}">重做到這一步</button>`:"";
+  return `<div class="h ${e.undone?'undone':''} ${hover!=null&&e.i>=undone&&e.i<=hover?'hl':''}" data-i="${e.i}">
+    <span class="ic">${e.k}</span><span class="t">${e.t}</span><span class="w">${e.w}</span>
+    <span class="s">${tag}<span>${e.undone?"已復原，可重做":e.s}</span></span>${backBtn}
+    ${opts.det&&expand===e.i?`<div class="det">${e.det}</div>`:""}
+  </div>`;
+}
+function histList(opts={}){
+  const it=items(); let out="";
+  it.forEach((e,i)=>{ if(i===undone) out+=`<div class="nowline">目前狀態</div>`; out+=hRow(e,opts); });
+  return `<div class="hist">${out}</div>`;
+}
+function toolbar(){
+  const n=next(), r=redoItem();
+  $("#tb").innerHTML = `
+    <div class="tb-group"><small>儲存庫</small><span>kumiko</span></div>
+    <div class="tb-group"><small>分支</small><span>feat/pr-panel</span></div>
+    <div class="undo-split"><button class="tb" id="undo" ${n?"":"disabled"}>${IC.undo}復原</button>${style==="A"?`<span class="dd ${open?'on':''}" id="dd">▾</span>`:""}</div>
+    <button class="tb" id="redo" ${r?"":"disabled"}>${IC.redo}重做</button>
+    ${style==="C"?`<button class="tb ${open?'on':''}" id="histBtn">${IC.hist}歷史</button>`:""}
+    <span class="vsep"></span>
+    <button class="tb">${IC.fetch}擷取</button><button class="tb">${IC.pull}拉取</button><button class="tb">${IC.push}推送</button><button class="tb">${IC.branch}分支</button>
+    <span class="spacer"></span>`;
+}
+function graph(){
+  const rows=[
+    {msg:"PR 面板：詳情分頁",who:"Zuexx",lane:0,refs:[["feat/pr-panel",0,true]],gone:undone>=1},
+    {msg:"PR 面板：側欄清單",who:"Zuexx",lane:0,refs:undone>=1?[["feat/pr-panel",0,true]]:[]},
+    {msg:"修正樣式",who:"Zuexx",lane:0},
+    {msg:"合併 feat/repo-tabs",who:"Zuexx",lane:1,refs:[["main",1],["origin/main",1]]},
+    {msg:"多儲存庫分頁：重開恢復",who:"Zuexx",lane:2},
+    {msg:"衝突編輯器：取消解決",who:"Zuexx",lane:1},
+  ].filter(r=>!r.gone);
+  const H=28,x=l=>18+l*16; let p="",nd="";
+  p+=`<path d="M${x(0)} 14 V${2*H+14} Q${x(0)} ${3*H} ${x(1)} ${3*H+14}" stroke="${COLORS[0]}" stroke-width="2" fill="none"/>`;
+  p+=`<path d="M${x(1)} ${3*H+14} V${rows.length*H}" stroke="${COLORS[1]}" stroke-width="2" fill="none"/>`;
+  p+=`<path d="M${x(1)} ${3*H+14} Q${x(2)} ${3*H+20} ${x(2)} ${4*H+14} Q${x(2)} ${5*H} ${x(1)} ${5*H+14}" stroke="${COLORS[2]}" stroke-width="2" fill="none"/>`;
+  rows.forEach((c,i)=>nd+=`<circle cx="${x(c.lane)}" cy="${i*H+14}" r="5" fill="var(--bg)" stroke="${COLORS[c.lane]}" stroke-width="2"/>`);
+  return `<div class="graph"><svg class="lanes" width="90" height="${rows.length*H}">${p}${nd}</svg>${rows.map(c=>`<div class="row">${(c.refs||[]).map(([r,l,h])=>`<span class="chip ${h?'head':''}" style="--c:${COLORS[l]}">${r}</span>`).join("")}<span class="msg">${c.msg}</span><span class="who">${c.who}</span></div>`).join("")}</div>`;
+}
+function side(){
+  return `<aside class="side">
+    <h4>本機分支</h4>
+    <div class="sb"><span class="dot" style="background:var(--l0)"></span>feat/pr-panel<span class="head">目前</span></div>
+    <div class="sb"><span class="dot" style="background:var(--l1)"></span>main</div>
+    <h4>遠端</h4><div class="sb" style="color:var(--muted)">origin</div>
+    ${style==="B"?`<h4>最近操作<span class="cnt">${BASE.length}</span></h4>${histList()}<div class="more">顯示全部（最多 50 步）</div>`:""}
+    <h4>標籤</h4><h4>暫存</h4>
+  </aside>`;
+}
+function render(){
+  toolbar();
+  const panel = style==="C"&&open ? `<div class="rpanel"><div class="ph">${IC.hist.replace('<svg','<svg width="16" height="16"')}<b>操作歷史</b><span class="x" data-close>✕</span></div><div class="pb">${histList({det:true})}</div></div>`:"";
+  $("#main").innerHTML = side()+graph()+panel;
+  $("#main").style.gridTemplateColumns = panel?"230px 1fr 380px":"230px 1fr";
+  document.querySelector(".drop")?.remove();
+  if(style==="A"&&open){
+    const d=document.createElement("div"); d.className="drop";
+    const r=$("#undo").getBoundingClientRect(); d.style.left=r.left+"px";
+    d.innerHTML=`<div class="hd">最近操作<span class="r">滑過去可退回到某一步</span></div>${histList()}`;
+    $("#tb").appendChild(d);
+  }
+  $("#note").textContent = {
+    A:"A：復原旁邊的 ▾ 打開清單，像 Office 的復原。滑過某一步會標出會一起退回的範圍。",
+    B:"B：側欄多一個「最近操作」區塊，一直看得到；細節收起來省空間。",
+    C:"C：工具列「歷史」打開右側面板，點一步展開細節（改了哪些檔案、從哪移到哪、能不能救回）。",
+  }[style];
+}
+function tip(el,html){
+  removeTip(); const r=el.getBoundingClientRect(); const t=document.createElement("div"); t.className="tip"; t.id="tip";
+  t.innerHTML=html; t.style.left=r.left+"px"; t.style.top=(r.bottom+6)+"px"; document.body.appendChild(t);
+}
+function removeTip(){ $("#tip")?.remove(); }
+function toast(html,act){
+  document.querySelector(".toast")?.remove();
+  const d=document.createElement("div"); d.className="toast"; d.innerHTML=html+(act?`<button class="btn sm" data-toastredo>${act}</button>`:"");
+  document.body.appendChild(d); setTimeout(()=>d.remove(),4000);
+}
+function doUndo(n=1){
+  const first=BASE[undone];
+  if(n===1 && (first.pushed||pushedDemo)){ pushedDialog(first); return; }
+  undone+=n; render();
+  toast(n===1?`<div>已復原：${first.t}<small>${first.s.replace("復原後：","")}</small></div>`:`<div>已退回 ${n} 步</div>`,"重做");
+}
+function doRedo(){ if(!undone) return; const e=BASE[undone-1]; undone--; render(); toast(`<div>已重做：${e.t}</div>`); }
+
+function mini(kind){
+  // 小圖：GitHub 一列、本機一列
+  const dot=(x,y,c,dash)=>`<circle cx="${x}" cy="${y}" r="5" fill="var(--bg)" stroke="${c}" stroke-width="2" ${dash?'stroke-dasharray="2 2"':''}/>`;
+  const lbl=(x,y,t,c="var(--muted)")=>`<text x="${x}" y="${y}" fill="${c}" font-size="10" font-family="Noto Sans TC">${t}</text>`;
+  const line=(x1,x2,y)=>`<path d="M${x1} ${y}H${x2}" stroke="var(--l0)" stroke-width="2"/>`;
+  let s="";
+  [[18,"GitHub"],[52,"本機"]].forEach(([y,name],row)=>{
+    s+=lbl(2,y+4,name);
+    if(kind==="revert"){
+      s+=line(54,170,y)+dot(58,y,"var(--l0)")+dot(90,y,"var(--l0)")+dot(122,y,"var(--l0)")+dot(158,y,"var(--add)");
+      s+=lbl(118,y-9,"C")+lbl(150,y-9,"C 反轉","var(--add)");
+    } else {
+      if(row===0){ s+=line(54,122,y)+dot(58,y,"var(--l0)")+dot(90,y,"var(--l0)")+dot(122,y,"var(--l0)")+lbl(118,y-9,"C"); }
+      else { s+=line(54,90,y)+dot(58,y,"var(--l0)")+dot(90,y,"var(--l0)")+dot(122,y,"var(--del)",true)+lbl(112,y-9,"C 拿掉","var(--del)"); }
+    }
+  });
+  return `<div class="mini"><svg width="178" height="66">${s}</svg></div>`;
+}
+let pick="revert";
+function pushedDialog(e){
+  const bd=document.createElement("div"); bd.className="backdrop"; bd.id="dlg";
+  const draw=()=>{ bd.innerHTML=`<div class="dlg">
+    <div class="dh">這一步已經推送到 GitHub</div>
+    <div class="dsub">要復原的是：<b>${e.t}</b><br>GitHub 上已經有這筆（下圖的 C）。選一種做法：</div>
+    <div class="db">
+      <div class="choice ${pick==="revert"?'on':''}" data-pick="revert"><span class="rd"></span><div class="ct"><b>新增一筆反轉提交<span class="rec">建議</span></b><ul>
+        <li>多一筆提交，內容剛好把 C 的變更抵銷</li>
+        <li>C 的紀錄還在，GitHub 和本機都看得到</li>
+        <li>之後照常推送就好，別人已經拉取也沒問題</li></ul></div>${mini("revert")}</div>
+      <div class="choice ${pick==="reset"?'on':''}" data-pick="reset"><span class="rd"></span><div class="ct"><b>只在本機退回</b><ul>
+        <li>本機拿掉 C，變更放回已暫存區</li>
+        <li class="warn">GitHub 上的 C 還在；要「強制推送」才會一致</li>
+        <li class="warn">別人如果已經拉取了 C，強制推送後他那邊會亂掉。只有你自己用這個分支才選這個</li></ul></div>${mini("reset")}</div>
+    </div>
+    <div class="df"><button class="btn ghost" data-cancel>取消</button><button class="btn pri" data-confirm>${pick==="revert"?"新增反轉提交":"在本機退回"}</button></div>
+  </div>`; };
+  draw(); document.body.appendChild(bd); bd._draw=draw; bd._e=e;
+}
+function backDialog(i){
+  const steps=BASE.slice(undone,i+1);
+  const bd=document.createElement("div"); bd.className="backdrop"; bd.id="dlg";
+  const warn=steps.some(s=>s.pushed);
+  bd.innerHTML=`<div class="dlg">
+    <div class="dh">退回 ${steps.length} 步</div>
+    <div class="dsub">會從最新的開始，依序復原下面這些操作。之後都還能用「重做」做回來。</div>
+    <div class="db"><div class="steps">${steps.map((s,k)=>`<div class="st"><span class="n">${k+1}</span><div>${s.t} ${s.ext?'<span class="ext">Kumiko 外</span>':""}${s.pushed?'<span class="pushed">已推送</span>':""}</div>
+      <div class="r ${s.ext&&s.k==="重"?"warn":""}">${s.ext&&s.k==="重"?"分支會指回去，但當時捨棄的未提交變更救不回來":s.s.replace("復原後：","")}</div></div>`).join("")}</div>
+      ${warn?`<div style="color:var(--mod);font-size:12px;line-height:1.6">其中有已推送的一步，退回時會再問你要反轉還是只在本機退回。</div>`:""}
+    </div>
+    <div class="df"><button class="btn ghost" data-cancel>取消</button><button class="btn pri" data-doback="${steps.length}">退回 ${steps.length} 步</button></div>
+  </div>`;
+  document.body.appendChild(bd);
+}
+document.addEventListener("click",ev=>{
+  const t=ev.target;
+  const sw=t.closest("#sw button[data-s]");
+  if(sw){ style=sw.dataset.s; open=style!=="B"&&false; document.querySelectorAll("#sw button[data-s]").forEach(b=>b.classList.toggle("on",b===sw)); render(); return; }
+  if(t.closest("#reset")){ undone=0; open=false; pushedDemo=false; $("#demoPushed").classList.remove("on"); render(); return; }
+  if(t.closest("#demoPushed")){ pushedDemo=true; undone=0; render(); doUndo(); return; }
+  if(t.closest("#undo")){ removeTip(); doUndo(); return; }
+  if(t.closest("#redo")){ removeTip(); doRedo(); return; }
+  if(t.closest("[data-toastredo]")){ t.closest(".toast").remove(); doRedo(); return; }
+  if(t.closest("#dd")){ open=!open; render(); return; }
+  if(t.closest("#histBtn")){ open=!open; render(); return; }
+  if(t.closest("[data-close]")){ open=false; render(); return; }
+  const pk=t.closest("[data-pick]"); if(pk){ pick=pk.dataset.pick; $("#dlg")._draw(); return; }
+  if(t.closest("[data-cancel]")||t.id==="dlg"){ $("#dlg").remove(); pushedDemo=false; return; }
+  if(t.closest("[data-confirm]")){ const e=$("#dlg")._e; $("#dlg").remove(); pushedDemo=false;
+    undone++; render(); toast(pick==="revert"?`<div>已新增反轉提交<small>推送後 GitHub 也會一致</small></div>`:`<div>已在本機退回<small>要讓 GitHub 一致，請用「強制推送」</small></div>`,"重做"); return; }
+  const db=t.closest("[data-doback]"); if(db){ $("#dlg").remove(); open=false; doUndo(+db.dataset.doback); return; }
+  const bk=t.closest("[data-back]"); if(bk){ const i=+bk.dataset.back; if(i===undone) doUndo(); else backDialog(i); return; }
+  const rt=t.closest("[data-redoto]"); if(rt){ const i=+rt.dataset.redoto; const n=undone-i; undone=i; render(); toast(`<div>已重做 ${n} 步</div>`); return; }
+  const h=t.closest(".h"); if(h&&style==="C"){ const i=+h.dataset.i; expand=expand===i?-1:i; render(); return; }
+  if(open && style==="A" && !t.closest(".drop")){ open=false; render(); }
+});
+document.addEventListener("mouseover",ev=>{
+  const u=ev.target.closest("#undo,#redo");
+  if(u && !u.disabled){ const e=u.id==="undo"?next():redoItem(); tip(u,`${u.id==="undo"?"復原":"重做"}：${plain(e.t)}<small>${u.id==="undo"?"⌘Z":"⇧⌘Z"}</small>`); }
+  else if(!u) removeTip();
+  const bk=ev.target.closest("[data-back]");
+  const nh = bk ? +bk.dataset.back : null;
+  if(nh!==hover){ hover=nh; document.querySelectorAll(".h").forEach(el=>{ const i=+el.dataset.i; el.classList.toggle("hl",hover!=null&&i>=undone&&i<=hover); }); }
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){ $("#dlg")?.remove(); open=false; render(); }
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){ e.preventDefault(); e.shiftKey?doRedo():doUndo(); }
+});
+// 網址可加 #s=A&open=1&dlg=pushed|back
+const q=new URLSearchParams(location.hash.slice(1));
+if(q.get("s")){ style=q.get("s"); document.querySelectorAll("#sw button[data-s]").forEach(b=>b.classList.toggle("on",b.dataset.s===style)); }
+open=q.get("open")==="1"; if(q.get("x")) expand=+q.get("x");
+render();
+if(q.get("dlg")==="pushed") pushedDialog(BASE[4]);
+if(q.get("dlg")==="back") backDialog(4);
+</script>
+</body>
+</html>
