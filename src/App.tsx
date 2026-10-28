@@ -108,7 +108,7 @@ export default function App() {
   return (
     <>
       {root ? (
-        <RepoView key={root} root={root} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
+        <RepoView key={root} root={root} active T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
           conflictView={conflictView} mergeView={mergeView} treeMode={treeMode} setTreeMode={setTreeMode}
           toast={toast} repoMenu={repoMenu} settingsMenu={settingsMenu} />
       ) : (

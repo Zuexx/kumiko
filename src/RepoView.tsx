@@ -35,10 +35,12 @@ export interface RepoViewProps {
   repoMenu: MenuItem[];
   /** 工具列「設定」按鈕的選單 */
   settingsMenu: MenuItem[];
+  /** 是不是目前分頁 */
+  active: boolean;
 }
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, treeMode, setTreeMode, toast, repoMenu, settingsMenu }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -80,13 +82,21 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   }, []);
 
   useEffect(() => {
-    if (!repo) return;
+    if (!repo || !active) return;
     let stop = false;
     const tick = () => { if (!stop && document.visibilityState === "visible") poll(repo.root).catch(() => {}); };
     const t = setInterval(tick, 4000);
     window.addEventListener("focus", tick);
     return () => { stop = true; clearInterval(t); window.removeEventListener("focus", tick); };
-  }, [repo, poll]);
+  }, [repo, poll, active]);
+  // 切到這個分頁時立刻更新一次（剛建立時已經讀過，不用）
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current && repo) poll(repo.root).catch(() => {});
+    wasActive.current = active;
+  }, [active, repo, poll]);
+  // 切走時關掉右鍵選單（它聽 window 的 mousedown／Esc）
+  useEffect(() => { if (!active) setMenu(null); }, [active]);
 
   useEffect(() => {
     let live = true;
@@ -298,7 +308,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       .then((preview) => setMerging({ source, target, preview, anchor }))
       .catch((e) => toast(errText(e), true));
   };
-  const dragHint = useBranchDrag({ canDrop: (s, t) => !!refs && canDrop(s, t, refs), onDrop: dropBranch });
+  const dragHint = useBranchDrag({ canDrop: (s, t) => !!refs && canDrop(s, t, refs), onDrop: dropBranch, active });
   const doMerge = (noff: boolean, stash: boolean) => {
     if (!repo || !merging) return;
     const { source, target, preview } = merging;
@@ -413,15 +423,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               cols={cols} onCols={setCols} />
           ) : <div className="loading">讀取中…</div>}
           {diffTarget?.key.startsWith("c:") ? (
-            <ConflictEditor path={diffTarget.path} load={conflictLoad} operation={status?.operation ?? null} headBranch={refs?.headBranch ?? null}
+            <ConflictEditor active={active} path={diffTarget.path} load={conflictLoad} operation={status?.operation ?? null} headBranch={refs?.headBranch ?? null}
               defaultView={conflictView} busy={!!busy} onClose={() => setDiffTarget(null)}
               onSave={(text) => resolved(() => api.resolveConflict(repo.root, diffTarget.path, text))}
               onSide={(side) => resolved(() => api.resolveSide(repo.root, diffTarget.path, side))} />
           ) : diffTarget && (
-            <DiffView path={diffTarget.path} label={diffTarget.label} load={diffLoad} ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
+            <DiffView active={active} path={diffTarget.path} label={diffTarget.label} load={diffLoad} ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
           )}
           {merging && mergeView === "C" && (
-            <MergeConfirm view="C" source={merging.source} target={merging.target} preview={merging.preview}
+            <MergeConfirm active={active} view="C" source={merging.source} target={merging.target} preview={merging.preview}
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
               busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
           )}
@@ -456,7 +466,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       </div>
 
       {merging && mergeView !== "C" && (
-        <MergeConfirm view={mergeView} source={merging.source} target={merging.target} preview={merging.preview}
+        <MergeConfirm active={active} view={mergeView} source={merging.source} target={merging.target} preview={merging.preview}
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
               busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
       )}

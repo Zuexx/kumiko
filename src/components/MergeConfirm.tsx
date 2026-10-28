@@ -16,6 +16,8 @@ export interface MergeConfirmProps {
   busy: boolean;
   onOk: (noff: boolean, stash: boolean) => void;
   onClose: () => void;
+  /** 所在分頁是不是目前分頁；不是就不聽鍵盤與外部點擊 */
+  active?: boolean;
 }
 
 const rich = (r: Rich) => r.map((x, i) => (typeof x === "string" ? x : <b key={i}>{x.b}</b>));
@@ -28,6 +30,7 @@ export function MergeConfirm(props: MergeConfirmProps) {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (props.active === false) return;
       if (e.key === "Escape") props.onClose();
       if (e.key === "Enter") { e.preventDefault(); if (c.ok) ok(); else props.onClose(); }
     };
@@ -78,11 +81,11 @@ export function MergeConfirm(props: MergeConfirmProps) {
     return <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}><div className="mconfirm a">{body}</div></div>;
   }
   if (view === "C") return <div className="mconfirm c">{body}</div>;
-  return <Popover anchor={props.anchor} onClose={props.onClose}>{body}</Popover>;
+  return <Popover anchor={props.anchor} active={props.active !== false} onClose={props.onClose}>{body}</Popover>;
 }
 
 /** B：在放下的目標旁展開；上下都放不下就放右側。 */
-function Popover({ anchor, onClose, children }: { anchor: DOMRect | null; onClose: () => void; children: ReactNode }) {
+function Popover({ anchor, active, onClose, children }: { anchor: DOMRect | null; active: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; place: "down" | "up" | "side"; arrow: number } | null>(null);
   useLayoutEffect(() => {
@@ -99,10 +102,11 @@ function Popover({ anchor, onClose, children }: { anchor: DOMRect | null; onClos
     setPos({ top, left, place, arrow: place === "side" ? r.top + r.height / 2 - top - 5 : Math.max(16, r.left - left + 14) });
   }, [anchor]);
   useEffect(() => {
+    if (!active) return;
     const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
     window.addEventListener("mousedown", away);
     return () => window.removeEventListener("mousedown", away);
-  }, [onClose]);
+  }, [onClose, active]);
   return (
     <div ref={ref} className={`mconfirm b ${pos?.place ?? ""}`}
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? 0, ["--arrow" as string]: `${pos?.arrow ?? 20}px` }}>

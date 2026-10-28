@@ -17,6 +17,8 @@ interface Props {
   onSave: (content: string) => void;
   onSide: (side: "ours" | "theirs") => void;
   onClose: () => void;
+  /** 所在分頁是不是目前分頁；不是就不聽鍵盤 */
+  active?: boolean;
 }
 
 /** 共同段落超過這麼多行就折起來，只留衝突前後各 CTX 行 */
@@ -24,7 +26,7 @@ const FOLD = 10, CTX = 3;
 
 const BLOCK_MODES: [BlockMode, string][] = [["o", "用目前的"], ["t", "用合併進來的"], ["ot", "兩邊都要（目前在前）"], ["to", "兩邊都要（合併在前）"]];
 
-export function ConflictEditor({ path, load, operation, headBranch, defaultView, busy, onSave, onSide, onClose }: Props) {
+export function ConflictEditor({ path, load, operation, headBranch, defaultView, busy, onSave, onSide, onClose, active = true }: Props) {
   const [file, setFile] = useState<ConflictFile | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
@@ -69,6 +71,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (!active) return;
       if (e.key === "Escape" && !editing) onClose();
       if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); goto(cur + (e.key === "ArrowDown" ? 1 : -1)); }
     };

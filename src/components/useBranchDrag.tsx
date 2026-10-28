@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 interface Opts {
   canDrop: (source: string, target: string | null) => boolean;
   onDrop: (source: string, target: string, rect: DOMRect) => void;
+  /** 所在分頁是不是目前分頁；每個分頁都掛一份，不擋的話兩個分頁會同時觸發 onDrop */
+  active: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ export function useBranchDrag(opts: Opts): ReactNode {
     let d: { source: string; el: HTMLElement; x: number; y: number; on: boolean; hot: HTMLElement | null } | null = null;
     const clear = () => document.querySelectorAll(".drop-hot").forEach((x) => x.classList.remove("drop-hot"));
     const down = (e: PointerEvent) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || !o.current.active) return;
       const el = (e.target as HTMLElement).closest<HTMLElement>("[data-branch]");
       if (el) d = { source: el.dataset.branch!, el, x: e.clientX, y: e.clientY, on: false, hot: null };
     };
