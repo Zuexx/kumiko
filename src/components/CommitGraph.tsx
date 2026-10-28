@@ -234,6 +234,7 @@ function PillView({ pills, color, T, onPill }: { pills: Pill[]; color: string; T
   return (
     <>
       <span className="pill" style={style} title={p.name}
+        data-branch={p.local ?? p.remote} data-drop={p.local}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => onPill(p, false)} onDoubleClick={() => onPill(p, true)}>
         {p.kinds.has("head") && <IcHead />}
