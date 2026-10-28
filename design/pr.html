@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko PR 整合小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;--run:#7dcfff;
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input,textarea,select{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.app{height:100%;display:grid;grid-template-columns:240px 1fr;padding-top:52px}
+.side{background:var(--panel);border-right:1px solid var(--line);padding-bottom:12px;overflow:auto}
+.side h4{display:flex;align-items:center;margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.side h4 .cnt{margin-left:6px;background:var(--panel2);border-radius:8px;padding:0 6px;font-size:10px}
+.side h4 .plus{margin-left:auto;cursor:pointer;font-size:15px;line-height:1;padding:0 4px;border-radius:4px}
+.side h4 .plus:hover{background:var(--hover);color:var(--text)}
+.sb{display:flex;align-items:center;gap:8px;padding:0 14px;height:28px;border-radius:6px;margin:0 6px;cursor:pointer}
+.sb:hover{background:var(--hover)}
+.sb .dot{width:8px;height:8px;border-radius:50%}
+.sb .head{margin-left:auto;font-size:10px;color:var(--accent);font-weight:700}
+.pr{display:flex;flex-direction:column;gap:2px;padding:6px 10px;margin:0 6px;border-radius:7px;cursor:pointer}
+.pr:hover{background:var(--hover)}
+.pr.on{background:var(--sel)}
+.pr .t{display:flex;gap:6px;align-items:center}
+.pr .t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .m{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:11px}
+.pr .m .who{margin-left:auto}
+.num{color:var(--muted);font-weight:700;font-size:11.5px;flex:none}
+.av{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:9px;font-weight:700;color:#14121c;flex:none}
+.ck{font-size:11px;font-weight:700;flex:none}
+.ck.ok{color:var(--add)}.ck.bad{color:var(--del)}.ck.run{color:var(--run)}
+.rv{font-size:10.5px;padding:0 6px;border-radius:4px;flex:none}
+.rv.ok{color:var(--add);background:color-mix(in srgb,var(--add) 14%,transparent)}
+.rv.chg{color:var(--del);background:color-mix(in srgb,var(--del) 14%,transparent)}
+.rv.ask{color:var(--mod);background:color-mix(in srgb,var(--mod) 14%,transparent)}
+.draft{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;flex:none}
+.main{display:flex;flex-direction:column;min-width:0;position:relative;overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;flex:none}
+.bar b{color:var(--text)}
+.bar .r{margin-left:auto;display:flex;gap:6px}
+.btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--muted)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.ok{background:#3d6b2a;border-color:#4d8235;color:#eaffdc;font-weight:700}
+.btn.sm{font-size:11px;padding:3px 9px}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--text)}
+.body{flex:1;display:flex;min-height:0}
+.graph{flex:1;position:relative;padding:8px 0;overflow:auto}
+.row{position:relative;display:flex;align-items:center;height:28px;padding-left:90px}
+.row:hover{background:var(--hover)}
+.row .msg{margin-left:10px;white-space:nowrap}
+.row .who{margin-left:auto;margin-right:16px;color:var(--muted);font-size:12px}
+.graph svg.lanes{position:absolute;left:0;top:8px;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:1px 8px;border-radius:5px;margin-right:4px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+.chip.head::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.prchip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;margin-right:4px;border:1px solid var(--line);color:var(--text);cursor:pointer;background:var(--panel2)}
+.prchip:hover{border-color:var(--accent)}
+.prchip svg{flex:none}
+
+/* PR 詳情（共用） */
+.pd{display:flex;flex-direction:column;min-height:0;height:100%}
+.pd-head{padding:16px 18px 0;display:flex;flex-direction:column;gap:8px;flex:none}
+.pd-title{font-size:16px;font-weight:700;line-height:1.4;user-select:text}
+.pd-title .num{font-size:16px}
+.pd-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.state{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:12px;background:#2f5a24;color:#d9f7c8}
+.state.draft{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.bref{font-family:var(--mono);font-size:11.5px;padding:1px 6px;border-radius:4px;background:var(--panel2);color:var(--text)}
+.ptabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-top:6px}
+.ptabs span{padding:8px 12px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:6px;align-items:center}
+.ptabs span.on{color:var(--text);border-color:var(--accent);font-weight:700}
+.ptabs span small{background:var(--panel2);border-radius:8px;padding:0 6px;font-size:10.5px;color:var(--muted)}
+.pd-body{flex:1;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.pd-foot{flex:none;border-top:1px solid var(--line);padding:12px 18px;display:flex;flex-direction:column;gap:10px;background:var(--panel)}
+.card{border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+.card .ch{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.card .ch b{color:var(--text)}
+.card .cb{padding:10px 12px;line-height:1.7;color:#c4c4cc;user-select:text}
+.card .cb code{font-family:var(--mono);font-size:12px;background:var(--bg);padding:0 4px;border-radius:3px}
+.ev{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;padding-left:12px}
+.ev b{color:var(--text)}
+.ev .ico{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);font-size:10px}
+.cks{display:flex;flex-direction:column}
+.cks .c{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.cks .c:last-child{border-bottom:0}
+.cks .c .nm{font-weight:700}
+.cks .c .d{color:var(--muted);font-size:12px}
+.cks .c .r{margin-left:auto;color:var(--muted);font-size:11.5px}
+.mergebox{display:flex;align-items:center;gap:10px}
+.mergebox .sum{display:flex;flex-direction:column;gap:2px;line-height:1.4}
+.mergebox .sum small{color:var(--muted)}
+.mergebox .sp{margin-left:auto;display:flex;gap:6px;align-items:center}
+.split{display:inline-flex}
+.split .btn:first-child{border-radius:6px 0 0 6px}
+.split .btn:last-child{border-radius:0 6px 6px 0;border-left:1px solid #2d4f20;padding:5px 8px}
+.menu{position:absolute;z-index:90;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);padding:4px;min-width:260px}
+.menu div{padding:7px 10px;border-radius:6px;cursor:pointer;line-height:1.45}
+.menu div:hover{background:var(--hover)}
+.menu div small{display:block;color:var(--muted)}
+.menu div.on{color:var(--accent)}
+.review{display:flex;flex-direction:column;gap:8px}
+.review textarea{width:100%;min-height:58px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;outline:none;line-height:1.6}
+.review textarea:focus{border-color:var(--accent)}
+.review .acts{display:flex;gap:6px;justify-content:flex-end}
+.files{display:flex;flex-direction:column;gap:10px}
+.fl{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer}
+.fl:hover{background:var(--hover)}
+.fl .p{font-family:var(--mono);font-size:12px}
+.fl .n{margin-left:auto;font-size:11px;font-family:var(--mono)}
+.fl .n .a{color:var(--add)}.fl .n .x{color:var(--del)}
+.diff{font-family:var(--mono);font-size:12px;line-height:1.65;user-select:text}
+.diff div{padding:0 12px;white-space:pre}
+.diff .h{color:var(--muted);background:var(--bg)}
+.diff .a{background:color-mix(in srgb,var(--add) 12%,transparent)}
+.diff .x{background:color-mix(in srgb,var(--del) 12%,transparent)}
+.cmts{display:flex;flex-direction:column}
+.cm{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line)}
+.cm:last-child{border-bottom:0}
+.cm .sha{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-left:auto}
+
+/* 開新 PR 表單 */
+.form{display:flex;flex-direction:column;gap:12px}
+.form .lbl{font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.form input[type=text],.form textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;outline:none;line-height:1.6}
+.form input:focus,.form textarea:focus{border-color:var(--accent)}
+.form textarea{min-height:110px;resize:vertical}
+.flow{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:8px;padding:10px 12px;flex-wrap:wrap}
+.flow .sel{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);cursor:pointer}
+.flow .arrow{color:var(--muted)}
+.flow .ok{color:var(--add);font-size:12px;margin-left:auto}
+.opt{display:flex;gap:8px;align-items:flex-start;color:#c4c4cc;cursor:pointer;line-height:1.5}
+.opt input{margin-top:3px;accent-color:var(--accent)}
+.opt small{display:block;color:var(--muted)}
+
+/* A：右側面板 */
+.panel{width:440px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;animation:slide .18s ease-out}
+.panel .x{position:absolute;right:10px;top:10px}
+/* B：主區域整頁 */
+.page{flex:1;display:grid;grid-template-columns:1fr 300px;min-height:0;animation:fade .15s}
+.page .pd{border-right:1px solid var(--line)}
+.page .rail{padding:16px;display:flex;flex-direction:column;gap:18px;overflow:auto;background:var(--panel)}
+.rail h5{margin:0 0 6px;font-size:11px;letter-spacing:.06em;color:var(--muted)}
+.rail .it{display:flex;align-items:center;gap:8px;padding:3px 0}
+.crumb{display:flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer}
+.crumb:hover{color:var(--text)}
+/* C：大型浮動視窗 */
+.backdrop{position:fixed;inset:0;background:#0009;z-index:60;display:grid;place-items:center;animation:fade .15s}
+.modal{width:min(980px,92vw);height:min(720px,86vh);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);display:grid;grid-template-columns:250px 1fr;overflow:hidden;animation:pop .18s}
+.modal.form-only{width:620px;height:auto;max-height:86vh;grid-template-columns:1fr}
+.modal .list{border-right:1px solid var(--line);overflow:auto;padding:10px 0;background:var(--bg)}
+.modal .list h4{margin:4px 14px 8px;font-size:11px;letter-spacing:.06em;color:var(--muted)}
+.modal .pd{position:relative}
+.xbtn{position:absolute;right:10px;top:10px;width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--muted);cursor:pointer;z-index:2}
+.xbtn:hover{background:var(--hover);color:var(--text)}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:70;color:var(--muted);font-size:12px;background:#000a;border:1px solid var(--line);border-radius:8px;padding:6px 12px;max-width:90vw;text-align:center}
+.toast{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:95;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 16px;box-shadow:var(--shadow);animation:pop .15s}
+.toast b{color:var(--add)}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+@keyframes slide{from{transform:translateX(30px);opacity:0}}
+</style>
+</head>
+<body>
+<div class="switch" id="sw">
+  <button data-s="A" class="on">A 右側面板</button>
+  <button data-s="B">B 主區域整頁</button>
+  <button data-s="C">C 大型浮動視窗</button>
+  <span class="sep"></span>
+  <button id="newBtn">＋ 開新 PR</button>
+</div>
+
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <section class="main">
+    <div class="bar"><span>kumiko</span><span>／</span><b>feat/pr-panel</b><span class="r"><button class="btn sm" id="newBtn2">＋ 開新 PR</button></span></div>
+    <div class="body" id="body"></div>
+  </section>
+</div>
+<div class="note" id="note"></div>
+
+<script>
+const COLORS = ["var(--l0)","var(--l1)","var(--l2)","var(--l3)"];
+const PEOPLE = {Zuexx:"#a78bfa", mei:"#7dcfff", "github-actions":"#9ece6a"};
+const av = n => `<span class="av" style="background:${PEOPLE[n]||'#888'}">${n[0].toUpperCase()}</span>`;
+const PRS = [
+  {n:42, title:"多儲存庫分頁", head:"feat/repo-tabs", base:"main", who:"Zuexx", ck:"ok", ckTxt:"3/3", rv:"ok", rvTxt:"已核准", when:"2 小時前", commits:5, files:[["src/tabs.ts",182,0],["src/App.tsx",64,311],["src/RepoView.tsx",298,0],["src/components/RepoTabs.tsx",141,0],["src/styles/tabs.css",96,0]]},
+  {n:41, title:"拖放合併：確認窗三種版面", head:"feat/drag-merge", base:"main", who:"Zuexx", ck:"bad", ckTxt:"2/3", rv:"chg", rvTxt:"要求修改", when:"昨天", commits:8, files:[["src/merge.ts",120,4],["src/components/MergeConfirm.tsx",210,0]]},
+  {n:39, title:"互動式重定基底（試作）", head:"feat/rebase-i", base:"main", who:"Zuexx", ck:"run", ckTxt:"執行中", draft:true, when:"3 天前", commits:2, files:[["src/rebase.ts",40,0]]},
+  {n:37, title:"修正 Windows 路徑大小寫比對", head:"fix/win-path", base:"main", who:"mei", ck:"ok", ckTxt:"3/3", rv:"ask", rvTxt:"等你審查", when:"上週", commits:1, files:[["src/tabs.ts",6,2]]},
+];
+const CK_ICON = {ok:"✓", bad:"✕", run:"●"};
+const COMMITS = [
+  {msg:"PR 面板：詳情分頁", who:"Zuexx", lane:0, refs:[["feat/pr-panel",0,true]]},
+  {msg:"多儲存庫分頁：藏起來的分頁設 inert", who:"Zuexx", lane:1, refs:[["feat/repo-tabs",1]], pr:42},
+  {msg:"多儲存庫分頁：重開恢復", who:"Zuexx", lane:1},
+  {msg:"修正 Windows 路徑大小寫比對", who:"mei", lane:2, refs:[["origin/fix/win-path",2]], pr:37},
+  {msg:"確認窗 C 側邊面板", who:"Zuexx", lane:3, refs:[["feat/drag-merge",3]], pr:41},
+  {msg:"合併 feat/conflict", who:"Zuexx", lane:0, refs:[["main",0],["origin/main",0]]},
+  {msg:"衝突編輯器：取消解決", who:"Zuexx", lane:0},
+  {msg:"逐行暫存", who:"Zuexx", lane:0},
+];
+
+let style = "A", sel = null, tab = "conv", creating = false, menu = null;
+const $ = s => document.querySelector(s);
+
+function prChip(p){
+  const c = p.ck==="ok"?"var(--add)":p.ck==="bad"?"var(--del)":"var(--run)";
+  return `<span class="prchip" data-pr="${p.n}" title="${p.title}"><svg width="11" height="11" viewBox="0 0 16 16"><circle cx="4" cy="3" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="4" cy="13" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="13" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 5v6M12 11V7a2 2 0 0 0-2-2H7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>#${p.n}<span style="color:${c}">${CK_ICON[p.ck]}</span></span>`;
+}
+function prRow(p){
+  return `<div class="pr ${sel===p.n&&!creating?'on':''}" data-pr="${p.n}">
+    <div class="t"><span class="num">#${p.n}</span><span>${p.title}</span></div>
+    <div class="m"><span class="ck ${p.ck}">${CK_ICON[p.ck]} ${p.ckTxt}</span>${p.draft?'<span class="draft">草稿</span>':`<span class="rv ${p.rv}">${p.rvTxt}</span>`}<span class="who">${av(p.who)}</span></div>
+  </div>`;
+}
+function renderSide(){
+  $("#side").innerHTML = `
+    <h4>本機分支</h4>
+    ${["feat/pr-panel","feat/repo-tabs","feat/drag-merge","main"].map((b,i)=>`<div class="sb"><span class="dot" style="background:${COLORS[[0,1,3,0][i]]}"></span>${b}${i===0?'<span class="head">目前</span>':''}</div>`).join("")}
+    <h4>遠端</h4><div class="sb" style="color:var(--muted)">origin</div>
+    <h4>拉取要求<span class="cnt">${PRS.length}</span><span class="plus" data-new title="開新 PR">＋</span></h4>
+    ${PRS.map(prRow).join("")}
+    <h4>標籤</h4><h4>暫存</h4>`;
+}
+function renderGraph(){
+  const H = 28;
+  let paths = "", nodes = "";
+  const x = l => 18 + l*16;
+  // 主線
+  paths += `<path d="M${x(0)} 14 V${COMMITS.length*H}" stroke="${COLORS[0]}" stroke-width="2" fill="none"/>`;
+  [[1,1,2],[2,3,3],[3,4,4]].forEach(([l,a,b])=>{
+    paths += `<path d="M${x(l)} ${a*H+14} V${b*H+14} Q${x(l)} ${(b+1)*H} ${x(0)} ${(b+1)*H+14}" stroke="${COLORS[l]}" stroke-width="2" fill="none"/>`;
+  });
+  COMMITS.forEach((c,i)=>nodes += `<circle cx="${x(c.lane)}" cy="${i*H+14}" r="5" fill="var(--bg)" stroke="${COLORS[c.lane]}" stroke-width="2"/>`);
+  return `<div class="graph"><svg class="lanes" width="90" height="${COMMITS.length*H}">${paths}${nodes}</svg>${COMMITS.map(c=>`<div class="row">
+    ${(c.refs||[]).map(([r,l,h])=>`<span class="chip ${h?'head':''}" style="--c:${COLORS[l]}">${r}</span>`).join("")}
+    ${c.pr?prChip(PRS.find(p=>p.n===c.pr)):""}
+    <span class="msg">${c.msg}</span><span class="who">${c.who}</span></div>`).join("")}</div>`;
+}
+
+function conv(p){
+  return `<div class="card"><div class="ch">${av(p.who)}<b>${p.who}</b> 開啟於 ${p.when}</div>
+    <div class="cb">把原本 <code>App.tsx</code> 的儲存庫畫面搬進 <code>RepoView</code>，每個分頁一份，切走時保留狀態。<br>分頁位置三種可在「設定」切換。</div></div>
+    <div class="ev"><span class="ico">✓</span>${av("github-actions")}<b>檢查</b> 全部通過 · 1 小時前</div>
+    ${p.rv==="chg"?`<div class="card"><div class="ch">${av("mei")}<b>mei</b> 要求修改 · 昨天</div><div class="cb">確認窗按 Esc 時沒有還原拖曳狀態，麻煩補一下。</div></div>`
+      :p.rv==="ok"?`<div class="ev"><span class="ico" style="color:var(--add)">✓</span>${av("mei")}<b>mei</b> 核准了這個 PR · 40 分鐘前</div>`:""}
+    <div class="card"><div class="ch">${av("mei")}<b>mei</b> 在 <span class="bref">src/tabs.ts</span> 第 48 行留言</div><div class="cb">這裡大小寫不同也算同一個儲存庫，Windows 才對；Mac 的磁碟預設也不分大小寫，OK。</div></div>`;
+}
+function checks(p){
+  const rows = [["建置（macOS）","ok","1 分 52 秒"],["建置（Windows）",p.ck==="bad"?"bad":p.ck,"2 分 10 秒"],["測試（vitest、cargo test）","ok","58 秒"]];
+  return `<div class="card cks">${rows.map(([n,s,t])=>`<div class="c"><span class="ck ${s}">${CK_ICON[s]}</span><div><div class="nm">${n}</div><div class="d">${s==="bad"?"失敗：commands_tests::merge_stash":s==="run"?"執行中…":"成功"}</div></div><span class="r">${t}</span><button class="btn sm ghost">記錄</button></div>`).join("")}</div>
+  ${p.ck==="bad"?'<div><button class="btn sm">重新執行失敗的檢查</button></div>':""}`;
+}
+function commits(p){
+  const msgs = ["分頁列三種版面","重開恢復與找不到儲存庫","藏起來的分頁設 inert","快捷鍵 ⌘T ⌘W ⌘1–9","更新 PLAN 與交接","修正樣式","補測試","調整"];
+  return `<div class="card cmts">${msgs.slice(0,p.commits).map((m,i)=>`<div class="cm">${av(p.who)}<span>${m}</span><span class="sha">${(0x9a529a4-i*7919).toString(16)}</span></div>`).join("")}</div>`;
+}
+function files(p){
+  return `<div class="card">${p.files.map(([f,a,x])=>`<div class="fl"><span class="ck ok" style="color:var(--mod)">●</span><span class="p">${f}</span><span class="n"><span class="a">+${a}</span> <span class="x">−${x}</span></span></div>`).join("")}</div>
+  <div class="card"><div class="ch"><b>${p.files[0][0]}</b></div><div class="diff">
+<div class="h">@@ -0,0 +1,12 @@</div><div class="a">+export type Tab = { id: string; path: string | null }</div><div class="a">+</div><div class="a">+export function openTab(tabs: Tab[], path: string): Tab[] {</div><div class="a">+  const same = tabs.find(t =&gt; sameRepo(t.path, path))</div><div class="a">+  if (same) return tabs</div><div class="a">+  return [...tabs, { id: newId(), path }]</div><div class="a">+}</div></div></div>`;
+}
+const MERGE_WAYS = [["合併提交","保留全部提交，另外加一個合併點"],["壓縮成一個提交","把 PR 的提交合成一個再接上去"],["重定基底後合併","把提交逐一接到目標分支後面，不留合併點"]];
+let way = 0;
+function foot(p){
+  const blocked = p.ck==="bad" || p.draft;
+  return `<div class="mergebox">
+      <span class="ck ${p.ck}" style="font-size:16px">${CK_ICON[p.ck]}</span>
+      <div class="sum"><b>${p.draft?"這是草稿，標成可審查後才能合併":p.ck==="bad"?"有檢查失敗":p.rv==="chg"?"有人要求修改":"可以合併"}</b><small>${p.commits} 個提交，<span class="bref">${p.head}</span> → <span class="bref">${p.base}</span></small></div>
+      <div class="sp">
+        ${p.draft?'<button class="btn sm">標成可審查</button>':""}
+        <span class="split"><button class="btn ok sm" id="mergeBtn" ${blocked?"disabled":""}>${MERGE_WAYS[way][0]}</button><button class="btn ok sm" id="wayBtn" ${blocked?"disabled":""}>▾</button></span>
+      </div>
+    </div>
+    <div class="review"><textarea placeholder="${p.who==="Zuexx"?"留言…（自己的 PR 不能核准）":"寫下審查意見…"}"></textarea>
+      <div class="acts"><button class="btn sm ghost">在 GitHub 開啟 ↗</button><span style="flex:1"></span><button class="btn sm">留言</button>${p.who==="Zuexx"?"":'<button class="btn sm">要求修改</button><button class="btn sm pri">核准</button>'}</div></div>`;
+}
+function detail(p, withFoot=true){
+  const T = {conv:["對話",3],commits:["提交",p.commits],checks:["檢查",3],files:["檔案",p.files.length]};
+  const body = {conv,commits,checks,files}[tab](p);
+  return `<div class="pd">
+    <div class="pd-head">
+      <div class="pd-title">${p.title} <span class="num">#${p.n}</span></div>
+      <div class="pd-meta"><span class="state ${p.draft?'draft':''}">${p.draft?"草稿":"開啟中"}</span>${av(p.who)}<span>${p.who} 想把</span><span class="bref">${p.head}</span><span>合併到</span><span class="bref">${p.base}</span></div>
+      <div class="ptabs">${Object.entries(T).map(([k,[n,c]])=>`<span data-tab="${k}" class="${tab===k?'on':''}">${n}<small>${c}</small></span>`).join("")}</div>
+    </div>
+    <div class="pd-body">${body}</div>
+    ${withFoot?`<div class="pd-foot">${foot(p)}</div>`:""}
+  </div>`;
+}
+function newForm(){
+  return `<div class="pd"><div class="pd-head"><div class="pd-title">開新 PR</div></div>
+    <div class="pd-body"><div class="form">
+      <div class="flow"><span class="sel">feat/pr-panel ▾</span><span class="arrow">→ 合併到 →</span><span class="sel">main ▾</span><span class="ok">✓ 可以自動合併</span></div>
+      <div class="warn" style="color:var(--mod);font-size:12px;line-height:1.6">分支還沒推送到 GitHub，建立時會先推送（origin/feat/pr-panel）。</div>
+      <div><div class="lbl">標題</div><input type="text" value="PR 面板：詳情分頁"></div>
+      <div><div class="lbl">說明</div><textarea>- 側欄列出 PR
+- 詳情：對話、提交、檢查、檔案</textarea></div>
+      <label class="opt"><input type="checkbox"> <span>建成草稿<small>還沒準備好讓人審查</small></span></label>
+      <div><div class="lbl">會包含的提交（3）</div><div class="card cmts">${["PR 面板：詳情分頁","PR 面板：側欄清單","PR 面板：取得 gh 權杖"].map((m,i)=>`<div class="cm">${av("Zuexx")}<span>${m}</span><span class="sha">${(0xa1b2c3d-i*977).toString(16)}</span></div>`).join("")}</div></div>
+    </div></div>
+    <div class="pd-foot"><div class="review"><div class="acts"><button class="btn sm ghost" data-cancel>取消</button><span style="flex:1"></span><button class="btn sm pri" data-create>推送並建立 PR</button></div></div></div>
+  </div>`;
+}
+
+function render(){
+  renderSide();
+  const p = PRS.find(x=>x.n===sel);
+  const body = $("#body");
+  document.querySelector(".backdrop")?.remove();
+  if (style==="A"){
+    body.innerHTML = renderGraph() + (creating||p?`<div class="panel" style="position:relative"><span class="xbtn" data-close>✕</span>${creating?newForm():detail(p)}</div>`:"");
+    $("#note").textContent = "A：提交圖保持在左邊，PR 詳情佔右側（同現在的提交詳情位置）。點側欄 PR 或提交圖上的 #標記。";
+  } else if (style==="B"){
+    if (creating||p){
+      body.innerHTML = `<div style="flex:1;display:flex;flex-direction:column;min-height:0"><div class="bar" style="background:var(--bg)"><span class="crumb" data-close>← 回提交圖</span></div><div class="page">${creating?newForm():detail(p,false)}${creating?"":`<div class="rail"><div>${foot(p).replace('class="mergebox"','class="mergebox" style="flex-direction:column;align-items:stretch"').replace('class="sp"','class="sp" style="margin:6px 0 0"')}</div>
+        <div><h5>審查者</h5><div class="it">${av("mei")} mei <span class="rv ${p.rv||'ask'}" style="margin-left:auto">${p.rvTxt||"等待"}</span></div></div>
+        <div><h5>標籤</h5><span class="draft">功能</span></div></div>`}</div></div>`;
+    } else body.innerHTML = renderGraph();
+    $("#note").textContent = "B：PR 佔滿主區域，像 GitHub 網頁；左上「回提交圖」返回。合併與審查放在右欄。";
+  } else {
+    body.innerHTML = renderGraph();
+    if (creating||p){
+      const bd = document.createElement("div"); bd.className="backdrop";
+      bd.innerHTML = creating ? `<div class="modal form-only" style="position:relative"><span class="xbtn" data-close>✕</span>${newForm()}</div>`
+        : `<div class="modal"><div class="list"><h4>拉取要求</h4>${PRS.map(prRow).join("")}</div><div class="pd" style="position:relative"><span class="xbtn" data-close>✕</span>${detail(p)}</div></div>`;
+      document.body.appendChild(bd);
+    }
+    $("#note").textContent = "C：大視窗蓋在提交圖上，左邊可直接換 PR；Esc 或點外面關閉。";
+  }
+}
+
+document.addEventListener("click", e=>{
+  const t = e.target;
+  if (menu && !t.closest(".menu")){ menu.remove(); menu=null; if (t.id!=="wayBtn") return; }
+  const sw = t.closest("#sw button[data-s]");
+  if (sw){ style=sw.dataset.s; document.querySelectorAll("#sw button[data-s]").forEach(b=>b.classList.toggle("on",b===sw)); render(); return; }
+  if (t.closest("#newBtn,#newBtn2,[data-new]")){ creating=true; render(); return; }
+  if (t.closest("[data-cancel],[data-close]") || t.classList.contains("backdrop")){ creating=false; sel=null; render(); return; }
+  if (t.closest("[data-create]")){ creating=false; toast("已推送並建立 <b>#43</b> PR 面板：詳情分頁"); render(); return; }
+  const pr = t.closest("[data-pr]");
+  if (pr){ sel=+pr.dataset.pr; creating=false; tab="conv"; render(); return; }
+  const tb = t.closest("[data-tab]");
+  if (tb){ tab=tb.dataset.tab; render(); return; }
+  if (t.id==="wayBtn"){
+    const r = t.getBoundingClientRect();
+    menu = document.createElement("div"); menu.className="menu";
+    menu.innerHTML = MERGE_WAYS.map(([a,b],i)=>`<div data-way="${i}" class="${i===way?'on':''}">${a}<small>${b}</small></div>`).join("");
+    document.body.appendChild(menu);
+    menu.style.left = Math.min(r.right-270, innerWidth-280)+"px";
+    menu.style.top = (r.top > innerHeight/2 ? r.top - menu.offsetHeight - 6 : r.bottom + 6)+"px";
+    return;
+  }
+  const w = t.closest("[data-way]");
+  if (w){ way=+w.dataset.way; menu.remove(); menu=null; render(); return; }
+  if (t.id==="mergeBtn"){ toast(`已用「${MERGE_WAYS[way][0]}」合併 <b>#${sel}</b>，要刪除遠端分支嗎？ <button class="btn sm">刪除</button>`); }
+});
+document.addEventListener("keydown", e=>{ if (e.key==="Escape"){ creating=false; sel=null; render(); } });
+function toast(h){ const d=document.createElement("div"); d.className="toast"; d.innerHTML=h; document.body.appendChild(d); setTimeout(()=>d.remove(),3500); }
+render();
+</script>
+</body>
+</html>
