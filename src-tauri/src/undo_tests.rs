@@ -1,7 +1,7 @@
 // undo 的整合測試：在暫存目錄建真的儲存庫。
 
 use super::*;
-use crate::commands::tests::{init_repo, sh, Tmp};
+use crate::commands::tests::{commit_file, head, init_repo, run, sh, write, Tmp};
 
 #[test]
 fn capture_reads_head_and_branches() {
@@ -91,4 +91,90 @@ fn external_steps_skip_covered() {
     let steps = external_steps(&raws, &[true, false], &Head::Branch("main".into()));
     assert_eq!(steps.len(), 1);
     assert_eq!(steps[0].new, "a");
+}
+
+// ---------- 由狀態算動作 ----------
+
+fn st(head: Head, br: &[(&str, &str)]) -> State {
+    State { head, branches: br.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), stash: None, wip: None }
+}
+fn on(b: &str) -> Head {
+    Head::Branch(b.into())
+}
+
+#[test]
+fn plan_commit_undo_is_soft_reset() {
+    let after = st(on("main"), &[("main", "c2")]);
+    let before = st(on("main"), &[("main", "c1")]);
+    let (b, h) = touched(&before, &after);
+    assert_eq!((b.clone(), h), (vec!["main".to_string()], false));
+    assert_eq!(plan(&after, &before, &b, h, true), vec![Action::Reset { soft: true, sha: "c1".into() }]);
+}
+
+#[test]
+fn plan_drag_merge_undo_resets_then_switches_back() {
+    // 從 feat 拖到 main：切到 main 並把 main 從 m1 移到 m2
+    let before = st(on("feat"), &[("main", "m1"), ("feat", "f1")]);
+    let after = st(on("main"), &[("main", "m2"), ("feat", "f1")]);
+    let (b, h) = touched(&before, &after);
+    assert_eq!(plan(&after, &before, &b, h, false), vec![
+        Action::Reset { soft: false, sha: "m1".into() },
+        Action::Switch(on("feat")),
+    ]);
+    // 重做：先切過去再移動
+    assert_eq!(plan(&before, &after, &b, h, false), vec![
+        Action::Switch(on("main")),
+        Action::Reset { soft: false, sha: "m2".into() },
+    ]);
+}
+
+#[test]
+fn plan_checkout_b_undo_switches_then_deletes() {
+    let before = st(on("main"), &[("main", "m1")]);
+    let after = st(on("x"), &[("main", "m1"), ("x", "m1")]);
+    let (b, h) = touched(&before, &after);
+    assert_eq!(plan(&after, &before, &b, h, false), vec![
+        Action::Switch(on("main")),
+        Action::Delete { branch: "x".into(), sha: "m1".into() },
+    ]);
+    assert_eq!(plan(&before, &after, &b, h, false), vec![
+        Action::Create { branch: "x".into(), sha: "m1".into() },
+        Action::Switch(on("x")),
+    ]);
+}
+
+#[test]
+fn plan_other_branch_uses_update_ref() {
+    let before = st(on("main"), &[("main", "m1"), ("old", "o1")]);
+    let after = st(on("main"), &[("main", "m1")]);
+    let (b, h) = touched(&before, &after);
+    assert_eq!(plan(&after, &before, &b, h, false), vec![Action::Create { branch: "old".into(), sha: "o1".into() }]);
+    let before = st(on("main"), &[("main", "m1"), ("o", "o1")]);
+    let after = st(on("main"), &[("main", "m1"), ("o", "o2")]);
+    let (b, h) = touched(&before, &after);
+    assert_eq!(plan(&after, &before, &b, h, false), vec![Action::Update { branch: "o".into(), sha: "o1".into(), old: "o2".into() }]);
+}
+
+#[test]
+fn matches_only_checks_touched() {
+    let want = st(on("main"), &[("main", "c2"), ("other", "x")]);
+    let cur = st(on("main"), &[("main", "c2"), ("other", "y"), ("new", "z")]);
+    assert!(matches(&cur, &want, &["main".into()], false));
+    assert!(!matches(&cur, &want, &["other".into()], false));
+    assert!(!matches(&st(on("feat"), &[("main", "c2")]), &want, &[], true));
+}
+
+#[test]
+fn exec_runs_actions_in_real_repo() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let c1 = head(&r);
+    commit_file(&r, "a.txt", "a\n", "第二筆");
+    exec(&r, &[Action::Reset { soft: true, sha: c1.clone() }]).unwrap();
+    assert_eq!(head(&r), c1);
+    assert!(sh(&r, &["diff", "--cached", "--name-only"]).contains("a.txt"));
+    exec(&r, &[Action::Create { branch: "x".into(), sha: c1.clone() }, Action::Switch(Head::Branch("x".into()))]).unwrap();
+    assert_eq!(capture(&r).unwrap().head, Head::Branch("x".into()));
+    exec(&r, &[Action::Switch(Head::Branch("main".into())), Action::Delete { branch: "x".into(), sha: c1 }]).unwrap();
+    assert!(!capture(&r).unwrap().branches.contains_key("x"));
 }

@@ -268,6 +268,111 @@ pub fn top(repo: &str) -> Option<Mark> {
     read_reflog(repo).into_iter().next().map(|r| Mark { new: r.new, time: r.time, msg: r.msg })
 }
 
+// ---------- 由狀態算動作 ----------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Action {
+    Create { branch: String, sha: String },
+    /// 移動目前所在的分支（或分離 HEAD）
+    Reset { soft: bool, sha: String },
+    Switch(Head),
+    /// 移動不在 HEAD 上的分支；old 是預期的現值
+    Update { branch: String, sha: String, old: String },
+    Delete { branch: String, sha: String },
+}
+
+/// 兩個狀態之間變動的分支，以及 HEAD 有沒有變
+pub fn touched(before: &State, after: &State) -> (Vec<String>, bool) {
+    let mut names: Vec<String> = before.branches.keys().chain(after.branches.keys()).cloned().collect();
+    names.sort();
+    names.dedup();
+    names.retain(|n| before.branches.get(n) != after.branches.get(n));
+    (names, before.head != after.head)
+}
+
+pub fn matches(cur: &State, want: &State, branches: &[String], head: bool) -> bool {
+    branches.iter().all(|b| cur.branches.get(b) == want.branches.get(b)) && (!head || cur.head == want.head)
+}
+
+/// 從 cur 走到 want（只動 branches 與 head 標出的部分）
+pub fn plan(cur: &State, want: &State, branches: &[String], head: bool, soft: bool) -> Vec<Action> {
+    let mut out = Vec::new();
+    let target = if head { want.head.clone() } else { cur.head.clone() };
+    let cur_on = match &cur.head {
+        Head::Branch(b) => Some(b.clone()),
+        _ => None,
+    };
+    let want_on = match &target {
+        Head::Branch(b) => Some(b.clone()),
+        _ => None,
+    };
+    let moved = |b: &String| match (cur.branches.get(b), want.branches.get(b)) {
+        (Some(a), Some(w)) if a != w => Some((a.clone(), w.clone())),
+        _ => None,
+    };
+    // 1. 要建立的分支
+    for b in branches {
+        if let (None, Some(sha)) = (cur.branches.get(b), want.branches.get(b)) {
+            out.push(Action::Create { branch: b.clone(), sha: sha.clone() });
+        }
+    }
+    // 2. 目前所在的分支要移動：在切走之前（或不切時）reset
+    let mut done: Vec<String> = Vec::new();
+    if let Some(b) = cur_on.as_ref().filter(|b| branches.contains(b)) {
+        if let Some((_, w)) = moved(b) {
+            if want_on.as_ref() != Some(b) || cur.head == target {
+                out.push(Action::Reset { soft, sha: w });
+                done.push(b.clone());
+            }
+        }
+    }
+    // 3. 切換；分離 HEAD 之間的移動用 reset
+    if head && cur.head != target {
+        match (&cur.head, &target) {
+            (Head::Detached(_), Head::Detached(w)) => out.push(Action::Reset { soft, sha: w.clone() }),
+            _ => out.push(Action::Switch(target.clone())),
+        }
+    }
+    // 4. 切過去的分支要移動
+    if let Some(b) = want_on.as_ref().filter(|b| branches.contains(b) && !done.contains(b)) {
+        if let Some((_, w)) = moved(b) {
+            out.push(Action::Reset { soft, sha: w });
+            done.push(b.clone());
+        }
+    }
+    // 5. 其他分支
+    for b in branches {
+        if done.contains(b) {
+            continue;
+        }
+        if let Some((a, w)) = moved(b) {
+            out.push(Action::Update { branch: b.clone(), sha: w, old: a });
+        }
+    }
+    // 6. 要刪掉的分支（已經切走了）
+    for b in branches {
+        if let (Some(sha), None) = (cur.branches.get(b), want.branches.get(b)) {
+            out.push(Action::Delete { branch: b.clone(), sha: sha.clone() });
+        }
+    }
+    out
+}
+
+pub fn exec(repo: &str, actions: &[Action]) -> Result<(), String> {
+    for a in actions {
+        match a {
+            Action::Create { branch, sha } => git(repo, &["branch", branch, sha])?,
+            Action::Reset { soft: true, sha } => git(repo, &["reset", "-q", "--soft", sha])?,
+            Action::Reset { soft: false, sha } => git(repo, &["reset", "-q", "--keep", sha])?,
+            Action::Switch(Head::Branch(b)) => git(repo, &["switch", "-q", b])?,
+            Action::Switch(Head::Detached(sha)) => git(repo, &["switch", "-q", "--detach", sha])?,
+            Action::Update { branch, sha, old } => git(repo, &["update-ref", &format!("refs/heads/{branch}"), sha, old])?,
+            Action::Delete { branch, sha } => git(repo, &["update-ref", "-d", &format!("refs/heads/{branch}"), sha])?,
+        };
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "undo_tests.rs"]
 mod tests;
