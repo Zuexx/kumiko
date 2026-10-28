@@ -10,8 +10,8 @@ import { CONFLICT_VIEWS, loadConflictView, saveConflictView, type ConflictView }
 import { MERGE_VIEWS, loadMergeView, saveMergeView, type MergeView } from "./merge";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
-import { Toasts, type MenuItem, type Toast } from "./components/ui";
-import { activate, activeTab, blank, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, moveTab, newTab, openRoot, tabName, type Tab, type TabState, type TabView } from "./tabs";
+import { Menu, Toasts, type MenuItem, type Toast } from "./components/ui";
+import { TAB_VIEWS, activate, activeTab, blank, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, moveTab, newTab, openRoot, saveTabView, tabName, type Tab, type TabState, type TabView } from "./tabs";
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 
@@ -54,7 +54,9 @@ export default function App() {
     setTimeout(() => setToasts((l) => l.filter((t) => t.id !== id)), err ? 9000 : 3500);
   }, []);
 
-  const tabView = "C" as TabView; // Task 7 改成可設定
+  const [tabView, setTabViewState] = useState<TabView>(loadTabView);
+  const setTabView = (v: TabView) => { setTabViewState(v); saveTabView(v); };
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [tabs, setTabs] = useState<TabState>(() => blank(newId()));
   const [meta, setMeta] = useState<Record<string, TabMeta>>({});
   // 點開過的分頁才建立，之後一直保留
@@ -117,6 +119,9 @@ export default function App() {
     { sep: true },
     { title: "拖放合併的確認方式" },
     ...MERGE_VIEWS.map((v) => ({ label: v.label, on: v.id === mergeView, onClick: () => setMergeView(v.id) })),
+    { sep: true },
+    { title: "儲存庫分頁的位置" },
+    ...TAB_VIEWS.map((v) => ({ label: v.label, on: v.id === tabView, onClick: () => setTabView(v.id) })),
   ];
   const repoMenu = (t: Tab): MenuItem[] => {
     const others = recent.filter((r) => !t.root || !sameRoot(r.root, t.root));
@@ -140,12 +145,13 @@ export default function App() {
       onSelect={(id) => setTabs((s) => activate(s, id))} onClose={close}
       onNew={() => setTabs((s) => newTab(s, newId()))}
       onMove={(id, to) => setTabs((s) => moveTab(s, id, to))}
-      onContext={() => {}} />
+      onContext={(id, x, y) => { const t = tabs.list.find((t) => t.id === id); if (t) setMenu({ x, y, items: repoMenu(t) }); }} />
   );
   const inner = tabView === "A" ? null : tabBar(tabView);
 
   return (
     <div className="app">
+      {tabView === "A" && tabBar("A")}
       <div className="pages">
         {tabs.list.filter((t) => seen.current.has(t.id)).map((t) => {
           const on = t.id === tabs.active;
@@ -167,6 +173,7 @@ export default function App() {
           );
         })}
       </div>
+      {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
     </div>
   );

@@ -62,6 +62,31 @@ export function RepoTabs(p: RepoTabsProps) {
   });
   const branch = (t: TabItem) => (t.blank ? "尚未開啟" : t.branch ?? "");
 
+  if (p.view === "A") return (
+    <div className="rtabs rtabs-a">
+      {p.items.map((t) => (
+        <div key={t.id} className={`rt${t.id === p.active ? " on" : ""}`} {...common(t)}>
+          {t.wip && <span className="wip" title="有未提交的變更" />}
+          <span className="nm">{t.name}</span>
+          {!t.blank && t.branch && <span className="br">{t.branch}</span>}
+          {x(t)}
+        </div>
+      ))}
+      <button className="addtab" onClick={p.onNew} title={`新分頁（${mod}T）`}><IcPlus /></button>
+    </div>
+  );
+  if (p.view === "B") return (
+    <div className="rtabs rtabs-b">
+      {p.items.map((t) => (
+        <div key={t.id} className={`rt${t.id === p.active ? " on" : ""}`} {...common(t)}>
+          {t.wip && <span className="wip" title="有未提交的變更" />}
+          <div className="col"><span className="nm">{t.name}</span><span className="br">{branch(t)}</span></div>
+          {x(t)}
+        </div>
+      ))}
+      <button className="addtab" onClick={p.onNew} title={`新分頁（${mod}T）`}><IcPlus /></button>
+    </div>
+  );
   if (p.view === "C") return (
     <div className="rtabs rtabs-c">
       {p.items.map((t, i) => (
@@ -84,6 +109,12 @@ export function RepoTabs(p: RepoTabsProps) {
 
 /** 空白分頁與「找不到這個儲存庫」用的外框：B、C 版要把分頁畫在同樣的位置 */
 export function TabFrame({ view, tabs, side, children }: { view: TabView; tabs: ReactNode; side: number; children: ReactNode }) {
+  if (view === "B") return (
+    <div className="shell">
+      <div className="toolbar">{tabs}</div>
+      <div className="tframe-body">{children}</div>
+    </div>
+  );
   if (view === "C") return (
     <div className="tframe-c" style={{ gridTemplateColumns: `${side}px minmax(0, 1fr)` }}>
       <div className="side">{tabs}</div>

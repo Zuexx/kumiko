@@ -32,3 +32,23 @@
 .rtabs-c .rt.add svg { width: 13px; height: 13px; }
 .welcome .rin { font-size: 11px; color: var(--accent); }
 body.tab-dragging, body.tab-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+
+.rtabs .addtab { display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 6px; padding: 0; flex: none; }
+.rtabs .addtab:hover { background: var(--hover); color: var(--text); }
+.rtabs .addtab svg { width: 15px; height: 15px; }
+
+/* A：頂端分頁列 */
+.rtabs-a { display: flex; align-items: flex-end; gap: 2px; height: 36px; padding: 0 8px; background: var(--bg); flex: none; overflow: hidden; }
+.rtabs-a .rt { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 12px; min-width: 120px; max-width: 220px; border-radius: 8px 8px 0 0; color: var(--muted); cursor: pointer; }
+.rtabs-a .rt:hover { background: var(--hover); color: var(--text); }
+.rtabs-a .rt.on { background: var(--panel); color: var(--text); }
+.rtabs-a .rt .x { margin-left: auto; }
+.rtabs-a .addtab { width: 28px; height: 28px; margin-bottom: 1px; }
+
+/* B：工具列內的分頁膠囊，取代「儲存庫」區塊 */
+.rtabs-b { display: flex; align-items: center; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 3px; margin-right: 10px; min-width: 0; overflow: hidden; flex: 0 1 auto; }
+.rtabs-b .rt { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 6px 0 10px; border-radius: 6px; cursor: pointer; color: var(--muted); line-height: 1.2; min-width: 0; max-width: 200px; }
+.rtabs-b .rt:hover { color: var(--text); }
+.rtabs-b .rt.on { background: var(--panel2); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+.rtabs-b .col { display: flex; flex-direction: column; min-width: 0; }
+.rtabs-b .addtab { width: 26px; height: 26px; margin: 0 2px; }

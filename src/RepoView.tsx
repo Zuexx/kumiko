@@ -374,9 +374,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   return (
     <div className="shell">
       <div className="toolbar">
-        <div className="tb-group" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY + 12, items: repoMenu })}>
-          <small>儲存庫</small><span>{repo.name}</span>
-        </div>
+        {tabView === "B" ? tabs : (
+          <div className="tb-group" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY + 12, items: repoMenu })}>
+            <small>儲存庫</small><span>{repo.name}</span>
+          </div>
+        )}
         <div className="tb-group" onClick={(e) => refs && setMenu({ x: e.clientX, y: e.clientY + 12, items: [
           { title: "切換分支" },
           ...refs.refs.filter((r) => r.kind === "local").map((r) => ({ label: r.name, on: r.name === refs.headBranch, onClick: () => r.name !== refs.headBranch && checkoutRef(r) })),
