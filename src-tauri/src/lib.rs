@@ -3,6 +3,7 @@ mod gh;
 mod git;
 mod github;
 mod pr;
+mod undo;
 
 /// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
 #[cfg(target_os = "macos")]

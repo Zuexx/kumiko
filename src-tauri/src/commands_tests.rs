@@ -66,7 +66,7 @@ pub(crate) fn write(repo: &str, file: &str, text: &str) {
     std::fs::write(Path::new(repo).join(file), text).unwrap();
 }
 
-fn branches(repo: &str) -> Vec<String> {
+pub(crate) fn branches(repo: &str) -> Vec<String> {
     sh(repo, &["branch", "--format=%(refname:short)"]).lines().map(String::from).collect()
 }
 
@@ -243,12 +243,12 @@ pub(crate) fn commit_file(repo: &str, file: &str, text: &str, msg: &str) {
     sh(repo, &["commit", "-q", "-m", msg]);
 }
 
-fn head(repo: &str) -> String {
+pub(crate) fn head(repo: &str) -> String {
     sh(repo, &["rev-parse", "HEAD"]).trim().to_string()
 }
 
 /// 建一個 bare 遠端，把 r 的 main 推上去並設好上游。
-fn with_remote(t: &Tmp, r: &str) -> String {
+pub(crate) fn with_remote(t: &Tmp, r: &str) -> String {
     let remote = t.path("remote.git");
     std::fs::create_dir_all(&remote).unwrap();
     sh(&remote, &["init", "-q", "--bare", "-b", "main"]);
@@ -258,7 +258,7 @@ fn with_remote(t: &Tmp, r: &str) -> String {
 }
 
 /// 從遠端另外 clone 一份，模擬別人推了新提交。
-fn clone_of(t: &Tmp, remote: &str, dir: &str) -> String {
+pub(crate) fn clone_of(t: &Tmp, remote: &str, dir: &str) -> String {
     let d = t.path(dir);
     sh(&t.path(""), &["clone", "-q", remote, &d]);
     sh(&d, &["config", "user.name", "別人"]);
