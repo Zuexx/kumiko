@@ -23,7 +23,7 @@ import { PrFrame } from "./components/PrFrame";
 import { PrCreate } from "./components/PrCreate";
 import { isMac, type TabView } from "./tabs";
 import { IcBranch, IcFetch, IcHistory, IcPalette, IcPop, IcPull, IcPush, IcRedo, IcSearch, IcStash, IcUndo } from "./components/icons";
-import { backRange, isTypingTarget, stepPlain, type UndoView } from "./undo";
+import { afterPick, backRange, isTypingTarget, remoteConfirm, stepPlain, type UndoView } from "./undo";
 import { UndoHistory } from "./components/UndoHistory";
 import { BackConfirm, PushedChoice } from "./components/UndoDialogs";
 import type { ToastAction } from "./components/ui";
@@ -424,8 +424,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   });
   const closeDialog = () => { setDialog(null); dialogDone.current?.(false); dialogDone.current = null; };
 
+  // 復原／重做一次只跑一輪（busy 只在 run 裡才設，問確認的空檔要靠這個擋連按）
+  const undoing = useRef(false);
+  const exclusive = async (f: () => Promise<void>) => {
+    if (undoing.current) return;
+    undoing.current = true;
+    try { await f(); } finally { undoing.current = false; }
+  };
   /** 退回 n 步：一步一步做，遇到已推送的停下來問 */
-  const undoSteps_ = async (n: number) => {
+  const undoSteps_ = (n: number) => exclusive(async () => {
     if (!repo) return;
     let done = 0, last: UndoStep | null = null;
     for (let k = 0; k < n; k++) {
@@ -433,25 +440,30 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       try { c = await api.undoCheck(repo.root); } catch (e) { toast(errText(e), true); break; }
       if (c.blocked) { toast(c.blocked, true); break; }
       if (c.pushed && c.step) { setUndoAsk({ kind: "pushed", step: c.step, canRevert: c.canRevert, rest: n - k - 1 }); break; }
-      const s = c.step;
-      if (s?.kind === "deleteRemote" && !(await confirmAsync(`要把 ${s.detail.remote}/${s.detail.branch} 推回遠端嗎？`, "復原刪除遠端分支會把它推回遠端，其他人也會再看到。", "推回遠端"))) break;
-      if (!(await run("undo", async () => { last = await api.undo(repo.root, "local"); }))) break;
+      const s = c.step, ask = s && remoteConfirm(s, false);
+      if (ask && !(await confirmAsync(ask.title, ask.text, ask.ok))) break;
+      if (!(await run("undo", async () => { last = await api.undo(repo.root, "local", s?.id); }))) break;
       done++;
     }
     const redo = { label: "重做", onClick: () => redoN(done) };
     if (done === 1 && last) toast(`已復原：${stepPlain(last)}`, false, redo);
     else if (done > 1) toast(`已退回 ${done} 步`, false, redo);
-  };
-  const redoN = async (n: number) => {
+  });
+  const redoN = (n: number) => exclusive(async () => {
     if (!repo) return;
     let done = 0, last: UndoStep | null = null;
     for (let k = 0; k < n; k++) {
-      if (!(await run("redo", async () => { last = await api.redo(repo.root); }))) break;
+      // 下一個要重做的：已復原的步驟裡最下面那個（清單每步做完會重新載入，這裡直接再讀一次）
+      const s = [...(await api.undoHistory(repo.root).catch(() => []))].reverse().find((x) => x.undone);
+      if (!s) break;
+      const ask = remoteConfirm(s, true);
+      if (ask && !(await confirmAsync(ask.title, ask.text, ask.ok))) break;
+      if (!(await run("redo", async () => { last = await api.redo(repo.root, s.id); }))) break;
       done++;
     }
     if (done === 1 && last) toast(`已重做：${stepPlain(last)}`);
     else if (done > 1) toast(`已重做 ${done} 步`);
-  };
+  });
   const onBack = (i: number) => {
     const steps = backRange(undoSteps, i);
     if (steps.length === 1) undoSteps_(1);
@@ -461,10 +473,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const onRedoTo = (i: number) => redoN(undoSteps.slice(i).filter((s) => s.undone).length);
   const pickWay = (way: "local" | "revert") => {
     if (!repo || undoAsk?.kind !== "pushed") return;
-    const rest = undoAsk.rest;
+    const { rest, step } = undoAsk;
     setUndoAsk(null);
-    run("undo", () => api.undo(repo.root, way), way === "revert" ? "已新增反轉提交" : "已在本機退回，要讓 GitHub 一致請強制推送")
-      .then((ok) => { if (ok && rest > 0) undoSteps_(rest); });
+    const more = afterPick(way, rest);
+    run("undo", () => api.undo(repo.root, way, step.id), way === "revert" ? "已新增反轉提交" : "已在本機退回，要讓 GitHub 一致請強制推送")
+      .then((ok) => { if (ok && more > 0) undoSteps_(more); });
   };
 
   // ⌘Z 復原、⇧⌘Z 重做；焦點在輸入框時留給文字復原

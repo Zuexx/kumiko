@@ -100,3 +100,17 @@ export function isTypingTarget(el: Element | null): boolean {
   if (e.tagName === "INPUT") return !["checkbox", "radio", "button", "submit", "range", "color"].includes(e.type ?? "text");
   return false;
 }
+
+/** 已推送那一步選完做法後，還要繼續退幾步：新增反轉提交後就停，否則下一步會是剛做的反轉 */
+export function afterPick(way: "local" | "revert", rest: number): number {
+  return way === "revert" ? 0 : rest;
+}
+
+/** 復原或重做「刪除遠端分支」會動到 GitHub，先確認 */
+export function remoteConfirm(s: UndoStep, redo: boolean): { title: string; text: string; ok: string } | null {
+  if (s.kind !== "deleteRemote") return null;
+  const name = `${s.detail.remote}/${s.detail.branch}`;
+  return redo
+    ? { title: `要再刪除遠端分支 ${name} 嗎？`, text: "重做會再把它從遠端刪掉，其他人也會看不到。", ok: "刪除遠端分支" }
+    : { title: `要把 ${name} 推回遠端嗎？`, text: "復原刪除遠端分支會把它推回遠端，其他人也會再看到。", ok: "推回遠端" };
+}

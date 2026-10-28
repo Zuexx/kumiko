@@ -55,7 +55,7 @@ fn parse_reflog_messages() {
 #[test]
 fn covered_marks_ranges_between_marks() {
     let raws = vec![raw("c", "d", 4, "commit: d"), raw("b", "c", 3, "reset: moving to c"), raw("a", "b", 2, "commit: b"), raw("0", "a", 1, "commit: a")];
-    let m = |r: &Raw| Some(Mark { new: r.new.clone(), time: r.time, msg: r.msg.clone() });
+    let m = |r: &Raw| Some(Mark { new: r.new.clone(), time: r.time, msg: r.msg.clone(), len: 0 });
     // 一個操作：之前最上面是 b，之後最上面是 c → 只涵蓋 c 那筆
     let cov = covered(&raws, &[(m(&raws[2]), m(&raws[1]))]);
     assert_eq!(cov, vec![false, true, false, false]);
@@ -308,8 +308,8 @@ fn history_keeps_latest_50() {
 
 use crate::commands::tests::with_remote;
 
-fn undo1(r: &str) -> Result<Step, String> { run(undo(r.into(), "local".into())) }
-fn redo1(r: &str) -> Result<Step, String> { run(redo(r.into())) }
+fn undo1(r: &str) -> Result<Step, String> { run(undo(r.into(), "local".into(), None)) }
+fn redo1(r: &str) -> Result<Step, String> { run(redo(r.into(), None)) }
 
 #[test]
 fn undo_redo_commit() {
@@ -524,7 +524,7 @@ fn pushed_commit_detected_and_revertable() {
     let c = run(undo_check(r.clone())).unwrap();
     assert!(c.pushed && c.can_revert);
     let c2 = head(&r);
-    run(undo(r.clone(), "revert".into())).unwrap();
+    run(undo(r.clone(), "revert".into(), None)).unwrap();
     assert_ne!(head(&r), c2);
     assert!(!std::path::Path::new(&format!("{r}/a.txt")).exists());
     let h = history(&r).unwrap();
@@ -537,4 +537,136 @@ fn undo_initial_commit_is_blocked() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     assert!(run(undo_check(r.clone())).unwrap().blocked.is_some());
+}
+
+// ---------- 最終審查修正 ----------
+
+fn read(r: &str, f: &str) -> String { std::fs::read_to_string(format!("{r}/{f}")).unwrap() }
+
+#[test]
+fn undo_pop_of_older_stash_restores_that_stash() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "older\n");
+    run(commands::stash_push(r.clone(), Some("older".into()))).unwrap();
+    write(&r, "README.md", "newer\n");
+    run(commands::stash_push(r.clone(), Some("newer".into()))).unwrap();
+    run(commands::stash_pop(r.clone(), Some("stash@{1}".into()))).unwrap();
+    assert_eq!(read(&r, "README.md"), "older\n");
+    undo1(&r).unwrap();
+    assert_eq!(read(&r, "README.md"), "hello\n");
+    let list = sh(&r, &["stash", "list", "--format=%s"]);
+    assert_eq!(list.lines().count(), 2, "{list}");
+    assert!(sh(&r, &["stash", "show", "-p", "stash@{0}"]).contains("+older"));
+    redo1(&r).unwrap();
+    assert_eq!(read(&r, "README.md"), "older\n");
+    let list = sh(&r, &["stash", "list", "--format=%s"]);
+    assert_eq!(list.lines().count(), 1, "{list}");
+    assert!(list.contains("newer"));
+}
+
+#[test]
+fn noop_resets_are_not_steps_and_keep_redo() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "a.txt", "a\n");
+    run(commands::stage(r.clone(), vec![])).unwrap();
+    run(commands::unstage(r.clone(), vec![])).unwrap();
+    assert!(history(&r).unwrap().iter().all(|s| s.kind != "reset"));
+    run(commands::create_branch(r.clone(), "x".into(), None, false)).unwrap();
+    undo1(&r).unwrap();
+    sh(&r, &["reset", "-q"]);
+    redo1(&r).unwrap();
+    assert!(capture(&r).unwrap().branches.contains_key("x"));
+}
+
+#[test]
+fn history_does_not_write_journal() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(commands::create_branch(r.clone(), "x".into(), None, false)).unwrap();
+    undo1(&r).unwrap();
+    commit_file(&r, "b.txt", "b\n", "終端機");
+    assert!(history(&r).unwrap().iter().all(|s| !s.undone));
+    assert_eq!(load(&r).redo.len(), 1);
+}
+
+#[test]
+fn rapid_checkouts_keep_order_and_undo() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(commands::create_branch(r.clone(), "x".into(), None, true)).unwrap();
+    for b in ["main", "x", "main", "x", "main"] {
+        run(commands::checkout(r.clone(), b.into())).unwrap();
+    }
+    let ids: Vec<String> = history(&r).unwrap().into_iter().filter(|s| !s.external).map(|s| s.id).collect();
+    assert_eq!(ids, vec!["k6", "k5", "k4", "k3", "k2", "k1"]);
+    for want in ["x", "main", "x", "main", "x"] {
+        undo1(&r).unwrap();
+        assert_eq!(capture(&r).unwrap().head, Head::Branch(want.into()));
+    }
+    redo1(&r).unwrap();
+    redo1(&r).unwrap();
+    assert_eq!(capture(&r).unwrap().head, Head::Branch("x".into()));
+}
+
+#[test]
+fn ff_merge_of_upstream_is_not_pushed() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    with_remote(&t, &r);
+    commit_file(&r, "b.txt", "b\n", "已推送");
+    sh(&r, &["push", "-q"]);
+    sh(&r, &["reset", "-q", "--hard", "HEAD~1"]);
+    run(commands::merge(r.clone(), "origin/main".into(), "main".into(), false, false)).unwrap();
+    let c = run(undo_check(r.clone())).unwrap();
+    assert_eq!(c.step.unwrap().kind, "merge");
+    assert!(!c.pushed && !c.can_revert);
+}
+
+#[test]
+fn redo_commit_blocked_if_index_changed() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "a.txt", "a\n");
+    write(&r, "b.txt", "b\n");
+    run(commands::stage(r.clone(), vec![])).unwrap();
+    run(commands::commit(r.clone(), "加 a b".into(), false, false)).unwrap();
+    undo1(&r).unwrap();
+    let h = head(&r);
+    sh(&r, &["reset", "-q", "--", "a.txt"]);
+    assert!(redo1(&r).is_err());
+    assert_eq!(head(&r), h);
+}
+
+#[test]
+fn stale_expected_step_is_rejected() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(commands::create_branch(r.clone(), "x".into(), None, false)).unwrap();
+    run(commands::create_branch(r.clone(), "y".into(), None, false)).unwrap();
+    let id = run(undo_check(r.clone())).unwrap().step.unwrap().id;
+    run(undo(r.clone(), "local".into(), Some(id.clone()))).unwrap();
+    assert!(run(undo(r.clone(), "local".into(), Some(id.clone()))).is_err());
+    assert!(capture(&r).unwrap().branches.contains_key("x"));
+    assert!(run(redo(r.clone(), Some("k1".into()))).is_err());
+    assert!(!capture(&r).unwrap().branches.contains_key("y"));
+    run(redo(r.clone(), Some(id))).unwrap();
+}
+
+#[test]
+fn merge_conflict_switch_and_abort_are_not_external() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "README.md", "feat\n", "feat");
+    sh(&r, &["checkout", "-q", "main"]);
+    commit_file(&r, "README.md", "main\n", "main");
+    sh(&r, &["checkout", "-q", "feat"]);
+    let top = history(&r).unwrap()[0].id.clone();
+    let o = run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false)).unwrap();
+    assert!(format!("{o:?}").contains("conflict: true"));
+    assert_eq!(history(&r).unwrap()[0].id, top);
+    run(commands::abort_operation(r.clone())).unwrap();
+    assert_eq!(history(&r).unwrap()[0].id, top);
 }

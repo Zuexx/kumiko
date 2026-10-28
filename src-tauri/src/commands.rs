@@ -802,7 +802,9 @@ pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String>
         if let Some(n) = name.as_deref() {
             args.push(n);
         }
-        track(&repo, Kind::StashPop, Detail { subject: name.clone(), ..Default::default() }, true, || {
+        // 記下取出的是哪一筆，復原時才放回同一筆
+        let sha = git(&repo, &["rev-parse", "--verify", "-q", name.as_deref().unwrap_or("stash@{0}")]).ok().map(|s| s.trim().to_string());
+        track(&repo, Kind::StashPop, Detail { subject: name.clone(), sha, ..Default::default() }, true, || {
             git(&repo, &args)?;
             Ok(())
         })
@@ -927,7 +929,7 @@ pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
 pub async fn abort_operation(repo: String) -> Result<(), String> {
     blocking(move || {
         let op = operation_of(&repo)?.ok_or("目前沒有進行中的合併或 rebase")?;
-        git(&repo, &[op, "--abort"])?;
+        crate::undo::untracked(&repo, || git(&repo, &[op, "--abort"]))?;
         Ok(())
     })
     .await

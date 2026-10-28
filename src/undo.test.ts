@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UndoStep } from "./api";
-import { backRange, isTypingTarget, loadUndoView, saveUndoView, stepEffect, stepPlain, stepSource, stepTitle } from "./undo";
+import { afterPick, backRange, isTypingTarget, loadUndoView, remoteConfirm, saveUndoView, stepEffect, stepPlain, stepSource, stepTitle } from "./undo";
 
 const d = { branch: null, from: null, to: null, subject: null, source: null, remote: null, sha: null, files: [] };
 const s = (kind: string, detail: Partial<UndoStep["detail"]> = {}, extra: Partial<UndoStep> = {}): UndoStep =>
@@ -62,5 +62,23 @@ describe("isTypingTarget", () => {
     expect(isTypingTarget({ tagName: "DIV", isContentEditable: true } as unknown as Element)).toBe(true);
     expect(isTypingTarget({ tagName: "BUTTON" } as unknown as Element)).toBe(false);
     expect(isTypingTarget(null)).toBe(false);
+  });
+});
+
+describe("已推送的選擇", () => {
+  it("新增反轉提交後就停，不再往下退（否則會把剛做的反轉退掉）", () => {
+    expect(afterPick("revert", 2)).toBe(0);
+    expect(afterPick("local", 2)).toBe(2);
+  });
+});
+
+describe("遠端分支要先確認", () => {
+  const del = s("deleteRemote", { remote: "origin", branch: "feat" });
+  it("復原是推回去、重做是再刪一次", () => {
+    expect(remoteConfirm(del, false)?.ok).toBe("推回遠端");
+    expect(remoteConfirm(del, true)?.title).toBe("要再刪除遠端分支 origin/feat 嗎？");
+  });
+  it("其他步驟不用確認", () => {
+    expect(remoteConfirm(s("commit"), true)).toBeNull();
   });
 });

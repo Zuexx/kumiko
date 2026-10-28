@@ -40,6 +40,9 @@ pub struct Mark {
     pub new: String,
     pub time: i64,
     pub msg: String,
+    /// 記下時 reflog 的筆數；同一秒內一模一樣的紀錄靠它分辨
+    #[serde(default)]
+    pub len: usize,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -221,14 +224,30 @@ fn same(r: &Raw, m: &Mark) -> bool {
     r.new == m.new && r.time == m.time && r.msg == m.msg
 }
 
+/// m 在 reflog 的位置：先用筆數算，對不上（例如舊紀錄被清掉）再從新到舊找
+fn locate(raws: &[Raw], m: &Mark) -> Option<usize> {
+    if m.len > 0 && m.len <= raws.len() {
+        let i = raws.len() - m.len;
+        if same(&raws[i], m) {
+            return Some(i);
+        }
+    }
+    raws.iter().position(|r| same(r, m))
+}
+
+/// 沒有移動任何東西的紀錄（例如「取消全部暫存」的 reset: moving to HEAD）
+fn noop(r: &Raw) -> bool {
+    r.old == r.new && !matches!(parse(&r.msg), Ext::Checkout { from, to } if from != to)
+}
+
 /// 每個範圍涵蓋「before 之後、到 after 為止」的紀錄
 pub fn covered(raws: &[Raw], ranges: &[(Option<Mark>, Option<Mark>)]) -> Vec<bool> {
     let mut out = vec![false; raws.len()];
     for (before, after) in ranges {
         let Some(after) = after else { continue };
-        let Some(a) = raws.iter().position(|r| same(r, after)) else { continue };
+        let Some(a) = locate(raws, after) else { continue };
         let b = match before {
-            Some(m) => match raws.iter().position(|r| same(r, m)) {
+            Some(m) => match locate(raws, m) {
                 Some(i) => i,
                 None => continue,
             },
@@ -251,6 +270,8 @@ pub struct ExtStep {
     /// 當時所在的分支；分離 HEAD 為 None
     pub branch: Option<String>,
     pub msg: String,
+    /// 在 reflog 的位置（最新那筆）
+    pub pos: usize,
 }
 
 fn is_sha(s: &str) -> bool {
@@ -275,7 +296,7 @@ pub fn external_steps(raws: &[Raw], covered: &[bool], head: &Head) -> Vec<ExtSte
                 j += 1;
             }
         }
-        if !covered[i..=j].iter().all(|c| *c) {
+        if !covered[i..=j].iter().all(|c| *c) && !(i == j && noop(r)) {
             out.push(ExtStep {
                 id: format!("r{}-{}", r.new, r.time),
                 kind,
@@ -284,6 +305,7 @@ pub fn external_steps(raws: &[Raw], covered: &[bool], head: &Head) -> Vec<ExtSte
                 time: r.time,
                 branch: branch.clone(),
                 msg: r.msg.clone(),
+                pos: i,
             });
         }
         // 往前推：切換之前在 from 分支（from 是提交編號代表分離 HEAD）
@@ -311,7 +333,9 @@ pub fn read_reflog(repo: &str) -> Vec<Raw> {
 }
 
 pub fn top(repo: &str) -> Option<Mark> {
-    read_reflog(repo).into_iter().next().map(|r| Mark { new: r.new, time: r.time, msg: r.msg })
+    let raws = read_reflog(repo);
+    let len = raws.len();
+    raws.into_iter().next().map(|r| Mark { new: r.new, time: r.time, msg: r.msg, len })
 }
 
 // ---------- 由狀態算動作 ----------
@@ -489,6 +513,13 @@ fn capture_with(repo: &str, wip: bool) -> Result<State, String> {
     Ok(s)
 }
 
+/// 讀改寫日誌時要拿的鎖，避免兩個操作互相蓋掉
+static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn lock() -> std::sync::MutexGuard<'static, ()> {
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// 執行 f，成功就記一筆。記錄失敗不影響操作本身
 pub fn track<T>(repo: &str, kind: Kind, detail: Detail, wip: bool, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     track_if(repo, kind, detail, wip, f, |_| true)
@@ -506,22 +537,49 @@ pub fn track_if<T>(
     let before = capture_with(repo, wip);
     let m0 = top(repo);
     let out = f()?;
+    let _g = lock();
     if !keep(&out) {
+        // 沒記成一步（例如停在衝突），但它動到的 reflog 仍是 Kumiko 做的
+        let mut j = load(repo);
+        cover_since(repo, &mut j, m0);
+        let _ = save(repo, &j);
         return Ok(out);
     }
     if let Ok(before) = before {
         if let Ok(after) = capture_with(repo, wip) {
             let mut j = load(repo);
-            j.seq += 1;
-            // 做了新操作：可重做的步驟作廢
-            let redo = std::mem::take(&mut j.redo);
-            j.consumed.extend(redo);
-            j.entries.push(Entry { id: j.seq, time: now(), kind, detail, before, after, marks: (m0, top(repo)) });
-            trim(&mut j);
+            record(repo, &mut j, kind, detail, before, after, m0);
             let _ = save(repo, &j);
         }
     }
     Ok(out)
+}
+
+fn record(repo: &str, j: &mut Journal, kind: Kind, detail: Detail, before: State, after: State, m0: Option<Mark>) {
+    j.seq += 1;
+    // 做了新操作：可重做的步驟作廢
+    let redo = std::mem::take(&mut j.redo);
+    j.consumed.extend(redo);
+    j.entries.push(Entry { id: j.seq, time: now(), kind, detail, before, after, marks: (m0, top(repo)) });
+    trim(j);
+}
+
+fn cover_since(repo: &str, j: &mut Journal, m0: Option<Mark>) {
+    let m1 = top(repo);
+    if m0 != m1 {
+        j.covers.push((m0, m1));
+    }
+}
+
+/// 執行 f，不記成步驟，但它產生的 reflog 不算 Kumiko 外（例如中止合併）
+pub fn untracked<T>(repo: &str, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let m0 = top(repo);
+    let out = f();
+    let _g = lock();
+    let mut j = load(repo);
+    cover_since(repo, &mut j, m0);
+    let _ = save(repo, &j);
+    out
 }
 
 fn trim(j: &mut Journal) {
@@ -606,19 +664,19 @@ pub fn items(repo: &str) -> Result<(Vec<Item>, Journal), String> {
     ranges.extend(j.covers.iter().cloned());
     let cov = covered(&raws, &ranges);
     let head = capture(repo)?.head;
-    // 復原後又出現 Kumiko 外的新紀錄：重做作廢
+    // 復原後又出現 Kumiko 外的新紀錄：重做作廢（只改記憶體裡的；下次復原／重做存檔時才寫回）
     if !j.redo.is_empty() {
-        if let (Some(r0), Some(m)) = (raws.first(), j.redo_mark.as_ref()) {
-            if !same(r0, m) && !cov[0] {
+        if let Some(m) = j.redo_mark.as_ref() {
+            let end = locate(&raws, m).unwrap_or(1.min(raws.len()));
+            if (0..end).any(|i| !cov[i] && !noop(&raws[i])) {
                 let redo = std::mem::take(&mut j.redo);
                 j.consumed.extend(redo);
-                save(repo, &j)?;
             }
         }
     }
     // 排序依 reflog 的先後（比秒數精確）：Kumiko 外的步驟用它在 reflog 的位置，
     // Kumiko 的步驟放在「執行前最上面那筆」之上；同位置的依日誌順序
-    let pos_of = |m: &Option<Mark>| m.as_ref().and_then(|m| raws.iter().position(|r| same(r, m))).unwrap_or(raws.len());
+    let pos_of = |m: &Option<Mark>| m.as_ref().and_then(|m| locate(&raws, m)).unwrap_or(raws.len());
     let mut all: Vec<(u64, u64, Item)> = Vec::new();
     for e in &j.entries {
         let step = Step {
@@ -642,8 +700,7 @@ pub fn items(repo: &str) -> Result<(Vec<Item>, Journal), String> {
             detail: ext_detail(&x),
             message: Some(x.msg.clone()),
         };
-        let i = raws.iter().position(|r| r.new == x.new && r.time == x.time && r.msg == x.msg).unwrap_or(raws.len());
-        all.push((2 * i as u64 + 1, 0, Item { step, src: Source::Ext(x) }));
+        all.push((2 * x.pos as u64 + 1, 0, Item { step, src: Source::Ext(x) }));
     }
     all.retain(|(_, _, it)| !j.consumed.contains(&it.step.id));
     all.sort_by_key(|a| (a.0, a.1));
@@ -719,9 +776,18 @@ fn check_move(repo: &str, src: &Source, from: &State, want: &State) -> Result<Op
     if !matches(&cur, from, &b, h) {
         return Ok(Some("這之後狀態又變了，無法安全復原".into()));
     }
-    match kind_of(src) {
-        Some(Kind::StashPush) if cur.stash != from.stash => return Ok(Some("暫存區最上面那筆已經不是當時的，無法安全復原".into())),
-        Some(Kind::StashPop) if cur.stash != from.stash => return Ok(Some("暫存區已經變了，無法安全復原".into())),
+    match src {
+        Source::Entry(e) if e.kind == Kind::StashPush && cur.stash != from.stash => {
+            return Ok(Some("暫存區最上面那筆已經不是當時的，無法安全復原".into()))
+        }
+        Source::Entry(e) if e.kind == Kind::StashPop => {
+            // 重做要再取出同一筆；復原則要暫存區沒被動過
+            let ok = match (&e.detail.sha, want == &e.after) {
+                (Some(sha), true) => stash_index(repo, sha)?.is_some(),
+                _ => cur.stash == from.stash,
+            };
+            if !ok { return Ok(Some("暫存區已經變了，無法安全復原".into())); }
+        }
         _ => {}
     }
     if let (Some(fw), Some(ww)) = (&from.wip, &want.wip) {
@@ -756,12 +822,19 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool) -> Re
             return Ok(());
         }
         (Some(Kind::StashPop), Source::Entry(e)) => {
+            // detail.sha 是取出的那一筆（可能不是最上面那筆）；舊紀錄沒有就用最上面那筆
             if want == &e.before {
-                let sha = e.before.stash.clone().ok_or("沒有記到暫存的內容")?;
+                let sha = e.detail.sha.clone().or_else(|| e.before.stash.clone()).ok_or("沒有記到暫存的內容")?;
                 restore(repo, want.wip.as_ref().unwrap())?;
-                git(repo, &["stash", "store", "-m", "Kumiko：復原取出", &sha])?;
+                let msg = git(repo, &["log", "-1", "--format=%s", &sha]).map(|m| m.trim().to_string()).unwrap_or_default();
+                let msg = if msg.is_empty() { "Kumiko：復原取出".to_string() } else { msg };
+                git(repo, &["stash", "store", "-m", &msg, &sha])?;
             } else {
-                git(repo, &["stash", "pop", "-q"])?;
+                let name = match &e.detail.sha {
+                    Some(sha) => format!("stash@{{{}}}", stash_index(repo, sha)?.ok_or("暫存區裡找不到那一筆")?),
+                    None => "stash@{0}".into(),
+                };
+                git(repo, &["stash", "pop", "-q", &name])?;
             }
             return Ok(());
         }
@@ -773,6 +846,12 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool) -> Re
     Ok(())
 }
 
+/// 暫存區裡某一筆的位置
+fn stash_index(repo: &str, sha: &str) -> Result<Option<usize>, String> {
+    if capture(repo)?.stash.is_none() { return Ok(None); }
+    Ok(git(repo, &["stash", "list", "--format=%H"])?.lines().position(|l| l.trim() == sha))
+}
+
 fn next_done(list: &[Item]) -> Option<&Item> { list.iter().find(|i| !i.step.undone) }
 
 fn pushed(repo: &str, src: &Source) -> bool {
@@ -781,7 +860,7 @@ fn pushed(repo: &str, src: &Source) -> bool {
         Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Amend | Kind::Merge | Kind::Revert),
         Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Amend { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
     };
-    if !new_commit { return false; }
+    if !new_commit || (is_merge(src) && !real_merge(repo, src)) { return false; }
     let Some((_, after, _, _)) = states(src) else { return false };
     let (sha, branch) = match &after.head {
         Head::Branch(b) => (after.branches.get(b).cloned().or_else(|| capture(repo).ok().and_then(|s| s.branches.get(b).cloned())), b.clone()),
@@ -791,11 +870,37 @@ fn pushed(repo: &str, src: &Source) -> bool {
     git(repo, &["merge-base", "--is-ancestor", &sha, &format!("{branch}@{{upstream}}")]).is_ok()
 }
 
-fn can_revert(src: &Source) -> bool {
-    match src {
+fn can_revert(repo: &str, src: &Source) -> bool {
+    let ok = match src {
         Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Merge | Kind::Revert),
         Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
+    };
+    ok && (!is_merge(src) || real_merge(repo, src))
+}
+
+fn is_merge(src: &Source) -> bool {
+    match src {
+        Source::Entry(e) => e.kind == Kind::Merge,
+        Source::Ext(x) => matches!(x.kind, Ext::Merge { .. }),
     }
+}
+
+/// 分支這一步的前後位置
+fn tips(src: &Source) -> Option<(String, String)> {
+    let (before, after, _, _) = states(src)?;
+    let tip = |s: &State| match &s.head {
+        Head::Branch(b) => s.branches.get(b).cloned(),
+        Head::Detached(sha) => Some(sha.clone()),
+    };
+    Some((tip(&before)?, tip(&after)?))
+}
+
+/// 真的產生了合併提交（不是快轉）：新提交有兩個以上的父提交，第一個是合併前的位置
+fn real_merge(repo: &str, src: &Source) -> bool {
+    let Some((old, new)) = tips(src) else { return false };
+    let Ok(line) = git(repo, &["rev-list", "--parents", "-n", "1", &new]) else { return false };
+    let parents: Vec<&str> = line.split_whitespace().skip(1).collect();
+    parents.len() > 1 && parents[0] == old
 }
 
 #[derive(Serialize)]
@@ -809,36 +914,43 @@ pub fn check(repo: &str) -> Result<UndoCheck, String> {
         return Ok(UndoCheck { blocked: Some("這是儲存庫的第一筆提交，無法復原".into()), pushed: false, can_revert: false, step: Some(it.step.clone()) });
     };
     let blocked = check_move(repo, &it.src, &after, &before)?;
-    Ok(UndoCheck { blocked, pushed: pushed(repo, &it.src), can_revert: can_revert(&it.src), step: Some(it.step.clone()) })
+    Ok(UndoCheck { blocked, pushed: pushed(repo, &it.src), can_revert: can_revert(repo, &it.src), step: Some(it.step.clone()) })
 }
 
 /// 執行 f 並把它產生的 reflog 記成「復原自己做的」
 fn covering(repo: &str, j: &mut Journal, f: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
     let m0 = top(repo);
     let r = f();
-    let m1 = top(repo);
-    if m0 != m1 { j.covers.push((m0, m1.clone())); }
-    j.redo_mark = m1;
+    cover_since(repo, j, m0);
+    j.redo_mark = top(repo);
     r
 }
 
-pub fn undo_one(repo: &str, way: &str) -> Result<Step, String> {
+const STALE: &str = "清單已經變了，請再試一次";
+
+/// expect 是前端以為的下一步；對不上就不做（例如連按兩次、或中間又有新操作）
+pub fn undo_one(repo: &str, way: &str, expect: Option<&str>) -> Result<Step, String> {
+    let _g = lock();
     let c = check(repo)?;
     if let Some(b) = c.blocked { return Err(b); }
     let (list, mut j) = items(repo)?;
     let it = next_done(&list).cloned().ok_or("沒有可以復原的步驟")?;
+    if expect.is_some_and(|id| id != it.step.id) { return Err(STALE.into()); }
     if way == "revert" {
         let (_, after, _, _) = states(&it.src).ok_or("無法反轉")?;
         let sha = match &after.head { Head::Branch(b) => after.branches.get(b).cloned(), Head::Detached(s) => Some(s.clone()) }.ok_or("找不到要反轉的提交")?;
         let merge = git(repo, &["rev-list", "--parents", "-n", "1", &sha])?.split_whitespace().count() > 2;
         let subject = git(repo, &["log", "-1", "--format=%s", &sha])?.trim().to_string();
-        track(repo, Kind::Revert, Detail { branch: crate::commands::current_branch_name(repo), subject: Some(subject), sha: Some(sha.clone()), ..Default::default() }, false, || {
-            let mut args = vec!["revert", "--no-edit"];
-            if merge { args.extend(["-m", "1"]); }
-            args.push(&sha);
-            git(repo, &args).map(|_| ())
-        })?;
-        let mut s = history(repo)?.into_iter().next().ok_or("反轉後找不到紀錄")?;
+        let detail = Detail { branch: crate::commands::current_branch_name(repo), subject: Some(subject), sha: Some(sha.clone()), ..Default::default() };
+        let before = capture(repo)?;
+        let m0 = top(repo);
+        let mut args = vec!["revert", "--no-edit"];
+        if merge { args.extend(["-m", "1"]); }
+        args.push(&sha);
+        git(repo, &args)?;
+        record(repo, &mut j, Kind::Revert, detail, before, capture(repo)?, m0);
+        save(repo, &j)?;
+        let mut s = items(repo)?.0.into_iter().next().map(|i| i.step).ok_or("反轉後找不到紀錄")?;
         s.undone = false;
         return Ok(s);
     }
@@ -849,12 +961,22 @@ pub fn undo_one(repo: &str, way: &str) -> Result<Step, String> {
     Ok(it.step)
 }
 
-pub fn redo_one(repo: &str) -> Result<Step, String> {
+pub fn redo_one(repo: &str, expect: Option<&str>) -> Result<Step, String> {
+    let _g = lock();
     let (list, mut j) = items(repo)?;
     let id = j.redo.last().cloned().ok_or("沒有可以重做的步驟")?;
+    if expect.is_some_and(|e| e != id) { return Err(STALE.into()); }
     let it = list.iter().find(|i| i.step.id == id).cloned().ok_or("沒有可以重做的步驟")?;
     let (before, after, soft, _) = states(&it.src).ok_or("無法重做")?;
     if let Some(b) = check_move(repo, &it.src, &before, &after)? { return Err(b); }
+    // 重做提交用 reset --soft：暫存區必須還是那筆提交的內容，否則下次提交會悄悄帶進差異
+    if soft {
+        let (_, tip) = tips(&it.src).ok_or("無法重做")?;
+        let index = git(repo, &["write-tree"]).map_err(|_| "有衝突中的檔案，無法重做".to_string())?;
+        if index.trim() != git(repo, &["rev-parse", &format!("{tip}^{{tree}}")])?.trim() {
+            return Err("暫存區之後又變了，無法安全重做".into());
+        }
+    }
     covering(repo, &mut j, || apply(repo, &it.src, &before, &after, soft))?;
     j.redo.pop();
     save(repo, &j)?;
@@ -869,13 +991,13 @@ pub async fn undo_check(repo: String) -> Result<UndoCheck, String> {
 }
 
 #[tauri::command]
-pub async fn undo(repo: String, way: String) -> Result<Step, String> {
-    crate::commands::blocking(move || undo_one(&repo, &way)).await
+pub async fn undo(repo: String, way: String, expect: Option<String>) -> Result<Step, String> {
+    crate::commands::blocking(move || undo_one(&repo, &way, expect.as_deref())).await
 }
 
 #[tauri::command]
-pub async fn redo(repo: String) -> Result<Step, String> {
-    crate::commands::blocking(move || redo_one(&repo)).await
+pub async fn redo(repo: String, expect: Option<String>) -> Result<Step, String> {
+    crate::commands::blocking(move || redo_one(&repo, expect.as_deref())).await
 }
 
 #[cfg(test)]

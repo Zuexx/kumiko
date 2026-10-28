@@ -152,8 +152,9 @@ export const api = {
   prCheckout: (repo: string, number: number) => invoke<void>("pr_checkout", { repo, number }),
   undoHistory: (repo: string) => invoke<UndoStep[]>("undo_history", { repo }),
   undoCheck: (repo: string) => invoke<UndoCheck>("undo_check", { repo }),
-  undo: (repo: string, way: "local" | "revert") => invoke<UndoStep>("undo", { repo, way }),
-  redo: (repo: string) => invoke<UndoStep>("redo", { repo }),
+  /** expect 是畫面上以為的下一步；對不上（連按、或中間又有新操作）就不做 */
+  undo: (repo: string, way: "local" | "revert", expect?: string) => invoke<UndoStep>("undo", { repo, way, expect: expect ?? null }),
+  redo: (repo: string, expect?: string) => invoke<UndoStep>("redo", { repo, expect: expect ?? null }),
 };
 
 /** 後端 MARKERS_ERR：暫存內容還有衝突標記，提交被擋下 */
