@@ -5,6 +5,7 @@ import "@fontsource/noto-sans-tc/700.css";
 import "./styles/themes.css";
 import "./styles/app.css";
 import "./styles/conflict.css";
+import "./styles/merge.css";
 import App from "./App";
 import { migrateKeys } from "./storage";
 

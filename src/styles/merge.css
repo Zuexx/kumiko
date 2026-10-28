@@ -1,0 +1,51 @@
+/* 拖放合併：確認窗（A 中央對話框、B 就地展開、C 側邊面板）與拖曳中的提示。 */
+.mconfirm { background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; color: var(--text); }
+.mconfirm.a { width: 580px; max-width: calc(100% - 32px); border-radius: 14px; padding: 20px; animation: mpop .16s ease-out; }
+.mconfirm.b { position: fixed; z-index: 60; width: 340px; border-radius: 12px; padding: 14px; gap: 10px; animation: mpop .14s ease-out; }
+.mconfirm.b::before { content: ""; position: absolute; top: -6px; left: var(--arrow); width: 10px; height: 10px; background: var(--panel); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
+.mconfirm.b.up::before { top: auto; bottom: -6px; transform: rotate(225deg); }
+.mconfirm.b.side::before { top: var(--arrow); left: -6px; transform: rotate(-45deg); }
+.mconfirm.c { position: absolute; top: 0; right: 0; bottom: 0; width: 380px; z-index: 30; border-width: 0 0 0 1px; padding: 18px; gap: 14px; overflow: auto; animation: mslide .2s ease-out; }
+.mconfirm.c .macts { margin-top: auto; }
+.mconfirm h5 { margin: 0; font-size: 11px; letter-spacing: .06em; color: var(--muted); }
+.mtitle { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 15px; font-weight: 700; }
+.mconfirm.b .mtitle { font-size: 13.5px; }
+.mchip { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 5px; }
+.mmode { display: flex; gap: 2px; background: var(--bg); border-radius: 7px; padding: 2px; width: max-content; }
+.mmode span { padding: 3px 10px; border-radius: 5px; font-size: 11.5px; color: var(--muted); }
+.mmode .on { background: var(--panel2); color: var(--text); font-weight: 700; }
+.mmode .off { opacity: .5; }
+.mlead { line-height: 1.7; }
+.mconfirm.b .mlead { font-size: 12.5px; }
+.mdia { display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--bg); border-radius: 8px; padding: 10px 6px; }
+.mconfirm.b .mdia, .mconfirm.c .mdia { flex-direction: column; gap: 2px; }
+.mconfirm.b .mdia .arrow, .mconfirm.c .mdia .arrow { transform: rotate(90deg); }
+.mdia figure { margin: 0; text-align: center; }
+.mdia figcaption { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.mdia .arrow { color: var(--muted); font-size: 18px; }
+.msteps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.msteps li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; }
+.msteps li i { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); font-style: normal; font-size: 10.5px; display: grid; place-items: center; color: var(--muted); margin-top: 1px; }
+.msteps li.note { color: var(--muted); font-size: 12px; }
+.msteps li.note i { border: 0; background: none; }
+.mopt { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; line-height: 1.5; }
+.mopt input { margin-top: 3px; accent-color: var(--accent); }
+.mopt small { display: block; color: var(--muted); }
+.mwarn { border-radius: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--conflict) 12%, transparent); color: var(--conflict); line-height: 1.6; }
+.mwarn b { color: var(--text); }
+.macts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.macts .kbd { margin-right: auto; color: var(--muted); font-size: 11px; }
+.macts .btn { padding: 6px 14px; font-size: 12.5px; }
+
+/* 拖曳中 */
+body.branch-dragging, body.branch-dragging * { cursor: grabbing !important; user-select: none; }
+body.branch-dragging [data-drop] { outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
+.drop-hot { box-shadow: 0 0 0 2px var(--accent), 0 0 16px color-mix(in srgb, var(--accent) 45%, transparent) !important; }
+.side .it.drop-hot { box-shadow: inset 0 0 0 2px var(--accent) !important; background: var(--sel); }
+.drag-src { opacity: .4; }
+.drag-ghost { position: fixed; z-index: 80; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; transform: translate(12px, 10px); }
+.drag-ghost .tip { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; font-size: 12px; color: var(--muted); box-shadow: var(--shadow); white-space: nowrap; }
+.drag-ghost .tip b { color: var(--text); }
+
+@keyframes mpop { from { opacity: 0; transform: scale(.96); } }
+@keyframes mslide { from { opacity: 0; transform: translateX(40px); } }
