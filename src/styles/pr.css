@@ -112,3 +112,18 @@
 .review textarea { width: 100%; min-height: 58px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; outline: none; line-height: 1.6; color: var(--text); font: inherit; }
 .review textarea:focus { border-color: var(--accent); }
 .review .acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- PR：開新 PR ---------- */
+.form { display: flex; flex-direction: column; gap: 12px; }
+.form .lbl { font-size: 11px; letter-spacing: .06em; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+.form input[type=text], .form textarea, .form select { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; font: inherit; padding: 7px 10px; outline: none; line-height: 1.6; color: var(--text); }
+.form input:focus, .form textarea:focus, .form select:focus { border-color: var(--accent); }
+.form textarea { min-height: 120px; resize: vertical; }
+.flow { display: flex; align-items: center; gap: 8px; background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+.flow select { width: auto; flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: 12px; background: var(--panel2); }
+.flow .arrow { color: var(--muted); flex: none; }
+.form .note { color: var(--mod); font-size: 12px; line-height: 1.6; }
+.opt { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; line-height: 1.5; }
+.opt input { margin-top: 3px; accent-color: var(--accent); }
+.opt small { display: block; color: var(--muted); }
+.acts .sub { color: var(--muted); font-size: 12px; }

@@ -20,6 +20,7 @@ import { usePullRequests } from "./usePullRequests";
 import { PrList, PrRows } from "./components/PrList";
 import { PrDetail } from "./components/PrDetail";
 import { PrFrame } from "./components/PrFrame";
+import { PrCreate } from "./components/PrCreate";
 import type { TabView } from "./tabs";
 import { IcBranch, IcFetch, IcPalette, IcPop, IcPull, IcPush, IcSearch, IcStash } from "./components/icons";
 
@@ -158,8 +159,13 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     (p.local ? prMap.get(p.local) : undefined) ?? (p.remote ? prMap.get(p.remote.slice(p.remote.indexOf("/") + 1)) : undefined), [prMap]);
   const openPr = useCallback((n: number) => setPrOpen({ kind: "detail", number: n }), []);
   // PR 在別處被合併或關閉後就從清單消失，詳情跟著關
+  // 剛建立的 PR 要等清單第一次包含它，之前不關
+  const justCreated = useRef<number | null>(null);
   useEffect(() => {
-    if (prOpen?.kind === "detail" && prs.gh?.kind === "ok" && !prs.prs.some((p) => p.number === prOpen.number)) setPrOpen(null);
+    if (prOpen?.kind !== "detail" || prs.gh?.kind !== "ok") return;
+    const found = prs.prs.some((p) => p.number === prOpen.number);
+    if (found) { if (justCreated.current === prOpen.number) justCreated.current = null; return; }
+    if (justCreated.current !== prOpen.number) setPrOpen(null);
   }, [prs.prs, prs.gh, prOpen]);
 
   // ---------- 動作 ----------
@@ -428,11 +434,16 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       onOk: () => run("delete", () => api.deleteRemoteBranch(repo.root, remote, p.head), `已刪除 ${remote}/${p.head}`),
     });
   };
-  const prPane = ghRepo && openedPr ? (
-    <PrDetail root={repo!.root} repo={ghRepo} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
-      onChanged={() => prs.refresh()} onCheckout={() => prCheckout(openedPr)} onResolve={() => prResolve(openedPr)}
-      onMerged={() => prMerged(openedPr)} />
-  ) : null;
+  const prPane = !ghRepo || !repo ? null
+    : prOpen?.kind === "create" && refs ? (
+      <PrCreate root={repo.root} repo={ghRepo} refs={refs} initialHead={prOpen.head} existing={(h) => prMap.get(h)}
+        busy={!!busy} run={run} onCancel={closePr}
+        onCreated={(n) => { toast(`已建立 #${n}`); justCreated.current = n; setPrOpen({ kind: "detail", number: n }); }} />
+    ) : openedPr ? (
+      <PrDetail root={repo.root} repo={ghRepo} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
+        onChanged={() => prs.refresh()} onCheckout={() => prCheckout(openedPr)} onResolve={() => prResolve(openedPr)}
+        onMerged={() => prMerged(openedPr)} />
+    ) : null;
   const prList = ghRepo ? <PrRows prs={prs.prs} viewer={ghRepo.viewer} selected={openedPr?.number ?? null} onOpen={openPr} /> : null;
 
   // ---------- 畫面 ----------
@@ -586,7 +597,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
               busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
       )}
-      {prView === "C" && prPane && <PrFrame view="C" active={active} onClose={closePr} list={prList}>{prPane}</PrFrame>}
+      {prView === "C" && prPane && <PrFrame view="C" active={active} onClose={closePr} list={prOpen?.kind === "create" ? undefined : prList}>{prPane}</PrFrame>}
       {dragHint}
       {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
