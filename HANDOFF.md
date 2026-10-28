@@ -1,11 +1,19 @@
-# Kumiko 交接（2026-10-26）
+# Kumiko 交接（2026-10-28）
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：衝突編輯器與取消解決都已合併。
-- 測試：前端 vitest 95 項、後端 Rust 77 項全過。
-- 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）。
+- main 最新：拖放合併已合併。
+- 測試：前端 vitest 104 項、後端 Rust 88 項全過。
+- 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）、拖放合併。
+
+## 拖放合併（10/28 完成，user 確認）
+- 來源：提交圖上的分支標籤、側欄的本機或遠端分支（`data-branch`）；目標只能是別的本機分支（`data-drop`，`canDrop` 判斷）。拖曳用 pointer 事件（`src/components/useBranchDrag.tsx`，移動 5px 才開始；放開後吃掉一次 click，避免變成點選）。
+- 後端：`merge_preview`（kind：merge／ff／included，加上兩邊獨有提交數、要不要切換、有沒有已追蹤的未提交變更）；`merge(source, target, no_ff, stash)`：要切換且有變更時先 `stash push -m AUTO_STASH_MSG`，再切換、合併；失敗時取回暫存；衝突時停在合併中、不取回。
+- 衝突時自動選「進行中的變更」並開第一個衝突檔；橫幅提醒變更在暫存區；按完成合併或中止後 `offerPop()` 會找含 `AUTO_STASH_MSG` 的暫存，問要不要取出。
+- 純邏輯與說明文字 `src/merge.ts`（`mergeCopy`）；示意圖 `src/components/MergeDiagram.tsx`；確認窗 `src/components/MergeConfirm.tsx`（A／B／C）；樣式 `src/styles/merge.css`。
+- Mac WebView 的 `user-select` 要加 `-webkit-` 前綴，不然拖曳時會反白文字。
+- 練習倉庫：scratchpad 的 `合併練習工具/重來.sh` 可重建（快轉、一般、已包含、衝突、遠端各一條分支）；暫存目錄可能被清掉。
 
 ## 衝突編輯器（10/26 完成，user 確認）
 - 版面：C 三欄並排（預設）、A 三窗格、B 單欄卡片，在編輯器標題列切換；工具列「設定」選單可改預設（`kumiko.conflictView`）。
@@ -18,8 +26,8 @@
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
 ## 下一步
-- 10/26 user 要求在這裡交接。下一項 PLAN 第 4 項：先做拖放合併（先出小樣）；rebase 類 user 很少用、不太懂概念，延後，做的話要在介面上圖解說明結果。
-- 之後：多儲存庫分頁、PR 整合。
+- 下一項 PLAN 第 5 項：多儲存庫分頁（先出小樣）；之後 PR 整合。
+- rebase 類 user 很少用、不太懂概念，延後；做的話接在確認窗已預留、目前停用的「重定基底」分頁，用圖解說明結果。
 
 ## 程式地圖（重點檔案）
 - `src-tauri/src/commands.rs`：所有後端指令；讀取走 git2，寫入走 git CLI。新指令要在 `lib.rs` 註冊。
@@ -36,6 +44,7 @@
 - 需要：Xcode 命令列工具（`xcode-select --install`）、Rust（rustup）、Node 22 以上（Windows 這邊用 25）、pnpm。
 - `pnpm install` → `pnpm tauri dev` 啟動；`pnpm test` 前端測試；`pnpm test:rust` 後端測試。
 - 兩台電腦都會改的話，開工前先拉取，收工前推送，避免分岔。
+- 同時開兩份 Kumiko（user 的佔 1420）：`pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:1440","beforeDevCommand":"pnpm vite --port 1440 --strictPort"}}'`。
 - 10/28 Mac 已跑通（Rust 1.99.1、Node 24）：前端 95、後端 77 項全過，`pnpm tauri dev` 正常，user 確認畫面無誤。`src-tauri/src/git.rs` 的 `cfg(windows)` 隱藏視窗設定不影響 Mac。
 - Mac 位置：`~/Documents/labs/ai-projects/kumiko`。
 
