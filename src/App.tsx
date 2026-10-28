@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { api, errText, MARKERS_ERR, type Commit, type DiffMode, type Ref, type RepoInfo, type Refs, type Status } from "./api";
+import { api, AUTO_STASH_MSG, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type Ref, type RepoInfo, type Refs, type Status } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import { THEMES, THEME_ORDER, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { CommitGraph, DEFAULT_COLS, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -11,6 +11,9 @@ import { DiffView, type LineOp } from "./components/DiffView";
 import { ConflictEditor } from "./components/ConflictEditor";
 import { CONFLICT_VIEWS, loadConflictView, saveConflictView, type ConflictView } from "./conflict";
 import { wipFiles } from "./wip";
+import { canDrop, MERGE_VIEWS, loadMergeView, saveMergeView, type MergeView } from "./merge";
+import { MergeConfirm } from "./components/MergeConfirm";
+import { useBranchDrag } from "./components/useBranchDrag";
 import { Sidebar } from "./components/Sidebar";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
@@ -55,6 +58,9 @@ export default function App() {
   const setCols = useCallback((c: GraphCols) => { setColsState(c); save("kumiko.cols", c); }, []);
   const [conflictView, setConflictViewState] = useState<ConflictView>(loadConflictView);
   const setConflictView = (v: ConflictView) => { setConflictViewState(v); saveConflictView(v); };
+  const [mergeView, setMergeViewState] = useState<MergeView>(loadMergeView);
+  const setMergeView = (v: MergeView) => { setMergeViewState(v); saveMergeView(v); };
+  const [merging, setMerging] = useState<{ source: string; target: string; preview: MergePreview; anchor: DOMRect } | null>(null);
   const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("kumiko.treeMode", "tree"));
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -326,9 +332,54 @@ export default function App() {
   const abortOp = () => repo && status?.operation && setDialog({
     kind: "confirm", danger: true, ok: "中止",
     title: "中止這次操作？", text: "會回到開始之前的狀態，已經解決的衝突也會一起丟掉。",
-    onOk: () => run("abort", () => api.abortOperation(repo.root), "已中止").then(() => setDiffTarget(null)),
+    onOk: () => run("abort", () => api.abortOperation(repo.root), "已中止").then(() => { setDiffTarget(null); offerPop(); }),
   });
-  const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? "合併完成" : "已繼續");
+  const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? "合併完成" : "已繼續").then(offerPop);
+
+  // ---------- 拖放合併 ----------
+  const autoStash = refs?.stashes.find((s) => s.message.includes(AUTO_STASH_MSG)) ?? null;
+  const tipColor = (name: string) => {
+    const r = refs?.refs.find((x) => x.kind !== "tag" && x.name === name);
+    return r ? colorOf(r.hash) : "var(--muted)";
+  };
+  const dropBranch = (source: string, target: string, anchor: DOMRect) => {
+    if (!repo || busy) return;
+    api.mergePreview(repo.root, source, target)
+      .then((preview) => setMerging({ source, target, preview, anchor }))
+      .catch((e) => toast(errText(e), true));
+  };
+  const dragHint = useBranchDrag({ canDrop: (s, t) => !!refs && canDrop(s, t, refs), onDrop: dropBranch });
+  const doMerge = (noff: boolean, stash: boolean) => {
+    if (!repo || !merging) return;
+    const { source, target, preview } = merging;
+    setMerging(null);
+    const ff = preview.kind === "ff" && !noff;
+    run("merge", async () => {
+      const o = await api.merge(repo.root, source, target, noff, stash);
+      if (o.conflict) {
+        toast(`合併 ${source} 時有衝突，解決後按「完成合併」${o.stashed ? "\n合併前的變更已存入暫存區，完成或中止後會問你要不要取出" : ""}`);
+        const s = await api.status(repo.root);
+        const first = s.entries.find((e) => e.conflicted);
+        setSelected(WIP);
+        if (first) openConflict(first.path);
+      } else if (o.popFailed) {
+        toast(`已${ff ? "快轉" : "合併"}，但取出暫存時有衝突，暫存還留在清單裡`, true);
+      } else {
+        toast(`已把 ${source} ${ff ? "快轉進" : "合併進"} ${target}`);
+      }
+    });
+  };
+  // 合併結束（完成或中止）後，提醒取出合併前自動存入的暫存
+  function offerPop() {
+    if (!repo) return;
+    api.refs(repo.root).then((r) => {
+      const s = r.stashes.find((x) => x.message.includes(AUTO_STASH_MSG));
+      if (s) setDialog({
+        kind: "confirm", title: "取出合併前存入的變更？", text: `${s.name}\n${s.message}`, ok: "取出",
+        onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
+      });
+    }).catch(() => {});
+  }
 
   // ---------- 畫面 ----------
   if (!repo) {
@@ -401,6 +452,9 @@ export default function App() {
           { sep: true },
           { title: "衝突編輯器預設版面" },
           ...CONFLICT_VIEWS.map((v) => ({ label: v.label, on: v.id === conflictView, onClick: () => setConflictView(v.id) })),
+          { sep: true },
+          { title: "拖放合併的確認方式" },
+          ...MERGE_VIEWS.map((v) => ({ label: v.label, on: v.id === mergeView, onClick: () => setMergeView(v.id) })),
         ] })}><IcPalette />設定</button>
       </div>
 
@@ -442,6 +496,11 @@ export default function App() {
           ) : diffTarget && (
             <DiffView path={diffTarget.path} label={diffTarget.label} load={diffLoad} ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
           )}
+          {merging && mergeView === "C" && (
+            <MergeConfirm view="C" source={merging.source} target={merging.target} preview={merging.preview}
+              head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
+              busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
+          )}
         </div>
 
         <div className="detail">
@@ -450,6 +509,7 @@ export default function App() {
               selectedKey={diffTarget?.key ?? null} busy={!!busy}
               summary={summary} setSummary={setSummary} description={description} setDescription={setDescription} amend={amend} setAmend={setAmend}
               onAbort={abortOp} onContinue={continueOp}
+              note={status.operation === "merge" && autoStash ? "合併前的變更存在暫存區，完成或中止合併後會問你要不要取出" : undefined}
               onFile={(f) => f.kind === "conflict" ? openConflict(f.path) : setDiffTarget({
                 key: f.key, path: f.path, origPath: f.origPath ?? null,
                 mode: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
@@ -471,6 +531,12 @@ export default function App() {
         </div>
       </div>
 
+      {merging && mergeView !== "C" && (
+        <MergeConfirm view={mergeView} source={merging.source} target={merging.target} preview={merging.preview}
+              head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
+              busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
+      )}
+      {dragHint}
       {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />

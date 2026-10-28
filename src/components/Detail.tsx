@@ -106,6 +106,8 @@ interface WipProps {
   onCommit: () => void;
   onAbort: () => void;
   onContinue: () => void;
+  /** 橫幅下方的補充提醒（例如合併前自動存入的暫存） */
+  note?: string;
 }
 
 export function WipDetail(p: WipProps) {
@@ -123,6 +125,7 @@ export function WipDetail(p: WipProps) {
       {p.status.operation && (
         <div className="opbanner">
           正在進行{opName[p.status.operation] ?? p.status.operation}{conflicts.length ? `，還有 ${conflicts.length} 個衝突要解決，點檔案開啟衝突編輯器` : "，衝突都解決了"}
+          {p.note && <div className="opnote">{p.note}</div>}
           <div className="acts">
             <button className="btn danger" disabled={p.busy} onClick={p.onAbort}>中止{opName[p.status.operation] ?? ""}</button>
             {!conflicts.length && <button className="btn pri" disabled={p.busy} onClick={p.onContinue}>{p.status.operation === "merge" ? "完成合併" : `繼續${opName[p.status.operation] ?? ""}`}</button>}

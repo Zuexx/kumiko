@@ -1121,3 +1121,169 @@ fn unresolve_works_after_unstaging_resolved_file() {
     assert_eq!(conflicted(&r), vec!["f.txt"]);
     assert!(read(&r, "f.txt").contains("ours\n=======\ntheirs\n"));
 }
+
+// ---------- 拖放合併 ----------
+
+/// main 與 feat 各有一筆對方沒有的提交；old 停在初始提交（落後 main）。
+fn diverged(dir: &str) -> String {
+    let r = init_repo(dir);
+    sh(&r, &["branch", "old"]);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    write(&r, "feat.txt", "feat\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "feat"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    write(&r, "main.txt", "main\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "main"]);
+    r
+}
+
+fn preview(r: &str, s: &str, t: &str) -> MergePreview {
+    run(merge_preview(r.into(), s.into(), t.into())).unwrap()
+}
+
+#[test]
+fn merge_preview_reports_kinds() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    let p = preview(&r, "feat", "main");
+    assert_eq!((p.kind, p.source_only, p.target_only, p.need_switch, p.dirty), ("merge", 1, 1, false, false));
+    let p = preview(&r, "main", "feat");
+    assert_eq!((p.kind, p.need_switch), ("merge", true));
+    let p = preview(&r, "main", "old");
+    assert_eq!((p.kind, p.source_only, p.target_only), ("ff", 1, 0));
+    let p = preview(&r, "old", "main");
+    assert_eq!((p.kind, p.source_only), ("included", 0));
+}
+
+#[test]
+fn merge_preview_dirty_counts_tracked_changes_only() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    write(&r, "新檔.txt", "x\n");
+    assert!(!preview(&r, "feat", "main").dirty, "未追蹤檔不算");
+    write(&r, "README.md", "changed\n");
+    assert!(preview(&r, "feat", "main").dirty);
+}
+
+#[test]
+fn merge_preview_accepts_remote_source() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    let feat = sh(&r, &["rev-parse", "feat"]);
+    sh(&r, &["update-ref", "refs/remotes/origin/feat", feat.trim()]);
+    let p = preview(&r, "origin/feat", "main");
+    assert_eq!((p.kind, p.source_only), ("merge", 1));
+}
+
+#[test]
+fn merge_preview_rejects_non_local_target_and_missing_source() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    let feat = sh(&r, &["rev-parse", "feat"]);
+    sh(&r, &["update-ref", "refs/remotes/origin/feat", feat.trim()]);
+    assert!(run(merge_preview(r.clone(), "main".into(), "origin/feat".into())).is_err());
+    assert!(run(merge_preview(r.clone(), "沒這個".into(), "main".into())).is_err());
+}
+
+fn parents(r: &str) -> usize {
+    sh(r, &["rev-list", "--parents", "-n", "1", "HEAD"]).split_whitespace().count() - 1
+}
+
+fn stash_count(r: &str) -> usize {
+    sh(r, &["stash", "list"]).lines().count()
+}
+
+fn do_merge(r: &str, s: &str, t: &str, no_ff: bool, stash: bool) -> Result<MergeOutcome, String> {
+    run(merge(r.into(), s.into(), t.into(), no_ff, stash))
+}
+
+#[test]
+fn merge_creates_merge_commit() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    let o = do_merge(&r, "feat", "main", false, false).unwrap();
+    assert_eq!((o.conflict, o.stashed, o.pop_failed), (false, false, false));
+    assert_eq!(parents(&r), 2);
+    assert!(Path::new(&r).join("feat.txt").exists());
+}
+
+#[test]
+fn merge_switches_then_fast_forwards() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    do_merge(&r, "main", "old", false, false).unwrap();
+    assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "old");
+    assert_eq!(sh(&r, &["rev-parse", "old"]), sh(&r, &["rev-parse", "main"]));
+    assert_eq!(parents(&r), 1);
+}
+
+#[test]
+fn merge_no_ff_creates_merge_commit_even_when_fast_forward_possible() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    do_merge(&r, "main", "old", true, false).unwrap();
+    assert_eq!(parents(&r), 2);
+}
+
+#[test]
+fn merge_stashes_switches_and_restores_changes() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    write(&r, "README.md", "改了\n");
+    let o = do_merge(&r, "main", "feat", false, true).unwrap();
+    assert_eq!((o.stashed, o.pop_failed, o.conflict), (true, false, false));
+    assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "feat");
+    assert_eq!(read(&r, "README.md"), "改了\n");
+    assert_eq!(stash_count(&r), 0);
+}
+
+#[test]
+fn merge_conflict_stops_in_merge_and_keeps_stash() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "f.txt", "a\nbase\nz\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "base"]);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    write(&r, "f.txt", "a\ntheirs\nz\n");
+    sh(&r, &["commit", "-q", "-am", "feat"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    write(&r, "f.txt", "a\nours\nz\n");
+    sh(&r, &["commit", "-q", "-am", "main"]);
+    write(&r, "README.md", "改了\n");
+    let o = do_merge(&r, "feat", "main", false, true).unwrap();
+    assert_eq!((o.conflict, o.stashed), (true, true));
+    assert!(merging(&r));
+    assert_eq!(stash_count(&r), 1);
+    assert!(sh(&r, &["stash", "list"]).contains(AUTO_STASH_MSG));
+    assert_eq!(read(&r, "README.md"), "hello\n");
+}
+
+#[test]
+fn merge_refused_before_start_restores_stash() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    // main 上有一個未追蹤的 feat.txt，合併 feat 會覆蓋它，git 直接拒絕
+    write(&r, "feat.txt", "本機版本\n");
+    write(&r, "README.md", "改了\n");
+    let err = do_merge(&r, "feat", "main", false, true).unwrap_err();
+    assert!(!err.is_empty());
+    assert!(!merging(&r));
+    assert_eq!(read(&r, "README.md"), "改了\n");
+    assert_eq!(stash_count(&r), 0);
+}
+
+#[test]
+fn merge_switch_failure_restores_stash() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    // 切到 feat 會覆蓋未追蹤的 feat.txt，切換失敗
+    write(&r, "feat.txt", "本機版本\n");
+    write(&r, "README.md", "改了\n");
+    assert!(do_merge(&r, "main", "feat", false, true).is_err());
+    assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "main");
+    assert_eq!(read(&r, "README.md"), "改了\n");
+    assert_eq!(stash_count(&r), 0);
+}

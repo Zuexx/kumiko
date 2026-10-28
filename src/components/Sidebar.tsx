@@ -26,6 +26,7 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
 
   const item = (r: Ref, label: string, cls = "") => (
     <div key={r.kind + r.name} className={`it ${cls}${focusTip === r.hash ? " on" : ""}`} title={r.name}
+      data-branch={r.kind === "tag" ? undefined : r.name} data-drop={r.kind === "local" ? r.name : undefined}
       onClick={() => onClickRef(r)}
       onDoubleClick={() => r.kind !== "tag" && onCheckout(r)}
       onContextMenu={(e) => { e.preventDefault(); onBranchMenu(r, e.clientX, e.clientY); }}>
