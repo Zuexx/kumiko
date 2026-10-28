@@ -304,7 +304,7 @@ function pushedDialog(e){
         <li>之後照常推送就好，別人已經拉取也沒問題</li></ul></div>${mini("revert")}</div>
       <div class="choice ${pick==="reset"?'on':''}" data-pick="reset"><span class="rd"></span><div class="ct"><b>只在本機退回</b><ul>
         <li>本機拿掉 C，變更放回已暫存區</li>
-        <li class="warn">GitHub 上的 C 還在；要「強制推送」才會一致</li>
+        <li class="warn">GitHub 上的 C 還在，下次拉取會把它拿回來；要「強制推送」GitHub 才會也拿掉</li>
         <li class="warn">別人如果已經拉取了 C，強制推送後他那邊會亂掉。只有你自己用這個分支才選這個</li></ul></div>${mini("reset")}</div>
     </div>
     <div class="df"><button class="btn ghost" data-cancel>取消</button><button class="btn pri" data-confirm>${pick==="revert"?"新增反轉提交":"在本機退回"}</button></div>
