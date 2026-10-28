@@ -21,28 +21,36 @@ export function usePullRequests(root: string | null, active: boolean): PullReque
   const [error, setError] = useState<string | null>(null);
   const ghRef = useRef<GhRepoResult | null>(null);
   const last = useRef(0);
+  // 請求編號：切換儲存庫或又發出新查詢後，舊的回應一律丟棄
+  const seq = useRef(0);
 
   const refresh = useCallback(async (force = true) => {
     if (!root) return;
     if (!force && Date.now() - last.current < MIN_GAP) return;
     last.current = Date.now();
+    const mine = ++seq.current;
     try {
       let g = ghRef.current;
       // 沒裝 gh、沒登入的狀態也要重查，使用者可能剛裝好
       if (!g || g.kind !== "ok") {
         g = await api.ghRepo(root);
+        if (mine !== seq.current) return;
         ghRef.current = g;
         setGh(g);
       }
       if (g.kind !== "ok") { setPrs([]); setError(null); return; }
-      setPrs(await api.prList(root));
+      const list = await api.prList(root);
+      if (mine !== seq.current) return;
+      setPrs(list);
       setError(null);
     } catch (e) {
+      if (mine !== seq.current) return;
       setError(errText(e));
     }
   }, [root]);
 
   useEffect(() => {
+    seq.current++;
     ghRef.current = null; last.current = 0;
     setGh(null); setPrs([]); setError(null);
     refresh();
