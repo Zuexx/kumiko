@@ -31,3 +31,4 @@
 .rtabs-c .rt.add { height: 30px; justify-content: center; gap: 6px; font-size: 12px; }
 .rtabs-c .rt.add svg { width: 13px; height: 13px; }
 .welcome .rin { font-size: 11px; color: var(--accent); }
+body.tab-dragging, body.tab-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }

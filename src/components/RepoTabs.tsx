@@ -18,6 +18,36 @@ export interface RepoTabsProps {
   onContext: (id: string, x: number, y: number) => void;
 }
 
+/** 按住分頁移動超過 5px 開始拖；滑到別的分頁上就換到它的位置 */
+function startReorder(e: React.PointerEvent<HTMLElement>, id: string, onMove: (id: string, to: number) => void) {
+  if (e.button !== 0 || (e.target as HTMLElement).closest(".x")) return;
+  const box = e.currentTarget.closest<HTMLElement>(".rtabs")!;
+  const x0 = e.clientX, y0 = e.clientY;
+  let on = false;
+  const move = (ev: PointerEvent) => {
+    if (!on) {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      on = true;
+      document.body.classList.add("tab-dragging");
+    }
+    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-tab]");
+    if (!over || !box.contains(over) || over.dataset.tab === id) return;
+    onMove(id, [...box.querySelectorAll("[data-tab]")].indexOf(over));
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    if (!on) return;
+    document.body.classList.remove("tab-dragging");
+    // 放開時瀏覽器還會送一次 click，別讓它變成點分頁；沒送就在下一輪拿掉
+    const eat = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+    window.addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}
+
 /** 儲存庫分頁：A 頂端分頁列、B 工具列內膠囊、C 側欄清單 */
 export function RepoTabs(p: RepoTabsProps) {
   const mod = p.mac ? "⌘" : "Ctrl+";
@@ -28,6 +58,7 @@ export function RepoTabs(p: RepoTabsProps) {
     "data-tab": t.id,
     onClick: () => p.onSelect(t.id),
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); p.onContext(t.id, e.clientX, e.clientY); },
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => startReorder(e, t.id, p.onMove),
   });
   const branch = (t: TabItem) => (t.blank ? "尚未開啟" : t.branch ?? "");
 
