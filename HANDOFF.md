@@ -3,7 +3,7 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：PR 整合已合併（10/28 用 Kumiko 自己開 PR #1、在 Kumiko 裡合併，開新 PR、推送、合併都實測過）。
+- main 最新：復原上一步已合併（10/28，user 實測 ⌘Z 復原提交、終端機提交出現在清單都正常）。
 - 測試：前端 vitest 170 項、後端 Rust 163 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）、拖放合併。
 
@@ -43,7 +43,7 @@
 - 試驗儲存庫：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\f4008d30-3e25-44ba-99c5-51af5ed7ef46\scratchpad\衝突試驗`（停在合併衝突，含一個刪除／修改衝突）。
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
-## 復原上一步（10/28 完成）
+## 復原上一步（10/28 完成，user 確認）
 - 後端 `src-tauri/src/undo.rs`：Kumiko 自己的操作用 `track`／`track_if` 包起來（commands.rs），事前事後各記一次狀態（分支、HEAD，需要時加工作目錄快照）寫進日誌 `.git/kumiko/undo.json`，保留 50 步。時間軸＝日誌＋HEAD reflog 裡沒被日誌涵蓋的紀錄（標「Kumiko 外」），依 reflog 位置排序。
 - 退回／重做：`plan` 算出從目前狀態走到目標要動哪些分支與 HEAD，工作目錄用快照放回；目前狀態和紀錄不符就擋下（`check_move`）。提交類用 soft，變更留在已暫存區。
 - 快照是沒有參照指著的物件，`git gc` 約兩週後可能清掉；`objects_exist` 會檢查，不在就擋下並說明。
@@ -53,7 +53,8 @@
 - 測試：後端 `src-tauri/src/undo_tests.rs`（真的儲存庫，含已推送、合併衝突不記錄、Kumiko 外的提交／重設／重定基底）；前端 `src/undo.test.ts`。
 
 ## 下一步
-- 請 user 實測復原（⌘Z、終端機提交出現在清單）。
+- 下一個功能建議：9 揀選、10 反轉、11 重設分支一起做（都是提交圖右鍵），順帶 8 危險操作白話說明；等 user 選。
+- 復原的小問題先不修（最終審查 M1–M9）：沒變更時「存入」也記一步、「只在本機退回」說明對合併不準、Mac 上 Ctrl+Z 也會復原等。
 - PR 詳情的 B、C 版面還沒請 user 實際看過；有空可在「設定 → PR 詳情的位置」切換看看。
 - 之後從 PLAN 待辦清單挑：★ 9–11 提交右鍵選單（揀選、反轉、重設）；反轉可和復原的「新增反轉提交」共用。
 - rebase 類 user 很少用、不太懂概念，延後；做的話接在確認窗已預留、目前停用的「重定基底」分頁，用圖解說明結果。
