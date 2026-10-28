@@ -266,8 +266,15 @@ fn clone_of(t: &Tmp, remote: &str, dir: &str) -> String {
     d
 }
 
+/// 比對兩個路徑是否指向同一處：macOS 的 /var 是 /private/var 的捷徑，Windows 不分大小寫與斜線方向
 fn sameish(a: &str, b: &str) -> bool {
-    a.replace('\\', "/").to_lowercase() == b.replace('\\', "/").to_lowercase()
+    let norm = |p: &str| {
+        let real = std::fs::canonicalize(p)
+            .map(|c| c.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| p.to_string());
+        real.trim_start_matches(r"\\?\").replace('\\', "/").to_lowercase()
+    };
+    norm(a) == norm(b)
 }
 
 // ---------- open_repo ----------
