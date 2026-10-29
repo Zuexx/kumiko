@@ -216,7 +216,11 @@ pub(crate) fn find_template(root: &std::path::Path) -> Option<String> {
 
 #[tauri::command]
 pub async fn pr_template(repo: String) -> Result<Option<String>, String> {
-    blocking(move || Ok(find_template(std::path::Path::new(&repo)))).await
+    blocking(move || {
+        let root = std::path::Path::new(&repo);
+        Ok(if matches!(forge(&repo), Forge::Ado(_)) { ado_pr::find_template(root) } else { find_template(root) })
+    })
+    .await
 }
 
 #[derive(Serialize, Debug)]
@@ -258,58 +262,171 @@ pub(crate) fn pr_create_with(gh: &Gh, repo: &str, head: &str, base: &str, title:
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn pr_create(repo: String, head: String, base: String, title: String, body: String, draft: bool, push: bool) -> Result<u64, String> {
-    blocking(move || pr_create_with(&Gh::find(), &repo, &head, &base, &title, &body, draft, push)).await
-}
-
-/// 執行一個只需要儲存庫與參數的 gh 寫入指令
-async fn gh_write(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String> + Send + 'static, stdin: Option<String>) -> Result<(), String> {
-    blocking(move || {
-        let id = repo_id(&repo)?;
-        Gh::find().run(&repo, &args(&id)?, stdin.as_deref()).map(|_| ())
+pub async fn pr_create(
+    app: tauri::AppHandle,
+    repo: String,
+    head: String,
+    base: String,
+    title: String,
+    body: String,
+    draft: bool,
+    push: bool,
+    reviewers: Option<Vec<String>>,
+) -> Result<u64, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || match forge(&repo) {
+        Forge::Ado(id) => {
+            if push {
+                let remote = remote_name(&repo).ok_or("這個儲存庫沒有設定遠端")?;
+                if head.starts_with('-') {
+                    return Err("分支名稱不正確".into());
+                }
+                git(&repo, &["push", "-u", &remote, "--", &head])?;
+            }
+            ado_pr::create_with(&ado_http(&dir, &id.org)?, &id, &head, &base, &title, &body, draft, &reviewers.unwrap_or_default())
+        }
+        _ => pr_create_with(&Gh::find(), &repo, &head, &base, &title, &body, draft, push),
     })
     .await
 }
 
-#[tauri::command]
-pub async fn pr_merge(repo: String, number: u64, way: String, auto: bool) -> Result<(), String> {
-    gh_write(repo, move |id| merge_args(id, number, &way, auto), None).await
+/// 在 ADO 儲存庫上執行寫入；其他平台走 `other`
+async fn ado_write<T: Send + 'static>(
+    app: tauri::AppHandle,
+    repo: String,
+    ado: impl FnOnce(&Path, &AdoId, &Reqwest) -> Result<T, String> + Send + 'static,
+    other: impl FnOnce(String) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || match forge(&repo) {
+        Forge::Ado(id) => ado(&dir, &id, &ado_http(&dir, &id.org)?),
+        _ => other(repo),
+    })
+    .await
+}
+
+fn not_ado<T>(_: String) -> Result<T, String> {
+    Err("這個儲存庫不是 Azure DevOps".into())
+}
+
+fn unsupported<T>(_: &Path, _: &AdoId, _: &Reqwest) -> Result<T, String> {
+    Err(ado_pr::UNSUPPORTED.into())
 }
 
 #[tauri::command]
-pub async fn pr_disable_auto(repo: String, number: u64) -> Result<(), String> {
-    gh_write(repo, move |id| Ok(disable_auto_args(id, number)), None).await
+#[allow(clippy::too_many_arguments)]
+pub async fn pr_merge(app: tauri::AppHandle, repo: String, number: u64, way: String, auto: bool, expect_head: Option<String>) -> Result<(), String> {
+    let w = way.clone();
+    ado_write(
+        app,
+        repo,
+        move |_, id, http| ado_pr::merge_with(http, id, number, &way, auto, expect_head.as_deref()),
+        move |repo| gh_run(repo, |id| merge_args(id, number, &w, auto), None),
+    )
+    .await
 }
 
 #[tauri::command]
-pub async fn pr_review(repo: String, number: u64, kind: String, body: String) -> Result<(), String> {
-    gh_write(repo, move |id| review_args(id, number, &kind), Some(body)).await
+pub async fn pr_disable_auto(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
+    ado_write(app, repo, unsupported, move |repo| gh_run(repo, |id| Ok(disable_auto_args(id, number)), None)).await
 }
 
 #[tauri::command]
-pub async fn pr_comment(repo: String, number: u64, body: String) -> Result<(), String> {
-    gh_write(repo, move |id| Ok(comment_args(id, number)), Some(body)).await
+pub async fn pr_review(app: tauri::AppHandle, repo: String, number: u64, kind: String, body: String) -> Result<(), String> {
+    ado_write(app, repo, unsupported, move |repo| gh_run(repo, |id| review_args(id, number, &kind), Some(body))).await
 }
 
 #[tauri::command]
-pub async fn pr_ready(repo: String, number: u64) -> Result<(), String> {
-    gh_write(repo, move |id| Ok(ready_args(id, number)), None).await
+pub async fn pr_comment(app: tauri::AppHandle, repo: String, number: u64, body: String) -> Result<(), String> {
+    let b = body.clone();
+    ado_write(
+        app,
+        repo,
+        move |_, id, http| ado_pr::comment_with(http, id, number, &b),
+        move |repo| gh_run(repo, |id| Ok(comment_args(id, number)), Some(body)),
+    )
+    .await
 }
 
 #[tauri::command]
-pub async fn pr_update_branch(repo: String, number: u64) -> Result<(), String> {
-    gh_write(repo, move |id| Ok(update_branch_args(id, number)), None).await
+pub async fn pr_ready(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
+    ado_write(
+        app,
+        repo,
+        move |_, id, http| ado_pr::ready_with(http, id, number),
+        move |repo| gh_run(repo, |id| Ok(ready_args(id, number)), None),
+    )
+    .await
 }
 
 #[tauri::command]
-pub async fn pr_checkout(repo: String, number: u64) -> Result<(), String> {
-    gh_write(repo, move |id| Ok(checkout_args(id, number)), None).await
+pub async fn pr_update_branch(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
+    ado_write(app, repo, unsupported, move |repo| gh_run(repo, |id| Ok(update_branch_args(id, number)), None)).await
+}
+
+#[tauri::command]
+pub async fn pr_checkout(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
+    let r = repo.clone();
+    ado_write(
+        app,
+        repo,
+        move |_, id, http| {
+            let remote = remote_name(&r).ok_or("這個儲存庫沒有設定遠端")?;
+            ado_pr::checkout_with(http, &r, &remote, id, number)
+        },
+        move |repo| gh_run(repo, |id| Ok(checkout_args(id, number)), None),
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn pr_vote(app: tauri::AppHandle, repo: String, number: u64, vote: i32) -> Result<(), String> {
+    ado_write(app, repo, move |dir, id, http| ado_pr::vote_with(http, dir, id, number, vote), not_ado).await
+}
+
+#[tauri::command]
+pub async fn pr_thread_reply(app: tauri::AppHandle, repo: String, number: u64, thread: u64, body: String) -> Result<(), String> {
+    ado_write(app, repo, move |_, id, http| ado_pr::thread_reply_with(http, id, number, thread, &body), not_ado).await
+}
+
+#[tauri::command]
+pub async fn pr_thread_status(app: tauri::AppHandle, repo: String, number: u64, thread: u64, resolved: bool) -> Result<(), String> {
+    ado_write(app, repo, move |_, id, http| ado_pr::thread_status_with(http, id, number, thread, resolved), not_ado).await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn pr_line_comment(
+    app: tauri::AppHandle,
+    repo: String,
+    number: u64,
+    path: String,
+    side: String,
+    start: u32,
+    end: u32,
+    body: String,
+) -> Result<(), String> {
+    ado_write(app, repo, move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, &side, start, end, &body), not_ado).await
+}
+
+#[tauri::command]
+pub async fn pr_search_people(app: tauri::AppHandle, repo: String, query: String) -> Result<Vec<ado_pr::PersonHit>, String> {
+    ado_write(app, repo, move |_, id, http| ado_pr::search_people_with(http, id, &query), not_ado).await
+}
+
+/// 執行一個只需要儲存庫與參數的 gh 寫入指令
+fn gh_run(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String>, stdin: Option<String>) -> Result<(), String> {
+    let id = repo_id(&repo)?;
+    Gh::find().run(&repo, &args(&id)?, stdin.as_deref()).map(|_| ())
 }
 
 /// 同一個工作流程執行裡的多項檢查只重跑一次
 #[tauri::command]
 pub async fn pr_rerun_failed(repo: String, run_ids: Vec<u64>) -> Result<(), String> {
     blocking(move || {
+        if matches!(forge(&repo), Forge::Ado(_)) {
+            return Err(ado_pr::UNSUPPORTED.to_string());
+        }
         let id = repo_id(&repo)?;
         let gh = Gh::find();
         let mut ids = run_ids;

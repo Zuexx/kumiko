@@ -11,6 +11,8 @@ use std::sync::Mutex;
 pub(crate) struct FakeHttp {
     replies: Vec<(String, u16, String)>,
     pub(crate) seen: Mutex<Vec<String>>,
+    /// (方法, 網址, body)
+    pub(crate) calls: Mutex<Vec<(String, String, Option<Value>)>>,
 }
 
 impl FakeHttp {
@@ -18,6 +20,7 @@ impl FakeHttp {
         Self {
             replies: replies.iter().map(|(k, s, b)| (k.to_string(), *s, b.to_string())).collect(),
             seen: Mutex::new(vec![]),
+            calls: Mutex::new(vec![]),
         }
     }
     fn last_url(&self) -> String {
@@ -26,11 +29,16 @@ impl FakeHttp {
 }
 
 impl Http for FakeHttp {
-    fn send(&self, _method: &str, url: &str, _body: Option<&Value>) -> Result<(u16, String), String> {
+    /// 回覆的鍵可加方法前綴（例如 `PATCH pullrequests/7`），不加就不分方法
+    fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<(u16, String), String> {
         self.seen.lock().unwrap().push(url.to_string());
+        self.calls.lock().unwrap().push((method.to_string(), url.to_string(), body.cloned()));
         self.replies
             .iter()
-            .find(|(k, _, _)| url.contains(k.as_str()))
+            .find(|(k, _, _)| match k.split_once(' ') {
+                Some((m, rest)) if m.chars().all(|c| c.is_ascii_uppercase()) => m == method && url.contains(rest),
+                _ => url.contains(k.as_str()),
+            })
             .map(|(_, s, b)| (*s, b.clone()))
             .ok_or_else(|| "ADO_NET".to_string())
     }

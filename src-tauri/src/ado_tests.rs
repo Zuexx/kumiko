@@ -368,3 +368,194 @@ fn ado_local_files_deleted_source_branch_is_stale() {
     let r = ado_pr::local_files(&b, "origin", 7, "refs/heads/feature/demo", "refs/heads/main", &source, &target);
     assert_eq!(r.unwrap_err(), "ADO_STALE");
 }
+
+// ---------- 寫入 ----------
+
+const ITERATIONS: &str = include_str!("../tests/fixtures/ado/iterations.json");
+const CHANGES: &str = include_str!("../tests/fixtures/ado/changes.json");
+const IDENTITIES: &str = include_str!("../tests/fixtures/ado/identities.json");
+
+/// 最後一次請求的 (方法, 網址, body)
+fn last_call(http: &FakeHttp) -> (String, String, Value) {
+    let (m, u, b) = http.calls.lock().unwrap().last().cloned().unwrap();
+    (m, u, b.unwrap_or(Value::Null))
+}
+
+#[test]
+fn vote_request() {
+    let (dir, _) = dir_with_account("vote");
+    let viewer = accounts::account_for(&dir, "contoso").unwrap().id;
+    let http = FakeHttp::new(&[("reviewers", 200, "{}")]);
+    ado_pr::vote_with(&http, &dir, &kumiko(), 7, -5).unwrap();
+    let (m, u, b) = last_call(&http);
+    assert_eq!(m, "PUT");
+    assert!(u.contains(&format!("/pullRequests/7/reviewers/{viewer}")), "{u}");
+    assert_eq!(b, serde_json::json!({"vote": -5}));
+    assert!(ado_pr::vote_with(&http, &dir, &kumiko(), 7, 3).is_err());
+}
+
+#[test]
+fn merge_request_and_stale() {
+    let pr = r#"{"lastMergeSourceCommit":{"commitId":"abc123"}}"#;
+    let http = FakeHttp::new(&[("GET pullrequests/7", 200, pr), ("PATCH pullrequests/7", 200, "{}")]);
+    ado_pr::merge_with(&http, &kumiko(), 7, "semilinear", false, Some("abc123")).unwrap();
+    let (m, _, b) = last_call(&http);
+    assert_eq!(m, "PATCH");
+    assert_eq!(b["status"], "completed");
+    assert_eq!(b["completionOptions"]["mergeStrategy"], "rebaseMerge");
+    assert_eq!(b["completionOptions"]["deleteSourceBranch"], false);
+    assert_eq!(b["lastMergeSourceCommit"]["commitId"], "abc123");
+
+    // 前端看到的提交跟現在不同：不送出
+    let http = FakeHttp::new(&[("GET pullrequests/7", 200, pr), ("PATCH pullrequests/7", 200, "{}")]);
+    assert_eq!(ado_pr::merge_with(&http, &kumiko(), 7, "merge", false, Some("old")).unwrap_err(), "ADO_STALE");
+    assert!(http.calls.lock().unwrap().iter().all(|(m, _, _)| m == "GET"));
+
+    // 伺服器說來源提交已變
+    for status in [400, 409, 500] {
+        let body = r#"{"message":"TF401192: The source branch has changed"}"#;
+        let http = FakeHttp::new(&[("GET pullrequests/7", 200, pr), ("PATCH pullrequests/7", status, body)]);
+        assert_eq!(ado_pr::merge_with(&http, &kumiko(), 7, "squash", false, None).unwrap_err(), "ADO_STALE", "{status}");
+    }
+}
+
+#[test]
+fn merge_ways_and_auto() {
+    let pr = r#"{"lastMergeSourceCommit":{"commitId":"abc123"}}"#;
+    for (way, want) in [("merge", "noFastForward"), ("squash", "squash"), ("rebase", "rebase")] {
+        let http = FakeHttp::new(&[("GET pullrequests/7", 200, pr), ("PATCH pullrequests/7", 200, "{}")]);
+        ado_pr::merge_with(&http, &kumiko(), 7, way, false, None).unwrap();
+        assert_eq!(last_call(&http).2["completionOptions"]["mergeStrategy"], want);
+    }
+    let http = FakeHttp::new(&[]);
+    assert_eq!(ado_pr::merge_with(&http, &kumiko(), 7, "merge", true, None).unwrap_err(), "Azure DevOps 的自動完成還不支援");
+    assert!(http.calls.lock().unwrap().is_empty());
+    assert!(ado_pr::merge_with(&http, &kumiko(), 7, "bogus", false, None).is_err());
+}
+
+#[test]
+fn line_comment_new_and_old() {
+    let http = FakeHttp::new(&[
+        ("GET pullrequests/7/iterations/1/changes", 200, CHANGES),
+        ("GET pullrequests/7/iterations", 200, ITERATIONS),
+        ("POST pullrequests/7/threads", 200, "{}"),
+    ]);
+    ado_pr::line_comment_with(&http, &kumiko(), 7, "src/app.js", "new", 13, 15, "留言").unwrap();
+    let (m, u, b) = last_call(&http);
+    assert_eq!(m, "POST");
+    assert!(u.contains("/pullrequests/7/threads"), "{u}");
+    let ctx = &b["threadContext"];
+    assert_eq!(ctx["filePath"], "/src/app.js");
+    assert_eq!(ctx["rightFileStart"]["line"], 13);
+    assert_eq!(ctx["rightFileEnd"]["line"], 15);
+    assert_eq!(ctx["rightFileStart"]["offset"], 1);
+    assert!(ctx.get("leftFileStart").is_none());
+    assert_eq!(b["pullRequestThreadContext"]["changeTrackingId"], 2);
+    assert_eq!(b["pullRequestThreadContext"]["iterationContext"]["firstComparingIteration"], 1);
+    assert_eq!(b["pullRequestThreadContext"]["iterationContext"]["secondComparingIteration"], 1);
+    assert_eq!(b["comments"][0]["content"], "留言");
+    assert_eq!(b["status"], "active");
+
+    ado_pr::line_comment_with(&http, &kumiko(), 7, "src/app.js", "old", 3, 4, "舊").unwrap();
+    let ctx = &last_call(&http).2["threadContext"];
+    assert_eq!(ctx["leftFileStart"]["line"], 3);
+    assert_eq!(ctx["leftFileEnd"]["line"], 4);
+    assert!(ctx.get("rightFileStart").is_none());
+
+    // 不在變更裡的檔案、錯誤的位置
+    assert!(ado_pr::line_comment_with(&http, &kumiko(), 7, "nope.js", "new", 1, 1, "x").is_err());
+    assert!(ado_pr::line_comment_with(&http, &kumiko(), 7, "src/app.js", "both", 1, 1, "x").is_err());
+    assert!(ado_pr::line_comment_with(&http, &kumiko(), 7, "src/app.js", "new", 5, 2, "x").is_err());
+}
+
+#[test]
+fn comment_thread_status_and_reply() {
+    let http = FakeHttp::new(&[("pullrequests/7", 200, "{}")]);
+    ado_pr::comment_with(&http, &kumiko(), 7, "嗨").unwrap();
+    let (m, u, b) = last_call(&http);
+    assert_eq!(m, "POST");
+    assert!(u.contains("/pullrequests/7/threads?"), "{u}");
+    assert_eq!(b["comments"][0]["parentCommentId"], 0);
+    assert_eq!(b["comments"][0]["commentType"], 1);
+    assert_eq!(b["status"], "active");
+
+    ado_pr::thread_reply_with(&http, &kumiko(), 7, 9, "回覆").unwrap();
+    let (m, u, b) = last_call(&http);
+    assert_eq!(m, "POST");
+    assert!(u.contains("/threads/9/comments"), "{u}");
+    assert_eq!(b, serde_json::json!({"content":"回覆","parentCommentId":1,"commentType":1}));
+
+    ado_pr::thread_status_with(&http, &kumiko(), 7, 9, true).unwrap();
+    let (m, u, b) = last_call(&http);
+    assert_eq!((m.as_str(), b["status"].as_str()), ("PATCH", Some("fixed")));
+    assert!(u.contains("/threads/9?"), "{u}");
+    ado_pr::thread_status_with(&http, &kumiko(), 7, 9, false).unwrap();
+    assert_eq!(last_call(&http).2["status"], "active");
+
+    ado_pr::ready_with(&http, &kumiko(), 7).unwrap();
+    assert_eq!(last_call(&http).2, serde_json::json!({"isDraft": false}));
+}
+
+#[test]
+fn create_with_reviewers() {
+    let http = FakeHttp::new(&[("pullrequests", 201, r#"{"pullRequestId":42}"#)]);
+    let n = ado_pr::create_with(&http, &kumiko(), "feature/demo", "main", "標題", "內容", true, &["a".into(), "b".into()]).unwrap();
+    assert_eq!(n, 42);
+    let (m, _, b) = last_call(&http);
+    assert_eq!(m, "POST");
+    assert_eq!(b["reviewers"], serde_json::json!([{"id":"a"},{"id":"b"}]));
+    assert_eq!(b["sourceRefName"], "refs/heads/feature/demo");
+    assert_eq!(b["targetRefName"], "refs/heads/main");
+    assert_eq!((b["title"].as_str(), b["description"].as_str(), b["isDraft"].as_bool()), (Some("標題"), Some("內容"), Some(true)));
+}
+
+#[test]
+fn search_people_users_only() {
+    let mut v = json(IDENTITIES);
+    let mut group = v["value"][0].clone();
+    group["id"] = "group-1".into();
+    group["providerDisplayName"] = "[contoso]\\Team".into();
+    group["properties"]["SchemaClassName"]["$value"] = "Group".into();
+    v["value"].as_array_mut().unwrap().push(group);
+    let http = FakeHttp::new(&[("identities", 200, &v.to_string())]);
+    let hits = ado_pr::search_people_with(&http, &kumiko(), "陳 &x=1").unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].id, "5be93d23-acf3-67a8-8e23-e02194145725");
+    assert_eq!(hits[0].email, "hua.chen@contoso.com");
+    let (_, u, _) = last_call(&http);
+    assert!(u.starts_with("https://vssps.dev.azure.com/contoso/_apis/identities?"), "{u}");
+    assert!(u.contains("filterValue=%E9%99%B3%20%26x%3D1&"), "{u}");
+    // 空白查詢不送出請求
+    let n = http.calls.lock().unwrap().len();
+    assert!(ado_pr::search_people_with(&http, &kumiko(), "  ").unwrap().is_empty());
+    assert_eq!(http.calls.lock().unwrap().len(), n);
+}
+
+#[test]
+fn template_azuredevops_first() {
+    let t = Tmp::new();
+    let root = t.path("tpl");
+    std::fs::create_dir_all(format!("{root}/.azuredevops")).unwrap();
+    std::fs::create_dir_all(format!("{root}/.github")).unwrap();
+    std::fs::write(format!("{root}/.azuredevops/PULL_REQUEST_TEMPLATE.md"), "ADO 範本").unwrap();
+    std::fs::write(format!("{root}/.github/pull_request_template.md"), "GH 範本").unwrap();
+    assert_eq!(ado_pr::find_template(std::path::Path::new(&root)).as_deref(), Some("ADO 範本"));
+    std::fs::remove_dir_all(format!("{root}/.azuredevops")).unwrap();
+    assert_eq!(ado_pr::find_template(std::path::Path::new(&root)).as_deref(), Some("GH 範本"));
+}
+
+#[test]
+fn checkout_fetches_source_and_tracks() {
+    let t = Tmp::new();
+    let (b, _, _) = files_fixture(&t);
+    let pr = r#"{"sourceRefName":"refs/heads/feature/demo"}"#;
+    let http = FakeHttp::new(&[("pullrequests/7", 200, pr)]);
+    let id = AdoId { org: "c".into(), project: "p".into(), repo: "r".into() };
+    ado_pr::checkout_with(&http, &b, "origin", &id, 7).unwrap();
+    assert_eq!(crate::git::git(&b, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap().trim(), "feature/demo");
+    // 壞的分支名稱不會碰 git
+    let bad = FakeHttp::new(&[("pullrequests/7", 200, r#"{"sourceRefName":"refs/heads/--upload-pack=x y"}"#)]);
+    assert!(ado_pr::checkout_with(&bad, &b, "origin", &id, 7).is_err());
+    let bad = FakeHttp::new(&[("pullrequests/7", 200, r#"{"sourceRefName":"refs/heads/-x"}"#)]);
+    assert!(ado_pr::checkout_with(&bad, &b, "origin", &id, 7).is_err());
+}

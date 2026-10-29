@@ -108,13 +108,15 @@ pub fn call(http: &dyn Http, method: &str, url: &str, body: Option<&Value>) -> R
         _ => {}
     }
     let msg = server_message(&text);
+    let ok = (200..300).contains(&status);
+    // TF401192：來源分支在送出期間又有新提交
     if status == 409
-        || (status == 400
-            && msg.as_deref().is_some_and(|m| m.contains("lastMergeSourceCommit") || m.contains("TF401192")))
+        || (!ok && text.contains("TF401192"))
+        || (status == 400 && msg.as_deref().is_some_and(|m| m.contains("lastMergeSourceCommit")))
     {
         return Err("ADO_STALE".into());
     }
-    if (200..300).contains(&status) {
+    if ok {
         if text.trim().is_empty() {
             return Ok(Value::Null);
         }

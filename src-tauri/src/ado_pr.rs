@@ -6,6 +6,7 @@ use crate::ado_http::{call, Http};
 use crate::git::git;
 use crate::github::{s, Person, PrCheck, PrCommit, PrDetail, PrFile, PrSummary};
 use base64::Engine;
+use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
@@ -456,4 +457,226 @@ pub fn files_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number:
         &s(&pr["lastMergeSourceCommit"], "commitId"),
         &s(&pr["lastMergeTargetCommit"], "commitId"),
     )
+}
+
+// ---------- 寫入 ----------
+
+pub const UNSUPPORTED: &str = "Azure DevOps 不支援這個操作";
+pub const NO_AUTO: &str = "Azure DevOps 的自動完成還不支援";
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct PersonHit {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+}
+
+fn comment_body(body: &str, parent: u64) -> Value {
+    serde_json::json!({ "parentCommentId": parent, "content": body, "commentType": 1 })
+}
+
+pub fn comment_with(http: &dyn Http, id: &AdoId, number: u64, body: &str) -> Result<(), String> {
+    let data = serde_json::json!({ "comments": [comment_body(body, 0)], "status": "active" });
+    call(http, "POST", &id.api(&format!("pullrequests/{number}/threads")), Some(&data)).map(|_| ())
+}
+
+pub fn thread_reply_with(http: &dyn Http, id: &AdoId, number: u64, thread: u64, body: &str) -> Result<(), String> {
+    let data = comment_body(body, 1);
+    call(http, "POST", &id.api(&format!("pullrequests/{number}/threads/{thread}/comments")), Some(&data)).map(|_| ())
+}
+
+pub fn thread_status_with(http: &dyn Http, id: &AdoId, number: u64, thread: u64, resolved: bool) -> Result<(), String> {
+    let data = serde_json::json!({ "status": if resolved { "fixed" } else { "active" } });
+    call(http, "PATCH", &id.api(&format!("pullrequests/{number}/threads/{thread}")), Some(&data)).map(|_| ())
+}
+
+pub fn vote_with(http: &dyn Http, dir: &Path, id: &AdoId, number: u64, vote: i32) -> Result<(), String> {
+    if ![-10, -5, 0, 5, 10].contains(&vote) {
+        return Err("投票的值不正確".into());
+    }
+    let viewer = viewer_of(dir, id);
+    if viewer.is_empty() {
+        return Err("ADO_NO_ACCOUNT".into());
+    }
+    let url = id.api(&format!("pullRequests/{number}/reviewers/{viewer}"));
+    call(http, "PUT", &url, Some(&serde_json::json!({ "vote": vote }))).map(|_| ())
+}
+
+pub fn ready_with(http: &dyn Http, id: &AdoId, number: u64) -> Result<(), String> {
+    call(http, "PATCH", &id.api(&format!("pullrequests/{number}")), Some(&serde_json::json!({ "isDraft": false }))).map(|_| ())
+}
+
+fn merge_strategy(way: &str) -> Option<&'static str> {
+    match way {
+        "merge" => Some("noFastForward"),
+        "squash" => Some("squash"),
+        "rebase" => Some("rebase"),
+        "semilinear" => Some("rebaseMerge"),
+        _ => None,
+    }
+}
+
+/// 合併。提交編號從剛取的 PR 拿；前端帶來的 `expect_head` 與之不同就回 `ADO_STALE`，不送出合併。
+pub fn merge_with(http: &dyn Http, id: &AdoId, number: u64, way: &str, auto: bool, expect_head: Option<&str>) -> Result<(), String> {
+    if auto {
+        return Err(NO_AUTO.into());
+    }
+    let strategy = merge_strategy(way).ok_or("不支援這種合併方式")?;
+    let url = id.api(&format!("pullrequests/{number}"));
+    let pr = call(http, "GET", &url, None)?;
+    let head = s(&pr["lastMergeSourceCommit"], "commitId");
+    if head.is_empty() || expect_head.is_some_and(|e| e != head) {
+        return Err("ADO_STALE".into());
+    }
+    let data = serde_json::json!({
+        "status": "completed",
+        "lastMergeSourceCommit": { "commitId": head },
+        "completionOptions": { "mergeStrategy": strategy, "deleteSourceBranch": false },
+    });
+    call(http, "PATCH", &url, Some(&data)).map(|_| ())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn create_with(
+    http: &dyn Http,
+    id: &AdoId,
+    head: &str,
+    base: &str,
+    title: &str,
+    body: &str,
+    draft: bool,
+    reviewers: &[String],
+) -> Result<u64, String> {
+    let data = serde_json::json!({
+        "sourceRefName": format!("refs/heads/{head}"),
+        "targetRefName": format!("refs/heads/{base}"),
+        "title": title,
+        "description": body,
+        "isDraft": draft,
+        "reviewers": reviewers.iter().map(|r| serde_json::json!({ "id": r })).collect::<Vec<_>>(),
+    });
+    let res = call(http, "POST", &id.api("pullrequests"), Some(&data))?;
+    res["pullRequestId"].as_u64().ok_or_else(|| "建立了 PR，但看不懂伺服器的回應".to_string())
+}
+
+/// 逐行留言：找出最新一輪與該檔案的 changeTrackingId，再開一個帶位置的討論串
+#[allow(clippy::too_many_arguments)]
+pub fn line_comment_with(
+    http: &dyn Http,
+    id: &AdoId,
+    number: u64,
+    path: &str,
+    side: &str,
+    start: u32,
+    end: u32,
+    body: &str,
+) -> Result<(), String> {
+    let prefix = match side {
+        "new" => "right",
+        "old" => "left",
+        _ => return Err("留言的位置不正確".into()),
+    };
+    if start == 0 || end < start {
+        return Err("留言的行號不正確".into());
+    }
+    let iters = call(http, "GET", &id.api(&format!("pullrequests/{number}/iterations")), None)?;
+    let latest = iters["value"]
+        .as_array()
+        .map(|a| a.as_slice())
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|i| i["id"].as_u64())
+        .max()
+        .ok_or("找不到這個 PR 的版本")?;
+    let changes = call(http, "GET", &id.api(&format!("pullrequests/{number}/iterations/{latest}/changes")), None)?;
+    let full = format!("/{}", path.trim_start_matches('/'));
+    let tracking = changes["changeEntries"]
+        .as_array()
+        .map(|a| a.as_slice())
+        .unwrap_or(&[])
+        .iter()
+        .find(|c| {
+            let item = c["item"]["path"].as_str();
+            let orig = c["originalPath"].as_str();
+            // 舊側的行屬於原本的路徑
+            if prefix == "left" { orig.or(item) == Some(full.as_str()) } else { item == Some(full.as_str()) }
+        })
+        .and_then(|c| c["changeTrackingId"].as_u64())
+        .ok_or("這個檔案不在最新一輪的變更裡")?;
+    let pos = |line: u32| serde_json::json!({ "line": line, "offset": 1 });
+    let mut ctx = serde_json::json!({ "filePath": full });
+    ctx[format!("{prefix}FileStart")] = pos(start);
+    ctx[format!("{prefix}FileEnd")] = pos(end);
+    let data = serde_json::json!({
+        "comments": [comment_body(body, 0)],
+        "status": "active",
+        "threadContext": ctx,
+        "pullRequestThreadContext": {
+            "changeTrackingId": tracking,
+            "iterationContext": { "firstComparingIteration": 1, "secondComparingIteration": latest },
+        },
+    });
+    call(http, "POST", &id.api(&format!("pullrequests/{number}/threads")), Some(&data)).map(|_| ())
+}
+
+/// 搜尋人員（只留使用者，排除群組）
+pub fn search_people_with(http: &dyn Http, id: &AdoId, query: &str) -> Result<Vec<PersonHit>, String> {
+    let q = query.trim();
+    if q.is_empty() {
+        return Ok(vec![]);
+    }
+    let q = utf8_percent_encode(q, NON_ALPHANUMERIC);
+    let url = format!(
+        "https://vssps.dev.azure.com/{}/_apis/identities?searchFilter=General&filterValue={q}&queryMembership=None&api-version=7.1-preview.1",
+        id.org
+    );
+    let res = call(http, "GET", &url, None)?;
+    let prop = |e: &Value, k: &str| e["properties"][k]["$value"].as_str().unwrap_or("").to_string();
+    Ok(res["value"]
+        .as_array()
+        .map(|a| a.as_slice())
+        .unwrap_or(&[])
+        .iter()
+        .filter(|e| prop(e, "SchemaClassName") == "User")
+        .map(|e| {
+            let mail = prop(e, "Mail");
+            PersonHit {
+                id: s(e, "id"),
+                name: s(e, "providerDisplayName"),
+                email: if mail.is_empty() { prop(e, "Account") } else { mail },
+            }
+        })
+        .collect())
+}
+
+/// 取出 PR 的來源分支並切換過去（沒有本機分支就建立追蹤分支）
+pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number: u64) -> Result<(), String> {
+    let pr = call(http, "GET", &id.api(&format!("pullrequests/{number}")), None)?;
+    let source = s(&pr, "sourceRefName");
+    let branch = source.strip_prefix("refs/heads/").unwrap_or("");
+    if !valid_ref(&source) || branch.is_empty() || branch.starts_with('-') {
+        return Err("Azure DevOps 回傳的分支名稱不正確".into());
+    }
+    let tracking = format!("refs/remotes/{remote}/{branch}");
+    git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &format!("+{source}:{tracking}")])?;
+    if git(repo, &["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")]).is_ok() {
+        git(repo, &["checkout", "--quiet", branch, "--"])?;
+    } else {
+        git(repo, &["checkout", "--quiet", "-b", branch, "--track", &format!("{remote}/{branch}")])?;
+    }
+    Ok(())
+}
+
+/// ADO 專用的範本位置優先，其餘照 GitHub 的順序
+pub fn find_template(root: &Path) -> Option<String> {
+    if let Ok(rd) = std::fs::read_dir(root.join(".azuredevops")) {
+        for e in rd.flatten() {
+            if e.file_name().to_string_lossy().eq_ignore_ascii_case("pull_request_template.md") && e.path().is_file() {
+                if let Ok(t) = std::fs::read_to_string(e.path()) {
+                    return Some(t);
+                }
+            }
+        }
+    }
+    crate::pr::find_template(root)
 }
