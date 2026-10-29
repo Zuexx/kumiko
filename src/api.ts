@@ -63,6 +63,23 @@ export interface MergePreview {
   dirty: boolean;
 }
 export interface MergeOutcome { conflict: boolean; stashed: boolean; popFailed: boolean }
+export interface CommitLine { sha: string; subject: string; pushed: boolean }
+export interface ActionPreview {
+  branch: string | null;
+  operation: string | null;
+  isHead: boolean;
+  inHead: boolean;
+  isMerge: boolean;
+  subject: string;
+  dirtyFiles: string[];
+  /** 未追蹤、但目標提交裡有同名檔案：完全丟棄時會被蓋掉 */
+  replacedFiles: string[];
+  leave: CommitLine[];
+  join: CommitLine[];
+}
+export type ActionOutcome = MergeOutcome;
+export interface RemoteLine { sha: string; subject: string; author: string; when: number }
+export interface Rejection { branch: string; upstream: string; remoteOnly: RemoteLine[]; lease: string }
 export interface UndoDetail {
   branch: string | null; from: string | null; to: string | null; subject: string | null;
   source: string | null; remote: string | null; sha: string | null; files: string[];
@@ -134,6 +151,12 @@ export const api = {
   mergePreview: (repo: string, source: string, target: string) => invoke<MergePreview>("merge_preview", { repo, source, target }),
   merge: (repo: string, source: string, target: string, noFf: boolean, stash: boolean) =>
     invoke<MergeOutcome>("merge", { repo, source, target, noFf, stash }),
+  actionPreview: (repo: string, sha: string) => invoke<ActionPreview>("action_preview", { repo, sha }),
+  cherryPick: (repo: string, sha: string, stash: boolean) => invoke<ActionOutcome>("cherry_pick", { repo, sha, stash }),
+  revertCommit: (repo: string, sha: string, stash: boolean) => invoke<ActionOutcome>("revert_commit", { repo, sha, stash }),
+  resetTo: (repo: string, sha: string, hard: boolean) => invoke<ActionOutcome>("reset_to", { repo, sha, hard }),
+  pushRejection: (repo: string) => invoke<Rejection | null>("push_rejection", { repo }),
+  forcePush: (repo: string, lease: string) => invoke<void>("force_push", { repo, lease }),
   ghRepo: (repo: string) => invoke<GhRepoResult>("gh_repo", { repo }),
   prList: (repo: string) => invoke<PrSummary[]>("pr_list", { repo }),
   prDetail: (repo: string, number: number) => invoke<PrDetail>("pr_detail", { repo, number }),

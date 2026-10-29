@@ -1,3 +1,4 @@
+mod actions;
 mod commands;
 mod gh;
 mod git;
@@ -93,6 +94,12 @@ pub fn run() {
             commands::abort_operation,
             commands::continue_operation,
             commands::merge_preview,
+            actions::action_preview,
+            actions::reset_to,
+            actions::cherry_pick,
+            actions::revert_commit,
+            actions::push_rejection,
+            actions::force_push,
             commands::merge,
         ])
         .run(tauri::generate_context!())

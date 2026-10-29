@@ -6,6 +6,7 @@ import "./styles/themes.css";
 import "./styles/app.css";
 import "./styles/conflict.css";
 import "./styles/merge.css";
+import "./styles/actions.css";
 import "./styles/tabs.css";
 import "./styles/pr.css";
 import "./styles/undo.css";

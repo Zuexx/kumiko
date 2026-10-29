@@ -290,7 +290,7 @@ pub struct Status {
 }
 
 /// 進行中的 rebase／合併／cherry-pick／還原。
-fn operation_of(repo: &str) -> Result<Option<&'static str>, String> {
+pub(crate) fn operation_of(repo: &str) -> Result<Option<&'static str>, String> {
     let gitdir = git(repo, &["rev-parse", "--absolute-git-dir"])?.trim().to_string();
     let g = Path::new(&gitdir);
     Ok(if g.join("rebase-merge").exists() || g.join("rebase-apply").exists() {
@@ -946,6 +946,18 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
                 .and_then(|m| m.lines().next().map(String::from));
             let detail = Detail { branch: current_branch(&repo), subject, ..Default::default() };
             track(&repo, Kind::Merge, detail, false, || git(&repo, &["commit", "--no-edit"]))?;
+        } else if op == "cherry-pick" || op == "revert" {
+            // 解決後和目前分支一模一樣：git 會停在「空的提交」要人下指令，這裡直接跳過
+            if git(&repo, &["diff", "--cached", "--quiet", "HEAD"]).is_ok() && git(&repo, &["ls-files", "-u"])?.trim().is_empty() {
+                git(&repo, &[op, "--skip"])?;
+                return Err("解決後的結果和目前分支一樣，沒有新增提交".into());
+            }
+            let kind = if op == "revert" { Kind::Revert } else { Kind::CherryPick };
+            let subject = std::fs::read_to_string(std::path::Path::new(&crate::undo::git_dir(&repo)?).join("MERGE_MSG"))
+                .ok()
+                .and_then(|m| m.lines().next().map(String::from));
+            let detail = Detail { branch: current_branch(&repo), subject, ..Default::default() };
+            track(&repo, kind, detail, false, || git(&repo, &["-c", "core.editor=true", op, "--continue"]))?;
         } else {
             git(&repo, &["-c", "core.editor=true", op, "--continue"])?;
         }
@@ -999,7 +1011,7 @@ fn current_branch(repo: &str) -> Option<String> {
     git(repo, &["symbolic-ref", "-q", "--short", "HEAD"]).ok().map(|s| s.trim().to_string())
 }
 
-fn tracked_dirty(repo: &str) -> Result<bool, String> {
+pub(crate) fn tracked_dirty(repo: &str) -> Result<bool, String> {
     Ok(!git(repo, &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty())
 }
 

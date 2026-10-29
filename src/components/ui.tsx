@@ -39,7 +39,7 @@ export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => voi
 // ---------- 選單 ----------
 
 export type MenuItem =
-  | { label: ReactNode; onClick: () => void; on?: boolean }
+  | { label: ReactNode; onClick: () => void; on?: boolean; disabled?: string; danger?: boolean }
   | { sep: true }
   | { title: string };
 
@@ -67,7 +67,8 @@ export function Menu({ x, y, items, onClose }: { x: number; y: number; items: Me
       {items.map((it, i) =>
         "sep" in it ? <div key={i} className="sep" /> :
         "title" in it ? <div key={i} className="lbl">{it.title}</div> :
-        <div key={i} className={`mi${it.on ? " on" : ""}`} onClick={() => { onClose(); it.onClick(); }}>{it.label}</div>
+        it.disabled ? <div key={i} className="mi off"><span>{it.label}<small>{it.disabled}</small></span></div> :
+        <div key={i} className={`mi${it.on ? " on" : ""}${it.danger ? " danger" : ""}`} onClick={() => { onClose(); it.onClick(); }}>{it.label}</div>
       )}
     </div>
   );

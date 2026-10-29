@@ -1,4 +1,4 @@
-# Kumiko 交接（2026-10-28）
+# Kumiko 交接（2026-10-29）
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
@@ -43,6 +43,13 @@
 - 試驗儲存庫：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\f4008d30-3e25-44ba-99c5-51af5ed7ef46\scratchpad\衝突試驗`（停在合併衝突，含一個刪除／修改衝突）。
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
+## 提交右鍵選單（10/29 完成，待 user 實測）
+- 計畫第 8–11 項：提交圖右鍵→「複製這個提交到 ○○」（cherry-pick）、「新增一個提交來抵消它」（revert）、「把 ○○ 退回／移到這裡…」（reset，保留檔案＝soft、完全丟棄＝hard）；推送被拒時改跳強制推送確認窗（`--force-with-lease=<分支>:<確認時看到的上游>`）或「先拉取合併」。
+- 後端 `src-tauri/src/actions.rs`（`action_preview`、`cherry_pick`、`revert_commit`、`reset_to`、`push_rejection`、`force_push`），測試 `actions_tests.rs`。有已追蹤的未提交變更時先自動存入暫存區，訊息 `ACTION_STASH_MSG`＝「Kumiko：操作前自動存入」（前端 `src/commitActions.ts` 同名常數）；衝突時停在衝突狀態，完成或中止後 `offerPop()` 問要不要取出。
+- 復原：新增 `Kind::CherryPick`、`Kind::Reset`；反轉沿用 `Kind::Revert`，和復原的「新增反轉提交」共用 `actions::revert_args`。有衝突的揀選／反轉在 `continue_operation` 完成時才記錄。
+- 前端：純邏輯 `src/commitActions.ts`（停用原因、說明文字、`isPushRejected`、`autoStashOf`）；元件 `ActionConfirm.tsx`（含共用外框 `Frame`）、`ActionDiagram.tsx`、`PushRejected.tsx`，樣式 `src/styles/actions.css`；`MenuItem` 多了 `disabled`（附原因）與 `danger`。接線在 `RepoView`（`onContext`、`doAction`、`push`）。
+- 練習倉庫：本次 scratchpad 的 `提交操作練習工具/重來.sh` 可重建（main 有已推送／未推送的提交與一個合併提交、feature/login 有可直接複製和會衝突的提交、遠端有同事的新提交所以推送會被拒）；暫存目錄可能被清掉。
+
 ## 復原上一步（10/28 完成，user 確認）
 - 後端 `src-tauri/src/undo.rs`：Kumiko 自己的操作用 `track`／`track_if` 包起來（commands.rs），事前事後各記一次狀態（分支、HEAD，需要時加工作目錄快照）寫進日誌 `.git/kumiko/undo.json`，保留 50 步。時間軸＝日誌＋HEAD reflog 裡沒被日誌涵蓋的紀錄（標「Kumiko 外」），依 reflog 位置排序。
 - 退回／重做：`plan` 算出從目前狀態走到目標要動哪些分支與 HEAD，工作目錄用快照放回；目前狀態和紀錄不符就擋下（`check_move`）。提交類用 soft，變更留在已暫存區。
@@ -53,11 +60,10 @@
 - 測試：後端 `src-tauri/src/undo_tests.rs`（真的儲存庫，含已推送、合併衝突不記錄、Kumiko 外的提交／重設／重定基底）；前端 `src/undo.test.ts`。
 
 ## 下一步
-- 進行中（10/29）：9 揀選、10 反轉、11 重設＋8 危險操作說明。設計 `docs/superpowers/specs/2026-10-29-commit-actions-design.md`、小樣 `design/commit-actions.html`（user 看過說很好）、計畫 `docs/superpowers/plans/2026-10-29-commit-actions.md`，照計畫從 Task 1 開始實作。
-- 之後：25 獨立設定頁面、26 帳號整合（GitHub／Azure DevOps／Bitbucket／GitLab），10/29 user 提出，已加進 PLAN 待辦。
+- 下一項：25 獨立設定頁面（取代工具列「設定」選單裡越來越多的版面選項），要先做小樣給 user 看。
+- 之後：26 帳號整合（GitHub／Azure DevOps／Bitbucket／GitLab），10/29 user 提出，已加進 PLAN 待辦。
 - 復原的小問題先不修（最終審查 M1–M9）：沒變更時「存入」也記一步、「只在本機退回」說明對合併不準、Mac 上 Ctrl+Z 也會復原等。
 - PR 詳情的 B、C 版面還沒請 user 實際看過；有空可在「設定 → PR 詳情的位置」切換看看。
-- 之後從 PLAN 待辦清單挑：★ 9–11 提交右鍵選單（揀選、反轉、重設）；反轉可和復原的「新增反轉提交」共用。
 - rebase 類 user 很少用、不太懂概念，延後；做的話接在確認窗已預留、目前停用的「重定基底」分頁，用圖解說明結果。
 
 ## 程式地圖（重點檔案）

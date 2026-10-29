@@ -60,6 +60,8 @@ pub enum Kind {
     StashPush,
     StashPop,
     Revert,
+    CherryPick,
+    Reset,
 }
 
 impl Kind {
@@ -857,7 +859,7 @@ fn next_done(list: &[Item]) -> Option<&Item> { list.iter().find(|i| !i.step.undo
 fn pushed(repo: &str, src: &Source) -> bool {
     // 這一步新產生了提交，而且已經在上游裡
     let new_commit = match src {
-        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Amend | Kind::Merge | Kind::Revert),
+        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Amend | Kind::Merge | Kind::Revert | Kind::CherryPick),
         Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Amend { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
     };
     if !new_commit || (is_merge(src) && !real_merge(repo, src)) { return false; }
@@ -872,7 +874,7 @@ fn pushed(repo: &str, src: &Source) -> bool {
 
 fn can_revert(repo: &str, src: &Source) -> bool {
     let ok = match src {
-        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Merge | Kind::Revert),
+        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Merge | Kind::Revert | Kind::CherryPick),
         Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
     };
     ok && (!is_merge(src) || real_merge(repo, src))
@@ -939,15 +941,12 @@ pub fn undo_one(repo: &str, way: &str, expect: Option<&str>) -> Result<Step, Str
     if way == "revert" {
         let (_, after, _, _) = states(&it.src).ok_or("無法反轉")?;
         let sha = match &after.head { Head::Branch(b) => after.branches.get(b).cloned(), Head::Detached(s) => Some(s.clone()) }.ok_or("找不到要反轉的提交")?;
-        let merge = git(repo, &["rev-list", "--parents", "-n", "1", &sha])?.split_whitespace().count() > 2;
         let subject = git(repo, &["log", "-1", "--format=%s", &sha])?.trim().to_string();
         let detail = Detail { branch: crate::commands::current_branch_name(repo), subject: Some(subject), sha: Some(sha.clone()), ..Default::default() };
         let before = capture(repo)?;
         let m0 = top(repo);
-        let mut args = vec!["revert", "--no-edit"];
-        if merge { args.extend(["-m", "1"]); }
-        args.push(&sha);
-        git(repo, &args)?;
+        let args = crate::actions::revert_args(repo, &sha)?;
+        git(repo, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
         record(repo, &mut j, Kind::Revert, detail, before, capture(repo)?, m0);
         save(repo, &j)?;
         let mut s = items(repo)?.0.into_iter().next().map(|i| i.step).ok_or("反轉後找不到紀錄")?;
