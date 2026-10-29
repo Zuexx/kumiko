@@ -75,7 +75,9 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     api.prDetail(root, n).then((d) => live && setDetail(d)).catch((e) => live && setErr(errText(e)));
     return () => { live = false; };
   }, [root, n, pr.updatedAt, ver]);
-  // Azure DevOps 在對話分頁也要差異，才能判斷逐行留言的程式是否已變更
+  // Azure DevOps 在對話分頁也要差異，才能判斷逐行留言的程式是否已變更；每個 PR head 只查一次
+  // GitHub 照舊：在檔案分頁、PR 更新或有動作後才查
+  const filesKey = ado ? `ado:${ado.sourceCommit}` : `${tab}|${pr.updatedAt}|${ver}`;
   useEffect(() => {
     if (tab !== "files" && !ado) return;
     let live = true;
@@ -86,7 +88,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
       if (ado) setOpenFile((o) => (o ? f.find((x) => x.path === o.path && x.patch !== o.patch) ?? o : o));
     }).catch((e) => live && setErr(errText(e)));
     return () => { live = false; };
-  }, [root, n, tab, pr.updatedAt, ver, !!ado]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [root, n, filesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 跳到指定的串：差異是非同步載入的，等它出現再捲過去
   useEffect(() => {

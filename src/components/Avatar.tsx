@@ -22,13 +22,13 @@ export function Avatar({ p, size = 16 }: { p: Person; size?: number }) {
   const ado = p.avatar.startsWith("ado:") ? p.avatar.slice(4) : null;
   const [data, setData] = useState<string | null>(null);
   useEffect(() => {
-    setData(null);
+    setData(null); setBad(false);
     if (!ado) return;
     let live = true;
     adoAvatar(ado).then((s) => live && setData(s)).catch(() => {});
     return () => { live = false; };
   }, [ado]);
-  const src = ado !== null ? data : p.avatar && !bad ? sized(p.avatar, size * 2) : null;
+  const src = bad ? null : ado !== null ? data : p.avatar ? sized(p.avatar, size * 2) : null;
   if (src) {
     return <img className="av" src={src} width={size} height={size} style={{ width: size, height: size }} alt="" title={p.login} onError={() => setBad(true)} />;
   }

@@ -590,7 +590,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     setDialog({
       kind: "confirm", title: "有未提交的變更", ok: "存入暫存區後繼續",
       text: "取出 PR 會切換分支。先把目前的變更存入暫存區，之後可以從側欄的「暫存」取回。",
-      onOk: () => run("stash", () => api.stashPush(repo.root, `Kumiko：取出 #${p.number} 前自動存入`)).then((ok) => { if (ok) go(); }),
+      onOk: () => run("stash", () => api.stashPush(repo.root, `Kumiko：取出 ${prNum(p.number, !!p.ado)} 前自動存入`)).then((ok) => { if (ok) go(); }),
     });
   };
   const prResolve = (p: PrSummary) => prCheckout(p, () => repo && run("merge", async () => {
