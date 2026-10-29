@@ -29,6 +29,7 @@ const ERR_TEXT: Record<string, string> = {
   ADO_NOT_FOUND: "找不到這個組織或儲存庫，請確認名稱",
   ADO_NET: "連不上 Azure DevOps，請檢查網路",
   ADO_STALE: "PR 有新的提交，請重新整理後再合併",
+  ADO_SOURCE_GONE: "PR 的來源提交不在本機，可能來源分支已刪除或被強制推送，請在瀏覽器看",
   KEYRING: "無法存取系統鑰匙圈，請確認 Kumiko 有權限",
 };
 

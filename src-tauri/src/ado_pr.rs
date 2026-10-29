@@ -72,6 +72,11 @@ pub fn ado_person(v: &Value) -> Person {
     Person { login: s(v, "displayName"), avatar: format!("ado:{}", s(v, "imageUrl")) }
 }
 
+/// 來自分叉儲存庫的 PR（來源分支不在 origin）
+fn is_fork(pr: &Value) -> bool {
+    !pr["forkSource"].is_null()
+}
+
 fn strip_ref(r: &str) -> String {
     r.strip_prefix("refs/heads/").unwrap_or(r).to_string()
 }
@@ -159,7 +164,7 @@ pub fn parse_summary(pr: &Value, policies: &Value, id: &AdoId, viewer: &str) -> 
         author: ado_person(&pr["createdBy"]),
         head: strip_ref(&s(pr, "sourceRefName")),
         base: strip_ref(&s(pr, "targetRefName")),
-        cross_repo: false,
+        cross_repo: is_fork(pr),
         review_decision: None,
         requested: votes.iter().filter(|v| v.vote == 0).map(|v| v.id.clone()).collect(),
         mergeable: if conflicts { "CONFLICTING" } else { "MERGEABLE" }.into(),
@@ -305,9 +310,20 @@ pub fn list_with(http: &dyn Http, dir: &Path, id: &AdoId) -> Result<Vec<PrSummar
     Ok(parse_list(&list, &pols, id, &viewer_of(dir, id)))
 }
 
+/// PR 最新一輪的編號；沒有任何一輪回 None
+fn latest_iteration(http: &dyn Http, id: &AdoId, number: u64) -> Result<Option<u64>, String> {
+    let iters = call(http, "GET", &id.api(&format!("pullrequests/{number}/iterations")), None)?;
+    Ok(iters["value"].as_array().map(|a| a.as_slice()).unwrap_or(&[]).iter().filter_map(|i| i["id"].as_u64()).max())
+}
+
 pub fn detail_with(http: &dyn Http, id: &AdoId, number: u64) -> Result<PrDetail, String> {
     let pr = call(http, "GET", &id.api(&format!("pullrequests/{number}")), None)?;
-    let threads = call(http, "GET", &id.api(&format!("pullrequests/{number}/threads")), None)?;
+    // 位置追蹤到最新一輪、對合併基點（第 0 輪），和本機算的差異一致
+    let threads_path = match latest_iteration(http, id, number)? {
+        Some(it) => format!("pullrequests/{number}/threads?$iteration={it}&$baseIteration=0"),
+        None => format!("pullrequests/{number}/threads"),
+    };
+    let threads = call(http, "GET", &id.api(&threads_path), None)?;
     let pol = policies_or_empty(http, &policies_url(id, &s(&pr["repository"]["project"], "id"), number))?;
     let commits = call(http, "GET", &id.api(&format!("pullrequests/{number}/commits")), None)?;
     Ok(parse_detail(&pr, &threads, &pol, &commits, id))
@@ -406,7 +422,7 @@ fn split_patches(diff: &str) -> Vec<Option<String>> {
 }
 
 /// 在本機用 git 算 PR 的檔案差異（ADO 沒有適合的 API）。
-/// 提交不在本機（來源分支已被更新或刪除）回 `ADO_STALE`。
+/// 提交不在本機（來源分支已被更新或刪除）回 `ADO_SOURCE_GONE`。
 pub(crate) fn local_files(
     repo: &str,
     remote: &str,
@@ -420,7 +436,7 @@ pub(crate) fn local_files(
         return Err("Azure DevOps 回傳的分支名稱不正確".into());
     }
     if !valid_sha(source_sha) || !valid_sha(target_sha) {
-        return Err("ADO_STALE".into());
+        return Err("ADO_SOURCE_GONE".into());
     }
     git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", target])?;
     // 來源分支可能已被刪除：失敗就當作提交不在本機，交給後面的檢查判斷
@@ -430,7 +446,7 @@ pub(crate) fn local_files(
         let spec = format!("+refs/pull/{number}/merge:refs/kumiko/pr/{number}");
         let _ = git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &spec]);
         if !has_commit(repo, source_sha) || !has_commit(repo, target_sha) {
-            return Err("ADO_STALE".into());
+            return Err("ADO_SOURCE_GONE".into());
         }
     }
     let base = git(repo, &["merge-base", target_sha, source_sha])?.trim().to_string();
@@ -579,15 +595,7 @@ pub fn line_comment_with(
     if start == 0 || end < start {
         return Err("留言的行號不正確".into());
     }
-    let iters = call(http, "GET", &id.api(&format!("pullrequests/{number}/iterations")), None)?;
-    let latest = iters["value"]
-        .as_array()
-        .map(|a| a.as_slice())
-        .unwrap_or(&[])
-        .iter()
-        .filter_map(|i| i["id"].as_u64())
-        .max()
-        .ok_or("找不到這個 PR 的版本")?;
+    let latest = latest_iteration(http, id, number)?.ok_or("找不到這個 PR 的版本")?;
     let changes = call(http, "GET", &id.api(&format!("pullrequests/{number}/iterations/{latest}/changes")), None)?;
     let full = format!("/{}", path.trim_start_matches('/'));
     let tracking = changes["changeEntries"]
@@ -649,9 +657,13 @@ pub fn search_people_with(http: &dyn Http, id: &AdoId, query: &str) -> Result<Ve
         .collect())
 }
 
-/// 取出 PR 的來源分支並切換過去（沒有本機分支就建立追蹤分支）
+/// 取出 PR 的來源分支並切換過去（沒有本機分支就建立追蹤分支，有就快轉到 PR 最新的提交）。
+/// 分叉來的 PR 不取出：origin 上同名的分支不是 PR 的程式。
 pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number: u64) -> Result<(), String> {
     let pr = call(http, "GET", &id.api(&format!("pullrequests/{number}")), None)?;
+    if is_fork(&pr) {
+        return Err("這個 PR 來自分叉的儲存庫，還不能在本機取出，請在瀏覽器查看".into());
+    }
     let source = s(&pr, "sourceRefName");
     let branch = source.strip_prefix("refs/heads/").unwrap_or("");
     if !valid_ref(&source) || branch.is_empty() || branch.starts_with('-') {
@@ -661,6 +673,14 @@ pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, numb
     git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &format!("+{source}:{tracking}")])?;
     if git(repo, &["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")]).is_ok() {
         git(repo, &["checkout", "--quiet", branch, "--"])?;
+        let ancestor = |a: &str, b: &str| git(repo, &["merge-base", "--is-ancestor", a, b]).is_ok();
+        // 本機已包含 PR 最新的提交（或領先）就不動
+        if !ancestor(&tracking, "HEAD") {
+            if !ancestor("HEAD", &tracking) {
+                return Err(format!("已切到 {branch}，但本機分支有自己的提交，沒有更新到 PR 最新的提交"));
+            }
+            git(repo, &["merge", "--ff-only", "--quiet", &tracking])?;
+        }
     } else {
         git(repo, &["checkout", "--quiet", "-b", branch, "--track", &format!("{remote}/{branch}")])?;
     }

@@ -43,18 +43,23 @@ describe("adoMergeState", () => {
     const s = adoMergeState(pr({}, { policies: buildPolicies, votes: [vote("a", 10)] }));
     expect(s).toMatchObject({ ok: false, title: "等建置跑完", actions: [] });
     expect(s.items).toEqual([
-      { text: "核准 1", state: "ok", optional: false },
-      { text: "建置 執行中", state: "run", optional: false },
-      { text: "Comment requirements", state: "bad", optional: true },
-      { text: "Require a merge strategy", state: "ok", optional: false },
+      { text: "核准 1", state: "ok", optional: false, url: null },
+      { text: "建置 執行中", state: "run", optional: false, url: null },
+      { text: "Comment requirements", state: "bad", optional: true, url: null },
+      { text: "Require a merge strategy", state: "ok", optional: false, url: null },
     ]);
+  });
+  it("建置帶著記錄網址", () => {
+    const url = "https://dev.azure.com/contoso/kumiko/_build/results?buildId=42";
+    const s = adoMergeState(pr({}, { policies: [pol({ kind: "build", state: "bad", url })] }));
+    expect(s.items[0].url).toBe(url);
   });
   it("原則名稱有數字時顯示需求數；na 不列", () => {
     const s = adoMergeState(pr({}, {
       policies: [pol({ name: "Minimum 2 reviewers", kind: "reviewers" }), pol({ name: "無關", state: "na" })],
       votes: [vote("a", 10)],
     }));
-    expect(s.items).toEqual([{ text: "核准 1／2", state: "ok", optional: false }]);
+    expect(s.items).toEqual([{ text: "核准 1／2", state: "ok", optional: false, url: null }]);
   });
   it("必要條件沒通過", () => {
     const s = adoMergeState(pr({}, { policies: [pol({ state: "bad" }), pol({ kind: "build", state: "run" })] }));

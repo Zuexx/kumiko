@@ -119,6 +119,28 @@ fn parse_threads_fixture() {
 }
 
 #[test]
+fn parse_threads_uses_tracked_position() {
+    // 帶 $iteration 時 threadContext 是追蹤後的位置，trackingCriteria 是原本的
+    let v = serde_json::json!({ "value": [{
+        "id": 9, "status": "active",
+        "threadContext": { "filePath": "/src/app.js", "rightFileStart": { "line": 8, "offset": 1 }, "rightFileEnd": { "line": 9, "offset": 1 } },
+        "pullRequestThreadContext": { "trackingCriteria": {
+            "origFilePath": "/src/app.js", "origRightFileStart": { "line": 3, "offset": 1 }, "origRightFileEnd": { "line": 4, "offset": 1 } } },
+        "comments": [{ "id": 1, "content": "x", "author": {} }],
+    }]});
+    let t = &ado_pr::parse_threads(&v)[0];
+    assert_eq!((t.side.as_deref(), t.start, t.end), (Some("new"), Some(8), Some(9)));
+}
+
+#[test]
+fn fork_pr_is_cross_repo() {
+    let mut pr = json(PR_ONE);
+    assert!(!ado_pr::parse_summary(&pr, &Value::Null, &kumiko(), "").cross_repo);
+    pr["forkSource"] = serde_json::json!({ "name": "refs/heads/main", "repository": { "id": "fork-repo" } });
+    assert!(ado_pr::parse_summary(&pr, &Value::Null, &kumiko(), "").cross_repo);
+}
+
+#[test]
 fn parse_policies_build() {
     let p = ado_pr::parse_policies(&json(POLICIES_BUILD), &kumiko());
     assert_eq!(p.len(), 4);
@@ -137,9 +159,14 @@ fn detail_maps_policies_to_checks_and_threads() {
         ("policy/evaluations", 200, POLICIES_BUILD),
         ("/threads", 200, THREADS),
         ("/commits", 200, r#"{"value":[{"commitId":"abc","comment":"標題\n內文","author":{"name":"小華"}}]}"#),
+        ("/iterations", 200, r#"{"value":[{"id":1},{"id":3},{"id":2}]}"#),
         ("pullrequests/1", 200, PR_ONE),
     ]);
     let d = ado_pr::detail_with(&http, &kumiko(), 1).unwrap();
+    // 留言串的位置以最新一輪（對合併基點）為準
+    let seen = http.seen.lock().unwrap().clone();
+    let th = seen.iter().find(|u| u.contains("/threads")).unwrap();
+    assert!(th.contains("/pullrequests/1/threads?$iteration=3&$baseIteration=0&"), "{th}");
     assert!(d.comments.is_empty() && d.reviews.is_empty());
     assert_eq!(d.threads.len(), 7);
     assert_eq!(d.checks.len(), 4);
@@ -331,7 +358,7 @@ fn ado_local_files_stale() {
     let (b, _, target) = files_fixture(&t);
     let missing = "0123456789abcdef0123456789abcdef01234567";
     let r = ado_pr::local_files(&b, "origin", 7, "refs/heads/feature/demo", "refs/heads/main", missing, &target);
-    assert_eq!(r.unwrap_err(), "ADO_STALE");
+    assert_eq!(r.unwrap_err(), "ADO_SOURCE_GONE");
 }
 
 #[test]
@@ -343,8 +370,8 @@ fn ado_local_files_rejects_bad_refs_and_shas() {
     assert!(go("refs/heads/feature/demo", "-x", &source, &target).is_err());
     assert!(go("refs/x:refs/heads/main", "refs/heads/main", &source, &target).is_err());
     assert!(go("heads/feature/demo", "refs/heads/main", &source, &target).is_err());
-    assert_eq!(go("refs/heads/feature/demo", "refs/heads/main", "--all", &target).unwrap_err(), "ADO_STALE");
-    assert_eq!(go("refs/heads/feature/demo", "refs/heads/main", &source, "HEAD").unwrap_err(), "ADO_STALE");
+    assert_eq!(go("refs/heads/feature/demo", "refs/heads/main", "--all", &target).unwrap_err(), "ADO_SOURCE_GONE");
+    assert_eq!(go("refs/heads/feature/demo", "refs/heads/main", &source, "HEAD").unwrap_err(), "ADO_SOURCE_GONE");
 }
 
 #[test]
@@ -366,7 +393,7 @@ fn ado_local_files_deleted_source_branch_is_stale() {
     let (b, source, target) = files_fixture(&t);
     sh(&t.path("a"), &["push", "-q", "origin", "--delete", "feature/demo"]);
     let r = ado_pr::local_files(&b, "origin", 7, "refs/heads/feature/demo", "refs/heads/main", &source, &target);
-    assert_eq!(r.unwrap_err(), "ADO_STALE");
+    assert_eq!(r.unwrap_err(), "ADO_SOURCE_GONE");
 }
 
 // ---------- 寫入 ----------
@@ -558,4 +585,58 @@ fn checkout_fetches_source_and_tracks() {
     assert!(ado_pr::checkout_with(&bad, &b, "origin", &id, 7).is_err());
     let bad = FakeHttp::new(&[("pullrequests/7", 200, r#"{"sourceRefName":"refs/heads/-x"}"#)]);
     assert!(ado_pr::checkout_with(&bad, &b, "origin", &id, 7).is_err());
+}
+
+#[test]
+fn checkout_existing_branch_fast_forwards() {
+    use crate::commands::tests::write;
+    let t = Tmp::new();
+    let (b, _, _) = files_fixture(&t);
+    let a = t.path("a");
+    let pr = r#"{"sourceRefName":"refs/heads/feature/demo"}"#;
+    let http = FakeHttp::new(&[("pullrequests/7", 200, pr)]);
+    let id = AdoId { org: "c".into(), project: "p".into(), repo: "r".into() };
+    let head = |r: &str| crate::git::git(r, &["rev-parse", "HEAD"]).unwrap().trim().to_string();
+    let commit_push = |name: &str| {
+        sh(&a, &["checkout", "-q", "feature/demo"]);
+        write(&a, name, "x\n");
+        sh(&a, &["add", "-A"]);
+        sh(&a, &["commit", "-q", "-m", name]);
+        sh(&a, &["push", "-q", "origin", "feature/demo"]);
+        head(&a)
+    };
+    ado_pr::checkout_with(&http, &b, "origin", &id, 7).unwrap();
+    sh(&b, &["checkout", "-q", "main"]);
+
+    // 作者推了新提交：再取出一次要快轉到最新
+    let newer = commit_push("fix1.txt");
+    ado_pr::checkout_with(&http, &b, "origin", &id, 7).unwrap();
+    assert_eq!(head(&b), newer);
+
+    // 本機領先（自己還沒推的提交）：照樣成功，不動本機提交
+    write(&b, "mine.txt", "m\n");
+    sh(&b, &["add", "-A"]);
+    sh(&b, &["commit", "-q", "-m", "mine"]);
+    let mine = head(&b);
+    ado_pr::checkout_with(&http, &b, "origin", &id, 7).unwrap();
+    assert_eq!(head(&b), mine);
+
+    // 兩邊分岔：說清楚沒有更新
+    commit_push("fix2.txt");
+    let err = ado_pr::checkout_with(&http, &b, "origin", &id, 7).unwrap_err();
+    assert!(err.contains("本機分支有自己的提交"), "{err}");
+    assert_eq!(head(&b), mine);
+}
+
+#[test]
+fn checkout_refuses_fork_pr() {
+    let t = Tmp::new();
+    let (b, _, _) = files_fixture(&t);
+    let pr = r#"{"sourceRefName":"refs/heads/main","forkSource":{"name":"refs/heads/main","repository":{"id":"fork"}}}"#;
+    let http = FakeHttp::new(&[("pullrequests/7", 200, pr)]);
+    let id = AdoId { org: "c".into(), project: "p".into(), repo: "r".into() };
+    let before = crate::git::git(&b, &["rev-parse", "HEAD"]).unwrap();
+    let err = ado_pr::checkout_with(&http, &b, "origin", &id, 7).unwrap_err();
+    assert!(err.contains("分叉"), "{err}");
+    assert_eq!(crate::git::git(&b, &["rev-parse", "HEAD"]).unwrap(), before);
 }

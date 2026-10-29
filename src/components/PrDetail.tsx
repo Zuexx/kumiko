@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errText, type MergeWay, type PrDetail as Detail, type PrFile, type PrSummary, type PrThread, type ReviewKind } from "../api";
+import { adoErrText } from "../accounts";
 import { adoMergeState, VOTES } from "../ado";
 import { parseDiff, type DiffLine } from "../diff";
 import { lineLabel, placeThreads, rangeOf, threadChanged, threadCounts, type Side } from "../lineComments";
@@ -52,6 +53,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const [files, setFiles] = useState<PrFile[] | null>(null);
   const [openFile, setOpenFile] = useState<PrFile | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [filesErr, setFilesErr] = useState<string | null>(null);
   const [ver, setVer] = useState(0);
   const [text, setText] = useState("");
   const [wayState, setWayState] = useState<MergeWay>(() => loadMergeWay(allowed));
@@ -65,28 +67,31 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   // 從對話分頁點「在 <檔案> 第 <行> 行」跳過來，要捲到的串
   const [jumpTo, setJumpTo] = useState<number | null>(null);
   const diffRef = useRef<HTMLDivElement>(null);
+  // Azure DevOps 的錯誤碼轉白話
+  const say = (e: unknown) => (ado ? adoErrText(errText(e)) : errText(e));
 
   // 換 PR 時回到對話分頁
-  useEffect(() => { setTab("conv"); setDetail(null); setFiles(null); setOpenFile(null); setText(""); setCompose(null); setJumpTo(null); }, [n]);
+  useEffect(() => { setTab("conv"); setDetail(null); setFiles(null); setFilesErr(null); setOpenFile(null); setText(""); setCompose(null); setJumpTo(null); }, [n]);
   useEffect(() => setCompose(null), [openFile]);
   useEffect(() => {
     let live = true;
     setErr(null);
-    api.prDetail(root, n).then((d) => live && setDetail(d)).catch((e) => live && setErr(errText(e)));
+    api.prDetail(root, n).then((d) => live && setDetail(d)).catch((e) => live && setErr(say(e)));
     return () => { live = false; };
-  }, [root, n, pr.updatedAt, ver]);
+  }, [root, n, pr.updatedAt, ver]); // eslint-disable-line react-hooks/exhaustive-deps
   // Azure DevOps 在對話分頁也要差異，才能判斷逐行留言的程式是否已變更；每個 PR head 只查一次
   // GitHub 照舊：在檔案分頁、PR 更新或有動作後才查
   const filesKey = ado ? `ado:${ado.sourceCommit}` : `${tab}|${pr.updatedAt}|${ver}`;
   useEffect(() => {
     if (tab !== "files" && !ado) return;
     let live = true;
+    setFilesErr(null);
     api.prFiles(root, n).then((f) => {
       if (!live) return;
       setFiles(f);
       // 有新提交時換成新的差異（行號要和留言串對得上）
       if (ado) setOpenFile((o) => (o ? f.find((x) => x.path === o.path && x.patch !== o.patch) ?? o : o));
-    }).catch((e) => live && setErr(errText(e)));
+    }).catch((e) => live && setFilesErr(say(e)));
     return () => { live = false; };
   }, [root, n, filesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -296,7 +301,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     );
   };
   const adoFiles = () => {
-    if (!files) return <div className="empty">載入中…</div>;
+    if (!files) return <div className="empty">{filesErr ?? "載入中…"}</div>;
     if (!wide) return openFile ? adoDiff(openFile) : <div className="card list">{files.map(fileRow)}</div>;
     return (
       <div className="pr-fsplit">
@@ -348,6 +353,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
           <span className={`ck ${it.state}`}>{CK_ICON[it.state]}</span>
           <div className="grow"><div className="nm">{it.text}</div>
             <div className="sub">{it.state === "bad" ? "沒通過" : it.state === "run" ? "執行中…" : "通過"}{it.optional ? " · 選用" : " · 必要"}</div></div>
+          {it.url && <button className="btn sm ghost" title="在瀏覽器看記錄" onClick={() => openUrl(it.url!).catch(() => {})}>記錄 ↗</button>}
         </div>
       ))}</div>
     );
@@ -376,7 +382,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
               load={() => Promise.resolve({ text: openFile.patch!, binary: false, truncated: false })} />}
       </div>
     );
-    if (!files) return <div className="empty">載入中…</div>;
+    if (!files) return <div className="empty">{filesErr ?? "載入中…"}</div>;
     return (
       <div className="card list">{files.map((f) => (
         <div key={f.path} className="li click" onClick={() => setOpenFile(f)}>

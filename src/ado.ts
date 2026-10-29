@@ -16,7 +16,7 @@ export function adoReviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "ch
   return { cls: "wait", text: "等待審查" };
 }
 
-export interface MergeItem { text: string; state: "ok" | "run" | "bad"; optional: boolean }
+export interface MergeItem { text: string; state: "ok" | "run" | "bad"; optional: boolean; url: string | null }
 export type AdoMergeState = MergeState & { warn: string | null; items: MergeItem[] };
 
 const BUILD_TEXT = { ok: "建置 通過", run: "建置 執行中", bad: "建置 失敗" } as const;
@@ -29,7 +29,7 @@ function itemOf(p: AdoPolicy, approvals: number): MergeItem {
     const need = /\d+/.exec(p.name)?.[0];
     text = need ? `核准 ${approvals}／${need}` : `核准 ${approvals}`;
   }
-  return { text, state, optional: !p.blocking };
+  return { text, state, optional: !p.blocking, url: p.url };
 }
 
 /** 合併區的白話狀態與可用動作；以 Azure DevOps 的原則評估結果為準 */
