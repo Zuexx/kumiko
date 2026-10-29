@@ -96,6 +96,8 @@ pub fn run() {
             commands::merge_preview,
             actions::action_preview,
             actions::reset_to,
+            actions::cherry_pick,
+            actions::revert_commit,
             commands::merge,
         ])
         .run(tauri::generate_context!())

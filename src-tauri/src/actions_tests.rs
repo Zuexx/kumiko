@@ -166,3 +166,135 @@ fn reset_refuses_during_operation_and_detached() {
     assert!(git(&r, &["merge", "feature"]).is_err());
     assert!(reset(&r, &a, true).unwrap_err().contains("先完成或中止進行中的合併"));
 }
+
+// ---------- 揀選與反轉 ----------
+
+fn pick(r: &str, sha: &str, stash: bool) -> Result<ActionOutcome, String> {
+    run(cherry_pick(r.into(), sha.into(), stash))
+}
+
+fn revert(r: &str, sha: &str) -> Result<ActionOutcome, String> {
+    run(revert_commit(r.into(), sha.into(), false))
+}
+
+fn exists(r: &str, f: &str) -> bool {
+    std::path::Path::new(r).join(f).exists()
+}
+
+/// feature 再加一筆 fx，和 main 改同一行 x.txt
+fn conflicting(r: &str) -> String {
+    sh(r, &["checkout", "-q", "feature"]);
+    commit_file(r, "x.txt", "feature\n", "fx");
+    let fx = head(r);
+    sh(r, &["checkout", "-q", "main"]);
+    fx
+}
+
+#[test]
+fn cherry_pick_copies_commit() {
+    let t = Tmp::new();
+    let (r, _, f) = sample(&t);
+    let c = head(&r);
+    let o = pick(&r, &f, false).unwrap();
+    assert!(!o.conflict && !o.stashed);
+    assert_eq!(sh(&r, &["rev-parse", "HEAD~1"]).trim(), c);
+    assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "f");
+    assert!(exists(&r, "f.txt"));
+    assert_eq!(sh(&r, &["rev-parse", "feature"]).trim(), f);
+}
+
+#[test]
+fn cherry_pick_already_applied_is_cleaned_up() {
+    let t = Tmp::new();
+    let (r, _, f) = sample(&t);
+    commit_file(&r, "f.txt", "f\n", "一樣的改動");
+    let c = head(&r);
+    assert!(pick(&r, &f, false).unwrap_err().contains("已經有這個提交的改動"));
+    assert_eq!(crate::commands::operation_of(&r).unwrap(), None);
+    assert_eq!(head(&r), c);
+}
+
+#[test]
+fn cherry_pick_conflict_stops_and_keeps_stash() {
+    let t = Tmp::new();
+    let (r, _, _) = sample(&t);
+    let fx = conflicting(&r);
+    write(&r, "README.md", "改了\n");
+    let o = pick(&r, &fx, true).unwrap();
+    assert!(o.conflict && o.stashed);
+    assert_eq!(crate::commands::operation_of(&r).unwrap(), Some("cherry-pick"));
+    assert!(sh(&r, &["stash", "list"]).contains(ACTION_STASH_MSG));
+}
+
+#[test]
+fn cherry_pick_refuses_merge_commit_and_ancestor() {
+    let t = Tmp::new();
+    let (r, a, _) = sample(&t);
+    sh(&r, &["checkout", "-q", "-b", "other", &a]);
+    sh(&r, &["merge", "-q", "--no-ff", "--no-edit", "feature"]);
+    let m = head(&r);
+    sh(&r, &["checkout", "-q", "main"]);
+    assert!(pick(&r, &m, false).unwrap_err().contains("合併提交不能複製"));
+    assert!(pick(&r, &a, false).unwrap_err().contains("已經在"));
+}
+
+#[test]
+fn revert_commit_undoes_changes() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "x.txt", "a\n", "a");
+    commit_file(&r, "y.txt", "b\n", "b");
+    let b = head(&r);
+    commit_file(&r, "x.txt", "c\n", "c");
+    revert(&r, &b).unwrap();
+    assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "Revert \"b\"");
+    assert!(!exists(&r, "y.txt"));
+}
+
+#[test]
+fn revert_merge_commit_uses_mainline() {
+    let t = Tmp::new();
+    let (r, _, _) = sample(&t);
+    sh(&r, &["merge", "-q", "--no-ff", "--no-edit", "feature"]);
+    let m = head(&r);
+    revert(&r, &m).unwrap();
+    assert!(!exists(&r, "f.txt"));
+    assert_eq!(read(&r, "x.txt"), "c\n");
+}
+
+#[test]
+fn revert_refuses_non_ancestor() {
+    let t = Tmp::new();
+    let (r, _, f) = sample(&t);
+    assert!(revert(&r, &f).unwrap_err().contains("不在目前分支上"));
+}
+
+#[test]
+fn continue_records_cherry_pick_and_revert() {
+    let t = Tmp::new();
+    let (r, _, _) = sample(&t);
+    let fx = conflicting(&r);
+    assert!(pick(&r, &fx, false).unwrap().conflict);
+    write(&r, "x.txt", "解決\n");
+    sh(&r, &["add", "x.txt"]);
+    run(crate::commands::continue_operation(r.clone())).unwrap();
+    assert_eq!(crate::undo::history(&r).unwrap()[0].kind, "cherryPick");
+    // 反轉 b：之後的提交又改了同一行，會衝突
+    let b = sh(&r, &["rev-parse", "HEAD~2"]).trim().to_string();
+    assert!(revert(&r, &b).unwrap().conflict);
+    write(&r, "x.txt", "再解決\n");
+    sh(&r, &["add", "x.txt"]);
+    run(crate::commands::continue_operation(r.clone())).unwrap();
+    assert_eq!(crate::undo::history(&r).unwrap()[0].kind, "revert");
+}
+
+#[test]
+fn cherry_pick_is_undoable() {
+    let t = Tmp::new();
+    let (r, _, f) = sample(&t);
+    let c = head(&r);
+    pick(&r, &f, false).unwrap();
+    crate::undo::undo_one(&r, "local", None).unwrap();
+    assert_eq!(head(&r), c);
+    assert!(!exists(&r, "f.txt"));
+}

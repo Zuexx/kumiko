@@ -946,6 +946,13 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
                 .and_then(|m| m.lines().next().map(String::from));
             let detail = Detail { branch: current_branch(&repo), subject, ..Default::default() };
             track(&repo, Kind::Merge, detail, false, || git(&repo, &["commit", "--no-edit"]))?;
+        } else if op == "cherry-pick" || op == "revert" {
+            let kind = if op == "revert" { Kind::Revert } else { Kind::CherryPick };
+            let subject = std::fs::read_to_string(std::path::Path::new(&crate::undo::git_dir(&repo)?).join("MERGE_MSG"))
+                .ok()
+                .and_then(|m| m.lines().next().map(String::from));
+            let detail = Detail { branch: current_branch(&repo), subject, ..Default::default() };
+            track(&repo, kind, detail, false, || git(&repo, &["-c", "core.editor=true", op, "--continue"]))?;
         } else {
             git(&repo, &["-c", "core.editor=true", op, "--continue"])?;
         }

@@ -1,8 +1,8 @@
 // 提交右鍵選單的操作：預覽、揀選、反轉、重設，以及推送被拒時的強制推送。
 
-use crate::commands::{blocking, current_branch_name, operation_name, tracked_dirty};
+use crate::commands::{blocking, current_branch_name, operation_name, operation_of, tracked_dirty};
 use crate::git::git;
-use crate::undo::{track, Detail, Kind};
+use crate::undo::{track, track_if, Detail, Kind};
 use serde::Serialize;
 
 /// 前端靠這段訊息找出操作前自動存入的暫存。
@@ -103,6 +103,87 @@ pub async fn action_preview(repo: String, sha: String) -> Result<ActionPreview, 
             leave: lines(&repo, &format!("{sha}..{head}"))?,
             join: lines(&repo, &format!("{head}..{sha}"))?,
         })
+    })
+    .await
+}
+
+/// 反轉一個提交的 git 參數；合併提交以第一個父提交為主線。復原上一步的「新增反轉提交」也用這個。
+pub(crate) fn revert_args(repo: &str, sha: &str) -> Result<Vec<String>, String> {
+    let mut a: Vec<String> = vec!["revert".into(), "--no-edit".into()];
+    if is_merge(repo, sha)? {
+        a.extend(["-m".into(), "1".into()]);
+    }
+    a.push(sha.into());
+    Ok(a)
+}
+
+/// 揀選或反轉 sha 到目前分支。需要時先存入暫存區；衝突就停下（不取出），
+/// 結果是空的（目前分支已經有／已經沒有這些改動）就中止並回報 empty。
+fn apply_commit(repo: &str, sha: &str, stash: bool, kind: Kind, args: Vec<String>, op: &str, empty: &str) -> Result<ActionOutcome, String> {
+    let detail = Detail {
+        branch: current_branch_name(repo),
+        subject: Some(subject_of(repo, sha)?),
+        sha: Some(sha.to_string()),
+        ..Default::default()
+    };
+    track_if(repo, kind, detail, false, || {
+        let stashed = stash && tracked_dirty(repo)?;
+        if stashed {
+            git(repo, &["stash", "push", "-m", ACTION_STASH_MSG])?;
+        }
+        let bail = |e: String| -> Result<ActionOutcome, String> {
+            if stashed {
+                let _ = git(repo, &["stash", "pop"]);
+            }
+            Err(e)
+        };
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let out = crate::git::run(repo, &args, None)?;
+        if out.code != 0 {
+            if operation_of(repo)? == Some(op) {
+                if !git(repo, &["diff", "--name-only", "--diff-filter=U"])?.trim().is_empty() {
+                    return Ok(ActionOutcome { conflict: true, stashed, pop_failed: false });
+                }
+                let _ = git(repo, &[op, "--abort"]);
+                return bail(empty.into());
+            }
+            let msg = out.stderr.trim();
+            return bail(if msg.is_empty() { String::from_utf8_lossy(&out.stdout).trim().to_string() } else { msg.to_string() });
+        }
+        let pop_failed = stashed && git(repo, &["stash", "pop"]).is_err();
+        Ok(ActionOutcome { conflict: false, stashed, pop_failed })
+    }, |o| !o.conflict)
+}
+
+/// 把 sha 複製一份到目前分支（git cherry-pick）
+#[tauri::command]
+pub async fn cherry_pick(repo: String, sha: String, stash: bool) -> Result<ActionOutcome, String> {
+    blocking(move || {
+        no_operation(&repo)?;
+        let sha = full_sha(&repo, &sha)?;
+        if is_merge(&repo, &sha)? {
+            return Err("合併提交不能複製".into());
+        }
+        if is_ancestor(&repo, &sha, "HEAD") {
+            return Err("這個提交已經在目前分支上".into());
+        }
+        let args = vec!["cherry-pick".into(), sha.clone()];
+        apply_commit(&repo, &sha, stash, Kind::CherryPick, args, "cherry-pick", "目前分支已經有這個提交的改動，不需要再複製")
+    })
+    .await
+}
+
+/// 新增一個提交抵消 sha 的改動（git revert）
+#[tauri::command]
+pub async fn revert_commit(repo: String, sha: String, stash: bool) -> Result<ActionOutcome, String> {
+    blocking(move || {
+        no_operation(&repo)?;
+        let sha = full_sha(&repo, &sha)?;
+        if !is_ancestor(&repo, &sha, "HEAD") {
+            return Err("這個提交不在目前分支上，沒有東西可以抵消".into());
+        }
+        let args = revert_args(&repo, &sha)?;
+        apply_commit(&repo, &sha, stash, Kind::Revert, args, "revert", "這個提交的改動已經不在目前分支上，不需要抵消")
     })
     .await
 }

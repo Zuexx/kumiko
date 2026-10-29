@@ -941,15 +941,12 @@ pub fn undo_one(repo: &str, way: &str, expect: Option<&str>) -> Result<Step, Str
     if way == "revert" {
         let (_, after, _, _) = states(&it.src).ok_or("無法反轉")?;
         let sha = match &after.head { Head::Branch(b) => after.branches.get(b).cloned(), Head::Detached(s) => Some(s.clone()) }.ok_or("找不到要反轉的提交")?;
-        let merge = git(repo, &["rev-list", "--parents", "-n", "1", &sha])?.split_whitespace().count() > 2;
         let subject = git(repo, &["log", "-1", "--format=%s", &sha])?.trim().to_string();
         let detail = Detail { branch: crate::commands::current_branch_name(repo), subject: Some(subject), sha: Some(sha.clone()), ..Default::default() };
         let before = capture(repo)?;
         let m0 = top(repo);
-        let mut args = vec!["revert", "--no-edit"];
-        if merge { args.extend(["-m", "1"]); }
-        args.push(&sha);
-        git(repo, &args)?;
+        let args = crate::actions::revert_args(repo, &sha)?;
+        git(repo, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
         record(repo, &mut j, Kind::Revert, detail, before, capture(repo)?, m0);
         save(repo, &j)?;
         let mut s = items(repo)?.0.into_iter().next().map(|i| i.step).ok_or("反轉後找不到紀錄")?;
