@@ -3,6 +3,7 @@ mod actions;
 mod ado;
 mod ado_pr;
 mod ado_http;
+mod clone;
 mod commands;
 mod gh;
 mod gh_accounts;
@@ -18,6 +19,8 @@ mod undo;
 mod accounts_tests;
 #[cfg(test)]
 mod ado_tests;
+#[cfg(test)]
+mod clone_tests;
 #[cfg(test)]
 mod gh_accounts_tests;
 #[cfg(test)]
@@ -76,6 +79,8 @@ pub fn run() {
             accounts::account_connect,
             accounts::account_remove,
             remote_repos::remote_repos,
+            clone::clone_repo,
+            clone::clone_cancel,
             gh_accounts::gh_accounts,
             gh_accounts::gh_login_start,
             gh_accounts::gh_login_wait,
