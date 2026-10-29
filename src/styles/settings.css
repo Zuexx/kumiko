@@ -53,9 +53,9 @@
 .accts .btn.ghost.danger { color: var(--del); }
 .accts .svc { border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); margin-bottom: 10px; }
 .accts .svc.dim { opacity: .55; }
-.accts .svc .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
-.accts .svc .row .nm { display: flex; flex-direction: column; gap: 2px; }
-.accts .svc .row .r, .accts .acct .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.accts .svc .svc-hd { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.accts .svc .svc-hd .nm { display: flex; flex-direction: column; gap: 2px; }
+.accts .svc .svc-hd .r, .accts .acct .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .accts .acct { display: flex; align-items: center; gap: 10px; padding: 9px 14px 9px 56px; border-top: 1px solid var(--line); }
 .accts .acct.err { color: var(--del); font-size: 12px; }
 .accts .form { border-top: 1px solid var(--line); padding: 14px 14px 14px 56px; display: flex; flex-direction: column; gap: 10px; background: color-mix(in srgb, var(--bg) 50%, var(--panel2)); }

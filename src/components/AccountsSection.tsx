@@ -29,7 +29,7 @@ export function AccountsSection() {
   return (
     <div className="accts">
       <div className="svc">
-        <div className="row">
+        <div className="svc-hd">
           <span className="logo lg-gh">GH</span>
           <div className="nm"><b>GitHub</b><span className="sub">透過 gh 指令列工具</span></div>
           <div className="r"><span className="sub">請在終端機用 gh auth login 登入</span></div>
@@ -37,7 +37,7 @@ export function AccountsSection() {
       </div>
 
       <div className="svc">
-        <div className="row">
+        <div className="svc-hd">
           <span className="logo lg-az">Az</span>
           <div className="nm"><b>Azure DevOps</b><span className="sub">用個人存取權杖（PAT）連接</span></div>
           <div className="r">
@@ -59,8 +59,8 @@ export function AccountsSection() {
         )}
       </div>
 
-      <div className="svc dim"><div className="row"><span className="logo lg-bb">Bb</span><div className="nm"><b>Bitbucket</b><span className="sub">之後支援</span></div><div className="r"><span className="tag later">之後做</span></div></div></div>
-      <div className="svc dim"><div className="row"><span className="logo lg-gl">GL</span><div className="nm"><b>GitLab</b><span className="sub">之後支援</span></div><div className="r"><span className="tag later">之後做</span></div></div></div>
+      <div className="svc dim"><div className="svc-hd"><span className="logo lg-bb">Bb</span><div className="nm"><b>Bitbucket</b><span className="sub">之後支援</span></div><div className="r"><span className="tag later">之後做</span></div></div></div>
+      <div className="svc dim"><div className="svc-hd"><span className="logo lg-gl">GL</span><div className="nm"><b>GitLab</b><span className="sub">之後支援</span></div><div className="r"><span className="tag later">之後做</span></div></div></div>
       {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
     </div>
   );
