@@ -1,0 +1,53 @@
+{
+  "count": 4,
+  "value": [
+    {
+      "evaluationId": "5f1c3c0e-0000-4000-8000-000000000001",
+      "configuration": {
+        "id": 1,
+        "isEnabled": true,
+        "isBlocking": true,
+        "type": { "id": "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd", "displayName": "Minimum number of reviewers" },
+        "settings": { "minimumApproverCount": 1, "creatorVoteCounts": false, "scope": [{ "refName": "refs/heads/main", "matchKind": "Exact" }] }
+      },
+      "status": "approved",
+      "context": { "isSubjectToPullRequestUpdates": true }
+    },
+    {
+      "evaluationId": "5f1c3c0e-0000-4000-8000-000000000002",
+      "configuration": {
+        "id": 2,
+        "isEnabled": true,
+        "isBlocking": true,
+        "type": { "id": "0609b952-1397-4640-95ec-e00a01b2c241", "displayName": "Build" },
+        "settings": { "buildDefinitionId": 7, "displayName": "CI", "queueOnSourceUpdateOnly": true, "manualQueueOnly": false, "validDuration": 720.0, "scope": [{ "refName": "refs/heads/main", "matchKind": "Exact" }] }
+      },
+      "status": "running",
+      "context": { "buildId": 42, "buildDefinitionId": 7, "buildOutputPreservationLevel": "Keep", "isExpired": false }
+    },
+    {
+      "evaluationId": "5f1c3c0e-0000-4000-8000-000000000003",
+      "configuration": {
+        "id": 3,
+        "isEnabled": true,
+        "isBlocking": false,
+        "type": { "id": "c6a1889d-b943-4856-b76f-9e46bb6b0df2", "displayName": "Comment requirements" },
+        "settings": { "scope": [{ "refName": "refs/heads/main", "matchKind": "Exact" }] }
+      },
+      "status": "rejected",
+      "context": null
+    },
+    {
+      "evaluationId": "5f1c3c0e-0000-4000-8000-000000000004",
+      "configuration": {
+        "id": 4,
+        "isEnabled": true,
+        "isBlocking": true,
+        "type": { "id": "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd", "displayName": "Require a merge strategy" },
+        "settings": { "allowSquash": true, "allowNoFastForward": true, "allowRebase": false, "allowRebaseMerge": false, "scope": [{ "refName": "refs/heads/main", "matchKind": "Exact" }] }
+      },
+      "status": "approved",
+      "context": null
+    }
+  ]
+}
