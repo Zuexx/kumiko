@@ -27,6 +27,7 @@ api() {
 CONN="$(api GET "$B/_apis/connectionData")"
 ME_ID="$(jq -r .authenticatedUser.id <<<"$CONN")"
 ME_NAME="$(jq -r .authenticatedUser.providerDisplayName <<<"$CONN")"
+ME_PUID="$(grep -oiE '[0-9a-f]{16}@Live\.com' <<<"$CONN" | head -1 | sed 's/@.*//' || true)"
 ME_MAIL="$(jq -r '.authenticatedUser.properties.Account["$value"] // empty' <<<"$CONN")"
 
 # 專案
@@ -134,10 +135,10 @@ NAME_Q="$(jq -rn --arg n "$ME_NAME" '$n|@uri')"
 api GET "https://vssps.dev.azure.com/$ORG/_apis/identities?searchFilter=General&filterValue=$NAME_Q&api-version=7.1-preview.1" > "$OUT/identities.json"
 
 # ---- 去識別 ----
-export ME_NAME ME_MAIL ORG
+export ME_NAME ME_MAIL ORG ME_PUID
 [ -n "$ME_NAME" ] && [ -n "$ORG" ] || { echo "缺少姓名或組織，不能去識別" >&2; exit 1; }
 for f in connection pr-list pr threads iterations changes policies identities; do
-  perl -pi -e 'BEGIN{($n,$m,$o)=@ENV{qw(ME_NAME ME_MAIL ORG)}} s/\Q$m\E/hua.chen\@contoso.com/gi if $m ne ""; s/\Q$n\E/\xe9\x99\xb3\xe5\xb0\x8f\xe8\x8f\xaf/gi; s/\Q$o\E/contoso/gi' "$OUT/$f.json"
+  perl -pi -e 'BEGIN{($n,$m,$o,$u)=@ENV{qw(ME_NAME ME_MAIL ORG ME_PUID)}} s/\Q$m\E/hua.chen\@contoso.com/gi if $m ne ""; s/\Q$n\E/\xe9\x99\xb3\xe5\xb0\x8f\xe8\x8f\xaf/gi; s/\Q$o\E/contoso/gi; s/\Q$u\E/0000000000000000/gi if $u ne ""' "$OUT/$f.json"
 done
 
 # ---- 檢查（不印出權杖） ----
@@ -146,6 +147,7 @@ for f in connection pr-list pr threads iterations changes policies identities; d
   if grep -qF -- "$PAT" "$OUT/$f.json"; then echo "fixture 含權杖：$f" >&2; exit 1; fi
   if grep -qiE -- "$(printf '%s' "$ORG" | sed 's/[^a-zA-Z0-9]/./g')" "$OUT/$f.json"; then echo "fixture 仍含組織名：$f" >&2; exit 1; fi
   if [ -n "$ME_MAIL" ] && grep -qiF -- "$ME_MAIL" "$OUT/$f.json"; then echo "fixture 仍含 email：$f" >&2; exit 1; fi
+  if [ -n "$ME_PUID" ] && grep -qiF -- "$ME_PUID" "$OUT/$f.json"; then echo "fixture 仍含 PUID：$f" >&2; exit 1; fi
   if grep -qiF -- "$ME_NAME" "$OUT/$f.json"; then echo "fixture 仍含真實姓名：$f" >&2; exit 1; fi
 done
 echo "完成：PR=$PR 草稿=$DRAFT 最新 iteration=$IT"
