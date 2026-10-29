@@ -213,7 +213,6 @@ pub fn active_cred(dir: &Path, s: &dyn Secrets, cli: &dyn GhCli) -> Option<Cred>
     Some(Cred { user: a.login.clone(), token })
 }
 
-#[allow(dead_code)] // Task 5 起由列儲存庫遇 401 時呼叫
 pub fn mark_invalid(dir: &Path, login: &str) {
     let Ok(mut st) = read_store(dir) else { return };
     if let Some(a) = st.accounts.iter_mut().find(|a| same(&a.login, login)) {

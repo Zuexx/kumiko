@@ -93,7 +93,6 @@ fn server_message(body: &str) -> Option<String> {
 }
 
 /// GET 並把狀態對應成固定錯誤碼；成功回 (JSON, 下一頁網址)
-#[allow(dead_code)] // Task 5 列儲存庫時使用
 pub fn get_json(http: &dyn GhHttp, url: &str, token: &str) -> Result<(Value, Option<String>), String> {
     let res = http.get(url, token)?;
     if res.status == 401 {

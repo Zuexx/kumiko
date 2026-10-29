@@ -1,0 +1,19 @@
+{
+  "count": 2,
+  "value": [
+    {
+      "id": "11111111-1111-1111-1111-111111111111",
+      "name": "kumiko",
+      "project": { "id": "22222222-2222-2222-2222-222222222222", "name": "kumiko" },
+      "remoteUrl": "https://zuexxstudio@dev.azure.com/zuexxstudio/kumiko/_git/kumiko",
+      "isDisabled": false
+    },
+    {
+      "id": "33333333-3333-3333-3333-333333333333",
+      "name": "old-stuff",
+      "project": { "id": "22222222-2222-2222-2222-222222222222", "name": "kumiko" },
+      "remoteUrl": "https://zuexxstudio@dev.azure.com/zuexxstudio/kumiko/_git/old-stuff",
+      "isDisabled": true
+    }
+  ]
+}

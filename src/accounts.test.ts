@@ -28,6 +28,7 @@ describe("帳號", () => {
   });
   it("GitHub 與下載的錯誤碼轉白話", () => {
     expect(adoErrText("GH_AUTH_EXPIRED")).toBe("GitHub 帳號已失效，請重新登入");
+    expect(adoErrText("GH_NO_ACCOUNT")).toBe("還沒登入 GitHub");
     expect(adoErrText("GH_NET")).toBe("連不上 GitHub，請檢查網路");
     expect(adoErrText("GH_DEVICE_EXPIRED")).toBe("代碼過期了");
     expect(adoErrText("GH_DEVICE_DENIED")).toBe("你在瀏覽器拒絕了授權");

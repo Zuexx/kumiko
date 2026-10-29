@@ -1,0 +1,11 @@
+[
+  {
+    "name": "shared-lib",
+    "owner": { "login": "someone", "type": "User" },
+    "private": false,
+    "description": "A shared library",
+    "language": "Rust",
+    "pushed_at": "2026-09-01T12:00:00Z",
+    "clone_url": "https://github.com/someone/shared-lib.git"
+  }
+]

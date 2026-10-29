@@ -30,6 +30,7 @@ const ERR_TEXT: Record<string, string> = {
   ADO_NET: "連不上 Azure DevOps，請檢查網路",
   ADO_STALE: "PR 有新的提交，請重新整理後再合併",
   ADO_SOURCE_GONE: "PR 的來源提交不在本機，可能來源分支已刪除或被強制推送，請在瀏覽器看",
+  GH_NO_ACCOUNT: "還沒登入 GitHub",
   GH_AUTH_EXPIRED: "GitHub 帳號已失效，請重新登入",
   GH_NET: "連不上 GitHub，請檢查網路",
   GH_DEVICE_EXPIRED: "代碼過期了",
