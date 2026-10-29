@@ -3,19 +3,21 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errText } from "./api";
-import { THEMES, THEME_ORDER, loadTheme, saveTheme, type ThemeId } from "./themes";
+import { THEMES, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { DEFAULT_COLS, type GraphCols } from "./components/CommitGraph";
 import type { TreeMode } from "./components/Detail";
-import { CONFLICT_VIEWS, loadConflictView, saveConflictView, type ConflictView } from "./conflict";
-import { loadPrView, PR_VIEWS, savePrView, type PrView } from "./pr";
-import { MERGE_VIEWS, loadMergeView, saveMergeView, type MergeView } from "./merge";
-import { UNDO_VIEWS, loadUndoView, saveUndoView, type UndoView } from "./undo";
+import { loadConflictView, saveConflictView, type ConflictView } from "./conflict";
+import { loadPrView, savePrView, type PrView } from "./pr";
+import { loadMergeView, saveMergeView, type MergeView } from "./merge";
+import { loadUndoView, saveUndoView, type UndoView } from "./undo";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
 import { Menu, Toasts, type MenuItem, type Toast, type ToastAction } from "./components/ui";
-import { TAB_VIEWS, activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
+import { activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
+import { SettingsPage } from "./components/SettingsPage";
+import type { SettingKey, Settings } from "./settings";
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -114,28 +116,16 @@ export default function App() {
     if (typeof dir === "string") openRepo(dir);
   };
 
-  const settingsMenu: MenuItem[] = [
-    { title: "主題" },
-    ...THEME_ORDER.map((id) => ({
-      on: id === themeId, onClick: () => setThemeId(id),
-      label: <><span className="swatch">{THEMES[id].palette.slice(0, 4).map((c) => <i key={c} style={{ background: c }} />)}</span>{THEMES[id].label}</>,
-    })),
-    { sep: true },
-    { title: "衝突編輯器預設版面" },
-    ...CONFLICT_VIEWS.map((v) => ({ label: v.label, on: v.id === conflictView, onClick: () => setConflictView(v.id) })),
-    { sep: true },
-    { title: "拖放合併的確認方式" },
-    ...MERGE_VIEWS.map((v) => ({ label: v.label, on: v.id === mergeView, onClick: () => setMergeView(v.id) })),
-    { sep: true },
-    { title: "儲存庫分頁的位置" },
-    ...TAB_VIEWS.map((v) => ({ label: v.label, on: v.id === tabView, onClick: () => setTabView(v.id) })),
-    { sep: true },
-    { title: "PR 詳情的位置" },
-    ...PR_VIEWS.map((v) => ({ label: v.label, on: v.id === prView, onClick: () => setPrView(v.id) })),
-    { sep: true },
-    { title: "操作歷史的位置" },
-    ...UNDO_VIEWS.map((v) => ({ label: v.label, on: v.id === undoView, onClick: () => setUndoView(v.id) })),
-  ];
+  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView };
+  const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
+    theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView,
+  };
+  const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  // 切換或新開分頁就離開設定
+  useEffect(() => setSettingsOpen(false), [tabs.active]);
   const repoMenu = (t: Tab): MenuItem[] => {
     const others = recent.filter((r) => !t.root || !sameRoot(r.root, t.root));
     return [
@@ -167,24 +157,25 @@ export default function App() {
       {tabView === "A" && tabBar("A")}
       <div className="pages">
         {tabs.list.filter((t) => seen.current.has(t.id)).map((t) => {
-          const on = t.id === tabs.active;
+          const on = t.id === tabs.active && !settingsOpen;
           return (
             <div key={t.id} {...pageAttrs(on)}>
               {t.root ? (
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
                   conflictView={conflictView} mergeView={mergeView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
-                  toast={toast} repoMenu={repoMenu(t)} settingsMenu={settingsMenu}
+                  toast={toast} repoMenu={repoMenu(t)} onSettings={openSettings}
                   tabView={tabView} tabs={inner} onClose={() => close(t.id)}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />
               ) : (
                 <TabFrame view={tabView} tabs={inner} side={panes.side}>
                   <Welcome recent={recent} dragging={dragging && on} onOpen={openRepo} onPick={pickRepo} mac={MAC}
-                    isOpen={(r) => isOpen(tabs, r)} onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
+                    isOpen={(r) => isOpen(tabs, r)} onSettings={openSettings} onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
                 </TabFrame>
               )}
             </div>
           );
         })}
+        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} onClose={closeSettings} /></div>}
       </div>
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />

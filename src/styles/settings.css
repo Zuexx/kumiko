@@ -1,0 +1,42 @@
+/* 設定整頁：左邊分類，右邊所有設定，選項用縮圖表示。 */
+.settings { position: absolute; inset: 0; display: grid; grid-template-columns: 220px 1fr; background: var(--bg); }
+.settings-left { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.settings-back { display: flex; align-items: center; gap: 6px; margin: 12px 12px 4px; padding: 6px 8px; border: 0; background: none; border-radius: 7px; color: var(--muted); cursor: pointer; font: inherit; text-align: left; }
+.settings-back:hover { background: var(--hover); color: var(--text); }
+.settings-back svg { width: 16px; height: 16px; }
+.settings-title { font-size: 20px; font-weight: 700; margin: 6px 18px; }
+.settings-nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; }
+.settings-nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; color: var(--muted); cursor: pointer; }
+.settings-nav a:hover { background: var(--hover); color: var(--text); }
+.settings-nav a.on { background: var(--sel); color: var(--accent); font-weight: 700; }
+.settings-nav a svg { width: 16px; height: 16px; flex: none; }
+.settings-nav .later { margin-left: auto; font-size: 10px; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.settings-body { overflow: auto; padding: 26px 40px 80px; }
+.settings-inner { max-width: 760px; }
+.settings-sec { padding: 4px 0 18px; }
+.settings-sec > h2 { font-size: 17px; margin: 0 0 4px; }
+.settings-sec > .lead { margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+.settings-set { padding: 14px 0; border-top: 1px solid var(--line); }
+.settings-set:first-of-type { border-top: 0; }
+.settings-set h3 { margin: 0; font-size: 13.5px; }
+.settings-set .hint { color: var(--muted); font-size: 12px; margin: 3px 0 10px; }
+.settings-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 180px)); gap: 10px; }
+.settings-opts.four { grid-template-columns: repeat(4, minmax(0, 180px)); }
+.settings-opt { border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 7px; font: inherit; color: inherit; text-align: left; }
+.settings-opt:hover { border-color: var(--muted); }
+.settings-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: color-mix(in srgb, var(--accent) 7%, var(--panel2)); }
+.settings-opt .lb { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.settings-opt .rd { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--muted); flex: none; }
+.settings-opt.on .rd { border-color: var(--accent); background: radial-gradient(var(--accent) 40%, transparent 46%); }
+.settings-opt .def { margin-left: auto; font-size: 10px; color: var(--muted); }
+.layout-thumb, .theme-thumb { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); }
+.layout-thumb i { position: absolute; border-radius: 2px; }
+.layout-thumb i.b { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.layout-thumb i.h { background: var(--accent); opacity: .85; }
+.layout-thumb i.s { background: color-mix(in srgb, var(--bg) 60%, #000 30%); opacity: .7; }
+.theme-thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.settings-acct { border: 1px dashed var(--line); border-radius: 10px; padding: 18px; color: var(--muted); line-height: 1.8; }
+.settings-acct b { color: var(--text); }
+.settings-acct .prov { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.settings-acct .prov span { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+.settings-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; color: var(--muted); font-size: 12px; }

@@ -3,8 +3,8 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：提交右鍵選單已合併（10/29）。
-- 測試：前端 vitest 185 項、後端 Rust 189 項全過。
+- main 最新：設定頁已合併（10/29），待 user 實際看過。
+- 測試：前端 vitest 190 項、後端 Rust 189 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單。
 
 ## PR 整合（10/28 完成）
@@ -43,6 +43,13 @@
 - 試驗儲存庫：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\f4008d30-3e25-44ba-99c5-51af5ed7ef46\scratchpad\衝突試驗`（停在合併衝突，含一個刪除／修改衝突）。
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
+## 設定頁（10/29 完成，已合併）
+- 小樣 `design/settings.html`（A 整頁／B 對話框／C 右側抽屜），user 選 A，只做 A。
+- 純邏輯 `src/settings.ts`：`SECTIONS`（外觀、版面、編輯與確認、帳號＝預留）、`SETTING_DEFAULTS`（測試確保和各 load 函式的預設一致）、`LAYOUT_SETTINGS`（選項沿用各模組的 `*_VIEWS`，加上縮圖方塊座標）、`currentSection`（捲動時亮哪個分類）。
+- 畫面 `src/components/SettingsPage.tsx`，樣式 `src/styles/settings.css`；主題縮圖用 `data-theme` 套該主題的 CSS 變數。
+- 接線在 `App.tsx`：`settingsOpen` 時設定頁疊在 `.pages` 裡，所有分頁 `active=false`（藏起來、inert）；切換或新開分頁、Esc、「回到儲存庫」都會離開。RepoView 的 `settingsMenu` 改成 `onSettings`；歡迎頁右上角也有「設定」。
+- 新增設定：在 `Settings` 型別、`SETTING_DEFAULTS`、`SECTIONS`、App 的 `setters` 各加一筆；版面類再加 `LAYOUT_SETTINGS`。
+
 ## 提交右鍵選單（10/29 完成，已合併）
 - 計畫第 8–11 項：提交圖右鍵→「複製這個提交到 ○○」（cherry-pick）、「新增一個提交來抵消它」（revert）、「把 ○○ 退回／移到這裡…」（reset，保留檔案＝soft、完全丟棄＝hard）；推送被拒時改跳強制推送確認窗（`--force-with-lease=<分支>:<確認時看到的上游>`）或「先拉取合併」。
 - 後端 `src-tauri/src/actions.rs`（`action_preview`、`cherry_pick`、`revert_commit`、`reset_to`、`push_rejection`、`force_push`），測試 `actions_tests.rs`。有已追蹤的未提交變更時先自動存入暫存區，訊息 `ACTION_STASH_MSG`＝「Kumiko：操作前自動存入」（前端 `src/commitActions.ts` 同名常數）；衝突時停在衝突狀態，完成或中止後 `offerPop()` 問要不要取出。
@@ -61,8 +68,7 @@
 
 ## 下一步
 - 提交右鍵選單的小問題先不修：往前移時說明誤稱會丟提交、衝突後完成的反轉在復原清單名稱重複、可能抓到舊的自動暫存、確認窗開著時改檔會跳英文錯誤、揀選沒改動的訊息沒寫分支名。
-- 下一項：25 獨立設定頁面（取代工具列「設定」選單裡越來越多的版面選項），要先做小樣給 user 看。
-- 之後：26 帳號整合（GitHub／Azure DevOps／Bitbucket／GitLab），10/29 user 提出，已加進 PLAN 待辦。
+- 下一項：26 帳號整合（GitHub／Azure DevOps／Bitbucket／GitLab），10/29 user 提出，已加進 PLAN 待辦。
 - 復原的小問題先不修（最終審查 M1–M9）：沒變更時「存入」也記一步、「只在本機退回」說明對合併不準、Mac 上 Ctrl+Z 也會復原等。
 - PR 詳情的 B、C 版面還沒請 user 實際看過；有空可在「設定 → PR 詳情的位置」切換看看。
 - rebase 類 user 很少用、不太懂概念，延後；做的話接在確認窗已預留、目前停用的「重定基底」分頁，用圖解說明結果。
