@@ -40,6 +40,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - 10/28 復原上一步：小樣 design/undo.html，歷史清單三種位置全保留（A 工具列下拉預設、B 側欄區塊、C 右側面板），「設定」選單可改（`kumiko.undoView`）；Kumiko 內外的操作都能退
 - 10/29 提交右鍵選單：小樣 design/commit-actions.html，提交圖右鍵多「複製到目前分支」「新增提交來抵消」「把分支退回／移到這裡」，確認窗沿用拖放合併的三種樣式（`kumiko.mergeView`）；完全丟棄與推送被拒（強制推送）用紅色警告窗；都能用復原退回
 - 10/29 設定頁：小樣 design/settings.html，user 選 A 整頁（另有 B 對話框、C 右側抽屜沒做）；工具列「設定」與歡迎頁右上角都能打開，分類：外觀、版面、編輯與確認、帳號（預留給 26）
+- 10/29 Azure DevOps：小樣 design/accounts.html（A）、design/line-comments.html（A）；設定頁「帳號」用 PAT 連組織（存鑰匙圈），PR 清單／詳情／開新 PR／審查投票／合併／逐行留言都支援 Azure DevOps；檔案差異在本機用 git 算；user 在測試組織實測逐行留言正常
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段
@@ -77,7 +78,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 
 設定與帳號（10/29 user 提出）
 25. ~~獨立的設定頁面~~（10/29 完成）
-26. Git 帳號整合：GitHub、Azure DevOps、Bitbucket、GitLab（目前 PR 只靠 gh 支援 GitHub；要在 Kumiko 內登入，各家 PR 介面不同，需單獨規劃）
+26. Git 帳號整合：GitHub、~~Azure DevOps~~（10/29 完成）、Bitbucket（待規劃）、GitLab（目前 PR 只靠 gh 支援 GitHub；要在 Kumiko 內登入，各家 PR 介面不同，需單獨規劃）
 
 上線
 23. ★ 打包安裝檔、程式圖示（Windows 與 macOS）
