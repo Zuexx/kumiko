@@ -947,6 +947,11 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
             let detail = Detail { branch: current_branch(&repo), subject, ..Default::default() };
             track(&repo, Kind::Merge, detail, false, || git(&repo, &["commit", "--no-edit"]))?;
         } else if op == "cherry-pick" || op == "revert" {
+            // 解決後和目前分支一模一樣：git 會停在「空的提交」要人下指令，這裡直接跳過
+            if git(&repo, &["diff", "--cached", "--quiet", "HEAD"]).is_ok() && git(&repo, &["ls-files", "-u"])?.trim().is_empty() {
+                git(&repo, &[op, "--skip"])?;
+                return Err("解決後的結果和目前分支一樣，沒有新增提交".into());
+            }
             let kind = if op == "revert" { Kind::Revert } else { Kind::CherryPick };
             let subject = std::fs::read_to_string(std::path::Path::new(&crate::undo::git_dir(&repo)?).join("MERGE_MSG"))
                 .ok()

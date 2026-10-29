@@ -5,7 +5,7 @@ import { actionCopy, autoStashOf, isPushRejected, menuState } from "./commitActi
 const line = (n: number, pushed = false): CommitLine => ({ sha: `${n}`.padStart(40, "0"), subject: `c${n}`, pushed });
 const P = (o: Partial<ActionPreview> = {}): ActionPreview => ({
   branch: "main", operation: null, isHead: false, inHead: true, isMerge: false, subject: "修正登入",
-  dirtyFiles: [], leave: [line(2), line(1)], join: [], ...o,
+  dirtyFiles: [], replacedFiles: [], leave: [line(2), line(1)], join: [], ...o,
 });
 const SHA = "abc1234def5678";
 const text = (r: (string | { b: string })[]) => r.map((x) => (typeof x === "string" ? x : x.b)).join("");
@@ -96,4 +96,15 @@ it("autoStashOf", () => {
   expect(autoStashOf([s("On main: 別的"), s("On main: Kumiko：操作前自動存入")])?.message).toContain("操作前");
   expect(autoStashOf([s("On main: Kumiko：拖放合併前自動存入")])).not.toBeNull();
   expect(autoStashOf([s("On main: 別的")])).toBeNull();
+});
+
+describe("完全丟棄會蓋掉未追蹤檔案", () => {
+  it("沒有的話照舊說未追蹤檔案不受影響", () => {
+    expect(actionCopy("reset", P({ inHead: false }), SHA, "hard", false).safe).toContain("未追蹤的新檔案不會被動到");
+  });
+  it("有的話不再保證，改說下面列的會被蓋掉", () => {
+    const c = actionCopy("reset", P({ inHead: false, replacedFiles: ["f.txt"] }), SHA, "hard", false);
+    expect(c.safe).not.toContain("未追蹤的新檔案不會被動到");
+    expect(c.safe).toContain("會被提交裡的同名檔案蓋掉");
+  });
 });

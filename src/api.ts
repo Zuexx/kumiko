@@ -72,6 +72,8 @@ export interface ActionPreview {
   isMerge: boolean;
   subject: string;
   dirtyFiles: string[];
+  /** 未追蹤、但目標提交裡有同名檔案：完全丟棄時會被蓋掉 */
+  replacedFiles: string[];
   leave: CommitLine[];
   join: CommitLine[];
 }

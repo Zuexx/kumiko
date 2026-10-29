@@ -31,6 +31,8 @@ pub struct ActionPreview {
     pub subject: String,
     /// 已追蹤且有未提交變更的檔案
     pub dirty_files: Vec<String>,
+    /// 未追蹤、但目標提交裡有同名檔案的檔案：完全丟棄時會被蓋掉
+    pub replaced_files: Vec<String>,
     /// 退回後會離開目前分支的提交（由新到舊）
     pub leave: Vec<CommitLine>,
     /// 退回後會加入目前分支的提交（由新到舊）
@@ -67,16 +69,31 @@ pub(crate) fn is_merge(repo: &str, sha: &str) -> Result<bool, String> {
 }
 
 fn lines(repo: &str, range: &str) -> Result<Vec<CommitLine>, String> {
-    let up = git(repo, &["rev-parse", "--verify", "-q", "@{upstream}"]).ok().map(|s| s.trim().to_string());
+    // 沒推送的提交一次查出來，不要每筆各問一次 git
+    let unpushed: Option<std::collections::HashSet<String>> = git(repo, &["rev-parse", "--verify", "-q", "@{upstream}"])
+        .ok()
+        .map(|_| git(repo, &["rev-list", range, "--not", "@{upstream}"]))
+        .transpose()?
+        .map(|s| s.lines().map(String::from).collect());
     Ok(git(repo, &["log", "--format=%H%x1f%s", range])?
         .lines()
         .filter_map(|l| l.split_once('\x1f'))
         .map(|(sha, subject)| CommitLine {
-            pushed: up.as_deref().is_some_and(|u| is_ancestor(repo, sha, u)),
+            pushed: unpushed.as_ref().is_some_and(|u| !u.contains(sha)),
             sha: sha.to_string(),
             subject: subject.to_string(),
         })
         .collect())
+}
+
+/// 未追蹤的檔案裡，sha 也有同名檔案的（reset --hard 會直接用提交裡的版本蓋掉）
+fn replaced_files(repo: &str, sha: &str) -> Result<Vec<String>, String> {
+    let untracked = git(repo, &["ls-files", "--others", "--exclude-standard"])?;
+    if untracked.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let tree: std::collections::HashSet<String> = git(repo, &["ls-tree", "-r", "--name-only", sha])?.lines().map(String::from).collect();
+    Ok(untracked.lines().filter(|f| tree.contains(*f)).map(String::from).collect())
 }
 
 /// 有進行中的操作就擋下
@@ -100,6 +117,7 @@ pub async fn action_preview(repo: String, sha: String) -> Result<ActionPreview, 
             is_merge: is_merge(&repo, &sha)?,
             subject: subject_of(&repo, &sha)?,
             dirty_files: git(&repo, &["diff", "--name-only", "HEAD"])?.lines().map(String::from).collect(),
+            replaced_files: replaced_files(&repo, &sha)?,
             leave: lines(&repo, &format!("{sha}..{head}"))?,
             join: lines(&repo, &format!("{head}..{sha}"))?,
         })

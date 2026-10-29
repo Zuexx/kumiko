@@ -68,6 +68,33 @@ fn preview_marks_pushed_and_dirty() {
 }
 
 #[test]
+fn preview_stays_fast_with_many_commits() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "x.txt", "a\n", "a");
+    let a = head(&r);
+    for i in 0..150 {
+        sh(&r, &["commit", "-q", "--allow-empty", "-m", &format!("c{i}")]);
+    }
+    with_remote(&t, &r);
+    let start = std::time::Instant::now();
+    let p = preview(&r, &a);
+    assert_eq!(p.leave.len(), 150);
+    assert!(p.leave.iter().all(|c| c.pushed));
+    assert!(start.elapsed() < std::time::Duration::from_millis(1500), "預覽花了 {:?}", start.elapsed());
+}
+
+#[test]
+fn preview_lists_untracked_files_a_hard_reset_would_replace() {
+    let t = Tmp::new();
+    let (r, _a, f) = sample(&t);
+    write(&r, "f.txt", "我自己的\n");
+    write(&r, "other.txt", "不相干\n");
+    assert_eq!(preview(&r, &f).replaced_files, ["f.txt"]);
+    assert!(preview(&r, &head(&r)).replaced_files.is_empty());
+}
+
+#[test]
 fn preview_reports_operation_and_detached() {
     let t = Tmp::new();
     let (r, a, _) = sample(&t);
@@ -286,6 +313,22 @@ fn continue_records_cherry_pick_and_revert() {
     sh(&r, &["add", "x.txt"]);
     run(crate::commands::continue_operation(r.clone())).unwrap();
     assert_eq!(crate::undo::history(&r).unwrap()[0].kind, "revert");
+}
+
+#[test]
+fn continue_with_empty_result_skips_instead_of_getting_stuck() {
+    let t = Tmp::new();
+    let (r, _, _) = sample(&t);
+    let fx = conflicting(&r);
+    let before = head(&r);
+    assert!(pick(&r, &fx, false).unwrap().conflict);
+    // 解決時整個留 main 的版本：結果沒有任何改動
+    write(&r, "x.txt", "c\n");
+    sh(&r, &["add", "x.txt"]);
+    let e = run(crate::commands::continue_operation(r.clone())).unwrap_err();
+    assert!(e.contains("沒有新增提交"), "{e}");
+    assert_eq!(operation_of(&r).unwrap(), None);
+    assert_eq!(head(&r), before);
 }
 
 #[test]

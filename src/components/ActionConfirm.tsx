@@ -55,6 +55,8 @@ export function ActionConfirm(props: ActionConfirmProps) {
     <div key={x.sha}><code>{x.sha.slice(0, 7)}</code><span className="subj">{x.subject}</span>{x.pushed && <span className="tag pushed">已推送</span>}</div>
   );
   const lostFiles = !soft && kind === "reset" && p.dirtyFiles.length > 0;
+  const replaced = !soft && kind === "reset" && p.replacedFiles.length > 0;
+  const files = (fs: string[]) => <div className="files">{fs.length} 個檔案：{fs.slice(0, 3).map((f, i) => <span key={f}>{i > 0 && "、"}<code>{f}</code></span>)}{fs.length > 3 && "…"}</div>;
   const body = (
     <>
       <div className={`mtitle${c.danger ? " danger" : ""}`}><span className="ic">{icon}</span>{rich(c.title)}</div>
@@ -81,10 +83,9 @@ export function ActionConfirm(props: ActionConfirmProps) {
       )}
       {c.join.length > 0 && <div className="alist"><h6>會加入 {t} 的提交</h6>{c.join.slice(0, 5).map(row)}{c.join.length > 5 && <div className="more">還有 {c.join.length - 5} 筆</div>}</div>}
       {lostFiles && (
-        <div className="alist red"><h6>未提交的變更（會被丟掉）</h6>
-          <div className="files">{p.dirtyFiles.length} 個檔案：{p.dirtyFiles.slice(0, 3).map((f, i) => <span key={f}>{i > 0 && "、"}<code>{f}</code></span>)}{p.dirtyFiles.length > 3 && "…"}</div>
-        </div>
+        <div className="alist red"><h6>未提交的變更（會被丟掉）</h6>{files(p.dirtyFiles)}</div>
       )}
+      {replaced && <div className="alist red"><h6>未追蹤的檔案（會被提交裡的同名檔案蓋掉）</h6>{files(p.replacedFiles)}</div>}
       {kind !== "reset" || soft ? <>
         {view === "C" && <h5>步驟</h5>}
         <ol className="msteps">

@@ -100,7 +100,9 @@ export function actionCopy(kind: ActionKind, p: ActionPreview, sha: string, mode
     warnPushed: p.leave.filter((c) => c.pushed).length,
     safe: soft
       ? `${dirty ? "你原本未提交的變更會先存入暫存區，完成後再問要不要取出。" : "不會丟掉任何東西。"}${UNDO_SAFE}`
-      : "按錯了可以用「復原上一步」（⌘Z）救回來，大約兩週內有效。未追蹤的新檔案不會被動到。",
+      : `按錯了可以用「復原上一步」（⌘Z）救回來，大約兩週內有效。${p.replacedFiles.length
+        ? "下面列的未追蹤檔案會被提交裡的同名檔案蓋掉，其他未追蹤的檔案不受影響。"
+        : "未追蹤的新檔案不會被動到。"}`,
     ok: soft ? "退回" : `丟掉並${verb}`,
     canSoft: back,
   };

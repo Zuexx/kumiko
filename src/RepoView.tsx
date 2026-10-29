@@ -285,21 +285,25 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!repo) return;
     const c = byHash.get(hash);
     const anchor = new DOMRect(x, y, 0, 0);
-    api.actionPreview(repo.root, hash).then((p) => {
-      const m = menuState(p);
-      const act = (kind: ActionKind) => () => setActing({ kind, sha: hash, preview: p, mode: p.inHead ? "soft" : "hard", anchor });
+    // 預覽失敗時仍開選單，只是少了三個操作
+    const open = (p: ActionPreview | null) => {
+      const m = p && menuState(p);
+      const act = (kind: ActionKind) => () => p && setActing({ kind, sha: hash, preview: p, mode: p.inHead ? "soft" : "hard", anchor });
       setMenu({ x, y, items: [
         { label: "在這裡建立分支…", onClick: () => newBranch(hash) },
         { label: "切換到這個提交（分離 HEAD）", onClick: () => run("checkout", () => api.checkout(repo.root, hash), `已切換到 ${hash.slice(0, 7)}`) },
-        { sep: true },
-        { label: `複製這個提交到 ${p.branch ?? "目前的 HEAD"}`, onClick: act("pick"), disabled: m.pick ?? undefined },
-        { label: "新增一個提交來抵消它", onClick: act("revert"), disabled: m.revert ?? undefined },
-        { label: m.resetLabel, onClick: act("reset"), disabled: m.reset ?? undefined, danger: m.resetDanger },
+        ...(p && m ? [
+          { sep: true as const },
+          { label: `複製這個提交到 ${p.branch ?? "目前的 HEAD"}`, onClick: act("pick"), disabled: m.pick ?? undefined },
+          { label: "新增一個提交來抵消它", onClick: act("revert"), disabled: m.revert ?? undefined },
+          { label: m.resetLabel, onClick: act("reset"), disabled: m.reset ?? undefined, danger: m.resetDanger },
+        ] : []),
         { sep: true },
         { label: "複製提交編號", onClick: () => copy(hash) },
         ...(c ? [{ label: "複製摘要", onClick: () => copy(c.subject) }] : []),
       ] });
-    }).catch((e) => toast(errText(e), true));
+    };
+    api.actionPreview(repo.root, hash).then(open).catch(() => open(null));
   }, [byHash, repo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast("已複製")).catch(() => {});
