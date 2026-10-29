@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko GitHub 小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;
+  --shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:80;display:flex;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;background:var(--line);margin:4px 4px}
+.note{position:fixed;top:56px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:12px;z-index:70;white-space:nowrap}
+#root{position:absolute;inset:84px 0 0 0}
+.btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.btn.danger{color:var(--del)}
+.sub{color:var(--muted);font-size:12px}
+.mono{font-family:var(--mono);font-size:12px}
+.tag{font-size:11px;padding:1px 8px;border-radius:10px;font-weight:700;white-space:nowrap}
+.tag.ok{color:var(--add);background:color-mix(in srgb,var(--add) 14%,transparent)}
+.tag.warn{color:var(--mod);background:color-mix(in srgb,var(--mod) 14%,transparent)}
+.tag.off{color:var(--muted);border:1px solid var(--line)}
+
+/* 歡迎頁（沿用正式版） */
+.welcome{height:100%;display:grid;place-items:center;overflow:auto;position:relative;background:radial-gradient(900px 480px at 50% -10%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%)}
+.card{width:600px;max-width:calc(100% - 32px);padding:40px 0}
+.card.wide{width:1060px}
+.brand{display:flex;align-items:center;gap:16px}
+.brand svg{width:52px;height:52px}
+h1{font-size:30px;margin:0;letter-spacing:.02em;line-height:1.15}
+.acts{display:flex;align-items:center;gap:10px;margin-top:28px}
+.acts .btn{font-size:13px;padding:9px 14px}
+.hint{color:var(--muted);font-size:12px}
+kbd{font:inherit;font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(0,0,0,.18);opacity:.8}
+.rhead{display:flex;align-items:center;gap:12px;margin:30px 0 8px}
+h4{color:var(--muted);font-size:11px;letter-spacing:.06em;margin:0;font-weight:700}
+.rfilter{margin-left:auto;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:3px 8px;color:var(--muted)}
+.rfilter input{border:0;outline:0;background:transparent;width:150px;font-size:12px}
+.seg{display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{border:0;background:none;padding:4px 12px;border-radius:6px;cursor:pointer;color:var(--muted);font-size:12px}
+.seg button.on{background:var(--panel2);color:var(--text);font-weight:700;box-shadow:0 0 0 1px var(--line) inset}
+.list{border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:440px;background:var(--panel)}
+.grp{font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700;padding:9px 14px 5px;display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--panel);z-index:1}
+.grp img,.grp .av{width:16px;height:16px;border-radius:4px}
+.r{display:flex;gap:12px;align-items:center;padding:9px 14px;cursor:pointer;border-top:1px solid var(--line)}
+.grp+.r{border-top:0}
+.r:hover{background:var(--hover)}
+.r .m{flex:1;min-width:0}
+.r .l1{display:flex;align-items:center;gap:8px}
+.r .l2{color:var(--muted);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .l3{color:var(--muted);font-size:11px;margin-top:2px;font-family:var(--mono)}
+.lock{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.lang{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:11.5px}
+.lang i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.r .side{display:flex;align-items:center;gap:8px;flex:none}
+.r .act{opacity:0}
+.r:hover .act{opacity:1}
+.cols{display:grid;grid-template-columns:1fr 1.25fr;gap:28px;margin-top:6px}
+.cols .list{max-height:470px}
+
+/* 對話框 */
+.dim{position:fixed;inset:0;background:#0009;z-index:90;display:grid;place-items:center}
+.dlg{width:560px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px}
+.dlg h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.pal{width:640px;padding:0;gap:0;overflow:hidden;align-self:start;margin-top:110px}
+.pal .q{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.pal .q input{flex:1;border:0;outline:0;background:none;font-size:14px}
+.pal .list{border:0;border-radius:0;max-height:420px}
+.pal .ft{display:flex;gap:14px;padding:8px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld label{font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.path{display:flex;gap:6px}
+.path .in{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-family:var(--mono);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.path .in b{color:var(--text)}
+.path .in span{color:var(--muted)}
+.row2{display:flex;gap:8px;align-items:center}
+.da{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.da .msg{margin-right:auto}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s}
+.chk{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);cursor:pointer}
+.chk i{width:14px;height:14px;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;font-style:normal;font-size:10px}
+.chk.on i{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 14px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center;z-index:95}
+
+/* 設定 → 帳號 */
+.settings{position:absolute;inset:0;display:grid;grid-template-columns:220px 1fr}
+.left{background:var(--panel);border-right:1px solid var(--line);padding:12px 8px}
+.left .t{font-size:20px;font-weight:700;margin:6px 10px 12px}
+.left a{display:block;padding:7px 10px;border-radius:7px;color:var(--muted)}
+.left a.on{background:var(--sel);color:var(--accent);font-weight:700}
+.body{overflow:auto;padding:26px 40px 80px}
+.inner{max-width:760px}
+h2{font-size:17px;margin:0 0 4px}
+.lead{margin:0 0 16px;color:var(--muted);font-size:12px}
+.svc{border:1px solid var(--line);border-radius:10px;background:var(--panel2);margin-bottom:10px}
+.svc .row{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.svc .row .nm{display:flex;flex-direction:column;gap:2px}
+.svc .row .rr{margin-left:auto;display:flex;gap:6px;align-items:center}
+.logo{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.lg-gh{background:#e4e4e7;color:#14121c}.lg-az{background:#2f7bd8;color:#fff}
+.acct{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 56px;border-top:1px solid var(--line)}
+.acct .rr{margin-left:auto;display:flex;gap:6px;align-items:center}
+.av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;color:#14121c;flex:none}
+.form{border-top:1px solid var(--line);padding:14px 14px 14px 56px;display:flex;flex-direction:column;gap:12px;background:color-mix(in srgb,var(--bg) 50%,var(--panel2))}
+.code{display:flex;align-items:center;gap:14px}
+.code .c{font-family:var(--mono);font-size:24px;font-weight:700;letter-spacing:.18em;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 16px}
+.step{line-height:1.9;font-size:12px}
+.step b{color:var(--text)}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-1px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.states{display:flex;gap:6px;margin-bottom:14px}
+.states button{font-size:11.5px;padding:3px 10px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
+.states button.on{border-color:var(--accent);color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="switch">
+  <button data-m="B" class="on">B1 右欄切換服務</button>
+  <button data-m="B2">B2 右欄全部合在一起</button>
+  <button data-m="B3">B3 右欄依服務分段</button>
+  <span class="sep"></span>
+  <button data-m="S">設定 → 帳號</button>
+</div>
+<div class="note" id="note"></div>
+<div id="root"></div>
+
+<script>
+const notes = {
+  A:"歡迎頁的清單上方多一組切換：「最近開啟」／「GitHub」；點還沒下載的儲存庫會跳出下載視窗",
+  B:"右欄上方切換 GitHub／Azure DevOps，一次看一家；只有連了帳號的服務才出現",
+  B2:"右欄是一個清單，所有服務的儲存庫依擁有者／組織分組，每組前面有服務圖示；篩選時一起搜",
+  B3:"右欄依服務分成兩段，每段標題可收合；段內再依擁有者／組織分組",
+  C:"歡迎頁維持原樣，多一顆「從 GitHub 開啟…」（⌘⇧O），跳出可以打字搜尋的清單；在儲存庫畫面裡也能叫出來",
+  S:"設定頁「帳號」的 GitHub 卡片，透過 gh 登入；上面的小按鈕切換不同狀態"
+};
+const LC = {TypeScript:"#3178c6",Rust:"#dea584",Python:"#3572A5",Go:"#00ADD8",Shell:"#89e051",CSS:"#663399"};
+const HOME = "~/Documents/GitHub";
+const repos = [
+  {o:"zuexx",n:"kumiko",d:"自用 Git 圖形工具",l:"TypeScript",p:true,t:"2 小時前",local:"~/Documents/labs/ai-projects/kumiko"},
+  {o:"zuexx",n:"dotfiles",d:"zsh、git、編輯器設定",l:"Shell",p:false,t:"3 天前"},
+  {o:"zuexx",n:"notes",d:"讀書筆記",l:null,p:true,t:"上週"},
+  {o:"zuexx",n:"tauri-playground",d:"Tauri 2 試驗",l:"Rust",p:false,t:"8 月 12 日"},
+  {o:"zuexxstudio",n:"site",d:"工作室網站",l:"CSS",p:false,t:"昨天",local:"~/Documents/GitHub/zuexxstudio/site"},
+  {o:"zuexxstudio",n:"api",d:"後端服務",l:"Go",p:true,t:"4 天前"},
+  {o:"zuexxstudio",n:"design-tokens",d:"設計系統色票與字級",l:"TypeScript",p:true,t:"9 月 30 日"},
+  {o:"acme-labs",n:"crawler",d:"資料爬蟲（協作）",l:"Python",p:true,t:"上週",collab:true},
+];
+const adoRepos = [
+  {o:"zuexxstudio",proj:"kumiko",n:"kumiko",d:"專案 kumiko",t:"今天",local:"~/Documents/labs/kumiko-ado-test",ado:true},
+  {o:"zuexxstudio",proj:"kumiko",n:"kumiko-docs",d:"專案 kumiko",t:"上週",ado:true},
+  {o:"contoso",proj:"Shop",n:"web",d:"專案 Shop",t:"昨天",ado:true},
+  {o:"contoso",proj:"Shop",n:"payment",d:"專案 Shop",t:"3 天前",ado:true},
+  {o:"contoso",proj:"Internal",n:"tools",d:"專案 Internal",t:"9 月 2 日",ado:true},
+];
+const adoGroups = [{k:"zuexxstudio",label:"組織 · zuexxstudio",c:"#2f7bd8"},{k:"contoso",label:"組織 · contoso",c:"#2f7bd8"}];
+const recent = [
+  {n:"kumiko",root:"~/Documents/labs/ai-projects/kumiko",s:"PR 畫面：ADO 檔案只依 PR head 查一次",t:"2 小時前",b:"main"},
+  {n:"site",root:"~/Documents/GitHub/zuexxstudio/site",s:"首頁換新圖",t:"昨天",b:"main"},
+  {n:"kumiko-ado-test",root:"~/Documents/labs/kumiko-ado-test",s:"示範 PR",t:"今天",b:"feature/demo"},
+];
+const groups = [
+  {k:"zuexx",label:"我的",c:"#a78bfa"},
+  {k:"zuexxstudio",label:"組織 · zuexxstudio",c:"#7dcfff"},
+  {k:"acme-labs",label:"協作 · acme-labs",c:"#e0af68"},
+];
+let mode="B", svc="gh", fold={}, tab="gh", clone=null, prog=-1, toast="", st="login", pal=false, other=false, wantBrowse=false;
+
+const logo = `<svg viewBox="0 0 48 48" fill="none" stroke-width="3.2" stroke-linecap="round"><path d="M16 6V42" stroke="var(--accent)"/><path d="M16 13C16 21 32 17 32 25V27C32 35 16 31 16 37" stroke="var(--text)" opacity=".55"/><circle cx="16" cy="13" r="4.5" fill="var(--bg)" stroke="var(--accent)"/><circle cx="32" cy="26" r="4.5" fill="var(--bg)" stroke="var(--text)" stroke-opacity=".7"/><circle cx="16" cy="37" r="4.5" fill="var(--accent)" stroke="var(--accent)"/></svg>`;
+
+const all = () => [...repos, ...adoRepos];
+function ghRow(r,i,badge=false){
+  return `<div class="r" data-repo="${i}"><div class="m">
+    <div class="l1">${badge?(r.ado?`<span class="logo lg-az" style="width:16px;height:16px;font-size:8px;border-radius:4px">Az</span>`:`<span class="logo lg-gh" style="width:16px;height:16px;font-size:8px;border-radius:4px">GH</span>`):""}<b>${r.n}</b>${r.p?`<span class="lock">私有</span>`:""}${r.l?`<span class="lang"><i style="background:${LC[r.l]}"></i>${r.l}</span>`:""}</div>
+    <div class="l2">${r.d} · ${r.t}更新</div>
+    ${r.local?`<div class="l3">${r.local}</div>`:""}
+  </div><div class="side">${r.local?`<span class="tag ok">已在電腦上</span>`:`<span class="btn act">下載並開啟</span>`}</div></div>`;
+}
+function ghList(which="gh", badge=false){
+  const src = which==="ado" ? adoGroups.map(g=>[g,true]) : which==="gh" ? groups.map(g=>[g,false]) : [...groups.map(g=>[g,false]),...adoGroups.map(g=>[g,true])];
+  return src.map(([g,ado])=>{
+    const rs = all().map((r,i)=>[r,i]).filter(([r])=>r.o===g.k && !!r.ado===ado);
+    const icon = ado?`<span class="logo lg-az" style="width:16px;height:16px;font-size:8px;border-radius:4px">Az</span>`:(badge?`<span class="logo lg-gh" style="width:16px;height:16px;font-size:8px;border-radius:4px">GH</span>`:`<span class="av" style="background:${g.c}"></span>`);
+    return `<div class="grp">${icon}${g.label}<span style="margin-left:auto;font-weight:500">${rs.length}</span></div>`+rs.map(([r,i])=>ghRow(r,i)).join("");
+  }).join("");
+}
+function secList(){
+  return [["gh","GitHub","lg-gh","GH","zuexx"],["ado","Azure DevOps","lg-az","Az","2 個組織"]].map(([k,t,c,a,w])=>
+    `<div class="grp" data-fold="${k}" style="cursor:pointer;font-size:12px;color:var(--text);padding:10px 14px;border-bottom:1px solid var(--line)"><span>${fold[k]?"▸":"▾"}</span><span class="logo ${c}" style="width:18px;height:18px;font-size:9px;border-radius:5px">${a}</span>${t}<span class="sub" style="font-weight:500">${w}</span></div>`
+    + (fold[k]?"":`<div style="padding-left:10px">${ghList(k)}</div>`)).join("");
+}
+function recentList(){
+  return recent.map(r=>`<div class="r"><div class="m"><div class="l1"><b>${r.n}</b><span class="sub">⎇ ${r.b}</span></div><div class="l2">${r.s} · ${r.t}</div><div class="l3">${r.root}</div></div></div>`).join("");
+}
+const head = (extra="") => `<div class="brand">${logo}<div><h1>Kumiko</h1><div class="sub">開啟一個 git 儲存庫開始</div></div></div>
+  <div class="acts"><button class="btn pri">開啟儲存庫…<kbd>⌘O</kbd></button>${extra}<span class="hint">或把資料夾拖進視窗</span></div>`;
+const who = `<span class="sub" style="display:flex;align-items:center;gap:6px"><span class="av" style="background:#a78bfa;width:18px;height:18px;font-size:9px">Z</span>zuexx</span>`;
+
+function A(){
+  return `<div class="welcome"><div class="card">${head()}
+    <div class="rhead"><div class="seg"><button data-tab="recent" class="${tab==="recent"?"on":""}">最近開啟</button><button data-tab="gh" class="${tab==="gh"?"on":""}">GitHub</button></div>
+      ${tab==="gh"?who:""}<label class="rfilter">⌕<input placeholder="篩選"></label></div>
+    <div class="list">${tab==="gh"?ghList():recentList()}</div>
+  </div></div>`;
+}
+function B(){ return wide(`<div class="seg"><button data-svc="gh" class="${svc==="gh"?"on":""}">GitHub</button><button data-svc="ado" class="${svc==="ado"?"on":""}">Azure DevOps</button></div>`, ghList(svc)); }
+function B2(){ return wide(`<h4>遠端儲存庫</h4>`, ghList("all", true)); }
+function B3(){ return wide(`<h4>遠端儲存庫</h4>`, secList()); }
+function wide(hd, body){
+  return `<div class="welcome"><div class="card wide">${head()}
+    <div class="cols">
+      <div><div class="rhead"><h4>最近開啟</h4></div><div class="list">${recentList()}</div></div>
+      <div><div class="rhead">${hd}<label class="rfilter">⌕<input placeholder="篩選"></label></div><div class="list">${body}</div></div>
+    </div>
+  </div></div>`;
+}
+function C(){
+  return `<div class="welcome"><div class="card">${head(`<button class="btn" data-pal>從 GitHub 開啟…<kbd>⌘⇧O</kbd></button>`)}
+    <div class="rhead"><h4>最近開啟</h4></div><div class="list">${recentList()}</div>
+  </div></div>
+  ${pal?`<div class="dim" data-x><div class="dlg pal"><div class="q"><span class="logo lg-gh" style="width:22px;height:22px;font-size:10px;border-radius:6px">GH</span><input autofocus placeholder="搜尋你的 GitHub 儲存庫"> ${who}</div>
+    <div class="list">${ghList()}</div>
+    <div class="ft"><span>↑↓ 選擇</span><span>Enter 開啟或下載</span><span>Esc 關閉</span></div></div></div>`:""}`;
+}
+
+function S(){
+  const card = {
+    nogh:`<div class="row"><span class="logo lg-gh">GH</span><div class="nm"><b>GitHub</b><span class="sub">透過 gh 指令列工具</span></div><div class="rr"><span class="tag warn">沒有安裝 gh</span></div></div>
+      <div class="form"><div class="step">Kumiko 透過 GitHub 官方的 <b>gh</b> 工具連 GitHub。在終端機執行：<br><span class="mono" style="background:var(--bg);padding:3px 8px;border-radius:5px">brew install gh</span><span class="sub">　裝好後回來按「重新檢查」</span></div>
+      <div class="da"><button class="btn">安裝說明 ↗</button><button class="btn pri">重新檢查</button></div></div>`,
+    login:`<div class="row"><span class="logo lg-gh">GH</span><div class="nm"><b>GitHub</b><span class="sub">透過 gh 指令列工具</span></div><div class="rr"><span class="tag off">未登入</span><button class="btn pri" data-st="code">用 GitHub 登入</button></div></div>`,
+    code:`<div class="row"><span class="logo lg-gh">GH</span><div class="nm"><b>GitHub</b><span class="sub">透過 gh 指令列工具</span></div><div class="rr"><span class="sub"><span class="spin"></span>　等你在瀏覽器完成…</span></div></div>
+      <div class="form"><div class="code"><span class="c">8F2C-41DA</span><button class="btn">複製</button></div>
+      <div class="step">已幫你打開 <b>github.com/login/device</b>，貼上這組代碼並按「Authorize」。<br><span class="sub">完成後這裡會自動更新，不用回來按任何東西。</span></div>
+      <div class="da"><button class="btn">重新打開瀏覽器</button><button class="btn ghost" data-st="login">取消</button><button class="btn pri" data-st="ok">（小樣：假裝完成）</button></div></div>`,
+    ok:`<div class="row"><span class="logo lg-gh">GH</span><div class="nm"><b>GitHub</b><span class="sub">透過 gh 指令列工具 · gh 2.62.0</span></div><div class="rr"><button class="btn" data-st="code">＋ 再登入一個帳號</button></div></div>
+      <div class="acct"><span class="av" style="background:#a78bfa">Z</span><b>zuexx</b><span class="sub">個人 · 目前使用中</span><div class="rr"><span class="tag ok">已登入</span><button class="btn ghost danger">登出</button></div></div>
+      <div class="acct"><span class="av" style="background:#7dcfff">W</span><b>zuexx-work</b><span class="sub">工作</span><div class="rr"><button class="btn ghost">切換成這個</button><button class="btn ghost danger">登出</button></div></div>`,
+  }[st];
+  return `<div class="settings"><div class="left"><div class="t">設定</div><a>外觀</a><a>版面</a><a>編輯與確認</a><a class="on">帳號</a></div>
+  <div class="body"><div class="inner">
+    <div class="states">${[["nogh","沒裝 gh"],["login","未登入"],["code","登入中"],["ok","已登入（兩個帳號）"]].map(([k,t])=>`<button data-st="${k}" class="${st===k?"on":""}">${t}</button>`).join("")}</div>
+    <h2>帳號</h2><p class="lead">連接 Git 服務後，就能在 Kumiko 裡看 PR、列出你的儲存庫。Kumiko 依儲存庫的遠端網址自動選用對應的帳號。</p>
+    <div class="svc">${card}</div>
+    <div class="svc"><div class="row"><span class="logo lg-az">Az</span><div class="nm"><b>Azure DevOps</b><span class="sub">用個人存取權杖（PAT）連接</span></div><div class="rr"><span class="tag ok">zuexxstudio</span></div></div></div>
+    <h2 style="margin-top:28px">下載位置</h2><p class="lead">從 GitHub 下載儲存庫時預設放的資料夾，下載時仍可改。</p>
+    <div class="path" style="max-width:520px"><div class="in"><b>${HOME}</b></div><button class="btn">變更…</button></div>
+    <label class="chk on" style="margin-top:10px"><i>✓</i>依擁有者分資料夾（例如 ${HOME}/zuexxstudio/api）</label>
+  </div></div></div>`;
+}
+
+function cloneDlg(){
+  if(!clone) return "";
+  const r = clone;
+  const dest = other ? `~/Desktop/<b>${r.n}</b>` : `<span>${HOME}/${r.o}/</span><b>${r.n}</b>`;
+  const busy = prog>=0;
+  return `<div class="dim"><div class="dlg">
+    <h3>${r.ado?`<span class="logo lg-az" style="width:22px;height:22px;font-size:10px;border-radius:6px">Az</span>`:`<span class="logo lg-gh" style="width:22px;height:22px;font-size:10px;border-radius:6px">GH</span>`}下載 ${r.o}/${r.n}</h3>
+    <div class="fld"><label>放在</label><div class="path"><div class="in">${dest}</div><button class="btn" data-other ${busy?"disabled":""}>選別的位置…</button></div>
+      ${other?`<span class="sub">只有這次放在這裡；預設位置不變（可在「設定 → 帳號」改）</span>`:""}</div>
+    ${busy?`<div class="fld"><div class="row2"><span class="sub">${prog<100?"正在下載…":"完成，正在開啟"}</span><span class="sub" style="margin-left:auto">${Math.min(prog,100)}%</span></div><div class="bar"><i style="width:${Math.min(prog,100)}%"></i></div></div>`:""}
+    <div class="da"><span class="msg sub">${r.ado?`用 ${r.o} 的權杖下載`:r.p?"私有儲存庫，用 zuexx 的帳號下載":""}</span><button class="btn" data-cancel>${busy?"停止":"取消"}</button><button class="btn pri" data-go ${busy?"disabled":""}>下載並開啟</button></div>
+  </div></div>`;
+}
+
+function render(){
+  document.getElementById("note").textContent = notes[mode];
+  document.getElementById("root").innerHTML = ({B,B2,B3,S})[mode]() + cloneDlg() + (toast?`<div class="toast"><span style="color:var(--add)">✓</span>${toast}</div>`:"");
+}
+document.querySelector(".switch").onclick = e=>{
+  const m = e.target.dataset.m; if(!m) return;
+  mode=m; clone=null; prog=-1; toast=""; pal=false;
+  document.querySelectorAll(".switch button").forEach(b=>b.classList.toggle("on", b.dataset.m===m));
+  render();
+};
+document.getElementById("root").addEventListener("click", e=>{
+  const el = e.target.closest("[data-repo],[data-svc],[data-fold],[data-tab],[data-st],[data-pal],[data-cancel],[data-go],[data-other],[data-x]");
+  if(!el) return;
+  const d = el.dataset; toast="";
+  if(d.svc){ svc=d.svc; }
+  else if(d.fold){ fold[d.fold]=!fold[d.fold]; }
+  else if(d.tab){ tab=d.tab; }
+  else if(d.st){ st=d.st; }
+  else if(d.pal!==undefined){ pal=true; }
+  else if(d.x!==undefined && e.target===el){ pal=false; }
+  else if(d.repo){ const r=all()[+d.repo]; pal=false;
+    if(r.local){ toast=`已開啟 ${r.n}（新分頁）`; } else { clone=r; prog=-1; other=false; } }
+  else if(d.other!==undefined){ other=!other; }
+  else if(d.cancel!==undefined){ clone=null; prog=-1; }
+  else if(d.go!==undefined){ prog=0; const t=setInterval(()=>{ prog+=9; if(prog>=110){ clearInterval(t); const r=clone; r.local=(other?"~/Desktop/":`${HOME}/${r.o}/`)+r.n; clone=null; prog=-1; toast=`已下載並開啟 ${r.n}`; } render(); },180); }
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

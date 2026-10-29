@@ -3,12 +3,14 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：設定頁已合併（10/29），user 確認。
-- 分支 `feat/azure-devops`（worktree `~/Documents/labs/ai-projects/kumiko-ado`）：Azure DevOps 完成，user 在測試組織確認逐行留言；尚未合併。
+- main 最新：Azure DevOps 已合併（10/29）。
+- **下一件事：寫 GitHub 帳號整合的實作計畫**（superpowers:writing-plans）。設計已經 user 同意：`docs/superpowers/specs/2026-10-29-github-accounts-design.md`，小樣 `design/github.html`（選 B1）。計畫寫到 `docs/superpowers/plans/2026-10-29-github-accounts.md`，實作照慣例在 worktree 開 `feat/github-accounts`。
+- 重點：GitHub 兩種登入（Kumiko 自己的 device flow＋沿用 gh 的權杖），多帳號且有兩個以上時要顯示目前帳號（工具列標籤等）；歡迎頁變寬、右欄列遠端儲存庫（GitHub／Azure DevOps 切換）、點了下載並開啟；Kumiko 的網路 git 指令用環境變數臨時換成 Kumiko 的憑證協助程式，不動全域設定。PR 改成不靠 gh 是下一段，另開設計。需要 user 註冊 GitHub OAuth App（計畫裡要有帶 user 做的步驟）。
+- 之後順序（user 10/29 指定）：PR 不靠 gh → 23 打包安裝檔＋圖示 → 12、13 標籤與分支改名 → 14–16 查歷史。
 - 測試：前端 vitest 220 項、後端 Rust 234 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁。
 
-## Azure DevOps（10/29 完成，待合併）
+## Azure DevOps（10/29 完成，已合併）
 - 帳號：`src-tauri/src/accounts.rs`（`accounts.json` 只存組織、名稱、到期日；PAT 存鑰匙圈 service `dev.zuexx.kumiko`、account `ado:<組織>`）；前端 `src/accounts.ts`（到期狀態，14 天內算快到期）、`src/components/AccountsSection.tsx`（設定頁「帳號」）。PAT 由 user 自己貼進 App，絕不經過對話、記錄、錯誤訊息、git 參數或前端狀態。
 - 後端：`ado.rs`（純函式：解析遠端網址 dev.azure.com／visualstudio.com、組 API 網址、頭像網址白名單）、`ado_http.rs`（`Http` 介面＋reqwest 實作，Basic 認證，REST 7.1，狀態碼轉錯誤碼，頭像限 1 MB 且必須是圖片）、`ado_pr.rs`（清單、詳情、討論串、投票、合併、開新 PR、草稿轉正式、取出、範本、搜尋人員、逐行留言、本機算檔案差異 `local_files`）。`pr.rs` 的 `forge()` 依遠端分流 GitHub／Azure DevOps，指令 `forge_repo` 回 `ok`／`notGithub`／`missing`／`auth`／`ado`／`adoNoAccount`／`adoAuth`。
 - 錯誤碼：`ADO_NO_ACCOUNT`（沒連這個組織）、`ADO_AUTH`（PAT 失效／過期，含 203 登入頁）、`ADO_SCOPE`（權限不足）、`ADO_NOT_FOUND`、`ADO_NET`、`ADO_STALE`（PR 已更新或分支不在，例如 TF401192）、`KEYRING`。前端 `src/ado.ts` 轉成中文。
@@ -82,7 +84,7 @@
 
 ## 下一步
 - 提交右鍵選單的小問題先不修：往前移時說明誤稱會丟提交、衝突後完成的反轉在復原清單名稱重複、可能抓到舊的自動暫存、確認窗開著時改檔會跳英文錯誤、揀選沒改動的訊息沒寫分支名。
-- Azure DevOps 已完成（見上方），等 user 在公司儲存庫試過再合併回 main。設計 `docs/superpowers/specs/2026-10-29-azure-devops-design.md`、計畫 `docs/superpowers/plans/2026-10-29-azure-devops.md`。
+- Azure DevOps 已合併回 main。設計 `docs/superpowers/specs/2026-10-29-azure-devops-design.md`、計畫 `docs/superpowers/plans/2026-10-29-azure-devops.md`。
 - 之後：26 的 Bitbucket，需另開設計與計畫。
 - 復原的小問題先不修（最終審查 M1–M9）：沒變更時「存入」也記一步、「只在本機退回」說明對合併不準、Mac 上 Ctrl+Z 也會復原等。
 - PR 詳情的 B、C 版面還沒請 user 實際看過；有空可在「設定 → PR 詳情的位置」切換看看。
