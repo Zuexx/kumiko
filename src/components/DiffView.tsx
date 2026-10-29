@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { errText, type Diff } from "../api";
 import { parseDiff } from "../diff";
+import { anchorOf } from "../lineComments";
 import { buildPatch, changeIndices, rangeIndices } from "../patch";
 import { IcClose } from "./icons";
 
@@ -17,9 +18,11 @@ interface Props {
   onClose: () => void;
   /** 所在分頁是不是目前分頁；不是就不聽鍵盤 */
   active?: boolean;
+  /** 逐行留言：可留言的列滑過會出現「＋」，rows 的節點插在該列下方（key 是列索引） */
+  inline?: { rows: Map<number, ReactNode>; onPlus: (rows: number[]) => void };
 }
 
-export function DiffView({ path, label, load, ops, busy, onApply, onClose, active = true }: Props) {
+export function DiffView({ path, label, load, ops, busy, onApply, onClose, active = true, inline }: Props) {
   const [diff, setDiff] = useState<Diff | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<number>>(new Set());
@@ -94,7 +97,7 @@ export function DiffView({ path, label, load, ops, busy, onApply, onClose, activ
         {lineOps && lines.length > 0 && <span className="diffhint">點行號選取要{ops === "staged" ? "取消暫存" : "暫存"}的行，可拖曳或按住 Shift</span>}
         <button className="icobtn" onClick={onClose} title="關閉（Esc）"><IcClose /></button>
       </div>
-      <div className={`diffbody${lineOps ? " ops" : ""}`}>
+      <div className={`diffbody${lineOps ? " ops" : ""}${inline ? " lc" : ""}`}>
         {err ? <div className="diffnote">{err}</div>
           : !diff ? <div className="diffnote">載入中…</div>
           : diff.binary ? <div className="diffnote">二進位檔案，無法顯示差異</div>
@@ -117,14 +120,23 @@ export function DiffView({ path, label, load, ops, busy, onApply, onClose, activ
                 );
               }
               if (l.kind === "note") return <div key={i} className="dl"><span className="ln" /><span className="ln" /><span className="sg" /><span style={{ color: "var(--muted)" }}>{l.text}</span></div>;
-              const pickable = lineOps && l.kind !== "ctx";
+              const pickable = lineOps ? l.kind !== "ctx" : !!inline && anchorOf(l) !== null;
               const gut = pickable ? { onMouseDown: (e: React.MouseEvent) => onGutterDown(i, e) } : {};
+              const below = inline?.rows.get(i);
               return (
-                <div key={i} className={`dl ${l.kind}${sel.has(i) ? " sel" : ""}`} onMouseEnter={pickable ? () => extend(i) : undefined}>
-                  <span className="ln" {...gut}>{l.o ?? ""}</span><span className="ln" {...gut}>{l.n ?? ""}</span>
-                  <span className="sg" {...gut}>{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span>
-                  <span>{l.text || " "}</span>
-                </div>
+                <Fragment key={i}>
+                  <div className={`dl ${l.kind}${sel.has(i) ? " sel" : ""}`} onMouseEnter={pickable ? () => extend(i) : undefined}>
+                    {inline && pickable && (
+                      <span className="lc-plus" title="在這一行留言"
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={() => inline.onPlus(sel.has(i) ? [...sel].sort((a, b) => a - b) : [i])}>＋</span>
+                    )}
+                    <span className="ln" {...gut}>{l.o ?? ""}</span><span className="ln" {...gut}>{l.n ?? ""}</span>
+                    <span className="sg" {...gut}>{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span>
+                    <span>{l.text || " "}</span>
+                  </div>
+                  {below && <div className="inl">{below}</div>}
+                </Fragment>
               );
             })}
         {diff?.truncated && <div className="diffnote">差異過大，只顯示前 2MB</div>}
