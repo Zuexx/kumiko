@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { api, errText } from "./api";
+import { api, errText, type GhState } from "./api";
 import { THEMES, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { DEFAULT_COLS, type GraphCols } from "./components/CommitGraph";
 import type { TreeMode } from "./components/Detail";
@@ -17,7 +17,7 @@ import { activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction,
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 import { SettingsPage } from "./components/SettingsPage";
-import type { SectionId, SettingKey, Settings } from "./settings";
+import { loadCloneByOwner, loadCloneRoot, saveCloneByOwner, saveCloneRoot, type SectionId, type SettingKey, type Settings } from "./settings";
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -116,9 +116,18 @@ export default function App() {
     if (typeof dir === "string") openRepo(dir);
   };
 
-  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView };
+  const [cloneRoot, setCloneRootState] = useState(loadCloneRoot);
+  const setCloneRoot = (v: string) => { setCloneRootState(v); saveCloneRoot(v); };
+  const [cloneByOwner, setCloneByOwnerState] = useState(loadCloneByOwner);
+  const setCloneByOwner = (v: boolean) => { setCloneByOwnerState(v); saveCloneByOwner(v); };
+  const [gh, setGh] = useState<GhState | null>(null);
+  const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => {}), []);
+  useEffect(() => { void reloadGh(); }, [reloadGh]);
+
+  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
     theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView,
+    cloneRoot: setCloneRoot, cloneByOwner: setCloneByOwner,
   };
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -176,7 +185,7 @@ export default function App() {
             </div>
           );
         })}
-        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} section={settingsSection} onClose={closeSettings} /></div>}
+        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} section={settingsSection} gh={gh} reloadGh={reloadGh} onClose={closeSettings} /></div>}
       </div>
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />

@@ -92,6 +92,10 @@ export type MergeWay = "merge" | "squash" | "rebase" | "semilinear";
 export type ReviewKind = "approve" | "request-changes" | "comment";
 export interface Person { login: string; avatar: string }
 export interface GhRepo { host: string; owner: string; name: string; defaultBranch: string; mergeWays: MergeWay[]; autoMerge: boolean; viewer: string }
+export interface GhAccount { login: string; avatar: string; source: "kumiko" | "gh"; invalid: boolean; ghGone: boolean }
+export interface GhState { active: string | null; accounts: GhAccount[]; ghLogins: string[] }
+export interface LoginCode { flow: string; userCode: string; verificationUri: string; expiresIn: number }
+
 export interface AdoRepo {
   org: string; project: string; name: string; repoId: string; projectId: string; defaultBranch: string;
   /** 自己的 id */
@@ -226,6 +230,13 @@ export const api = {
   prLineComment: (repo: string, number: number, path: string, side: "new" | "old", start: number, end: number, body: string) =>
     invoke<void>("pr_line_comment", { repo, number, path, side, start, end, body }),
   prSearchPeople: (repo: string, query: string) => invoke<PersonHit[]>("pr_search_people", { repo, query }),
+  ghAccounts: () => invoke<GhState>("gh_accounts"),
+  ghLoginStart: () => invoke<LoginCode>("gh_login_start"),
+  ghLoginWait: (flow: string) => invoke<GhAccount>("gh_login_wait", { flow }),
+  ghLoginCancel: (flow: string) => invoke<void>("gh_login_cancel", { flow }),
+  ghAdopt: (login: string) => invoke<GhAccount>("gh_adopt", { login }),
+  ghAccountUse: (login: string) => invoke<void>("gh_account_use", { login }),
+  ghAccountRemove: (login: string) => invoke<void>("gh_account_remove", { login }),
   adoAvatar: (url: string) => invoke<string>("ado_avatar", { url }),
   prCheckout: (repo: string, number: number) => invoke<void>("pr_checkout", { repo, number }),
   undoHistory: (repo: string) => invoke<UndoStep[]>("undo_history", { repo }),

@@ -30,11 +30,29 @@ const ERR_TEXT: Record<string, string> = {
   ADO_NET: "連不上 Azure DevOps，請檢查網路",
   ADO_STALE: "PR 有新的提交，請重新整理後再合併",
   ADO_SOURCE_GONE: "PR 的來源提交不在本機，可能來源分支已刪除或被強制推送，請在瀏覽器看",
+  GH_AUTH_EXPIRED: "GitHub 帳號已失效，請重新登入",
+  GH_NET: "連不上 GitHub，請檢查網路",
+  GH_DEVICE_EXPIRED: "代碼過期了",
+  GH_DEVICE_DENIED: "你在瀏覽器拒絕了授權",
+  CLONE_EXISTS: "這個位置已經有東西",
+  CLONE_AUTH: "沒有權限下載這個儲存庫",
+  CLONE_NET: "連不上，請檢查網路",
   KEYRING: "無法存取系統鑰匙圈，請確認 Kumiko 有權限",
 };
 
+const CLONE_FAILED = "CLONE_FAILED:";
+
 export function adoErrText(code: string): string {
+  if (code.startsWith(CLONE_FAILED)) return `下載失敗：${code.slice(CLONE_FAILED.length)}`;
   return ERR_TEXT[code] ?? code;
+}
+
+/** 同 adoErrText，但失效與沒權限的訊息帶上帳號名稱 */
+export function errWithAccount(code: string, login: string | null): string {
+  if (!login) return adoErrText(code);
+  if (code === "GH_AUTH_EXPIRED") return `GitHub 帳號 ${login} 已失效，請重新登入`;
+  if (code === "CLONE_AUTH") return `${adoErrText(code)}（用 ${login}）`;
+  return adoErrText(code);
 }
 
 export function tokenPageUrl(org: string): string {

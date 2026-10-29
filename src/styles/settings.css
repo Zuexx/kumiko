@@ -72,3 +72,18 @@
 .accts .scopes .ln { color: var(--accent); cursor: pointer; }
 .accts .form .acts { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
 .accts .form .acts .msg { margin-right: auto; font-size: 12px; }
+
+/* GitHub 卡片：頭像、登入代碼、等待中 */
+.accts .acct .av { width: 22px; height: 22px; border-radius: 50%; background: var(--line); flex: none; object-fit: cover; }
+.accts .acct.add { padding-left: 14px; }
+.accts .code-row { display: flex; align-items: center; gap: 12px; }
+.accts .code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 28px; font-weight: 700; letter-spacing: .12em; }
+.accts .waiting { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.accts .spin { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: gh-spin .8s linear infinite; }
+@keyframes gh-spin { to { transform: rotate(360deg); } }
+
+/* 下載位置 */
+.clone-set { margin-top: 18px; }
+.clone-row { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.clone-path { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; color: var(--text); }
+.clone-chk { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }

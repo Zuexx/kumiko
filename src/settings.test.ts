@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SECTIONS, SETTING_DEFAULTS, LAYOUT_SETTINGS, currentSection } from "./settings";
+import { SECTIONS, SETTING_DEFAULTS, LAYOUT_SETTINGS, currentSection, loadCloneRoot, loadCloneByOwner } from "./settings";
 import { loadTheme } from "./themes";
 import { loadConflictView } from "./conflict";
 import { loadMergeView } from "./merge";
@@ -18,12 +18,24 @@ describe("設定頁", () => {
       prView: loadPrView(empty),
       conflictView: loadConflictView(empty),
       mergeView: loadMergeView(empty),
+      cloneRoot: loadCloneRoot(empty),
+      cloneByOwner: loadCloneByOwner(empty),
     });
   });
 
   it("每個設定都排進某個分類，而且只出現一次", () => {
     const keys = SECTIONS.flatMap((s) => s.keys);
     expect(keys.sort()).toEqual(Object.keys(SETTING_DEFAULTS).sort());
+  });
+
+  it("下載位置的設定：預設空字串與勾選，存過的讀得回來", () => {
+    expect(SETTING_DEFAULTS.cloneRoot).toBe("");
+    expect(SETTING_DEFAULTS.cloneByOwner).toBe(true);
+    const mem = (v: string | null) => ({ getItem: () => v, setItem: () => {} });
+    expect(loadCloneRoot(mem("/data/repos"))).toBe("/data/repos");
+    expect(loadCloneByOwner(mem("false"))).toBe(false);
+    expect(loadCloneByOwner(mem("true"))).toBe(true);
+    expect(loadCloneByOwner(mem("壞"))).toBe(true);
   });
 
   it("版面設定的每個選項都有縮圖，預設值是其中一個選項", () => {
