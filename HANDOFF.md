@@ -53,7 +53,8 @@
 - 測試：後端 `src-tauri/src/undo_tests.rs`（真的儲存庫，含已推送、合併衝突不記錄、Kumiko 外的提交／重設／重定基底）；前端 `src/undo.test.ts`。
 
 ## 下一步
-- 下一個功能建議：9 揀選、10 反轉、11 重設分支一起做（都是提交圖右鍵），順帶 8 危險操作白話說明；等 user 選。
+- 進行中（10/29）：9 揀選、10 反轉、11 重設＋8 危險操作說明。設計 `docs/superpowers/specs/2026-10-29-commit-actions-design.md`、小樣 `design/commit-actions.html`（user 看過說很好）、計畫 `docs/superpowers/plans/2026-10-29-commit-actions.md`，照計畫從 Task 1 開始實作。
+- 之後：25 獨立設定頁面、26 帳號整合（GitHub／Azure DevOps／Bitbucket／GitLab），10/29 user 提出，已加進 PLAN 待辦。
 - 復原的小問題先不修（最終審查 M1–M9）：沒變更時「存入」也記一步、「只在本機退回」說明對合併不準、Mac 上 Ctrl+Z 也會復原等。
 - PR 詳情的 B、C 版面還沒請 user 實際看過；有空可在「設定 → PR 詳情的位置」切換看看。
 - 之後從 PLAN 待辦清單挑：★ 9–11 提交右鍵選單（揀選、反轉、重設）；反轉可和復原的「新增反轉提交」共用。
