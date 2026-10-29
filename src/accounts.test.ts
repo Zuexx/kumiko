@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { adoErrText, expiryState, tokenPageUrl } from "./accounts";
+import { adoErrText, daysLeft, expiryState, tokenPageUrl } from "./accounts";
 
 describe("帳號", () => {
   const now = new Date(2026, 9, 29, 1, 0);
+  it("剩幾天", () => {
+    expect(daysLeft("2026-11-05", now)).toBe(7);
+    expect(daysLeft("2026-10-29", now)).toBe(0);
+    expect(daysLeft("2026-10-28", now)).toBe(-1);
+    expect(daysLeft(null, now)).toBeNull();
+    expect(daysLeft("壞的", now)).toBeNull();
+  });
   it("到期狀態", () => {
     expect(expiryState("2026-11-20", now)).toBe("ok");
     expect(expiryState("2026-11-12", now)).toBe("soon");

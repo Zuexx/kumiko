@@ -43,3 +43,18 @@ export function threadCounts(threads: PrThread[]): Map<string, number> {
   for (const t of threads) if (!t.system && t.path) m.set(t.path, (m.get(t.path) ?? 0) + 1);
   return m;
 }
+
+/** 「第 12 行」或「第 12–15 行」 */
+export function lineLabel(start: number, end: number): string {
+  return start === end ? `第 ${end} 行` : `第 ${start}–${end} 行`;
+}
+
+/**
+ * 逐行留言的串放不進目前差異（程式已變更）。
+ * lines：該檔目前差異的列；undefined＝檔案已不在 PR 的差異裡，null＝沒有差異內容（二進位或太大），無從判斷。
+ */
+export function threadChanged(t: PrThread, lines: DiffLine[] | null | undefined): boolean {
+  if (!t.path || t.end === null || lines === null) return false;
+  if (lines === undefined) return true;
+  return placeThreads(lines, [t], t.path).unplaced.length > 0;
+}

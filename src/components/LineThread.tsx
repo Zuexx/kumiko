@@ -1,44 +1,8 @@
-import { useEffect, useState } from "react";
-import { api, type Person, type PrThread } from "../api";
+import { useState } from "react";
+import type { PrThread } from "../api";
 import { isoRel } from "../pr";
-import { hue, initials } from "../themes";
 import { Avatar } from "./Avatar";
 import { Md } from "./Markdown";
-
-// Azure DevOps 的頭像要帶權杖下載；同一個網址只下載一次
-const adoCache = new Map<string, Promise<string>>();
-function useAdoAvatar(avatar: string): string | null {
-  const url = avatar.startsWith("ado:") ? avatar.slice(4) : null;
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!url) { setSrc(null); return; }
-    let live = true;
-    let p = adoCache.get(url);
-    if (!p) {
-      p = api.adoAvatar(url);
-      adoCache.set(url, p);
-      p.catch(() => adoCache.delete(url));
-    }
-    p.then((s) => live && setSrc(s)).catch(() => {});
-    return () => { live = false; };
-  }, [url]);
-  return src;
-}
-
-function Face({ p }: { p: Person }) {
-  const src = useAdoAvatar(p.avatar);
-  const size = 22;
-  if (src) return <img className="av" src={src} width={size} height={size} style={{ width: size, height: size }} alt="" title={p.login} />;
-  if (p.avatar.startsWith("ado:")) {
-    return (
-      <span className="av" title={p.login}
-        style={{ width: size, height: size, fontSize: 12, background: `hsl(${hue(p.login)} 45% 45%)` }}>
-        {initials(p.login)}
-      </span>
-    );
-  }
-  return <Avatar p={p} size={size} />;
-}
 
 interface ThreadProps {
   thread: PrThread;
@@ -70,7 +34,7 @@ export function LineThread({ thread, onReply, onToggle, busy }: ThreadProps) {
       </div>
       {thread.comments.map((c) => (
         <div key={c.id} className="lc-msg">
-          <Face p={c.author} />
+          <Avatar p={c.author} size={22} />
           <div className="lc-w">
             <small><b>{c.author.login}</b> · {isoRel(c.at)}</small>
             <Md text={c.body} />

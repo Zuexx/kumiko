@@ -4,15 +4,20 @@ export type ExpiryState = "ok" | "soon" | "expired" | "unknown";
 const SOON_DAYS = 14;
 const DAY = 86_400_000;
 
-/** expires 為 YYYY-MM-DD，與 now 的本機日期比較；到期日當天仍可用（算 soon），到期日前 14 天內算 soon */
-export function expiryState(expires: string | null, now: Date): ExpiryState {
-  if (!expires) return "unknown";
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expires);
-  if (!m) return "unknown";
+/** expires（YYYY-MM-DD）距今天（本機日期）還有幾天；到期日當天是 0，格式不對回 null */
+export function daysLeft(expires: string | null, now: Date): number | null {
+  const m = expires ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(expires) : null;
+  if (!m) return null;
   // 兩邊都當成「日曆日」比較：到期日照字面，今天取本機日期
   const end = Date.UTC(+m[1], +m[2] - 1, +m[3]);
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const left = Math.round((end - today) / DAY);
+  return Math.round((end - today) / DAY);
+}
+
+/** 到期日當天仍可用（算 soon），到期日前 14 天內算 soon */
+export function expiryState(expires: string | null, now: Date): ExpiryState {
+  const left = daysLeft(expires, now);
+  if (left === null) return "unknown";
   if (left < 0) return "expired";
   return left <= SOON_DAYS ? "soon" : "ok";
 }

@@ -100,6 +100,9 @@ export function mergeState(pr: PrSummary, repo: { autoMerge: boolean }): MergeSt
   }
 }
 
+/** PR 編號的寫法：GitHub「#42」、Azure DevOps「!42」 */
+export const prNum = (n: number, ado: boolean) => `${ado ? "!" : "#"}${n}`;
+
 /** 同儲存庫 PR 的 head 分支 → PR；清單已依更新時間排序，同名取第一個 */
 export function prByBranch(prs: PrSummary[]): Map<string, PrSummary> {
   const m = new Map<string, PrSummary>();

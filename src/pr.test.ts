@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GhRepo, PrDetail, PrSummary, Ref } from "./api";
 import {
   checkSummary, defaultTitle, duration, failedRunIds, loadMergeWay, loadPrView, MERGE_WAYS, mergeState, needsPush,
-  prByBranch, reviewLabel, saveMergeWay, savePrView, timeline,
+  prByBranch, prNum, reviewLabel, saveMergeWay, savePrView, timeline,
 } from "./pr";
 
 const kv = (init: Record<string, string> = {}) => {
@@ -149,5 +149,12 @@ describe("duration 與 failedRunIds", () => {
       { name: "c", state: "ok", startedAt: null, completedAt: null, url: null, runId: 2 },
       { name: "d", state: "bad", startedAt: null, completedAt: null, url: null, runId: null },
     ])).toEqual([1]);
+  });
+});
+
+describe("prNum", () => {
+  it("GitHub 用 #，Azure DevOps 用 !", () => {
+    expect(prNum(42, false)).toBe("#42");
+    expect(prNum(482, true)).toBe("!482");
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PrThread } from "./api";
 import type { DiffLine } from "./diff";
-import { anchorOf, placeThreads, rangeOf, threadCounts } from "./lineComments";
+import { anchorOf, lineLabel, placeThreads, rangeOf, threadChanged, threadCounts } from "./lineComments";
 
 const add = (n: number): DiffLine => ({ kind: "add", text: "", n });
 const del = (o: number): DiffLine => ({ kind: "del", text: "", o });
@@ -54,5 +54,28 @@ describe("threadCounts", () => {
   it("路徑 → 非 system 串數", () => {
     const m = threadCounts([th({}), th({ id: 2 }), th({ id: 3, path: "b.ts" }), th({ id: 4, system: true }), th({ id: 5, path: null })]);
     expect([...m]).toEqual([["a.ts", 2], ["b.ts", 1]]);
+  });
+});
+
+describe("lineLabel", () => {
+  it("單行與多行", () => {
+    expect(lineLabel(12, 12)).toBe("第 12 行");
+    expect(lineLabel(12, 15)).toBe("第 12–15 行");
+  });
+});
+
+describe("threadChanged", () => {
+  const lines: DiffLine[] = [hunk, ctx(12, 12), add(13)];
+  it("放得進目前差異就沒變更", () => {
+    expect(threadChanged(th({ end: 13 }), lines)).toBe(false);
+  });
+  it("行號對不上、或檔案已不在差異裡算變更", () => {
+    expect(threadChanged(th({ end: 40 }), lines)).toBe(true);
+    expect(threadChanged(th({ end: 13 }), undefined)).toBe(true);
+  });
+  it("沒有差異內容（二進位或太大）、沒有行號的串不標", () => {
+    expect(threadChanged(th({ end: 40 }), null)).toBe(false);
+    expect(threadChanged(th({ start: null, end: null }), lines)).toBe(false);
+    expect(threadChanged(th({ path: null }), undefined)).toBe(false);
   });
 });

@@ -127,3 +127,48 @@
 .opt input { margin-top: 3px; accent-color: var(--accent); }
 .opt small { display: block; color: var(--muted); }
 .acts .sub { color: var(--muted); font-size: 12px; }
+
+/* ---------- PR：Azure DevOps（類別都帶 pr-／prs-／pc- 前綴，或限定在 PR 畫面底下） ---------- */
+.pr-prov { font-size: 10.5px; font-weight: 700; letter-spacing: 0; padding: 0 6px; margin-left: 6px; border-radius: 4px; color: #5a9be6; background: color-mix(in srgb, #2f7bd8 18%, transparent); flex: none; }
+.pd-meta .pr-prov { margin-left: 0; }
+.prs-soon { font-size: 10.5px; font-weight: 700; letter-spacing: 0; color: var(--mod); }
+.prs-hint .prs-go { display: block; margin-top: 6px; }
+.prs-hint .prs-go:hover { border-color: var(--accent); }
+/* 合併區：原則與建置 */
+.mergebox .pr-mitems { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.mergebox .pr-mitems .ck { font-size: 12px; }
+.mergebox .pr-mtx { color: var(--text); font-weight: 500; }
+.mergebox .pr-mwarn { flex-basis: 100%; color: var(--mod); }
+/* 投票：自己目前的票 */
+.review .acts .btn.voted { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+.review .acts .btn.voted:not(.pri) { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+/* 對話分頁的留言串 */
+.pr-conv-th { display: flex; flex-direction: column; gap: 6px; }
+.pr-conv-th .lc-thread { max-width: none; }
+.pr-th-at { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.pr-th-at .pr-jump { cursor: pointer; }
+.pr-th-at .pr-jump:hover { color: var(--accent); }
+.pr-stale { font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 4px; color: var(--mod); background: color-mix(in srgb, var(--mod) 14%, transparent); }
+.ev .pr-evtx { color: var(--text); overflow-wrap: anywhere; }
+/* 檔案分頁：留言串數、左清單右差異 */
+.card.list .li .pr-tc { font-size: 10.5px; color: var(--mod); background: color-mix(in srgb, var(--mod) 15%, transparent); border-radius: 8px; padding: 0 6px; flex: none; }
+.card.list .li.on { background: var(--sel); }
+.pr-fsplit { flex: 1; display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 0; }
+.pr-fsplit .pr-flist { border: 0; border-right: 1px solid var(--line); border-radius: 0; background: var(--panel); overflow: auto; }
+.pr-fsplit .pr-flist .li { border-bottom: 0; padding: 5px 10px; }
+.pr-fsplit > .empty { align-self: start; }
+.pr-fsplit .pr-diff { min-height: 0; }
+.pr-diff .lc-stack { display: flex; flex-direction: column; gap: 8px; }
+/* 開新 PR：審查者 */
+.pc-rvw { display: flex; flex-direction: column; gap: 6px; }
+.pc-rvw .lbl { margin-bottom: 0; }
+.pc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 4px 1px 9px; border-radius: 10px; background: var(--sel); color: var(--text); }
+.pc-chip button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 4px; border-radius: 6px; }
+.pc-chip button:hover { color: var(--text); background: var(--hover); }
+.pc-hits { border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); max-height: 200px; overflow: auto; }
+.pc-hit { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; }
+.pc-hit + .pc-hit { border-top: 1px solid var(--line); }
+.pc-hit.click { cursor: pointer; }
+.pc-hit.click:hover { background: var(--hover); }
+.pc-hit small, .pc-hit.sub { color: var(--muted); font-size: 12px; }
