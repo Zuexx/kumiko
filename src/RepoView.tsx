@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, AUTO_STASH_MSG, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type Ref, type RepoInfo, type Refs, type Status, type PrSummary, type UndoStep } from "./api";
+import { api, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type PrSummary, type UndoStep } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import type { GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -10,6 +10,9 @@ import type { ConflictView } from "./conflict";
 import { wipFiles } from "./wip";
 import { canDrop, type MergeView } from "./merge";
 import { MergeConfirm } from "./components/MergeConfirm";
+import { ActionConfirm } from "./components/ActionConfirm";
+import { PushRejected } from "./components/PushRejected";
+import { ACTION_STASH_MSG, autoStashOf, isPushRejected, menuState, type ActionKind, type ResetMode } from "./commitActions";
 import { useBranchDrag } from "./components/useBranchDrag";
 import { Sidebar } from "./components/Sidebar";
 import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
@@ -72,6 +75,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [diffTarget, setDiffTarget] = useState<DiffTarget | null>(null);
   const [diffVer, setDiffVer] = useState(0);
   const [merging, setMerging] = useState<{ source: string; target: string; preview: MergePreview; anchor: DOMRect } | null>(null);
+  const [acting, setActing] = useState<{ kind: ActionKind; sha: string; preview: ActionPreview; mode: ResetMode; anchor: DOMRect } | null>(null);
+  const [rejected, setRejected] = useState<Rejection | null>(null);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
@@ -277,14 +282,24 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   }, [refs, selectRow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onContext = useCallback((hash: string, x: number, y: number) => {
+    if (!repo) return;
     const c = byHash.get(hash);
-    setMenu({ x, y, items: [
-      { label: "在這裡建立分支…", onClick: () => newBranch(hash) },
-      { label: "切換到這個提交（分離 HEAD）", onClick: () => repo && run("checkout", () => api.checkout(repo.root, hash), `已切換到 ${hash.slice(0, 7)}`) },
-      { sep: true },
-      { label: "複製提交編號", onClick: () => copy(hash) },
-      ...(c ? [{ label: "複製摘要", onClick: () => copy(c.subject) }] : []),
-    ] });
+    const anchor = new DOMRect(x, y, 0, 0);
+    api.actionPreview(repo.root, hash).then((p) => {
+      const m = menuState(p);
+      const act = (kind: ActionKind) => () => setActing({ kind, sha: hash, preview: p, mode: p.inHead ? "soft" : "hard", anchor });
+      setMenu({ x, y, items: [
+        { label: "在這裡建立分支…", onClick: () => newBranch(hash) },
+        { label: "切換到這個提交（分離 HEAD）", onClick: () => run("checkout", () => api.checkout(repo.root, hash), `已切換到 ${hash.slice(0, 7)}`) },
+        { sep: true },
+        { label: `複製這個提交到 ${p.branch ?? "目前的 HEAD"}`, onClick: act("pick"), disabled: m.pick ?? undefined },
+        { label: "新增一個提交來抵消它", onClick: act("revert"), disabled: m.revert ?? undefined },
+        { label: m.resetLabel, onClick: act("reset"), disabled: m.reset ?? undefined, danger: m.resetDanger },
+        { sep: true },
+        { label: "複製提交編號", onClick: () => copy(hash) },
+        ...(c ? [{ label: "複製摘要", onClick: () => copy(c.subject) }] : []),
+      ] });
+    }).catch((e) => toast(errText(e), true));
   }, [byHash, repo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast("已複製")).catch(() => {});
@@ -362,7 +377,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? "合併完成" : "已繼續").then(offerPop);
 
   // ---------- 拖放合併 ----------
-  const autoStash = refs?.stashes.find((s) => s.message.includes(AUTO_STASH_MSG)) ?? null;
+  const autoStash = refs ? autoStashOf(refs.stashes) : null;
   const tipColor = (name: string) => {
     const r = refs?.refs.find((x) => x.kind !== "tag" && x.name === name);
     return r ? colorOf(r.hash) : "var(--muted)";
@@ -394,13 +409,69 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       }
     });
   };
-  // 合併結束（完成或中止）後，提醒取出合併前自動存入的暫存
+  // ---------- 提交右鍵操作 ----------
+  const doAction = () => {
+    if (!repo || !acting) return;
+    const { kind, sha, preview: p, mode } = acting;
+    setActing(null);
+    const stash = p.dirtyFiles.length > 0;
+    const name = kind === "pick" ? "揀選" : "反轉";
+    const branch = p.branch ?? "目前的 HEAD";
+    run(kind, async () => {
+      const o = kind === "pick" ? await api.cherryPick(repo.root, sha, stash)
+        : kind === "revert" ? await api.revertCommit(repo.root, sha, stash)
+        : await api.resetTo(repo.root, sha, mode === "hard");
+      const ok = kind === "pick" ? `已複製到 ${branch}` : kind === "revert" ? "已新增抵消提交"
+        : mode === "soft" ? "已退回，內容在已暫存區" : `已${p.inHead ? "退回" : "移動"} ${branch}`;
+      if (o.conflict) {
+        toast(`${name}時有衝突，解決後按「完成」${o.stashed ? "\n操作前的變更已存入暫存區，完成或中止後會問你要不要取出" : ""}`);
+        const s = await api.status(repo.root);
+        const first = s.entries.find((e) => e.conflicted);
+        setSelected(WIP);
+        if (first) openConflict(first.path);
+      } else if (o.popFailed) {
+        toast(`${ok}，但取出暫存時有衝突，暫存還留在清單裡`, true);
+      } else {
+        toast(ok);
+      }
+    });
+  };
+  // 推送被拒（遠端有本機沒有的提交）就跳強制推送確認窗，其他錯誤照舊顯示
+  const push = async () => {
+    if (!repo) return;
+    setBusy("push");
+    try {
+      await api.push(repo.root);
+      toast("已推送");
+    } catch (e) {
+      const msg = errText(e);
+      const r = isPushRejected(msg) ? await api.pushRejection(repo.root).catch(() => null) : null;
+      if (r) setRejected(r); else toast(msg, true);
+    } finally {
+      setBusy(null);
+      refresh(repo.root).catch((e) => toast(errText(e), true));
+      prs.refresh();
+    }
+  };
+  const forcePush = () => {
+    if (!repo || !rejected) return;
+    const r = rejected;
+    setRejected(null);
+    run("push", () => api.forcePush(repo.root, r.lease), `已強制推送到 ${r.upstream}`);
+  };
+  const pullInstead = () => {
+    if (!repo) return;
+    setRejected(null);
+    run("pull", () => api.pull(repo.root), "已拉取");
+  };
+
+  // 合併或提交操作結束（完成或中止）後，提醒取出操作前自動存入的暫存
   function offerPop() {
     if (!repo) return;
     api.refs(repo.root).then((r) => {
-      const s = r.stashes.find((x) => x.message.includes(AUTO_STASH_MSG));
+      const s = autoStashOf(r.stashes);
       if (s) setDialog({
-        kind: "confirm", title: "取出合併前存入的變更？", text: `${s.name}\n${s.message}`, ok: "取出",
+        kind: "confirm", title: s.message.includes(ACTION_STASH_MSG) ? "取出操作前存入的變更？" : "取出合併前存入的變更？", text: `${s.name}\n${s.message}`, ok: "取出",
         onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
       });
     }).catch(() => {});
@@ -485,7 +556,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || e.altKey) return;
-      if (isTypingTarget(document.activeElement) || busy || undoAsk || dialog || merging) return;
+      if (isTypingTarget(document.activeElement) || busy || undoAsk || dialog || merging || acting || rejected) return;
       e.preventDefault();
       if (e.shiftKey) { if (nextRedo) redoN(1); } else if (nextUndo) undoSteps_(1);
     };
@@ -617,7 +688,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         <span className="vsep" />
         {tbBtn("fetch", "擷取", IcFetch, () => run("fetch", () => api.fetch(repo.root), "已擷取所有遠端"))}
         {tbBtn("pull", "拉取", IcPull, () => run("pull", () => api.pull(repo.root), "已拉取"), status?.behind || headRef?.behind, !headRef?.upstream)}
-        {tbBtn("push", "推送", IcPush, () => run("push", () => api.push(repo.root), "已推送"), status?.ahead || headRef?.ahead, !refs?.headBranch)}
+        {tbBtn("push", "推送", IcPush, push, status?.ahead || headRef?.ahead, !refs?.headBranch)}
         {tbBtn("branch", "分支", IcBranch, () => newBranch(selCommit ? selCommit.hash : null))}
         {tbBtn("stash", "暫存", IcStash, () => setDialog({
           kind: "prompt", title: "暫存目前的變更", text: "包含未追蹤的檔案。可以留空。", placeholder: "說明（選填）", ok: "暫存", optional: true,
@@ -685,6 +756,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           ) : diffTarget && (
             <DiffView active={active} path={diffTarget.path} label={diffTarget.label} load={diffLoad} ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
           )}
+          {acting && mergeView === "C" && (
+            <ActionConfirm active={active} view={mergeView} kind={acting.kind} preview={acting.preview} sha={acting.sha} mode={acting.mode}
+              dirty={acting.preview.dirtyFiles.length > 0} anchor={acting.anchor} color={refs?.headBranch ? tipColor(refs.headBranch) : "var(--muted)"}
+              busy={!!busy} onMode={(mode) => setActing({ ...acting, mode })} onOk={doAction} onClose={() => setActing(null)} />
+          )}
+          {rejected && mergeView === "C" && (
+            <PushRejected active={active} view={mergeView} rejection={rejected} busy={!!busy}
+              onForce={forcePush} onPull={pullInstead} onClose={() => setRejected(null)} />
+          )}
           {merging && mergeView === "C" && (
             <MergeConfirm active={active} view="C" source={merging.source} target={merging.target} preview={merging.preview}
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
@@ -701,7 +781,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               selectedKey={diffTarget?.key ?? null} busy={!!busy}
               summary={summary} setSummary={setSummary} description={description} setDescription={setDescription} amend={amend} setAmend={setAmend}
               onAbort={abortOp} onContinue={continueOp}
-              note={status.operation === "merge" && autoStash ? "合併前的變更存在暫存區，完成或中止合併後會問你要不要取出" : undefined}
+              note={status.operation && autoStash ? (autoStash.message.includes(ACTION_STASH_MSG) ? "操作前的變更存在暫存區，完成或中止後會問你要不要取出" : "合併前的變更存在暫存區，完成或中止合併後會問你要不要取出") : undefined}
               onFile={(f) => f.kind === "conflict" ? openConflict(f.path) : setDiffTarget({
                 key: f.key, path: f.path, origPath: f.origPath ?? null,
                 mode: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
@@ -731,6 +811,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         )}
       </div>
 
+      {acting && mergeView !== "C" && (
+        <ActionConfirm active={active} view={mergeView} kind={acting.kind} preview={acting.preview} sha={acting.sha} mode={acting.mode}
+          dirty={acting.preview.dirtyFiles.length > 0} anchor={acting.anchor} color={refs?.headBranch ? tipColor(refs.headBranch) : "var(--muted)"}
+          busy={!!busy} onMode={(mode) => setActing({ ...acting, mode })} onOk={doAction} onClose={() => setActing(null)} />
+      )}
+      {rejected && mergeView !== "C" && (
+        <PushRejected active={active} view={mergeView} rejection={rejected} busy={!!busy}
+          onForce={forcePush} onPull={pullInstead} onClose={() => setRejected(null)} />
+      )}
       {merging && mergeView !== "C" && (
         <MergeConfirm active={active} view={mergeView} source={merging.source} target={merging.target} preview={merging.preview}
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
