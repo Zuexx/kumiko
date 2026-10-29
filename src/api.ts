@@ -113,6 +113,11 @@ export interface PrDetail { body: string; createdAt: string; comments: PrComment
 export interface PrFile { path: string; status: string; additions: number; deletions: number; patch: string | null }
 export interface LocalCommit { hash: string; subject: string }
 
+/** Azure DevOps 帳號（不含權杖）；missing＝鑰匙圈裡找不到權杖 */
+export interface Account {
+  service: string; org: string; id: string; name: string; email: string; expires: string | null; missing: boolean;
+}
+
 export const api = {
   openRepo: (path: string) => invoke<RepoInfo>("open_repo", { path }),
   repoSummary: (root: string) => invoke<RepoSummary>("repo_summary", { root }),
@@ -157,6 +162,9 @@ export const api = {
   resetTo: (repo: string, sha: string, hard: boolean) => invoke<ActionOutcome>("reset_to", { repo, sha, hard }),
   pushRejection: (repo: string) => invoke<Rejection | null>("push_rejection", { repo }),
   forcePush: (repo: string, lease: string) => invoke<void>("force_push", { repo, lease }),
+  accountsList: () => invoke<Account[]>("accounts_list"),
+  accountConnect: (org: string, token: string, expires: string | null) => invoke<Account>("account_connect", { org, token, expires }),
+  accountRemove: (org: string) => invoke<void>("account_remove", { org }),
   ghRepo: (repo: string) => invoke<GhRepoResult>("gh_repo", { repo }),
   prList: (repo: string) => invoke<PrSummary[]>("pr_list", { repo }),
   prDetail: (repo: string, number: number) => invoke<PrDetail>("pr_detail", { repo, number }),

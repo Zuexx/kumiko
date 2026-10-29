@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
 import { LAYOUT_SETTINGS, SECTIONS, SETTING_DEFAULTS, currentSection, type LayoutKey, type Rect, type SectionId, type SettingKey, type Settings } from "../settings";
+import { AccountsSection } from "./AccountsSection";
 import { IcBack, IcLayout, IcPalette, IcShield, IcUser } from "./icons";
 
 interface Props {
   values: Settings;
   onChange: <K extends SettingKey>(key: K, value: Settings[K]) => void;
   onClose: () => void;
+  /** 打開時要捲到的分類 */
+  section?: SectionId;
 }
 
 const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, acct: <IcUser /> };
 
 /** 設定整頁：佔滿分頁區域，左邊分類（點了捲到該段），右邊所有設定；改了立即生效 */
-export function SettingsPage({ values, onChange, onClose }: Props) {
+export function SettingsPage({ values, onChange, onClose, section }: Props) {
   const [cur, setCur] = useState<SectionId>("look");
   const body = useRef<HTMLDivElement>(null);
   const secs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
@@ -33,6 +36,11 @@ export function SettingsPage({ values, onChange, onClose }: Props) {
     const el = body.current, sec = secs.current[id];
     if (el && sec) el.scrollTo({ top: sec.offsetTop - el.offsetTop - 10, behavior: "smooth" });
   };
+  // 指定分類打開時直接捲過去（不要動畫）
+  useEffect(() => {
+    const el = body.current, sec = section && secs.current[section];
+    if (el && sec) { el.scrollTop = sec.offsetTop - el.offsetTop - 10; setCur(section!); }
+  }, [section]);
   const reset = () => (Object.keys(SETTING_DEFAULTS) as SettingKey[]).forEach((k) => onChange(k, SETTING_DEFAULTS[k]));
 
   return (
@@ -43,7 +51,7 @@ export function SettingsPage({ values, onChange, onClose }: Props) {
         <nav className="settings-nav">
           {SECTIONS.map((s) => (
             <a key={s.id} className={cur === s.id ? "on" : ""} onClick={() => jump(s.id)}>
-              {SEC_ICON[s.id]}{s.label}{s.later && <span className="later">之後</span>}
+              {SEC_ICON[s.id]}{s.label}
             </a>
           ))}
         </nav>
@@ -53,9 +61,9 @@ export function SettingsPage({ values, onChange, onClose }: Props) {
           {SECTIONS.map((s) => (
             <section key={s.id} className="settings-sec" ref={(el) => { secs.current[s.id] = el; }}>
               <h2>{s.label}</h2>
-              {s.later ? <AccountPlaceholder /> : (
+              <p className="lead">{s.lead}</p>
+              {s.id === "acct" ? <AccountsSection /> : (
                 <>
-                  <p className="lead">{s.lead}</p>
                   {s.keys.map((k) => k === "theme"
                     ? <ThemeSetting key={k} value={values.theme} onChange={(v) => onChange("theme", v)} />
                     : <LayoutSetting key={k} k={k} value={values[k]} onChange={(v) => onChange(k, v as never)} />)}
@@ -140,15 +148,5 @@ function LayoutThumb({ rects }: { rects: Rect[] }) {
         <i key={i} className={kind} style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }} />
       ))}
     </span>
-  );
-}
-
-function AccountPlaceholder() {
-  return (
-    <div className="settings-acct">
-      <b>帳號整合（之後做）</b><br />
-      在 Kumiko 裡登入 Git 服務，PR 與權限都從這裡管。目前 PR 透過已登入的 gh 指令列工具。
-      <div className="prov"><span>GitHub</span><span>Azure DevOps</span><span>Bitbucket</span><span>GitLab</span></div>
-    </div>
   );
 }

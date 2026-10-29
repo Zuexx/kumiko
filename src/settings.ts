@@ -26,7 +26,7 @@ export const SECTIONS: { id: SectionId; label: string; lead: string; keys: Setti
   { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
   { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView"] },
   { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView"] },
-  { id: "acct", label: "帳號", lead: "", keys: [], later: true },
+  { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡看 PR、留言、核准與合併。Kumiko 依儲存庫的遠端網址自動選用對應的帳號。", keys: [] },
 ];
 
 /** 縮圖裡的一塊：b＝底（工具列、側欄），h＝這個選項強調的位置，s＝背景變暗；座標是百分比 */
