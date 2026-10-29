@@ -189,8 +189,16 @@ pub(crate) fn pr_files_with(gh: &Gh, repo: &str, number: u64) -> Result<Vec<PrFi
 }
 
 #[tauri::command]
-pub async fn pr_files(repo: String, number: u64) -> Result<Vec<PrFile>, String> {
-    blocking(move || pr_files_with(&Gh::find(), &repo, number)).await
+pub async fn pr_files(app: tauri::AppHandle, repo: String, number: u64) -> Result<Vec<PrFile>, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || match forge(&repo) {
+        Forge::Ado(id) => {
+            let remote = remote_name(&repo).ok_or("這個儲存庫沒有設定遠端")?;
+            ado_pr::files_with(&ado_http(&dir, &id.org)?, &repo, &remote, &id, number)
+        }
+        _ => pr_files_with(&Gh::find(), &repo, number),
+    })
+    .await
 }
 
 /// GitHub 認得的位置：.github/、根目錄、docs/，檔名不分大小寫

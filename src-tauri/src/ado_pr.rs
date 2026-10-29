@@ -3,7 +3,8 @@
 use crate::accounts::account_for;
 use crate::ado::{web_pr_url, AdoId};
 use crate::ado_http::{call, Http};
-use crate::github::{s, Person, PrCheck, PrCommit, PrDetail, PrSummary};
+use crate::git::git;
+use crate::github::{s, Person, PrCheck, PrCommit, PrDetail, PrFile, PrSummary};
 use base64::Engine;
 use serde::Serialize;
 use serde_json::Value;
@@ -327,4 +328,130 @@ pub fn avatar_with(http: &dyn Http, url: &str) -> Result<String, String> {
         return Err("頭像檔案太大".into());
     }
     Ok(format!("data:{ct};base64,{}", base64::engine::general_purpose::STANDARD.encode(data)))
+}
+
+fn valid_ref(r: &str) -> bool {
+    r.starts_with("refs/") && !r.contains(['\0', '\n', ' ']) && !r.contains("..")
+}
+
+fn valid_sha(x: &str) -> bool {
+    x.len() == 40 && x.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn has_commit(repo: &str, sha: &str) -> bool {
+    git(repo, &["cat-file", "-e", &format!("{sha}^{{commit}}")]).is_ok()
+}
+
+/// `--raw -z` 與 `--numstat -z` 的結果合成檔案清單（兩者順序相同）
+fn parse_changes(raw: &str, numstat: &str, patches: &[Option<String>]) -> Vec<PrFile> {
+    let mut entries: Vec<(String, String)> = vec![]; // (status, path)
+    let mut it = raw.split('\0').filter(|t| !t.is_empty());
+    while let Some(head) = it.next() {
+        let code = head.rsplit(' ').next().unwrap_or("");
+        let renamed = code.starts_with('R') || code.starts_with('C');
+        let first = it.next().unwrap_or("");
+        let path = if renamed { it.next().unwrap_or(first) } else { first };
+        let status = match code.chars().next() {
+            Some('A') => "added",
+            Some('D') => "removed",
+            Some('R') => "renamed",
+            Some('C') => "copied",
+            _ => "modified",
+        };
+        entries.push((status.into(), path.into()));
+    }
+    let mut counts: Vec<(u64, u64)> = vec![];
+    let mut it = numstat.split('\0').filter(|t| !t.is_empty());
+    while let Some(tok) = it.next() {
+        let mut f = tok.splitn(3, '\t');
+        let add = f.next().unwrap_or("-").parse().unwrap_or(0);
+        let del = f.next().unwrap_or("-").parse().unwrap_or(0);
+        if f.next().is_some_and(str::is_empty) {
+            it.next();
+            it.next();
+        }
+        counts.push((add, del));
+    }
+    entries
+        .into_iter()
+        .enumerate()
+        .map(|(i, (status, path))| {
+            let (additions, deletions) = counts.get(i).copied().unwrap_or((0, 0));
+            PrFile { path, status, additions, deletions, patch: patches.get(i).cloned().flatten() }
+        })
+        .collect()
+}
+
+/// 依 `diff --git` 切開，每個檔案只留 `@@` 起的內容（與 GitHub 的 patch 一樣）；沒有 hunk（二進位、純改名）為 None
+fn split_patches(diff: &str) -> Vec<Option<String>> {
+    let mut out: Vec<Option<String>> = vec![];
+    let mut cur: Option<Vec<&str>> = None;
+    let flush = |c: Option<Vec<&str>>, out: &mut Vec<Option<String>>| {
+        if let Some(lines) = c {
+            let hunk: Vec<&str> = lines.into_iter().skip_while(|l| !l.starts_with("@@")).collect();
+            out.push((!hunk.is_empty()).then(|| hunk.join("\n") + "\n"));
+        }
+    };
+    for line in diff.lines() {
+        if line.starts_with("diff --git ") {
+            flush(cur.take(), &mut out);
+            cur = Some(vec![]);
+        } else if let Some(c) = cur.as_mut() {
+            c.push(line);
+        }
+    }
+    flush(cur, &mut out);
+    out
+}
+
+/// 在本機用 git 算 PR 的檔案差異（ADO 沒有適合的 API）。
+/// 提交不在本機（來源分支已被更新或刪除）回 `ADO_STALE`。
+pub(crate) fn local_files(
+    repo: &str,
+    remote: &str,
+    number: u64,
+    source: &str,
+    target: &str,
+    source_sha: &str,
+    target_sha: &str,
+) -> Result<Vec<PrFile>, String> {
+    if !valid_ref(source) || !valid_ref(target) {
+        return Err("Azure DevOps 回傳的分支名稱不正確".into());
+    }
+    if !valid_sha(source_sha) || !valid_sha(target_sha) {
+        return Err("ADO_STALE".into());
+    }
+    git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", target, source])?;
+    if !has_commit(repo, source_sha) || !has_commit(repo, target_sha) {
+        // 盡力而為：PR 的合併預覽參考也許還留著來源提交
+        let spec = format!("+refs/pull/{number}/merge:refs/kumiko/pr/{number}");
+        let _ = git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &spec]);
+        if !has_commit(repo, source_sha) || !has_commit(repo, target_sha) {
+            return Err("ADO_STALE".into());
+        }
+    }
+    let base = git(repo, &["merge-base", target_sha, source_sha])?.trim().to_string();
+    let diff = |fmt: &[&str]| {
+        let mut a = vec!["diff", "--no-color", "--no-ext-diff", "-M"];
+        a.extend_from_slice(fmt);
+        a.extend_from_slice(&[base.as_str(), source_sha]);
+        git(repo, &a)
+    };
+    let raw = diff(&["--raw", "-z"])?;
+    let numstat = diff(&["--numstat", "-z"])?;
+    let patches = split_patches(&diff(&[])?);
+    Ok(parse_changes(&raw, &numstat, &patches))
+}
+
+pub fn files_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number: u64) -> Result<Vec<PrFile>, String> {
+    let pr = call(http, "GET", &id.api(&format!("pullrequests/{number}")), None)?;
+    local_files(
+        repo,
+        remote,
+        number,
+        &s(&pr, "sourceRefName"),
+        &s(&pr, "targetRefName"),
+        &s(&pr["lastMergeSourceCommit"], "commitId"),
+        &s(&pr["lastMergeTargetCommit"], "commitId"),
+    )
 }

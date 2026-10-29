@@ -279,3 +279,82 @@ fn system_thread_follows_thread_type_or_first_comment() {
     let th = ado_pr::parse_threads(&v);
     assert_eq!(th.iter().map(|t| t.system).collect::<Vec<_>>(), [false, true, true]);
 }
+
+/// 裸遠端＋副本 A（推了 feature/demo）＋從沒擷取過的副本 B；回 (B, source_sha, target_sha)
+fn files_fixture(t: &Tmp) -> (String, String, String) {
+    use crate::commands::tests::{clone_of, with_remote, write};
+    let a = init_repo(&t.path("a"));
+    write(&a, "b.txt", "one\ntwo\n");
+    write(&a, "c.txt", "gone\n");
+    write(&a, "d.txt", "moved line 1\nmoved line 2\nmoved line 3\nmoved line 4\n");
+    sh(&a, &["add", "-A"]);
+    sh(&a, &["commit", "-q", "-m", "base"]);
+    let remote = with_remote(t, &a);
+    let target = sh(&a, &["rev-parse", "HEAD"]).trim().to_string();
+    let b = clone_of(t, &remote, "b");
+    sh(&a, &["checkout", "-q", "-b", "feature/demo"]);
+    write(&a, "a.txt", "new\n");
+    write(&a, "b.txt", "one\ntwo\nthree\n");
+    sh(&a, &["rm", "-q", "c.txt"]);
+    sh(&a, &["mv", "d.txt", "e.txt"]);
+    sh(&a, &["add", "-A"]);
+    sh(&a, &["commit", "-q", "-m", "feature"]);
+    let source = sh(&a, &["rev-parse", "HEAD"]).trim().to_string();
+    sh(&a, &["push", "-q", "origin", "feature/demo"]);
+    // main 之後又有新提交：不應影響結果
+    sh(&a, &["checkout", "-q", "main"]);
+    write(&a, "later.txt", "x\n");
+    sh(&a, &["add", "-A"]);
+    sh(&a, &["commit", "-q", "-m", "later"]);
+    sh(&a, &["push", "-q", "origin", "main"]);
+    (b, source, target)
+}
+
+#[test]
+fn ado_local_files() {
+    let t = Tmp::new();
+    let (b, source, target) = files_fixture(&t);
+    let files = ado_pr::local_files(&b, "origin", 7, "refs/heads/feature/demo", "refs/heads/main", &source, &target).unwrap();
+    let got: Vec<(&str, &str, u64, u64)> = files.iter().map(|f| (f.path.as_str(), f.status.as_str(), f.additions, f.deletions)).collect();
+    assert_eq!(
+        got,
+        [("a.txt", "added", 1, 0), ("b.txt", "modified", 1, 0), ("c.txt", "removed", 0, 1), ("e.txt", "renamed", 0, 0)]
+    );
+    assert!(files[1].patch.as_deref().unwrap().starts_with("@@"));
+    assert!(files[1].patch.as_deref().unwrap().contains("+three"));
+    assert!(files[3].patch.is_none());
+}
+
+#[test]
+fn ado_local_files_stale() {
+    let t = Tmp::new();
+    let (b, _, target) = files_fixture(&t);
+    let missing = "0123456789abcdef0123456789abcdef01234567";
+    let r = ado_pr::local_files(&b, "origin", 7, "refs/heads/feature/demo", "refs/heads/main", missing, &target);
+    assert_eq!(r.unwrap_err(), "ADO_STALE");
+}
+
+#[test]
+fn ado_local_files_rejects_bad_refs_and_shas() {
+    let t = Tmp::new();
+    let (b, source, target) = files_fixture(&t);
+    let go = |s: &str, tg: &str, ss: &str, ts: &str| ado_pr::local_files(&b, "origin", 7, s, tg, ss, ts);
+    assert!(go("--upload-pack=x", "refs/heads/main", &source, &target).is_err());
+    assert!(go("refs/heads/feature/demo", "-x", &source, &target).is_err());
+    assert!(go("heads/feature/demo", "refs/heads/main", &source, &target).is_err());
+    assert_eq!(go("refs/heads/feature/demo", "refs/heads/main", "--all", &target).unwrap_err(), "ADO_STALE");
+    assert_eq!(go("refs/heads/feature/demo", "refs/heads/main", &source, "HEAD").unwrap_err(), "ADO_STALE");
+}
+
+#[test]
+fn ado_files_with_reads_pr_fields() {
+    let t = Tmp::new();
+    let (b, source, target) = files_fixture(&t);
+    let pr = format!(
+        r#"{{"sourceRefName":"refs/heads/feature/demo","targetRefName":"refs/heads/main","lastMergeSourceCommit":{{"commitId":"{source}"}},"lastMergeTargetCommit":{{"commitId":"{target}"}}}}"#
+    );
+    let http = FakeHttp::new(&[("pullrequests/7", 200, &pr)]);
+    let id = AdoId { org: "c".into(), project: "p".into(), repo: "r".into() };
+    let files = ado_pr::files_with(&http, &b, "origin", &id, 7).unwrap();
+    assert_eq!(files.len(), 4);
+}
