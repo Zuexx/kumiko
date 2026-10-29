@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GhRepo, PrDetail, PrSummary, Ref } from "./api";
 import {
-  checkSummary, defaultTitle, duration, failedRunIds, loadMergeWay, loadPrView, mergeState, needsPush,
+  checkSummary, defaultTitle, duration, failedRunIds, loadMergeWay, loadPrView, MERGE_WAYS, mergeState, needsPush,
   prByBranch, reviewLabel, saveMergeWay, savePrView, timeline,
 } from "./pr";
 
@@ -105,7 +105,7 @@ describe("needsPush", () => {
 describe("timeline", () => {
   const p = { login: "mei", avatar: "" };
   const d: PrDetail = {
-    body: "", createdAt: "2026-10-27T00:00:00Z", commits: [], checks: [],
+    body: "", createdAt: "2026-10-27T00:00:00Z", commits: [], checks: [], threads: [],
     comments: [{ author: p, body: "c", at: "2026-10-27T03:00:00Z", path: null, line: null }],
     reviews: [
       { author: p, state: "COMMENTED", body: "", at: "2026-10-27T02:00:00Z", comments: [{ author: p, body: "i", at: "2026-10-27T02:00:00Z", path: "a.ts", line: 3 }] },
@@ -114,6 +114,25 @@ describe("timeline", () => {
   };
   it("依時間排序；沒有內文的「留下審查意見」只留行內留言", () => {
     expect(timeline(d).map((x) => x.kind)).toEqual(["inline", "comment", "review"]);
+  });
+  it("Azure DevOps 的討論串依第一則留言時間排入；system 串是事件", () => {
+    const tc = (at: string) => ({ id: 1, author: p, body: "b", at });
+    const th = (id: number, system: boolean, at: string) => ({ id, status: "active", system, path: null, side: null, start: null, end: null, comments: [tc(at)] });
+    const items = timeline({ ...d, threads: [th(1, false, "2026-10-27T02:30:00Z"), th(2, true, "2026-10-27T05:00:00Z")] });
+    expect(items.map((x) => x.kind)).toEqual(["inline", "thread", "comment", "review", "event"]);
+  });
+});
+
+describe("MERGE_WAYS 與 Azure DevOps 分流", () => {
+  it("有 semilinear", () => {
+    expect(MERGE_WAYS.map((w) => w.id)).toContain("semilinear");
+  });
+  it("pr.ado 存在時改走 ado 版", () => {
+    const a = pr({ isDraft: true, ado: { votes: [], myVote: 0, policies: [], mergeWays: [], conflicts: false, sourceCommit: "" } });
+    expect(mergeState(a, { autoMerge: false }).actions).toEqual(["ready"]);
+    expect(reviewLabel(a, "me")).toBeNull();
+    const b = pr({ ado: { votes: [{ person: { login: "x", avatar: "" }, id: "x", vote: -10, required: false }], myVote: 0, policies: [], mergeWays: [], conflicts: false, sourceCommit: "" } });
+    expect(reviewLabel(b, "me")?.text).toBe("已拒絕");
   });
 });
 

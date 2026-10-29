@@ -141,7 +141,8 @@ export function PrDetail({ root, repo, pr, layout, active, busy, run, onChanged,
       <div className="card"><div className="ch"><Avatar p={pr.author} /><b>{pr.author.login}</b> 開啟於 {isoRel(detail.createdAt)}</div>
         <div className="cb">{detail.body.trim() ? <Md text={detail.body} /> : <span className="muted">沒有說明</span>}</div></div>
       {timeline(detail).map((it, i) =>
-        it.kind === "comment" ? (
+        it.kind === "thread" || it.kind === "event" ? null
+        : it.kind === "comment" ? (
           <div key={i} className="card"><div className="ch"><Avatar p={it.c.author} /><b>{it.c.author.login}</b> 留言 · {isoRel(it.at)}</div><div className="cb"><Md text={it.c.body} /></div></div>
         ) : it.kind === "inline" ? (
           <div key={i} className="card"><div className="ch"><Avatar p={it.c.author} /><b>{it.c.author.login}</b> 在 <span className="bref">{it.c.path}</span>{it.c.line ? ` 第 ${it.c.line} 行` : ""}留言 · {isoRel(it.at)}</div><div className="cb"><Md text={it.c.body} /></div></div>

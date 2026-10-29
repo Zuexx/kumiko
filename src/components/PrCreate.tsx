@@ -56,7 +56,7 @@ export function PrCreate({ root, repo, refs, initialHead, existing, busy, run, o
 
   const create = () => {
     let n = 0;
-    run("pr-create", async () => { n = await api.prCreate(root, head, base, title.trim(), body, draft, push); }, undefined)
+    run("pr-create", async () => { n = await api.prCreate(root, head, base, title.trim(), body, draft, push, []); }, undefined)
       .then((ok) => { if (ok && n) onCreated(n); });
   };
 

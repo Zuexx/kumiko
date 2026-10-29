@@ -31,7 +31,8 @@ export function PrRows({ prs, viewer, selected, onOpen }: { prs: PrSummary[]; vi
 export function PrList({ state, selected, onOpen, onNew }: { state: PullRequests; selected: number | null; onOpen: (n: number) => void; onNew: () => void }) {
   const [closed, setClosed] = useState(false);
   const { gh, prs, error } = state;
-  if (!gh || gh.kind === "notGithub") return null;
+  // Azure DevOps 的畫面之後再接
+  if (!gh || gh.kind === "notGithub" || gh.kind === "ado" || gh.kind === "adoNoAccount" || gh.kind === "adoAuth") return null;
   return (
     <div className="prs">
       <h4 onClick={() => setClosed((c) => !c)}>
