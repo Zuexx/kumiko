@@ -5,7 +5,7 @@
 ## 現況
 - main 最新：設定頁已合併（10/29），user 確認。
 - 分支 `feat/azure-devops`（worktree `~/Documents/labs/ai-projects/kumiko-ado`）：Azure DevOps 完成，user 在測試組織確認逐行留言；尚未合併。
-- 測試：前端 vitest 219 項、後端 Rust 230 項全過。
+- 測試：前端 vitest 220 項、後端 Rust 234 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁。
 
 ## Azure DevOps（10/29 完成，待合併）
@@ -17,7 +17,8 @@
 - 逐行留言：`src/lineComments.ts`（anchorOf、placeThreads、threadCounts）、`src/components/LineThread.tsx`、`src/styles/linecomments.css`；DiffView 加 `inline` 模式。Markdown 共用 `src/components/Markdown.tsx`。頭像快取只在 `Avatar.tsx`（`ado:` 開頭）。
 - Fixture：`src-tauri/tests/fixtures/ado/`，用 `capture.sh` 從測試組織 `zuexxstudio`（專案 `kumiko`、repo `kumiko`，PR 1 示範 PR、PR 2 草稿 PR）擷取；Live.com PUID 已換成假值。只准寫入這個測試組織。
 - 測試用本機副本：`~/Documents/labs/kumiko-ado-test`（git 認證存在 macOS 鑰匙圈）。
-- 已知限制（先不修）：檔案分頁的徽章也算了沒顯示的檔案層級討論串；iteration changes 沒分頁（超過 100 個檔案會少）；PrDetail 約 400 行該拆；「頭像檔案太大」不是錯誤碼；github.rs 與 ado_pr 互相引用；clippy collapsible-if 在 ado_pr.rs；選取跨左右兩側時按 ＋ 沒反應也沒提示。
+- 已知限制（先不修）：檔案分頁的徽章也算了沒顯示的檔案層級討論串；iteration changes 沒分頁（超過 100 個檔案會少）；PrDetail 約 400 行該拆；「頭像檔案太大」不是錯誤碼；github.rs 與 ado_pr 互相引用；clippy collapsible-if 在 ado_pr.rs；選取跨左右兩側時按 ＋ 沒反應也沒提示；讀 iterations 失敗會讓整個 PR 詳情失敗；取出時本機分支已分岔，會先切過去才回錯誤。
+- 討論串位置用 `$iteration=<最新>&$baseIteration=0`（0＝ADO 的共同基點，和本機 merge-base 差異一致）；在公司儲存庫試用時順便看留言位置對不對。fork 來的 PR 不支援在本機取出。
 - 合併前：請 user 在公司儲存庫試 PR 清單與留言，確認後 `--no-ff` 合回 main。
 
 ## PR 整合（10/28 完成）
