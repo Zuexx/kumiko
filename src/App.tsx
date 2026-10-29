@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { api, errText } from "./api";
+import { api, errText, type GhState } from "./api";
 import { THEMES, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { DEFAULT_COLS, type GraphCols } from "./components/CommitGraph";
 import type { TreeMode } from "./components/Detail";
@@ -17,7 +17,7 @@ import { activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction,
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 import { SettingsPage } from "./components/SettingsPage";
-import type { SectionId, SettingKey, Settings } from "./settings";
+import { loadCloneByOwner, loadCloneRoot, saveCloneByOwner, saveCloneRoot, type SectionId, type SettingKey, type Settings } from "./settings";
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -81,8 +81,10 @@ export default function App() {
       const info = await api.openRepo(path);
       setTabs((s) => openRoot(s, info.root, newId()));
       setRecent((l) => addRecent(l, info, Date.now()));
+      return true;
     } catch (e) {
       toast(errText(e), true);
+      return false;
     }
   }, [toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -116,15 +118,26 @@ export default function App() {
     if (typeof dir === "string") openRepo(dir);
   };
 
-  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView };
+  const [cloneRoot, setCloneRootState] = useState(loadCloneRoot);
+  const setCloneRoot = (v: string) => { setCloneRootState(v); saveCloneRoot(v); };
+  const [cloneByOwner, setCloneByOwnerState] = useState(loadCloneByOwner);
+  const setCloneByOwner = (v: boolean) => { setCloneByOwnerState(v); saveCloneByOwner(v); };
+  const [gh, setGh] = useState<GhState | null>(null);
+  // 讀不到時當成沒有帳號，歡迎頁右欄才不會一直停在載入中
+  const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
+  useEffect(() => { void reloadGh(); }, [reloadGh]);
+
+  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
     theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView,
+    cloneRoot: setCloneRoot, cloneByOwner: setCloneByOwner,
   };
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SectionId | undefined>();
   const openSettings = useCallback((section?: SectionId) => { setSettingsSection(section); setSettingsOpen(true); }, []);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const [settingsRev, setSettingsRev] = useState(0);
+  const closeSettings = useCallback(() => { setSettingsOpen(false); setSettingsRev((n) => n + 1); }, []);
   // 切換或新開分頁就離開設定
   useEffect(() => setSettingsOpen(false), [tabs.active]);
   const repoMenu = (t: Tab): MenuItem[] => {
@@ -152,6 +165,7 @@ export default function App() {
       onContext={(id, x, y) => { const t = tabs.list.find((t) => t.id === id); if (t) setMenu({ x, y, items: repoMenu(t) }); }} />
   );
   const inner = tabView === "A" ? null : tabBar(tabView);
+  const candidates = [...new Set([...recent.map((r) => r.root), ...tabs.list.flatMap((t) => (t.root ? [t.root] : []))])];
 
   return (
     <div className="app">
@@ -165,18 +179,19 @@ export default function App() {
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
                   conflictView={conflictView} mergeView={mergeView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} onSettings={openSettings}
-                  tabView={tabView} tabs={inner} onClose={() => close(t.id)}
+                  tabView={tabView} tabs={inner} onClose={() => close(t.id)} gh={gh} reloadGh={reloadGh}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />
               ) : (
                 <TabFrame view={tabView} tabs={inner} side={panes.side}>
                   <Welcome recent={recent} dragging={dragging && on} onOpen={openRepo} onPick={pickRepo} mac={MAC}
-                    isOpen={(r) => isOpen(tabs, r)} onSettings={() => openSettings()} onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
+                    isOpen={(r) => isOpen(tabs, r)} onSettings={() => openSettings()} onRemove={(root) => setRecent((l) => removeRecent(l, root))}
+                    remote={{ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen: openRepo, onSettings: () => openSettings("acct"), toast, rev: settingsRev }} />
                 </TabFrame>
               )}
             </div>
           );
         })}
-        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} section={settingsSection} onClose={closeSettings} /></div>}
+        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} section={settingsSection} gh={gh} reloadGh={reloadGh} onClose={closeSettings} /></div>}
       </div>
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />

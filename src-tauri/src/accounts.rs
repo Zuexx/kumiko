@@ -26,13 +26,13 @@ pub struct Account {
     pub missing: bool,
 }
 
-pub trait Secrets: Send + Sync {
+pub(crate) trait Secrets: Send + Sync {
     fn get(&self, key: &str) -> Result<Option<String>, String>;
     fn set(&self, key: &str, v: &str) -> Result<(), String>;
     fn delete(&self, key: &str) -> Result<(), String>;
 }
 
-pub struct Keyring;
+pub(crate) struct Keyring;
 
 impl Keyring {
     fn entry(key: &str) -> Result<keyring::Entry, String> {

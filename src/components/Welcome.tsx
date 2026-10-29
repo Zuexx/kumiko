@@ -3,6 +3,7 @@ import { api, type RepoSummary } from "../api";
 import type { RecentRepo } from "../recent";
 import { relTime } from "../themes";
 import { IcBranch, IcClose, IcFolder, IcPalette, IcSearch } from "./icons";
+import { RemoteRepos } from "./RemoteRepos";
 
 interface Props {
   recent: RecentRepo[];
@@ -15,12 +16,14 @@ interface Props {
   mac: boolean;
   /** 打開設定頁 */
   onSettings: () => void;
+  /** 右欄「遠端儲存庫」 */
+  remote: React.ComponentProps<typeof RemoteRepos>;
 }
 
 /** 清單超過這個數量才出現篩選框 */
 const FILTER_AT = 6;
 
-export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac, onSettings }: Props) {
+export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac, onSettings, remote }: Props) {
   const [sums, setSums] = useState<Record<string, RepoSummary>>({});
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(0);
@@ -54,7 +57,7 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
   return (
     <div className={`welcome${dragging ? " dragging" : ""}`} onKeyDown={onKey}>
       <button className="tb welcome-settings" title="設定" onClick={onSettings}><IcPalette />設定</button>
-      <div className="card">
+      <div className="card wide">
         <div className="brand">
           <Logo />
           <div>
@@ -68,8 +71,8 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
           <span className="hint">或把資料夾拖進視窗</span>
         </div>
 
-        {recent.length > 0 && (
-          <>
+        <div className="cols">
+          <div className="col">
             <div className="rhead">
               <h4>最近開啟</h4>
               {recent.length >= FILTER_AT && (
@@ -107,10 +110,11 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
                   </div>
                 );
               })}
-              {shown.length === 0 && <div className="empty" style={{ padding: 16 }}>沒有符合的儲存庫</div>}
+              {shown.length === 0 && <div className="empty" style={{ padding: 16 }}>{recent.length ? "沒有符合的儲存庫" : "開過的儲存庫會列在這裡"}</div>}
             </div>
-          </>
-        )}
+          </div>
+          <RemoteRepos {...remote} />
+        </div>
       </div>
       {dragging && <div className="dropzone"><IcFolder />放開以開啟這個儲存庫</div>}
     </div>

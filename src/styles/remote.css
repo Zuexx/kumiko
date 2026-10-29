@@ -1,0 +1,73 @@
+/* ---------- 歡迎頁：兩欄＋遠端儲存庫（小樣 B1） ---------- */
+.welcome { container-type: inline-size; grid-template-columns: minmax(0, 1fr); }
+.welcome .card.wide { width: 1060px; }
+.welcome .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; }
+.welcome .cols .recent { max-height: min(56vh, 470px); }
+@container (max-width: 880px) {
+  .welcome .cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+.svc-logo { display: inline-grid; place-items: center; border-radius: 4px; font-weight: 700; flex: none; line-height: 1; }
+.svc-logo.lg-gh { background: #e4e4e7; color: #14121c; }
+.svc-logo.lg-az { background: #2f7bd8; color: #fff; }
+
+.remote { min-width: 0; }
+.remote .rhead { justify-content: flex-start; gap: 12px; }
+.remote .rfilter { margin-left: auto; }
+.remote .rseg { display: flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.remote .rseg button { border: 0; background: none; padding: 3px 12px; border-radius: 6px; cursor: pointer; color: var(--muted); font-size: 12px; }
+.remote .rseg button.on { background: var(--panel2); color: var(--text); font-weight: 700; box-shadow: 0 0 0 1px var(--line) inset; }
+
+.remote .rlist { border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; max-height: min(56vh, 470px); min-height: 120px; background: var(--panel); }
+.remote .grp { font-size: 11px; letter-spacing: .06em; color: var(--muted); font-weight: 700; padding: 9px 14px 5px; display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.remote .grp .gav { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+.remote .grp .n { margin-left: auto; font-weight: 500; }
+.remote .r { display: flex; gap: 12px; align-items: center; padding: 9px 14px; cursor: pointer; border-top: 1px solid var(--line); }
+.remote .grp + .r { border-top: 0; }
+.remote .r:hover { background: var(--hover); }
+.remote .r .m { flex: 1; min-width: 0; }
+.remote .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.remote .l1 b { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remote .l2 { color: var(--muted); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remote .l3 { color: var(--muted); font-size: 11px; margin-top: 2px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remote .lock { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; flex: none; }
+.remote .lang { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11.5px; flex: none; }
+.remote .lang i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.remote .rend { display: flex; align-items: center; gap: 8px; flex: none; }
+.remote .rtag { font-size: 11px; padding: 1px 8px; border-radius: 10px; font-weight: 700; white-space: nowrap; color: var(--add); background: color-mix(in srgb, var(--add) 14%, transparent); }
+.remote .act { opacity: 0; font-size: 12px; padding: 4px 10px; }
+.remote .r:hover .act { opacity: 1; }
+.remote .rmsg { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 16px; color: var(--text); line-height: 1.5; }
+.remote .rmsg .btn, .remote .rerr .btn { font-size: 12px; padding: 4px 12px; }
+.remote .row2 { display: flex; gap: 8px; }
+.remote .rerr { display: flex; align-items: center; gap: 6px; padding: 8px 14px 10px; color: var(--del); font-size: 12px; }
+.remote .rerr span { margin-right: auto; }
+
+.remote .skel .r { cursor: default; }
+.remote .skel .r:hover { background: none; }
+.remote .skel i { display: block; height: 11px; border-radius: 4px; background: var(--line); animation: skel 1.2s ease-in-out infinite alternate; }
+.remote .skel i.s { height: 9px; margin-top: 7px; opacity: .6; }
+@keyframes skel { from { opacity: .45; } to { opacity: 1; } }
+
+/* ---------- 下載視窗 ---------- */
+.modal.clone-dlg { width: 560px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.clone-dlg h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.clone-dlg .svc-logo { border-radius: 6px; }
+.clone-dlg .fld { display: flex; flex-direction: column; gap: 5px; }
+.clone-dlg .fld > label { font-size: 11px; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+.clone-dlg .sub { color: var(--muted); font-size: 12px; }
+.clone-dlg .path { display: flex; gap: 6px; }
+.clone-dlg .path .in { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font-family: var(--mono); font-size: 12px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clone-dlg .path .in span { color: var(--muted); }
+.clone-dlg .path .in b { color: var(--text); }
+.clone-dlg .btn { font-size: 12px; padding: 5px 12px; }
+.clone-dlg .row2 { display: flex; align-items: center; }
+.clone-dlg .pct { margin-left: auto; }
+.clone-dlg .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.clone-dlg .bar i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
+.clone-dlg .da { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+.clone-dlg .msg { margin-right: auto; color: var(--muted); font-size: 12px; }
+.clone-dlg .msg.err { color: var(--del); }
+

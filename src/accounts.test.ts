@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adoErrText, daysLeft, expiryState, tokenPageUrl } from "./accounts";
+import { adoErrText, errWithAccount, daysLeft, expiryState, tokenPageUrl } from "./accounts";
 
 describe("帳號", () => {
   const now = new Date(2026, 9, 29, 1, 0);
@@ -25,5 +25,28 @@ describe("帳號", () => {
   });
   it("權杖頁網址", () => {
     expect(tokenPageUrl("contoso")).toBe("https://dev.azure.com/contoso/_usersSettings/tokens");
+  });
+  it("GitHub 與下載的錯誤碼轉白話", () => {
+    expect(adoErrText("GH_AUTH_EXPIRED")).toBe("GitHub 帳號已失效，請重新登入");
+    expect(adoErrText("GH_NO_ACCOUNT")).toBe("還沒登入 GitHub");
+    expect(adoErrText("GH_NET")).toBe("連不上 GitHub，請檢查網路");
+    expect(adoErrText("GH_DEVICE_EXPIRED")).toBe("代碼過期了");
+    expect(adoErrText("GH_DEVICE_DENIED")).toBe("你在瀏覽器拒絕了授權");
+    expect(adoErrText("CLONE_EXISTS")).toBe("這個位置已經有東西");
+    expect(adoErrText("CLONE_AUTH")).toBe("沒有權限下載這個儲存庫");
+    expect(adoErrText("CLONE_NET")).toBe("連不上，請檢查網路");
+    expect(adoErrText("CLONE_FAILED:fatal: x")).toBe("下載失敗：fatal: x");
+  });
+  it("拿不到 gh 的權杖", () => {
+    const t = adoErrText("GH_TOKEN_UNAVAILABLE:zuexx");
+    expect(t).toContain("拿不到 zuexx 的權杖（gh 已登出這個帳號？）");
+    expect(t).toContain("gh auth login");
+    expect(errWithAccount("GH_TOKEN_UNAVAILABLE:zuexx", "zuexx")).toBe(t);
+  });
+  it("錯誤附上帳號名稱", () => {
+    expect(errWithAccount("GH_AUTH_EXPIRED", "zuexx")).toBe("GitHub 帳號 zuexx 已失效，請重新登入");
+    expect(errWithAccount("CLONE_AUTH", "zuexx")).toBe("沒有權限下載這個儲存庫（用 zuexx）");
+    expect(errWithAccount("CLONE_AUTH", null)).toBe("沒有權限下載這個儲存庫");
+    expect(errWithAccount("GH_NET", "zuexx")).toBe("連不上 GitHub，請檢查網路");
   });
 });

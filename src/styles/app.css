@@ -21,6 +21,11 @@ input, textarea { font: inherit; color: var(--text); user-select: text; }
 .tb-group span { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
 .tb { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 10px; border-radius: 6px; color: var(--muted); font-size: 11px; cursor: pointer; border: 0; background: none; }
 .tb:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.acct-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+.acct-chip:hover { background: var(--hover); color: var(--text); }
+.acct-chip .login { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.acct-chip .caret { font-size: 9px; }
+.toolbar .acct-chip { margin-left: 4px; }
 .tb:disabled { opacity: .4; cursor: default; }
 .tb svg { width: 18px; height: 18px; }
 .tb .badge { position: absolute; top: 1px; right: 2px; background: var(--accent); color: var(--accent-fg); font-size: 9.5px; font-weight: 700; border-radius: 8px; padding: 0 4px; line-height: 14px; }

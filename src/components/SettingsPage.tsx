@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { homeDir } from "@tauri-apps/api/path";
+import type { GhState } from "../api";
 import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
 import { LAYOUT_SETTINGS, SECTIONS, SETTING_DEFAULTS, currentSection, type LayoutKey, type Rect, type SectionId, type SettingKey, type Settings } from "../settings";
+import { defaultCloneRoot } from "../remoteRepos";
 import { AccountsSection } from "./AccountsSection";
 import { IcBack, IcLayout, IcPalette, IcShield, IcUser } from "./icons";
 
@@ -10,12 +14,14 @@ interface Props {
   onClose: () => void;
   /** 打開時要捲到的分類 */
   section?: SectionId;
+  gh: GhState | null;
+  reloadGh: () => void;
 }
 
 const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, acct: <IcUser /> };
 
 /** 設定整頁：佔滿分頁區域，左邊分類（點了捲到該段），右邊所有設定；改了立即生效 */
-export function SettingsPage({ values, onChange, onClose, section }: Props) {
+export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh }: Props) {
   const [cur, setCur] = useState<SectionId>("look");
   const body = useRef<HTMLDivElement>(null);
   const secs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
@@ -62,9 +68,15 @@ export function SettingsPage({ values, onChange, onClose, section }: Props) {
             <section key={s.id} className="settings-sec" ref={(el) => { secs.current[s.id] = el; }}>
               <h2>{s.label}</h2>
               <p className="lead">{s.lead}</p>
-              {s.id === "acct" ? <AccountsSection /> : (
+              {s.id === "acct" ? (
                 <>
-                  {s.keys.map((k) => k === "theme"
+                  <AccountsSection gh={gh} reloadGh={reloadGh} />
+                  <CloneSetting root={values.cloneRoot} byOwner={values.cloneByOwner}
+                    onRoot={(v) => onChange("cloneRoot", v)} onByOwner={(v) => onChange("cloneByOwner", v)} />
+                </>
+              ) : (
+                <>
+                  {s.keys.map((k) => k === "cloneRoot" || k === "cloneByOwner" ? null : k === "theme"
                     ? <ThemeSetting key={k} value={values.theme} onChange={(v) => onChange("theme", v)} />
                     : <LayoutSetting key={k} k={k} value={values[k]} onChange={(v) => onChange(k, v as never)} />)}
                 </>
@@ -77,6 +89,33 @@ export function SettingsPage({ values, onChange, onClose, section }: Props) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 下載位置：路徑框顯示實際路徑，空字串時顯示預設 */
+function CloneSetting({ root, byOwner, onRoot, onByOwner }: { root: string; byOwner: boolean; onRoot: (v: string) => void; onByOwner: (v: boolean) => void }) {
+  const [home, setHome] = useState("");
+  useEffect(() => { homeDir().then(setHome).catch(() => {}); }, []);
+  const def = defaultCloneRoot(home, home.includes("\\"));
+  const shown = root || (home ? def : "~/Documents/GitHub");
+  const change = async () => {
+    const dir = await open({ directory: true, title: "選擇下載位置", defaultPath: shown });
+    if (typeof dir === "string") onRoot(dir);
+  };
+  return (
+    <div className="settings-set clone-set">
+      <h3>下載位置</h3>
+      <div className="hint">從遠端儲存庫下載時，預設放在這個資料夾。</div>
+      <div className="clone-row">
+        <input className="clone-path" readOnly value={shown} title={shown} />
+        <button className="btn" onClick={() => void change()}>變更…</button>
+        {root && <button className="btn ghost" onClick={() => onRoot("")}>用預設</button>}
+      </div>
+      <label className="clone-chk">
+        <input type="checkbox" checked={byOwner} onChange={(e) => onByOwner(e.target.checked)} />
+        依擁有者分資料夾（例如 ~/Documents/GitHub/zuexxstudio/api）
+      </label>
     </div>
   );
 }

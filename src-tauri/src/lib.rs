@@ -3,17 +3,32 @@ mod actions;
 mod ado;
 mod ado_pr;
 mod ado_http;
+mod clone;
 mod commands;
 mod gh;
+mod gh_accounts;
 mod git;
+mod git_auth;
 mod github;
+mod github_http;
 mod pr;
+mod remote_repos;
 mod undo;
 
 #[cfg(test)]
 mod accounts_tests;
 #[cfg(test)]
 mod ado_tests;
+#[cfg(test)]
+mod clone_tests;
+#[cfg(test)]
+mod gh_accounts_tests;
+#[cfg(test)]
+mod git_auth_tests;
+#[cfg(test)]
+mod github_http_tests;
+#[cfg(test)]
+mod remote_repos_tests;
 
 /// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
 #[cfg(target_os = "macos")]
@@ -53,16 +68,33 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu);
     builder
+        .setup(|app| {
+            // 讓 Kumiko 的網路 git 指令用目前的 GitHub／Azure DevOps 帳號
+            let dir = accounts::data_dir(app.handle())?;
+            git_auth::set_source(Box::new(gh_accounts::AppCreds { dir }));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             accounts::accounts_list,
             accounts::account_connect,
             accounts::account_remove,
+            remote_repos::remote_repos,
+            clone::clone_repo,
+            clone::clone_cancel,
+            gh_accounts::gh_accounts,
+            gh_accounts::gh_login_start,
+            gh_accounts::gh_login_wait,
+            gh_accounts::gh_login_cancel,
+            gh_accounts::gh_adopt,
+            gh_accounts::gh_account_use,
+            gh_accounts::gh_account_remove,
             commands::open_repo,
             undo::undo_history,
             undo::undo_check,
             undo::undo,
             undo::redo,
             pr::forge_repo,
+            pr::origin_is_github,
             pr::ado_avatar,
             pr::pr_list,
             pr::pr_detail,

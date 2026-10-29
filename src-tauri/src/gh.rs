@@ -31,7 +31,32 @@ pub fn locate(path_env: Option<OsString>, extra: &[&str]) -> Option<PathBuf> {
     dirs.into_iter().map(|d| d.join(exe)).find(|p| p.is_file())
 }
 
+/// 合併標準輸出與標準錯誤（gh 的狀態文字可能寫在 stderr）
+pub fn combine_output(stdout: &str, stderr: &str) -> String {
+    format!("{stdout}\n{stderr}")
+}
+
 impl Gh {
+    /// 不看結束碼，回傳 stdout 與 stderr 合併的文字；找不到執行檔回 GH_MISSING
+    pub fn run_combined(&self, args: &[String]) -> Result<String, String> {
+        let mut cmd = Command::new(&self.program);
+        cmd.args(args)
+            .env("GH_PROMPT_DISABLED", "1")
+            .env("GH_NO_UPDATE_NOTIFIER", "1")
+            .env("NO_COLOR", "1")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        #[cfg(windows)]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        let out = match cmd.output() {
+            Ok(o) => o,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(GH_MISSING.into()),
+            Err(e) => return Err(format!("無法執行 gh：{e}")),
+        };
+        Ok(combine_output(&String::from_utf8_lossy(&out.stdout), &String::from_utf8_lossy(&out.stderr)))
+    }
+
     pub fn find() -> Gh {
         Gh { program: locate(std::env::var_os("PATH"), EXTRA_DIRS).unwrap_or_else(|| PathBuf::from("gh")) }
     }

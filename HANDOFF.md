@@ -3,12 +3,23 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：Azure DevOps 已合併（10/29）。
-- **下一件事：照計畫實作 GitHub 帳號整合**，user 選 Subagent-driven（superpowers:subagent-driven-development）。計畫 `docs/superpowers/plans/2026-10-29-github-accounts.md`（9 項，user 10/29 同意），設計 `docs/superpowers/specs/2026-10-29-github-accounts-design.md`，小樣 `design/github.html`（B1）。在 worktree 開 `feat/github-accounts`。Task 4 要請 user 註冊 OAuth App 並貼回 Client ID。計畫和設計不同的三點（帳號另存 `github-accounts.json`、權杖用只對那次 git 有效的環境變數傳、第二帳號手動測試需要真的第二個帳號）已告知 user。
-- 重點：GitHub 兩種登入（Kumiko 自己的 device flow＋沿用 gh 的權杖），多帳號且有兩個以上時要顯示目前帳號（工具列標籤等）；歡迎頁變寬、右欄列遠端儲存庫（GitHub／Azure DevOps 切換）、點了下載並開啟；Kumiko 的網路 git 指令用環境變數臨時換成 Kumiko 的憑證協助程式，不動全域設定。PR 改成不靠 gh 是下一段，另開設計。需要 user 註冊 GitHub OAuth App（計畫裡要有帶 user 做的步驟）。
+- main 最新：GitHub 帳號整合（10/29 完成，分支 `feat/github-accounts`，user 確認後 `--no-ff` 合回 main）。
+- **下一件事：PR 不靠 gh**（GitHub PR 改用 Kumiko 帳號的權杖打 API），要先另開設計（superpowers:brainstorming）。
 - 之後順序（user 10/29 指定）：PR 不靠 gh → 23 打包安裝檔＋圖示 → 12、13 標籤與分支改名 → 14–16 查歷史。
-- 測試：前端 vitest 220 項、後端 Rust 234 項全過。
-- 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁。
+- 測試：前端 vitest 235 項、後端 Rust 293 項全過。
+- 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁、Azure DevOps、GitHub 帳號（登入、下載私有庫、拉取）。
+
+## GitHub 帳號整合（10/29 完成）
+- 設計 `docs/superpowers/specs/2026-10-29-github-accounts-design.md`，計畫 `docs/superpowers/plans/2026-10-29-github-accounts.md`，小樣 `design/github.html`（B1）。OAuth App Client ID `Ov23li173heSl5vuodER`（不是祕密，寫在 `github_http.rs` 的 `CLIENT_ID`），device flow，不需要 client secret，scope `repo read:org workflow`。
+- 憑證：`src-tauri/src/git_auth.rs`。Kumiko 的網路 git 指令（`git.rs` 的 `run_env_with`）用 `GIT_CONFIG_COUNT`／`GIT_CONFIG_KEY_n`／`GIT_CONFIG_VALUE_n` 臨時設定：先把 `credential.<目標>.helper` 設空（只蓋掉 user 對這個目標的協助程式），再加一個讀 `$KUMIKO_CRED_USER_n`／`$KUMIKO_CRED_TOKEN_n` 的 shell 協助程式；dev.azure.com 依組織分目標並加 `useHttpPath=true`。ssh 遠端不處理。Kumiko 沒有帳號時不設任何環境變數（和以前一樣）；**有帳號但拿不到權杖時不讓 git 改用 user 自己存的密碼**（只設空 helper，git 直接失敗），避免用錯身分推送。判斷 GitHub 網址共用 `is_https_github`（https、主機剛好 github.com，可帶 :443）。
+- 帳號：`src-tauri/src/gh_accounts.rs`，清單存 app 資料夾 `github-accounts.json`（讀改寫有鎖，先寫暫存檔再改名）。兩種來源：Kumiko 自己登入（權杖存鑰匙圈 service `dev.zuexx.kumiko`、account `gh:<login 小寫>`）、沿用 gh（不存權杖，每次 `gh auth token --hostname github.com --user <login>` 拿）。401 會標「已失效」，下次成功的呼叫會清掉；沿用 gh 的帳號按「重新登入」是重新沿用，不是改成 Kumiko 登入。
+- HTTP：`github_http.rs`（`GhHttp` 介面＋reqwest，device flow 的 `device_start`／`poll_once`／`wait_token`，輪詢時連續 3 次以內的網路錯誤會重試）。
+- 遠端清單：`remote_repos.rs`（GitHub 分頁最多 100 頁、Azure DevOps 每個組織一組，失敗的組織單獨一列錯誤；「已在電腦上」用 `remote_key` 比對，ssh／大小寫／結尾 .git 都算同一個）。
+- 下載：`clone.rs`（只接受 https；進度事件 `clone-progress`；停止或失敗時刪掉這次建立的資料夾，包含新建的上層資料夾；錯誤訊息會去掉網址裡的帳密）。預設位置 `~/Documents/GitHub`，可依擁有者分資料夾（設定頁，`kumiko.cloneRoot`／`kumiko.cloneByOwner`）。
+- 前端：`src/remoteRepos.ts`（純邏輯：分組、篩選、`cloneTarget`、`chipAccount`、`netToast`）、`src/components/RemoteRepos.tsx`（歡迎頁右欄，記住服務 `kumiko.remoteService`；設定頁關掉時會重抓）、`CloneDialog.tsx`（關掉視窗就停止下載）、`AccountChip.tsx`（工具列與歡迎頁共用）、`AccountsSection.tsx` 的 GitHub 卡片；錯誤碼白話在 `src/accounts.ts`（`GH_TOKEN_UNAVAILABLE`、`GH_AUTH_EXPIRED`、`GH_NO_ACCOUNT` 等）。
+- 只有一個 GitHub 帳號時畫面和以前一樣：工具列沒有帳號標籤，推送訊息不寫帳號；兩個以上才顯示，且 origin 必須是 https://github.com。
+- 沒實測：兩個帳號時的工具列標籤與「已用 X 推送」（user 沒有第二個帳號可測）；推送本身（user 不想亂提交，用拉取驗證了同一套憑證）。
+- 已知限制（先不修）：有帳號但拿不到權杖時，推送／拉取顯示 git 的英文訊息；GitHub 伺服器訊息（例如流量限制）與 device flow 錯誤是英文；權杖環境變數會被 git hook 繼承；停止下載在少數情況可能卡住（`reader.join`）；設定檔壞掉時退回用 user 自己的密碼；以切換分頁離開設定頁時歡迎頁不會重抓。
 
 ## Azure DevOps（10/29 完成，已合併）
 - 帳號：`src-tauri/src/accounts.rs`（`accounts.json` 只存組織、名稱、到期日；PAT 存鑰匙圈 service `dev.zuexx.kumiko`、account `ado:<組織>`）；前端 `src/accounts.ts`（到期狀態，14 天內算快到期）、`src/components/AccountsSection.tsx`（設定頁「帳號」）。PAT 由 user 自己貼進 App，絕不經過對話、記錄、錯誤訊息、git 參數或前端狀態。

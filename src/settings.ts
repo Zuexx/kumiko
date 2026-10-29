@@ -13,20 +13,41 @@ export interface Settings {
   prView: PrView;
   conflictView: ConflictView;
   mergeView: MergeView;
+  /** 下載位置；空字串＝預設（家目錄/Documents/GitHub） */
+  cloneRoot: string;
+  /** 下載時依擁有者分資料夾 */
+  cloneByOwner: boolean;
 }
 export type SettingKey = keyof Settings;
-export type LayoutKey = Exclude<SettingKey, "theme">;
+export type LayoutKey = Exclude<SettingKey, "theme" | "cloneRoot" | "cloneByOwner">;
 
 export const SETTING_DEFAULTS: Settings = {
   theme: "B", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A",
+  cloneRoot: "", cloneByOwner: true,
 };
+
+type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
+
+export function loadCloneRoot(s: KV | undefined = ls()): string {
+  try { return s?.getItem("kumiko.cloneRoot") ?? ""; } catch { return ""; }
+}
+export function saveCloneRoot(v: string, s: KV | undefined = ls()) {
+  try { s?.setItem("kumiko.cloneRoot", v); } catch { /* 忽略 */ }
+}
+export function loadCloneByOwner(s: KV | undefined = ls()): boolean {
+  try { return s?.getItem("kumiko.cloneByOwner") !== "false"; } catch { return true; }
+}
+export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
+  try { s?.setItem("kumiko.cloneByOwner", String(v)); } catch { /* 忽略 */ }
+}
 
 export type SectionId = "look" | "layout" | "confirm" | "acct";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
   { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
   { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView"] },
   { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView"] },
-  { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡看 PR、留言、核准與合併。Kumiko 依儲存庫的遠端網址自動選用對應的帳號。", keys: [] },
+  { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。", keys: ["cloneRoot", "cloneByOwner"] },
 ];
 
 /** 縮圖裡的一塊：b＝底（工具列、側欄），h＝這個選項強調的位置，s＝背景變暗；座標是百分比 */

@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, type Account } from "../api";
+import { api, type Account, type GhAccount, type GhState, type LoginCode } from "../api";
 import { Dialog, type DialogSpec } from "./ui";
 import { adoErrText, expiryState, tokenPageUrl } from "../accounts";
 
 /** 表單開著時的對象：null＝收起；org 為 null＝新連接，否則是替該組織換權杖（組織欄鎖定） */
 type FormTarget = { org: string | null } | null;
 
-/** 設定頁「帳號」：GitHub（只說明）、Azure DevOps（PAT 連接）、其他服務之後做 */
-export function AccountsSection() {
+/** 設定頁「帳號」：GitHub（device flow 登入或沿用 gh）、Azure DevOps（PAT 連接）、其他服務之後做 */
+export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh: () => void }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [listErr, setListErr] = useState("");
   const [form, setForm] = useState<FormTarget>(null);
@@ -28,13 +28,7 @@ export function AccountsSection() {
 
   return (
     <div className="accts">
-      <div className="svc">
-        <div className="svc-hd">
-          <span className="logo lg-gh">GH</span>
-          <div className="nm"><b>GitHub</b><span className="sub">透過 gh 指令列工具</span></div>
-          <div className="r"><span className="sub">請在終端機用 gh auth login 登入</span></div>
-        </div>
-      </div>
+      <GithubCard gh={gh} reloadGh={reloadGh} setDialog={setDialog} />
 
       <div className="svc">
         <div className="svc-hd">
@@ -62,6 +56,133 @@ export function AccountsSection() {
       <div className="svc dim"><div className="svc-hd"><span className="logo lg-bb">Bb</span><div className="nm"><b>Bitbucket</b><span className="sub">之後支援</span></div><div className="r"><span className="tag later">之後做</span></div></div></div>
       <div className="svc dim"><div className="svc-hd"><span className="logo lg-gl">GL</span><div className="nm"><b>GitLab</b><span className="sub">之後支援</span></div><div className="r"><span className="tag later">之後做</span></div></div></div>
       {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+/** 登入流程：null＝沒在登入；expired＝代碼過期 */
+type Login = { code: LoginCode; expired: boolean } | null;
+
+function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh: () => void; setDialog: (d: DialogSpec) => void }) {
+  const [login, setLogin] = useState<Login>(null);
+  const [starting, setStarting] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [err, setErr] = useState("");
+  const [copied, setCopied] = useState(false);
+  const flow = useRef<string | null>(null);
+  useEffect(() => () => { if (flow.current) void api.ghLoginCancel(flow.current).catch(() => {}); }, []);
+
+  const accounts = gh?.accounts ?? [];
+  const ghLogins = gh?.ghLogins ?? [];
+
+  const start = async () => {
+    setErr(""); setAdding(false); setStarting(true);
+    let code: LoginCode;
+    try { code = await api.ghLoginStart(); } catch (e) { setErr(adoErrText(String(e))); setStarting(false); return; }
+    setStarting(false);
+    flow.current = code.flow;
+    setLogin({ code, expired: false });
+    void openUrl(code.verificationUri).catch(() => {});
+    try {
+      await api.ghLoginWait(code.flow);
+      if (flow.current !== code.flow) return;
+      flow.current = null; setLogin(null); reloadGh();
+    } catch (e) {
+      if (flow.current !== code.flow) return;
+      const c = String(e);
+      if (c === "GH_DEVICE_EXPIRED") { flow.current = null; setLogin({ code, expired: true }); return; }
+      flow.current = null; setLogin(null);
+      if (c !== "CANCELLED") setErr(adoErrText(c));
+    }
+  };
+  const cancel = () => {
+    const f = flow.current;
+    flow.current = null; setLogin(null);
+    if (f) void api.ghLoginCancel(f).catch(() => {});
+  };
+  const run = async (f: () => Promise<unknown>) => {
+    setErr("");
+    try { await f(); } catch (e) { setErr(adoErrText(String(e))); }
+    reloadGh();
+  };
+  const adopt = (l: string) => { setAdding(false); void run(() => api.ghAdopt(l)); };
+  const remove = (a: GhAccount) => setDialog({
+    kind: "confirm", danger: true, ok: "登出",
+    title: `登出 ${a.login}？`,
+    text: a.source === "gh" ? "只會從 Kumiko 移除；gh 本身的登入不受影響。" : "儲存在系統鑰匙圈的權杖也會一併刪除；之後要再用得重新登入。",
+    onOk: () => run(() => api.ghAccountRemove(a.login)),
+  });
+  const copy = () => {
+    if (!login) return;
+    navigator.clipboard?.writeText(login.code.userCode).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {});
+  };
+
+  const busy = login !== null || starting;
+  const none = accounts.length === 0;
+  return (
+    <div className="svc">
+      <div className="svc-hd">
+        <span className="logo lg-gh">GH</span>
+        <div className="nm"><b>GitHub</b><span className="sub">用瀏覽器登入，或沿用 gh 的帳號</span></div>
+        <div className="r">
+          {none && !busy && <>
+            <span className="tag off">未連接</span>
+            {ghLogins.map((l) => <button key={l} className="btn" onClick={() => adopt(l)}>沿用 gh 的帳號（{l}）</button>)}
+            <button className="btn pri" onClick={() => void start()}>用 GitHub 登入</button>
+          </>}
+          {!none && !busy && !adding && <button className="btn" onClick={() => setAdding(true)}>＋ 再加一個帳號</button>}
+        </div>
+      </div>
+      {err && <div className="acct err">{err}</div>}
+      {adding && !busy && (
+        <div className="acct add">
+          <span className="sub">新增帳號的方式</span>
+          <div className="r">
+            <button className="btn pri" onClick={() => void start()}>Kumiko 登入</button>
+            {ghLogins.map((l) => <button key={l} className="btn" onClick={() => adopt(l)}>沿用 gh（{l}）</button>)}
+            <button className="btn ghost" onClick={() => setAdding(false)}>取消</button>
+          </div>
+        </div>
+      )}
+      {accounts.map((a) => (
+        <div className="acct" key={a.login}>
+          {a.avatar ? <img className="av" src={a.avatar} alt="" /> : <span className="av" />}
+          <span className="mono">{a.login}</span>
+          <span className="sub">{a.source === "gh" ? "沿用 gh" : "Kumiko 登入"}</span>
+          <div className="r">
+            {a.ghGone ? <span className="tag bad">gh 已登出這個帳號</span>
+              : a.invalid ? <span className="tag bad">已失效</span>
+              : gh?.active === a.login && <span className="tag ok">使用中</span>}
+            {a.invalid && !a.ghGone && <button className="btn" disabled={busy} onClick={() => a.source === "gh" ? adopt(a.login) : void start()}>重新登入</button>}
+            {gh?.active !== a.login && !a.invalid && !a.ghGone && <button className="btn ghost" onClick={() => void run(() => api.ghAccountUse(a.login))}>切換成這個</button>}
+            <button className="btn ghost danger" onClick={() => remove(a)}>登出</button>
+          </div>
+        </div>
+      ))}
+      {starting && <div className="form"><span className="sub">正在取得代碼…</span></div>}
+      {login && (
+        <div className="form">
+          {login.expired ? (
+            <>
+              <div className="msg bad">代碼過期了</div>
+              <div className="acts"><button className="btn" onClick={cancel}>取消</button><button className="btn pri" onClick={() => void start()}>重新取得代碼</button></div>
+            </>
+          ) : (
+            <>
+              <div className="code-row">
+                <span className="code">{login.code.userCode}</span>
+                <button className="btn" onClick={copy}>{copied ? "已複製" : "複製"}</button>
+              </div>
+              <div className="sub">已幫你打開 github.com/login/device，貼上這組代碼並按 Authorize</div>
+              <div className="waiting"><span className="spin" />等你在瀏覽器完成…</div>
+              <div className="acts">
+                <button className="btn" onClick={() => void openUrl(login.code.verificationUri).catch(() => {})}>重新打開瀏覽器</button>
+                <button className="btn" onClick={cancel}>取消</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
