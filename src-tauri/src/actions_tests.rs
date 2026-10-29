@@ -1,7 +1,7 @@
 // actions 的整合測試：在暫存目錄建真的 git 儲存庫。
 
 use super::*;
-use crate::commands::tests::{commit_file, head, init_repo, run, sh, with_remote, write, Tmp};
+use crate::commands::tests::{clone_of, commit_file, head, init_repo, run, sh, with_remote, write, Tmp};
 
 /// main：初始提交 → a → b → c；feature 從 a 分出，有一筆 f（加 f.txt）。目前在 main。
 fn sample(t: &Tmp) -> (String, String, String) {
@@ -297,4 +297,67 @@ fn cherry_pick_is_undoable() {
     crate::undo::undo_one(&r, "local", None).unwrap();
     assert_eq!(head(&r), c);
     assert!(!exists(&r, "f.txt"));
+}
+
+// ---------- 推送被拒與強制推送 ----------
+
+/// r 推送 x；另一份 b 沒拉取就提交 y。回傳 (r, b, 遠端)
+fn diverged(t: &Tmp) -> (String, String, String) {
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "x.txt", "a\n", "a");
+    let remote = with_remote(t, &r);
+    let b = clone_of(t, &remote, "b");
+    commit_file(&r, "x.txt", "x\n", "x");
+    sh(&r, &["push", "-q"]);
+    commit_file(&b, "y.txt", "y\n", "y");
+    (r, b, remote)
+}
+
+fn remote_main(remote: &str) -> String {
+    sh(remote, &["rev-parse", "main"]).trim().to_string()
+}
+
+#[test]
+fn rejection_lists_remote_only_commits() {
+    let t = Tmp::new();
+    let (_, b, remote) = diverged(&t);
+    let rj = run(push_rejection(b.clone())).unwrap().unwrap();
+    assert_eq!(rj.branch, "main");
+    assert_eq!(rj.upstream, "origin/main");
+    assert_eq!(rj.remote_only.iter().map(|c| c.subject.as_str()).collect::<Vec<_>>(), ["x"]);
+    assert_eq!(rj.lease, remote_main(&remote));
+}
+
+#[test]
+fn rejection_none_without_upstream_or_when_ahead() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "x.txt", "a\n", "a");
+    assert!(run(push_rejection(r.clone())).unwrap().is_none());
+    with_remote(&t, &r);
+    commit_file(&r, "x.txt", "b\n", "b");
+    assert!(run(push_rejection(r.clone())).unwrap().is_none());
+}
+
+#[test]
+fn force_push_replaces_remote() {
+    let t = Tmp::new();
+    let (_, b, remote) = diverged(&t);
+    let rj = run(push_rejection(b.clone())).unwrap().unwrap();
+    run(force_push(b.clone(), rj.lease)).unwrap();
+    assert_eq!(remote_main(&remote), head(&b));
+}
+
+#[test]
+fn force_push_fails_when_remote_moved() {
+    let t = Tmp::new();
+    let (r, b, remote) = diverged(&t);
+    let rj = run(push_rejection(b.clone())).unwrap().unwrap();
+    commit_file(&r, "x.txt", "z\n", "z");
+    sh(&r, &["push", "-q"]);
+    let z = head(&r);
+    // b 又擷取一次，遠端追蹤參照已經是 z，但確認窗看到的還是舊的
+    sh(&b, &["fetch", "-q"]);
+    assert!(run(force_push(b.clone(), rj.lease)).unwrap_err().contains("請重新推送一次"));
+    assert_eq!(remote_main(&remote), z);
 }

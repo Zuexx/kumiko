@@ -2,7 +2,7 @@
 
 use crate::commands::{blocking, current_branch_name, operation_name, operation_of, tracked_dirty};
 use crate::git::git;
-use crate::undo::{track, track_if, Detail, Kind};
+use crate::undo::{track, track_if, untracked, Detail, Kind};
 use serde::Serialize;
 
 /// 前端靠這段訊息找出操作前自動存入的暫存。
@@ -225,6 +225,85 @@ pub async fn reset_to(repo: String, sha: String, hard: bool) -> Result<ActionOut
             let pop_failed = stashed && git(&repo, &["stash", "pop"]).is_err();
             Ok(ActionOutcome { conflict: false, stashed, pop_failed })
         })
+    })
+    .await
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteLine {
+    pub sha: String,
+    pub subject: String,
+    pub author: String,
+    /// 提交時間（Unix 秒）
+    pub when: i64,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Rejection {
+    pub branch: String,
+    /// 例如 origin/main
+    pub upstream: String,
+    /// 遠端有、本機沒有的提交（強制推送會蓋掉）
+    pub remote_only: Vec<RemoteLine>,
+    /// 擷取後看到的上游提交；強制推送時只在遠端還是它才蓋掉
+    pub lease: String,
+}
+
+/// 目前分支的（分支、遠端、遠端上的分支名）；沒有上游就 None
+fn upstream_of(repo: &str) -> Option<(String, String, String)> {
+    let branch = current_branch_name(repo)?;
+    let remote = git(repo, &["config", &format!("branch.{branch}.remote")]).ok()?.trim().to_string();
+    let merge = git(repo, &["config", &format!("branch.{branch}.merge")]).ok()?.trim().to_string();
+    let name = merge.strip_prefix("refs/heads/").unwrap_or(&merge).to_string();
+    Some((branch, remote, name))
+}
+
+/// 推送被拒時：擷取上游，列出遠端有、本機沒有的提交。沒有上游或遠端沒有新提交就 None。
+#[tauri::command]
+pub async fn push_rejection(repo: String) -> Result<Option<Rejection>, String> {
+    blocking(move || {
+        let Some((branch, remote, name)) = upstream_of(&repo) else { return Ok(None) };
+        untracked(&repo, || git(&repo, &["fetch", "-q", &remote, &name]))?;
+        let upstream = git(&repo, &["rev-parse", "--abbrev-ref", "@{u}"])?.trim().to_string();
+        let lease = git(&repo, &["rev-parse", "@{u}"])?.trim().to_string();
+        let remote_only: Vec<RemoteLine> = git(&repo, &["log", "--format=%H%x1f%s%x1f%an%x1f%ct", "HEAD..@{u}"])?
+            .lines()
+            .filter_map(|l| {
+                let mut p = l.split('\x1f');
+                Some(RemoteLine {
+                    sha: p.next()?.to_string(),
+                    subject: p.next()?.to_string(),
+                    author: p.next()?.to_string(),
+                    when: p.next()?.parse().ok()?,
+                })
+            })
+            .collect();
+        if remote_only.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Rejection { branch, upstream, remote_only, lease }))
+    })
+    .await
+}
+
+/// 用本機版本蓋掉遠端，但只在遠端還是 lease 時才蓋（--force-with-lease）。不在復原範圍內。
+#[tauri::command]
+pub async fn force_push(repo: String, lease: String) -> Result<(), String> {
+    blocking(move || {
+        let (_, remote, name) = upstream_of(&repo).ok_or("這個分支沒有上游，不需要強制推送")?;
+        let out = untracked(&repo, || {
+            crate::git::run(&repo, &["push", &format!("--force-with-lease={name}:{lease}"), &remote, &format!("HEAD:{name}")], None)
+        })?;
+        if out.code != 0 {
+            let msg = out.stderr.trim();
+            if msg.contains("stale info") {
+                return Err("遠端在你確認之後又有新提交，請重新推送一次".into());
+            }
+            return Err(msg.to_string());
+        }
+        Ok(())
     })
     .await
 }
