@@ -153,7 +153,7 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
             {a.ghGone ? <span className="tag bad">gh 已登出這個帳號</span>
               : a.invalid ? <span className="tag bad">已失效</span>
               : gh?.active === a.login && <span className="tag ok">使用中</span>}
-            {a.invalid && !a.ghGone && <button className="btn" disabled={busy} onClick={() => void start()}>重新登入</button>}
+            {a.invalid && !a.ghGone && <button className="btn" disabled={busy} onClick={() => a.source === "gh" ? adopt(a.login) : void start()}>重新登入</button>}
             {gh?.active !== a.login && !a.invalid && !a.ghGone && <button className="btn ghost" onClick={() => void run(() => api.ghAccountUse(a.login))}>切換成這個</button>}
             <button className="btn ghost danger" onClick={() => remove(a)}>登出</button>
           </div>

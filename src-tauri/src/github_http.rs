@@ -176,6 +176,14 @@ pub fn poll_once(http: &dyn GhHttp, device_code: &str) -> Result<Poll, String> {
     }
 }
 
+/// 連不上或伺服器 5xx：可能只是一時的
+fn transient(e: &str) -> bool {
+    e == "GH_NET" || e.strip_prefix("GitHub 回應 5").is_some_and(|r| r.len() == 2)
+}
+
+/// 連續幾次一時的失敗之內仍繼續輪詢
+const MAX_TRANSIENT: u32 = 3;
+
 /// 輪詢到取得權杖為止。`now` 回傳開始等待後經過的秒數
 pub fn wait_token(
     http: &dyn GhHttp,
@@ -185,6 +193,7 @@ pub fn wait_token(
     now: &dyn Fn() -> u64,
 ) -> Result<String, String> {
     let mut interval = code.interval;
+    let mut failures = 0;
     loop {
         if cancelled() {
             return Err("CANCELLED".into());
@@ -196,7 +205,15 @@ pub fn wait_token(
         if cancelled() {
             return Err("CANCELLED".into());
         }
-        match poll_once(http, &code.device_code)? {
+        let poll = match poll_once(http, &code.device_code) {
+            Err(e) if transient(&e) && failures < MAX_TRANSIENT => {
+                failures += 1;
+                continue;
+            }
+            r => r?,
+        };
+        failures = 0;
+        match poll {
             Poll::Token(t) => return Ok(t),
             Poll::Pending => {}
             Poll::SlowDown => interval += 5,

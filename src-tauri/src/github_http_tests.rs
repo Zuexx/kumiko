@@ -181,3 +181,27 @@ fn net_error_has_no_raw_text() {
     let http = FakeGh::new(vec![("access_token", Err("GH_NET".into()))]);
     assert_eq!(poll_once(&http, "dc").unwrap_err(), "GH_NET");
 }
+
+#[test]
+fn wait_tolerates_transient_failures() {
+    let e502 = || Ok(Res { status: 502, body: "<html>".into(), next: None });
+    let http = FakeGh::new(vec![
+        ("access_token", Err("GH_NET".into())),
+        ("access_token", e502()),
+        ("access_token", Err("GH_NET".into())),
+        ("access_token", ok(PENDING)),
+        ("access_token", Err("GH_NET".into())),
+        ("access_token", ok(TOKEN)),
+    ]);
+    let (r, slept) = run(&http, &code(5, 900), &|| 0, &|| false);
+    assert_eq!(r.unwrap(), "gho_x");
+    assert_eq!(slept, vec![5; 6]);
+}
+
+#[test]
+fn wait_fails_after_four_transient_in_a_row() {
+    let http = FakeGh::new(vec![("access_token", Err("GH_NET".into()))]);
+    let (r, slept) = run(&http, &code(5, 900), &|| 0, &|| false);
+    assert_eq!(r.unwrap_err(), "GH_NET");
+    assert_eq!(slept.len(), 4);
+}

@@ -5,7 +5,7 @@ use crate::git_auth;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -36,16 +36,24 @@ pub fn parse_progress(line: &str) -> Option<(Phase, u8)> {
     Some((phase, pct.min(100)))
 }
 
-/// 不存在 → 建上層資料夾、回 true（這次建的）；空資料夾 → false；其他 → CLONE_EXISTS
-pub fn prepare_dest(dest: &Path) -> Result<bool, String> {
+/// prepare_dest 的結果：目標是不是這次建的，以及這次建的上層資料夾（由深到淺）
+pub struct Prepared {
+    pub created: bool,
+    pub parents: Vec<PathBuf>,
+}
+
+/// 不存在 → 建上層資料夾、created＝true；空資料夾 → false；其他 → CLONE_EXISTS
+pub fn prepare_dest(dest: &Path) -> Result<Prepared, String> {
     if dest.exists() {
         let empty = dest.is_dir() && std::fs::read_dir(dest).map_err(|e| e.to_string())?.next().is_none();
-        return if empty { Ok(false) } else { Err("CLONE_EXISTS".into()) };
+        return if empty { Ok(Prepared { created: false, parents: vec![] }) } else { Err("CLONE_EXISTS".into()) };
     }
-    if let Some(parent) = dest.parent() {
+    let mut parents = vec![];
+    if let Some(parent) = dest.parent().filter(|p| !p.as_os_str().is_empty()) {
+        parents = parent.ancestors().take_while(|p| !p.as_os_str().is_empty() && !p.exists()).map(Path::to_path_buf).collect();
         std::fs::create_dir_all(parent).map_err(|e| format!("CLONE_FAILED:{e}"))?;
     }
-    Ok(true)
+    Ok(Prepared { created: true, parents })
 }
 
 /// 把 `scheme://user:pw@` 換成 `scheme://`
@@ -85,10 +93,16 @@ pub fn check_https(url: &str) -> Result<(), String> {
     }
 }
 
-/// 失敗或停止後清理：這次建的就整個刪，事先存在的空資料夾只清內容
-fn cleanup(dest: &Path, created: bool) {
-    if created {
+/// 失敗或停止後清理：這次建的就整個刪（連同這次建、還是空的上層），事先存在的空資料夾只清內容
+fn cleanup(dest: &Path, prep: &Prepared) {
+    if prep.created {
         let _ = std::fs::remove_dir_all(dest);
+        // remove_dir 只刪空資料夾，期間被放了別的東西就留著
+        for p in &prep.parents {
+            if std::fs::remove_dir(p).is_err() {
+                break;
+            }
+        }
         return;
     }
     if let Ok(rd) = std::fs::read_dir(dest) {
@@ -106,7 +120,7 @@ pub fn clone_with(
     on_progress: &dyn Fn(Phase, u8),
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), String> {
-    let created = prepare_dest(dest)?;
+    let prep = prepare_dest(dest)?;
     let cwd = dest.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let mut cmd = Command::new("git");
     cmd.current_dir(cwd)
@@ -125,7 +139,7 @@ pub fn clone_with(
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            cleanup(dest, created);
+            cleanup(dest, &prep);
             return Err(format!("CLONE_FAILED:無法執行 git：{e}"));
         }
     };
@@ -193,13 +207,13 @@ pub fn clone_with(
     }
 
     if stop {
-        cleanup(dest, created);
+        cleanup(dest, &prep);
         return Err("CANCELLED".into());
     }
     if status.map_or(false, |s| s.success()) {
         return Ok(());
     }
-    cleanup(dest, created);
+    cleanup(dest, &prep);
     Err(classify_error(&tail.join("\n")))
 }
 

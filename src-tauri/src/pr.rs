@@ -45,11 +45,7 @@ pub(crate) fn forge(repo: &str) -> Forge {
 
 /// origin 是 https://github.com（主機名稱完全相符）；Kumiko 的 GitHub 帳號只用在這種遠端
 pub(crate) fn is_https_github(url: &str) -> bool {
-    let u = url.trim();
-    let Some(rest) = u.get(..8).filter(|p| p.eq_ignore_ascii_case("https://")).map(|_| &u[8..]) else { return false };
-    let hostpart = rest.split('/').next().unwrap_or("");
-    let host = hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h);
-    host.eq_ignore_ascii_case("github.com")
+    crate::git_auth::is_https_github(url)
 }
 
 #[tauri::command]

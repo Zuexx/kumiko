@@ -1,6 +1,6 @@
 // 歡迎頁右欄「遠端儲存庫」的純邏輯：分組、篩選、下載目標、帳號標籤、錯誤白話。
 import type { Account, GhAccount, GhState, RemoteRepo } from "./api";
-import { adoErrText, errWithAccount } from "./accounts";
+import { adoErrText, errWithAccount, GH_TOKEN_UNAVAILABLE } from "./accounts";
 
 export type Service = "github" | "ado";
 export interface RepoGroup { id: string; title: string; repos: RemoteRepo[] }
@@ -68,7 +68,7 @@ const TO_SETTINGS = new Set(["GH_AUTH_EXPIRED", "GH_NO_ACCOUNT", "ADO_AUTH", "AD
 /** 清單載入失敗的白話；帳號失效類要附「到設定」 */
 export function listErrText(code: string, login: string | null): { text: string; settings: boolean } {
   const text = code === "ADO_AUTH" ? "Azure DevOps 權杖失效，請換一組新的" : login ? errWithAccount(code, login) : adoErrText(code);
-  return { text, settings: TO_SETTINGS.has(code) };
+  return { text, settings: TO_SETTINGS.has(code) || code.startsWith(GH_TOKEN_UNAVAILABLE) };
 }
 
 /** 推送／強制推送／拉取成功的訊息；login 有值（兩個以上 GitHub 帳號）才寫出用哪個帳號 */

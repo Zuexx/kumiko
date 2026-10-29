@@ -42,9 +42,13 @@ const ERR_TEXT: Record<string, string> = {
 };
 
 const CLONE_FAILED = "CLONE_FAILED:";
+export const GH_TOKEN_UNAVAILABLE = "GH_TOKEN_UNAVAILABLE:";
 
 export function adoErrText(code: string): string {
   if (code.startsWith(CLONE_FAILED)) return `下載失敗：${code.slice(CLONE_FAILED.length)}`;
+  if (code.startsWith(GH_TOKEN_UNAVAILABLE)) {
+    return `拿不到 ${code.slice(GH_TOKEN_UNAVAILABLE.length)} 的權杖（gh 已登出這個帳號？）請在終端機執行 gh auth login 再登入一次`;
+  }
   return ERR_TEXT[code] ?? code;
 }
 

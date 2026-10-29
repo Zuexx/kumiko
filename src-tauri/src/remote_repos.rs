@@ -1,10 +1,10 @@
 //! 遠端儲存庫清單（GitHub、Azure DevOps）與本機副本比對。
 
-use crate::accounts::{self, Keyring};
+use crate::accounts::{self, Keyring, Secrets};
 use crate::ado::{org_url, parse_ado_remote};
 use crate::ado_http::{call, Http, Reqwest as AdoReqwest};
 use crate::commands::blocking;
-use crate::gh_accounts::{active_cred, mark_invalid, RealGhCli};
+use crate::gh_accounts::{active_cred, mark_invalid, mark_valid, GhCli, RealGhCli};
 use crate::github::parse_remote;
 use crate::github_http::{get_json, GhHttp, Reqwest};
 use serde::Serialize;
@@ -196,6 +196,28 @@ fn default_root() -> PathBuf {
     PathBuf::from(home).join("Documents").join("GitHub")
 }
 
+/// 用使用中的 GitHub 帳號列清單，回 (清單, 帳號)；401 標成已失效，成功就清掉
+pub(crate) fn list_github_active(
+    dir: &Path,
+    s: &dyn Secrets,
+    cli: &dyn GhCli,
+    http: &dyn GhHttp,
+) -> Result<(Vec<RemoteRepo>, String), String> {
+    let cred = active_cred(dir, s, cli)?.ok_or("GH_NO_ACCOUNT")?;
+    match list_github(http, &cred.token, &cred.user) {
+        Err(e) => {
+            if e == "GH_AUTH_EXPIRED" {
+                mark_invalid(dir, &cred.user);
+            }
+            Err(e)
+        }
+        Ok(r) => {
+            mark_valid(dir, &cred.user);
+            Ok((r, cred.user))
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn remote_repos(
     app: tauri::AppHandle,
@@ -206,17 +228,8 @@ pub async fn remote_repos(
     let dir = accounts::data_dir(&app)?;
     blocking(move || {
         let (mut repos, errors, login) = if service == "github" {
-            let cred = active_cred(&dir, &Keyring, &RealGhCli).ok_or("GH_NO_ACCOUNT")?;
-            let repos = match list_github(&Reqwest, &cred.token, &cred.user) {
-                Err(e) => {
-                    if e == "GH_AUTH_EXPIRED" {
-                        mark_invalid(&dir, &cred.user);
-                    }
-                    return Err(e);
-                }
-                Ok(r) => r,
-            };
-            (repos, vec![], Some(cred.user))
+            let (repos, login) = list_github_active(&dir, &Keyring, &RealGhCli, &Reqwest)?;
+            (repos, vec![], Some(login))
         } else {
             let orgs: Vec<String> = accounts::list(&dir, &Keyring)?.into_iter().map(|a| a.org).collect();
             let mk = |org: &str| -> Result<Box<dyn Http>, String> {

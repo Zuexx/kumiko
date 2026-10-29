@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Account, GhAccount, GhState, RemoteRepo } from "./api";
 import { chipAccount, cloneTarget, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, netToast, pickService } from "./remoteRepos";
+import { adoErrText } from "./accounts";
 
 const gh = (o: string, n: string, group: RemoteRepo["group"], description: string | null = null): RemoteRepo => ({
   service: "github", key: `github.com/${o}/${n}`.toLowerCase(), owner: o, name: n, project: null, group,
@@ -88,6 +89,7 @@ describe("遠端儲存庫", () => {
     expect(listErrText("GH_AUTH_EXPIRED", "zuexx")).toEqual({ text: "GitHub 帳號 zuexx 已失效，請重新登入", settings: true });
     expect(listErrText("ADO_AUTH", null)).toEqual({ text: "Azure DevOps 權杖失效，請換一組新的", settings: true });
     expect(listErrText("GH_NO_ACCOUNT", null).settings).toBe(true);
+    expect(listErrText("GH_TOKEN_UNAVAILABLE:zuexx", "zuexx")).toEqual({ text: adoErrText("GH_TOKEN_UNAVAILABLE:zuexx"), settings: true });
   });
 
   it("推送／拉取的 toast：有帳號才寫帳號", () => {

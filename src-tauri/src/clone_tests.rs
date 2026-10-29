@@ -87,3 +87,20 @@ fn https_only() {
     assert!(check_https("file:///x").is_err());
     assert!(check_https("https://github.com/o/r").is_ok());
 }
+
+#[test]
+fn cleanup_removes_created_parents() {
+    let t = Tmp::new();
+    let url = source(&t);
+    let dest = t.path("root/owner/dest");
+    let r = clone_with(&url, Path::new(&dest), &[], &|_, _| {}, &|| true);
+    assert_eq!(r, Err("CANCELLED".into()));
+    assert!(!Path::new(&t.path("root")).exists());
+    // 事先存在的上層、或之後放了別的東西的上層都留著
+    std::fs::create_dir_all(t.path("keep")).unwrap();
+    let dest = t.path("keep/owner/dest");
+    let r = clone_with(&format!("file://{}", t.path("nope")), Path::new(&dest), &[], &|_, _| {}, &|| false);
+    assert!(r.unwrap_err().starts_with("CLONE_FAILED:"));
+    assert!(Path::new(&t.path("keep")).is_dir());
+    assert!(!Path::new(&t.path("keep/owner")).exists());
+}

@@ -10,7 +10,8 @@ pub struct Cred {
 }
 
 pub trait CredSource: Send + Sync {
-    fn github(&self) -> Option<Cred>;
+    /// None＝沒有 GitHub 帳號；Err＝有帳號但拿不到權杖（錯誤碼）
+    fn github(&self) -> Option<Result<Cred, String>>;
     fn ado(&self, org: &str) -> Option<Cred>;
 }
 
@@ -29,13 +30,25 @@ enum Kind {
     Ado(String),
 }
 
+/// https 網址的 (主機, 路徑)：scheme 不分大小寫，主機轉小寫、去掉帳密與 :443
+fn https_host(url: &str) -> Option<(String, &str)> {
+    let u = url.trim();
+    let rest = u.get(..8).filter(|p| p.eq_ignore_ascii_case("https://")).map(|_| &u[8..])?;
+    let (hostpart, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h);
+    let host = host.strip_suffix(":443").unwrap_or(host).to_ascii_lowercase();
+    Some((host, path))
+}
+
+/// https://github.com 的遠端（主機名稱完全相符）
+pub(crate) fn is_https_github(url: &str) -> bool {
+    https_host(url).is_some_and(|(h, _)| h == "github.com")
+}
+
 /// (憑證目標, 種類, 是否要比對路徑)；不是支援的 https 遠端回 None
 fn target_of(url: &str) -> Option<(String, Kind, bool)> {
     let u = url.trim();
-    let rest = u.strip_prefix("https://")?;
-    let (hostpart, path) = rest.split_once('/').unwrap_or((rest, ""));
-    let host = hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h);
-    let host = host.split(':').next()?.to_ascii_lowercase();
+    let (host, path) = https_host(u)?;
     if host == "github.com" {
         return Some(("https://github.com".into(), Kind::Github, false));
     }
@@ -55,6 +68,11 @@ pub fn env_for(urls: &[String], src: &dyn CredSource) -> Vec<(String, String)> {
     let mut cfg: Vec<(String, String)> = Vec::new();
     let mut creds: Vec<(String, String)> = Vec::new();
     let mut groups = 0usize;
+    let push = |cfg: &mut Vec<(String, String)>, k: String, v: String| {
+        let i = cfg.len() / 2;
+        cfg.push((format!("GIT_CONFIG_KEY_{i}"), k));
+        cfg.push((format!("GIT_CONFIG_VALUE_{i}"), v));
+    };
     for url in urls {
         let Some((target, kind, use_path)) = target_of(url) else { continue };
         if seen.contains(&target) {
@@ -62,10 +80,15 @@ pub fn env_for(urls: &[String], src: &dyn CredSource) -> Vec<(String, String)> {
         }
         let cred = match &kind {
             Kind::Github => src.github(),
-            Kind::Ado(org) => src.ado(org),
+            Kind::Ado(org) => src.ado(org).map(Ok),
         };
         let Some(cred) = cred else { continue };
         seen.push(target.clone());
+        // 有帳號但拿不到權杖：只清掉原本的協助程式，git 直接失敗，不會改用別的身分
+        let Ok(cred) = cred else {
+            push(&mut cfg, format!("credential.{target}.helper"), String::new());
+            continue;
+        };
         let n = groups;
         groups += 1;
         let helper = format!(
@@ -79,14 +102,12 @@ pub fn env_for(urls: &[String], src: &dyn CredSource) -> Vec<(String, String)> {
             entries.push((format!("credential.{target}.useHttpPath"), "true".into()));
         }
         for (k, v) in entries {
-            let i = cfg.len() / 2;
-            cfg.push((format!("GIT_CONFIG_KEY_{i}"), k));
-            cfg.push((format!("GIT_CONFIG_VALUE_{i}"), v));
+            push(&mut cfg, k, v);
         }
         creds.push((format!("KUMIKO_CRED_USER_{n}"), cred.user));
         creds.push((format!("KUMIKO_CRED_TOKEN_{n}"), cred.token));
     }
-    if groups == 0 {
+    if cfg.is_empty() {
         return Vec::new();
     }
     let mut out = vec![

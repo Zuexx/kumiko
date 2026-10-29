@@ -37,6 +37,12 @@ describe("帳號", () => {
     expect(adoErrText("CLONE_NET")).toBe("連不上，請檢查網路");
     expect(adoErrText("CLONE_FAILED:fatal: x")).toBe("下載失敗：fatal: x");
   });
+  it("拿不到 gh 的權杖", () => {
+    const t = adoErrText("GH_TOKEN_UNAVAILABLE:zuexx");
+    expect(t).toContain("拿不到 zuexx 的權杖（gh 已登出這個帳號？）");
+    expect(t).toContain("gh auth login");
+    expect(errWithAccount("GH_TOKEN_UNAVAILABLE:zuexx", "zuexx")).toBe(t);
+  });
   it("錯誤附上帳號名稱", () => {
     expect(errWithAccount("GH_AUTH_EXPIRED", "zuexx")).toBe("GitHub 帳號 zuexx 已失效，請重新登入");
     expect(errWithAccount("CLONE_AUTH", "zuexx")).toBe("沒有權限下載這個儲存庫（用 zuexx）");

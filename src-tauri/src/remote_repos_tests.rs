@@ -1,7 +1,8 @@
 // 遠端儲存庫清單測試：假的 GhHttp，fixture 是照真實 API 形狀手寫的。
 
 use crate::ado_http::Http;
-use crate::accounts_tests::{tmp, FakeHttp};
+use crate::accounts_tests::{tmp, FakeHttp, MemSecrets};
+use crate::gh_accounts_tests::FakeCli;
 use crate::github_http::{GhHttp, Res};
 use crate::remote_repos::*;
 use serde_json::Value;
@@ -131,4 +132,32 @@ fn find_local_scans() {
 #[test]
 fn find_local_missing_root_is_empty() {
     assert!(find_local(&[], Path::new("/nonexistent/kumiko-root")).is_empty());
+}
+
+fn store(dir: &Path, invalid: bool) {
+    let json = format!(r#"{{"active":"zuexx","accounts":[{{"login":"zuexx","avatar":"","source":"gh","invalid":{invalid}}}]}}"#);
+    std::fs::write(dir.join("github-accounts.json"), json).unwrap();
+}
+
+fn invalid(dir: &Path) -> bool {
+    std::fs::read_to_string(dir.join("github-accounts.json")).unwrap().contains("\"invalid\": true")
+}
+
+#[test]
+fn github_glue_codes_and_validity() {
+    let s = MemSecrets::default();
+    let ok = FakeGh(vec![("user/repos".into(), res(P2, None))]);
+    let dir = tmp("remote-glue-none");
+    assert_eq!(list_github_active(&dir, &s, &FakeCli::default(), &ok).unwrap_err(), "GH_NO_ACCOUNT");
+    // 有帳號但 gh 給不出權杖：不是「還沒登入」
+    let dir = tmp("remote-glue");
+    store(&dir, false);
+    assert_eq!(list_github_active(&dir, &s, &FakeCli::default(), &ok).unwrap_err(), "GH_TOKEN_UNAVAILABLE:zuexx");
+    let cli = FakeCli { tokens: vec![("zuexx".into(), "t".into())], ..Default::default() };
+    let bad = FakeGh(vec![("user/repos".into(), Res { status: 401, body: "{}".into(), next: None })]);
+    assert_eq!(list_github_active(&dir, &s, &cli, &bad).unwrap_err(), "GH_AUTH_EXPIRED");
+    assert!(invalid(&dir));
+    let (repos, login) = list_github_active(&dir, &s, &cli, &ok).unwrap();
+    assert_eq!((repos.len(), login.as_str()), (1, "zuexx"));
+    assert!(!invalid(&dir));
 }
