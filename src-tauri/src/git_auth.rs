@@ -16,7 +16,6 @@ pub trait CredSource: Send + Sync {
 
 static SOURCE: OnceLock<Box<dyn CredSource>> = OnceLock::new();
 
-#[allow(dead_code)] // Task 2 起由 app 啟動時呼叫
 pub fn set_source(src: Box<dyn CredSource>) {
     let _ = SOURCE.set(src);
 }

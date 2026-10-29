@@ -24,10 +24,8 @@ pub trait GhHttp: Send + Sync {
     fn post_form(&self, url: &str, form: &[(&str, &str)]) -> Result<Res, String>;
 }
 
-#[allow(dead_code)] // Task 3 起使用
 pub struct Reqwest;
 
-#[allow(dead_code)]
 impl Reqwest {
     fn client() -> Result<reqwest::blocking::Client, String> {
         reqwest::blocking::Client::builder()
@@ -37,7 +35,6 @@ impl Reqwest {
     }
 }
 
-#[allow(dead_code)]
 fn finish(res: reqwest::blocking::Response) -> Result<Res, String> {
     let status = res.status().as_u16();
     let next = res
@@ -75,7 +72,6 @@ impl GhHttp for Reqwest {
     }
 }
 
-#[allow(dead_code)]
 /// 取 `Link` 標頭裡 `rel="next"` 的網址
 pub fn parse_next(link: &str) -> Option<String> {
     link.split(',').find_map(|part| {
@@ -116,7 +112,6 @@ pub struct User {
     pub avatar: String,
 }
 
-#[allow(dead_code)] // Task 3 起使用
 pub fn me(http: &dyn GhHttp, token: &str) -> Result<User, String> {
     let (v, _) = get_json(http, &format!("{API}/user"), token)?;
     let login = v.get("login").and_then(Value::as_str).ok_or("伺服器回應格式不正確")?;
@@ -154,7 +149,6 @@ fn post_json(http: &dyn GhHttp, url: &str, form: &[(&str, &str)]) -> Result<Valu
         .map_err(|_| format!("GitHub 回應 {}", res.status))
 }
 
-#[allow(dead_code)] // Task 4 起使用
 pub fn device_start(http: &dyn GhHttp) -> Result<DeviceCode, String> {
     let v = post_json(http, DEVICE_CODE_URL, &[("client_id", CLIENT_ID), ("scope", SCOPE)])?;
     serde_json::from_value(v.clone())
@@ -184,7 +178,6 @@ pub fn poll_once(http: &dyn GhHttp, device_code: &str) -> Result<Poll, String> {
 }
 
 /// 輪詢到取得權杖為止。`now` 回傳開始等待後經過的秒數
-#[allow(dead_code)] // Task 4 起使用
 pub fn wait_token(
     http: &dyn GhHttp,
     code: &DeviceCode,

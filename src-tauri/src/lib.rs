@@ -5,6 +5,7 @@ mod ado_pr;
 mod ado_http;
 mod commands;
 mod gh;
+mod gh_accounts;
 mod git;
 mod git_auth;
 mod github;
@@ -16,6 +17,8 @@ mod undo;
 mod accounts_tests;
 #[cfg(test)]
 mod ado_tests;
+#[cfg(test)]
+mod gh_accounts_tests;
 #[cfg(test)]
 mod git_auth_tests;
 #[cfg(test)]
@@ -59,10 +62,23 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu);
     builder
+        .setup(|app| {
+            // 讓 Kumiko 的網路 git 指令用目前的 GitHub／Azure DevOps 帳號
+            let dir = accounts::data_dir(app.handle())?;
+            git_auth::set_source(Box::new(gh_accounts::AppCreds { dir }));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             accounts::accounts_list,
             accounts::account_connect,
             accounts::account_remove,
+            gh_accounts::gh_accounts,
+            gh_accounts::gh_login_start,
+            gh_accounts::gh_login_wait,
+            gh_accounts::gh_login_cancel,
+            gh_accounts::gh_adopt,
+            gh_accounts::gh_account_use,
+            gh_accounts::gh_account_remove,
             commands::open_repo,
             undo::undo_history,
             undo::undo_check,
