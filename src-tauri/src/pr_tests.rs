@@ -217,6 +217,10 @@ fn parse_list_reads_summary_fields() {
     assert_eq!((a.mergeable.as_str(), a.merge_state.as_str()), ("MERGEABLE", "BLOCKED"));
     assert!(!a.cross_repo && !a.is_draft && !a.auto_merge && !a.viewer_is_author);
     assert_eq!(a.checks, ["ok", "bad", "run", "skip", "run", "bad"]);
+    assert!(a.ado.is_none());
+    assert!(!serde_json::to_value(a).unwrap().as_object().unwrap().contains_key("ado"));
+    let d = parse_detail(&data(include_str!("../tests/fixtures/detail.json")).unwrap());
+    assert!(d.threads.is_empty());
 }
 
 #[test]

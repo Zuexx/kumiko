@@ -128,7 +128,7 @@ fn parse_policies_build() {
     assert_eq!((p[0].kind.as_str(), p[0].state.as_str()), ("reviewers", "ok"));
     assert_eq!((p[2].state.as_str(), p[2].blocking), ("bad", false));
     assert_eq!(ado_pr::merge_ways(&json(POLICIES_BUILD)), ["squash", "merge"]);
-    assert_eq!(ado_pr::merge_ways(&json(POLICIES)), ["merge", "squash", "rebase", "rebaseMerge"]);
+    assert_eq!(ado_pr::merge_ways(&json(POLICIES)), ["merge", "squash", "rebase", "semilinear"]);
 }
 
 #[test]
@@ -212,6 +212,16 @@ fn avatar_org_only_for_azure_hosts() {
     assert_eq!(avatar_org("https://evil.com/contoso/x"), None);
     assert_eq!(avatar_org("https://dev.azure.com.evil.com/contoso/x"), None);
     assert_eq!(avatar_org("http://dev.azure.com/contoso/x"), None);
+    for bad in [
+        "https://evil.com#.visualstudio.com/x",
+        "https://evil.com?.visualstudio.com/x",
+        "https://evil.com\\.visualstudio.com/x",
+        "http://contoso.visualstudio.com/x",
+        "https://a.b.visualstudio.com/x",
+    ] {
+        assert_eq!(avatar_org(bad), None, "{bad}");
+        assert!(crate::ado::avatar_url(bad).is_none(), "{bad}");
+    }
 }
 
 #[test]
@@ -227,4 +237,45 @@ fn avatar_becomes_data_url() {
         }
     }
     assert_eq!(ado_pr::avatar_with(&Img, "ado:https://dev.azure.com/c/x").unwrap(), "data:image/png;base64,AQID");
+}
+
+#[test]
+fn policy_errors_other_than_scope_and_not_found_propagate() {
+    let (dir, _) = dir_with_account("polerr");
+    for (status, want) in [(500, Err("壞了".to_string())), (403, Ok(())), (404, Ok(())), (203, Err("ADO_AUTH".to_string()))] {
+        let http = FakeHttp::new(&[
+            ("policy/evaluations", status, r#"{"message":"壞了"}"#),
+            ("pullrequests", 200, PR_LIST),
+        ]);
+        let got = ado_pr::list_with(&http, &dir, &kumiko()).map(|_| ());
+        assert_eq!(got, want, "{status}");
+    }
+}
+
+#[test]
+fn avatar_rejects_non_image_oversize_and_foreign_hosts() {
+    struct Fixed(&'static str, usize);
+    impl Http for Fixed {
+        fn send(&self, _: &str, _: &str, _: Option<&Value>) -> Result<(u16, String), String> {
+            Err("ADO_NET".into())
+        }
+        fn bytes(&self, _: &str) -> Result<(String, Vec<u8>), String> {
+            Ok((self.0.into(), vec![0; self.1]))
+        }
+    }
+    let u = "ado:https://dev.azure.com/c/x";
+    assert_eq!(ado_pr::avatar_with(&Fixed("text/html", 3), u), Err("ADO_AUTH".into()));
+    assert!(ado_pr::avatar_with(&Fixed("image/png", ado_pr::AVATAR_MAX + 1), u).is_err());
+    assert!(ado_pr::avatar_with(&Fixed("image/png", 3), "https://evil.com#.visualstudio.com/x").is_err());
+    assert!(ado_pr::avatar_with(&Fixed("image/png", 3), u).is_ok());
+}
+
+#[test]
+fn system_thread_follows_thread_type_or_first_comment() {
+    let v = json(r#"{"value":[
+      {"id":1,"comments":[{"id":1,"commentType":"text"},{"id":2,"commentType":"system"}]},
+      {"id":2,"comments":[{"id":1,"commentType":"system"},{"id":2,"commentType":"text"}]},
+      {"id":3,"commentType":"system","comments":[{"id":1,"commentType":"text"}]}]}"#);
+    let th = ado_pr::parse_threads(&v);
+    assert_eq!(th.iter().map(|t| t.system).collect::<Vec<_>>(), [false, true, true]);
 }

@@ -114,7 +114,7 @@ pub fn parse_policies(v: &Value, id: &AdoId) -> Vec<AdoPolicy> {
 
 /// 「Require a merge strategy」設定換成 Kumiko 的合併方式名稱；沒有這條原則時四種全給
 pub fn merge_ways(v: &Value) -> Vec<String> {
-    let all = ["merge", "squash", "rebase", "rebaseMerge"];
+    let all = ["merge", "squash", "rebase", "semilinear"];
     let Some(settings) = v["value"].as_array().and_then(|a| {
         a.iter()
             .find(|e| e["configuration"]["type"]["id"].as_str() == Some(MERGE_STRATEGY_TYPE))
@@ -122,7 +122,7 @@ pub fn merge_ways(v: &Value) -> Vec<String> {
     }) else {
         return all.map(String::from).to_vec();
     };
-    [("allowSquash", "squash"), ("allowNoFastForward", "merge"), ("allowRebase", "rebase"), ("allowRebaseMerge", "rebaseMerge")]
+    [("allowSquash", "squash"), ("allowNoFastForward", "merge"), ("allowRebase", "rebase"), ("allowRebaseMerge", "semilinear")]
         .iter()
         .filter(|(k, _)| settings[*k].as_bool().unwrap_or(false))
         .map(|(_, w)| w.to_string())
@@ -197,7 +197,8 @@ pub fn parse_threads(v: &Value) -> Vec<PrThread> {
         .map(|t| {
             let raw: Vec<&Value> =
                 t["comments"].as_array().map(|a| a.iter().filter(|c| !c["isDeleted"].as_bool().unwrap_or(false)).collect()).unwrap_or_default();
-            let system = raw.iter().any(|c| c["commentType"].as_str() == Some("system"));
+            let is_system = |c: &Value| c["commentType"].as_str() == Some("system");
+            let system = is_system(t) || raw.first().is_some_and(|c| is_system(c));
             let status = match t["status"].as_str() {
                 Some("fixed") | Some("closed") | Some("wontFix") | Some("byDesign") => "resolved",
                 _ => "active",
@@ -279,12 +280,11 @@ fn policies_url(id: &AdoId, project_id: &str, number: u64) -> String {
     )
 }
 
-/// 取不到原則（沒權限、舊版伺服器）不應讓整個清單失敗，除了權杖失效
+/// 沒有權限或沒設定原則（ADO_SCOPE／ADO_NOT_FOUND）視為沒有原則；其他錯誤照傳
 fn policies_or_empty(http: &dyn Http, url: &str) -> Result<Value, String> {
     match call(http, "GET", url, None) {
-        Err(e) if e == "ADO_AUTH" || e == "ADO_NET" => Err(e),
-        Err(_) => Ok(Value::Null),
-        Ok(v) => Ok(v),
+        Err(e) if e == "ADO_SCOPE" || e == "ADO_NOT_FOUND" => Ok(Value::Null),
+        other => other,
     }
 }
 
@@ -311,11 +311,20 @@ pub fn detail_with(http: &dyn Http, id: &AdoId, number: u64) -> Result<PrDetail,
     Ok(parse_detail(&pr, &threads, &pol, &commits, id))
 }
 
-/// 下載頭像並轉成 data URL；網址不是 Azure DevOps 就拒絕
+/// 頭像大小上限
+pub const AVATAR_MAX: usize = 1024 * 1024;
+
+/// 下載頭像並轉成 data URL；網址不是 Azure DevOps 就拒絕。
+/// 回應不是圖片（常是 203 登入頁）視為權杖失效。
 pub fn avatar_with(http: &dyn Http, url: &str) -> Result<String, String> {
-    let u = url.trim().strip_prefix("ado:").unwrap_or(url.trim());
-    let (ct, data) = http.bytes(u)?;
-    let ct = ct.split(';').next().unwrap_or("").trim();
-    let ct = if ct.starts_with("image/") { ct } else { "image/png" };
+    let u = crate::ado::avatar_url(url).ok_or("不是 Azure DevOps 的網址")?;
+    let (ct, data) = http.bytes(u.as_str())?;
+    let ct = ct.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    if !ct.starts_with("image/") {
+        return Err("ADO_AUTH".into());
+    }
+    if data.len() > AVATAR_MAX {
+        return Err("頭像檔案太大".into());
+    }
     Ok(format!("data:{ct};base64,{}", base64::engine::general_purpose::STANDARD.encode(data)))
 }

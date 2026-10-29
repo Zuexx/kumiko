@@ -3,6 +3,7 @@
 use serde_json::Value;
 use std::time::Duration;
 
+const AVATAR_MAX: usize = crate::ado_pr::AVATAR_MAX;
 pub const API_VERSION: &str = "7.1";
 
 pub trait Http: Send + Sync {
@@ -49,6 +50,10 @@ impl Http for Reqwest {
             .basic_auth("", Some(&self.token))
             .send()
             .map_err(|_| "ADO_NET".to_string())?;
+        let status = res.status().as_u16();
+        if status == 203 || status == 401 {
+            return Err("ADO_AUTH".into());
+        }
         if !res.status().is_success() {
             return Err("ADO_NOT_FOUND".into());
         }
@@ -56,10 +61,19 @@ impl Http for Reqwest {
             .headers()
             .get("content-type")
             .and_then(|v| v.to_str().ok())
-            .unwrap_or("application/octet-stream")
+            .unwrap_or("")
             .to_string();
-        let data = res.bytes().map_err(|_| "ADO_NET".to_string())?;
-        Ok((ct, data.to_vec()))
+        // 登入頁等非圖片內容視為權杖失效
+        if !ct.to_ascii_lowercase().starts_with("image/") {
+            return Err("ADO_AUTH".into());
+        }
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::Read::take(res, AVATAR_MAX as u64 + 1), &mut data)
+            .map_err(|_| "ADO_NET".to_string())?;
+        if data.len() > AVATAR_MAX {
+            return Err("頭像檔案太大".into());
+        }
+        Ok((ct, data))
     }
 }
 

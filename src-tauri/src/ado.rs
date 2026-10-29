@@ -121,15 +121,27 @@ pub fn web_repo_url(id: &AdoId) -> String {
     format!("https://dev.azure.com/{}/{}/_git/{}", id.org, enc(&id.project), enc(&id.repo))
 }
 
-/// 頭像網址所屬的組織；只認 https 的 dev.azure.com／<org>.visualstudio.com，其他回 None（避免把權杖送到別處）
+/// 頭像網址：解析後只認 https 的 dev.azure.com／<org>.visualstudio.com（避免把權杖送到別處）。
+/// 開頭可帶 `ado:`。
+pub fn avatar_url(url: &str) -> Option<reqwest::Url> {
+    let raw = url.trim();
+    let u = reqwest::Url::parse(raw.strip_prefix("ado:").unwrap_or(raw)).ok()?;
+    let host = u.host_str()?;
+    let ok = u.scheme() == "https"
+        && u.username().is_empty()
+        && u.password().is_none()
+        && (host == "dev.azure.com" || host.strip_suffix(".visualstudio.com").is_some_and(|o| !o.is_empty() && !o.contains('.')));
+    ok.then_some(u)
+}
+
+/// 頭像網址所屬的組織
 pub fn avatar_org(url: &str) -> Option<String> {
-    let rest = url.trim().strip_prefix("ado:").unwrap_or(url.trim()).strip_prefix("https://")?;
-    let (host, path) = rest.split_once('/')?;
-    let host = host.to_ascii_lowercase();
+    let u = avatar_url(url)?;
+    let host = u.host_str()?;
     let org = if host == "dev.azure.com" {
-        path.split('/').next()?.to_string()
+        u.path_segments()?.next()?.to_string()
     } else {
         host.strip_suffix(".visualstudio.com")?.to_string()
     };
-    (!org.is_empty() && !org.contains(['@', ':'])).then(|| org.to_ascii_lowercase())
+    (!org.is_empty()).then(|| org.to_ascii_lowercase())
 }
