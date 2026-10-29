@@ -1,0 +1,99 @@
+//! Azure DevOps 相關的純函式：判斷遠端網址、組 API 與網頁網址。
+
+use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
+
+/// 路徑段要編碼的字元：除了 `-._~` 以外的非英數都編碼
+const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AdoId {
+    pub org: String,
+    pub project: String,
+    pub repo: String,
+}
+
+impl AdoId {
+    /// 專案 REST API 網址；path 不含 api-version
+    pub fn api(&self, path: &str) -> String {
+        format!(
+            "https://dev.azure.com/{}/{}/_apis/git/repositories/{}/{}",
+            self.org,
+            enc(&self.project),
+            enc(&self.repo),
+            path
+        )
+    }
+}
+
+/// 組織層級的 API 網址（例如專案清單）
+pub fn org_url(org: &str, path: &str) -> String {
+    format!("https://dev.azure.com/{org}/_apis/{path}")
+}
+
+/// 網頁上的 PR 網址
+pub fn web_pr_url(id: &AdoId, number: u64) -> String {
+    format!(
+        "https://dev.azure.com/{}/{}/_git/{}/pullrequest/{}",
+        id.org,
+        enc(&id.project),
+        enc(&id.repo),
+        number
+    )
+}
+
+fn enc(s: &str) -> String {
+    utf8_percent_encode(s, SEGMENT).to_string()
+}
+
+/// 解碼一個路徑段；空字串視為不合法
+fn dec(s: &str) -> Option<String> {
+    let v = percent_decode_str(s).decode_utf8().ok()?.into_owned();
+    (!v.is_empty()).then_some(v)
+}
+
+/// 從遠端網址取出 Azure DevOps 儲存庫；不是 Azure DevOps 回傳 None。
+/// 支援 dev.azure.com（https／scp）、ssh.dev.azure.com、舊式 <org>.visualstudio.com。
+pub fn parse_ado_remote(url: &str) -> Option<AdoId> {
+    let u = url.trim();
+    let scheme = ["https://", "http://", "ssh://", "git://"].iter().find_map(|p| u.strip_prefix(p));
+    let (host, path) = if let Some(rest) = scheme {
+        let (hostpart, path) = rest.split_once('/')?;
+        let host = hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h);
+        (host.split(':').next()?.to_ascii_lowercase(), path)
+    } else {
+        // scp 形式：git@ssh.dev.azure.com:v3/org/project/repo
+        let (hostpart, path) = u.split_once(':')?;
+        (hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h).to_ascii_lowercase(), path)
+    };
+    let path = path.trim_end_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    let segs: Vec<&str> = path.split('/').collect();
+
+    let (org, project, repo) = if host == "ssh.dev.azure.com" {
+        match segs.as_slice() {
+            ["v3", o, p, r] => (*o, *p, *r),
+            _ => return None,
+        }
+    } else if host == "dev.azure.com" {
+        match segs.as_slice() {
+            [o, p, "_git", r] => (*o, *p, *r),
+            _ => return None,
+        }
+    } else if let Some(org) = host.strip_suffix(".visualstudio.com") {
+        let rest = match segs.as_slice() {
+            ["DefaultCollection", rest @ ..] => rest,
+            all => all,
+        };
+        match rest {
+            [p, "_git", r] => (org, *p, *r),
+            _ => return None,
+        }
+    } else {
+        return None;
+    };
+    Some(AdoId {
+        org: dec(org)?.to_ascii_lowercase(),
+        project: dec(project)?,
+        repo: dec(repo)?,
+    })
+}

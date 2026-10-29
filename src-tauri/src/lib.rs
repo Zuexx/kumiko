@@ -1,10 +1,16 @@
 mod actions;
+// 後續 task 接上 command 後拿掉
+#[allow(dead_code)]
+mod ado;
 mod commands;
 mod gh;
 mod git;
 mod github;
 mod pr;
 mod undo;
+
+#[cfg(test)]
+mod ado_tests;
 
 /// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
 #[cfg(target_os = "macos")]
