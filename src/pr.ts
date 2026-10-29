@@ -1,6 +1,7 @@
 // PR 整合的純邏輯：檢查與審查狀態的白話文字、能不能合併、分支對應、預設標題、版面設定。
 
-import type { CheckState, GhRepo, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, Ref } from "./api";
+import type { CheckState, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./api";
+import { adoMergeState, adoReviewLabel } from "./ado";
 import { relTime } from "./themes";
 
 export type PrView = "A" | "B" | "C";
@@ -29,6 +30,7 @@ export const MERGE_WAYS: { id: MergeWay; label: string; hint: string }[] = [
   { id: "merge", label: "合併提交", hint: "保留全部提交，另外加一個合併點" },
   { id: "squash", label: "壓縮成一個提交", hint: "把 PR 的提交合成一個再接上去" },
   { id: "rebase", label: "重定基底後合併", hint: "把提交逐一接到目標分支後面，不留合併點" },
+  { id: "semilinear", label: "半線性合併", hint: "先重定基底，再加一個合併點" },
 ];
 
 /** 上次選的合併方式；儲存庫不允許時用第一個允許的 */
@@ -57,6 +59,7 @@ export function checkSummary(checks: CheckState[]): CheckSummary {
 }
 
 export function reviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "chg" | "ask" | "wait"; text: string } | null {
+  if (pr.ado) return adoReviewLabel(pr, viewer);
   if (pr.isDraft) return null;
   if (pr.reviewDecision === "APPROVED") return { cls: "ok", text: "已核准" };
   if (pr.reviewDecision === "CHANGES_REQUESTED") return { cls: "chg", text: "要求修改" };
@@ -69,7 +72,8 @@ export type PrAction = "merge" | "auto" | "disableAuto" | "ready" | "update" | "
 export interface MergeState { ok: boolean; title: string; actions: PrAction[] }
 
 /** 合併區的白話狀態與可用動作；以 GitHub 算好的 mergeStateStatus 為準 */
-export function mergeState(pr: PrSummary, repo: GhRepo): MergeState {
+export function mergeState(pr: PrSummary, repo: { autoMerge: boolean }): MergeState {
+  if (pr.ado) return adoMergeState(pr);
   const auto: PrAction[] = repo.autoMerge ? ["auto"] : [];
   if (pr.isDraft) return { ok: false, title: "這是草稿，標成可審查後才能合併", actions: ["ready"] };
   if (pr.autoMerge) return { ok: false, title: "檢查通過後會自動合併", actions: ["disableAuto"] };
@@ -96,6 +100,9 @@ export function mergeState(pr: PrSummary, repo: GhRepo): MergeState {
   }
 }
 
+/** PR 編號的寫法：GitHub「#42」、Azure DevOps「!42」 */
+export const prNum = (n: number, ado: boolean) => `${ado ? "!" : "#"}${n}`;
+
 /** 同儲存庫 PR 的 head 分支 → PR；清單已依更新時間排序，同名取第一個 */
 export function prByBranch(prs: PrSummary[]): Map<string, PrSummary> {
   const m = new Map<string, PrSummary>();
@@ -117,7 +124,9 @@ export function needsPush(ref: Ref | undefined): boolean {
 export type TimelineItem =
   | { kind: "comment"; at: string; c: PrComment }
   | { kind: "review"; at: string; r: PrReview }
-  | { kind: "inline"; at: string; c: PrComment };
+  | { kind: "inline"; at: string; c: PrComment }
+  | { kind: "thread"; at: string; t: PrThread }
+  | { kind: "event"; at: string; t: PrThread };
 
 /** 留言、審查、行內留言依時間排；沒有內文的「留下審查意見」只顯示它的行內留言 */
 export function timeline(d: PrDetail): TimelineItem[] {
@@ -125,6 +134,9 @@ export function timeline(d: PrDetail): TimelineItem[] {
   for (const r of d.reviews) {
     if (r.body.trim() || r.state !== "COMMENTED") items.push({ kind: "review", at: r.at, r });
     for (const c of r.comments) items.push({ kind: "inline", at: c.at, c });
+  }
+  for (const t of d.threads ?? []) {
+    items.push({ kind: t.system ? "event" : "thread", at: t.comments[0]?.at ?? "", t });
   }
   return items.sort((a, b) => a.at.localeCompare(b.at));
 }

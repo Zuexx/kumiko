@@ -19,9 +19,9 @@ export function changeIndices(lines: DiffLine[], hunk?: number): number[] {
 }
 
 /** a、b 兩行之間（含兩端、不分先後）的變更行索引，給拖曳與 Shift 範圍選取用 */
-export function rangeIndices(lines: DiffLine[], a: number, b: number): number[] {
+export function rangeIndices(lines: DiffLine[], a: number, b: number, keep: (l: DiffLine) => boolean = isChange): number[] {
   const out: number[] = [];
-  for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (isChange(lines[i])) out.push(i);
+  for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (keep(lines[i])) out.push(i);
   return out;
 }
 

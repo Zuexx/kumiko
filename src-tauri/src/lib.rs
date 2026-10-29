@@ -1,10 +1,19 @@
+mod accounts;
 mod actions;
+mod ado;
+mod ado_pr;
+mod ado_http;
 mod commands;
 mod gh;
 mod git;
 mod github;
 mod pr;
 mod undo;
+
+#[cfg(test)]
+mod accounts_tests;
+#[cfg(test)]
+mod ado_tests;
 
 /// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
 #[cfg(target_os = "macos")]
@@ -45,12 +54,16 @@ pub fn run() {
     let builder = builder.menu(mac_menu);
     builder
         .invoke_handler(tauri::generate_handler![
+            accounts::accounts_list,
+            accounts::account_connect,
+            accounts::account_remove,
             commands::open_repo,
             undo::undo_history,
             undo::undo_check,
             undo::undo,
             undo::redo,
-            pr::gh_repo,
+            pr::forge_repo,
+            pr::ado_avatar,
             pr::pr_list,
             pr::pr_detail,
             pr::pr_files,
@@ -65,6 +78,11 @@ pub fn run() {
             pr::pr_update_branch,
             pr::pr_checkout,
             pr::pr_rerun_failed,
+            pr::pr_vote,
+            pr::pr_thread_reply,
+            pr::pr_thread_status,
+            pr::pr_line_comment,
+            pr::pr_search_people,
             commands::repo_summary,
             commands::log,
             commands::refs,

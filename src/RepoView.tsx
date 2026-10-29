@@ -18,8 +18,10 @@ import { Sidebar } from "./components/Sidebar";
 import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
 import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./components/ui";
 import { TabFrame } from "./components/RepoTabs";
-import { prByBranch, type PrView } from "./pr";
-import { usePullRequests } from "./usePullRequests";
+import { prByBranch, prNum, type PrView } from "./pr";
+import { adoErrText } from "./accounts";
+import type { SectionId } from "./settings";
+import { connected, usePullRequests } from "./usePullRequests";
 import { PrList, PrRows } from "./components/PrList";
 import { PrDetail } from "./components/PrDetail";
 import { PrFrame } from "./components/PrFrame";
@@ -51,8 +53,8 @@ export interface RepoViewProps {
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
   repoMenu: MenuItem[];
-  /** 工具列「設定」按鈕：打開設定頁 */
-  onSettings: () => void;
+  /** 工具列「設定」按鈕：打開設定頁；section 指定捲到哪一區 */
+  onSettings: (section?: SectionId) => void;
   /** 是不是目前分頁 */
   active: boolean;
   tabView: TabView;
@@ -88,6 +90,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const sig = useRef("");
   const statusSig = useRef("");
   const prs = usePullRequests(repo?.root ?? null, active);
+  // Azure DevOps 的錯誤是錯誤碼，顯示前轉成白話
+  const adoForge = prs.forge?.kind === "ado" || prs.forge?.kind === "adoNoAccount" || prs.forge?.kind === "adoAuth";
   const [prOpen, setPrOpen] = useState<{ kind: "detail"; number: number } | { kind: "create"; head: string | null } | null>(null);
   const [undoSteps, setUndoSteps] = useState<UndoStep[]>([]);
   // A 下拉、C 面板是否打開；B 側欄是否顯示全部
@@ -188,11 +192,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   // 剛建立的 PR 要等清單第一次包含它，之前不關
   const justCreated = useRef<number | null>(null);
   useEffect(() => {
-    if (prOpen?.kind !== "detail" || prs.gh?.kind !== "ok") return;
+    if (prOpen?.kind !== "detail" || !connected(prs.forge)) return;
     const found = prs.prs.some((p) => p.number === prOpen.number);
     if (found) { if (justCreated.current === prOpen.number) justCreated.current = null; return; }
     if (justCreated.current !== prOpen.number) setPrOpen(null);
-  }, [prs.prs, prs.gh, prOpen]);
+  }, [prs.prs, prs.forge, prOpen]);
 
   // ---------- 動作 ----------
   const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string): Promise<boolean> => {
@@ -203,14 +207,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       if (ok) toast(ok);
       return true;
     } catch (e) {
-      toast(errText(e), true);
+      toast(adoForge ? adoErrText(errText(e)) : errText(e), true);
       return false;
     } finally {
       setBusy(null);
       refresh(repo.root).catch((e) => toast(errText(e), true));
       if (label === "fetch" || label === "pull" || label === "push" || label.startsWith("pr-")) prs.refresh();
     }
-  }, [repo, refresh, toast, prs.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [repo, refresh, toast, prs.refresh, adoForge]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
@@ -576,17 +580,17 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   }, [undoOpen, undoView, active]);
 
   // ---------- PR ----------
-  const ghRepo = prs.gh?.kind === "ok" ? prs.gh.repo : null;
+  const forge = connected(prs.forge);
   const openedPr = prOpen?.kind === "detail" ? prs.prs.find((p) => p.number === prOpen.number) : undefined;
   const closePr = useCallback(() => setPrOpen(null), []);
   const prCheckout = (p: PrSummary, then?: () => void) => {
     if (!repo) return;
-    const go = () => run("pr-checkout", () => api.prCheckout(repo.root, p.number), `已取出 #${p.number}`).then((ok) => { if (ok) then?.(); });
+    const go = () => run("pr-checkout", () => api.prCheckout(repo.root, p.number), `已取出 ${prNum(p.number, !!p.ado)}`).then((ok) => { if (ok) then?.(); });
     if (!wipCount) return go();
     setDialog({
       kind: "confirm", title: "有未提交的變更", ok: "存入暫存區後繼續",
       text: "取出 PR 會切換分支。先把目前的變更存入暫存區，之後可以從側欄的「暫存」取回。",
-      onOk: () => run("stash", () => api.stashPush(repo.root, `Kumiko：取出 #${p.number} 前自動存入`)).then((ok) => { if (ok) go(); }),
+      onOk: () => run("stash", () => api.stashPush(repo.root, `Kumiko：取出 ${prNum(p.number, !!p.ado)} 前自動存入`)).then((ok) => { if (ok) go(); }),
     });
   };
   const prResolve = (p: PrSummary) => prCheckout(p, () => repo && run("merge", async () => {
@@ -613,21 +617,21 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (p.crossRepo || !remote) return;
     setDialog({
       kind: "confirm", danger: true, ok: "刪除遠端分支",
-      title: `要刪除遠端分支 ${p.head} 嗎？`, text: "PR 已經合併。只刪 GitHub 上的分支，本機分支不受影響。",
+      title: `要刪除遠端分支 ${p.head} 嗎？`, text: `PR 已經合併。只刪 ${p.ado ? "Azure DevOps" : "GitHub"} 上的分支，本機分支不受影響。`,
       onOk: () => run("delete", () => api.deleteRemoteBranch(repo.root, remote, p.head), `已刪除 ${remote}/${p.head}`),
     });
   };
-  const prPane = !ghRepo || !repo ? null
+  const prPane = !forge || !repo ? null
     : prOpen?.kind === "create" && refs ? (
-      <PrCreate root={repo.root} repo={ghRepo} refs={refs} initialHead={prOpen.head} existing={(h) => prMap.get(h)}
+      <PrCreate root={repo.root} forge={forge} refs={refs} initialHead={prOpen.head} existing={(h) => prMap.get(h)}
         busy={!!busy} run={run} onCancel={closePr}
-        onCreated={(n) => { toast(`已建立 #${n}`); justCreated.current = n; setPrOpen({ kind: "detail", number: n }); }} />
+        onCreated={(n) => { toast(`已建立 ${prNum(n, forge.kind === "ado")}`); justCreated.current = n; setPrOpen({ kind: "detail", number: n }); }} />
     ) : openedPr ? (
-      <PrDetail root={repo.root} repo={ghRepo} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
+      <PrDetail root={repo.root} forge={forge} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
         onChanged={() => prs.refresh()} onCheckout={() => prCheckout(openedPr)} onResolve={() => prResolve(openedPr)}
         onMerged={() => prMerged(openedPr)} />
     ) : null;
-  const prList = ghRepo ? <PrRows prs={prs.prs} viewer={ghRepo.viewer} selected={openedPr?.number ?? null} onOpen={openPr} /> : null;
+  const prList = forge ? <PrRows prs={prs.prs} viewer={forge.repo.viewer} selected={openedPr?.number ?? null} onOpen={openPr} /> : null;
 
   // ---------- 畫面 ----------
   if (missing !== null) return (
@@ -713,7 +717,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             }} />
           {matches && <span className="count">{matches.size} 筆</span>}
         </div>
-        <button className="tb" title="設定" onClick={onSettings}><IcPalette />設定</button>
+        <button className="tb" title="設定" onClick={() => onSettings()}><IcPalette />設定</button>
       </div>
 
       <div className="main" style={{ gridTemplateColumns: `${panes.side}px minmax(0, 1fr) ${panes.detail}px${undoPanel ? " 380px" : ""}` }}>
@@ -728,7 +732,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             onBranchMenu={(r, x, y) => setMenu({ x, y, items: [
               ...(r.kind !== "tag" ? [{ label: "切換到這個分支", onClick: () => checkoutRef(r) }] : []),
               { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
-              ...(r.kind === "local" && prs.gh?.kind === "ok" ? [{ label: "為這個分支開 PR…", onClick: () => setPrOpen({ kind: "create", head: r.name }) }] : []),
+              ...(r.kind === "local" && connected(prs.forge) ? [{ label: "為這個分支開 PR…", onClick: () => setPrOpen({ kind: "create", head: r.name }) }] : []),
               { sep: true },
               { label: "複製名稱", onClick: () => copy(r.name) },
               ...(r.kind === "remote" || (r.kind === "local" && r.name !== refs.headBranch)
@@ -738,7 +742,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               {undoHist(true)}
               {undoSteps.length > 8 && <div className="undo-more" onClick={() => setUndoAll(!undoAll)}>{undoAll ? "收起" : "顯示全部（最多 50 步）"}</div>}
             </> } : undefined}
-            extra={<PrList state={prs} selected={prOpen?.kind === "detail" ? prOpen.number : null} onOpen={openPr} onNew={() => setPrOpen({ kind: "create", head: null })} />}
+            extra={<PrList state={prs} selected={prOpen?.kind === "detail" ? prOpen.number : null} onOpen={openPr} onNew={() => setPrOpen({ kind: "create", head: null })} onSettings={() => onSettings("acct")} />}
             onStashPop={(s) => setDialog({
               kind: "confirm", title: "取出這個暫存？", text: `${s.name}\n${s.message}`, ok: "取出",
               onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),

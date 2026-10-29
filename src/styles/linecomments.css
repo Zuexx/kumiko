@@ -1,0 +1,28 @@
+/* ---------- 逐行留言（差異檢視的「＋」與行內留言串）；全部掛在 .lc 底下 ---------- */
+.lc .dl { position: relative; }
+.lc .dl.pk .ln, .lc .dl.pk .sg { cursor: pointer; }
+.lc .lc-plus { position: absolute; left: 4px; top: 1px; width: 18px; height: 18px; border-radius: 5px; background: var(--accent); color: var(--accent-fg); font-weight: 700; display: none; place-items: center; cursor: pointer; font-family: var(--font); font-size: 14px; line-height: 1; user-select: none; }
+.lc .dl:hover > .lc-plus { display: grid; }
+.lc .inl { padding: 8px 14px 10px 110px; background: var(--bg); font-family: var(--font); white-space: normal; user-select: text; }
+
+.lc-thread { border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); font-family: var(--font); font-size: 13px; line-height: 1.6; max-width: 640px; }
+.lc-thread.res { opacity: .6; }
+.lc-thread .lc-th { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.lc-thread .lc-th b { color: var(--text); }
+.lc-thread .lc-st { margin-left: auto; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; border: 0; cursor: pointer; }
+.lc-thread .lc-st.act { color: var(--mod); background: color-mix(in srgb, var(--mod) 15%, transparent); }
+.lc-thread .lc-st.ok { color: var(--add); background: color-mix(in srgb, var(--add) 15%, transparent); }
+.lc-thread .lc-st:disabled { opacity: .5; cursor: default; }
+.lc-thread .lc-msg { display: flex; gap: 10px; padding: 8px 12px; }
+.lc-thread .lc-msg + .lc-msg { border-top: 1px solid var(--line); }
+.lc-thread .lc-w { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lc-thread .lc-w small { color: var(--muted); font-size: 11.5px; }
+.lc-thread .lc-w small b { color: var(--text); }
+.lc-thread .lc-compose { padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.lc-thread .lc-th + .lc-compose { padding-top: 8px; }
+.lc-thread .lc-msg ~ .lc-compose { border-top: 1px solid var(--line); }
+.lc-thread .lc-compose textarea { width: 100%; min-height: 52px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; outline: none; line-height: 1.6; box-sizing: border-box; }
+.lc-thread .lc-compose textarea:focus { border-color: var(--accent); }
+.lc-thread .lc-acts { display: flex; gap: 6px; justify-content: flex-end; }
+.lc-thread .lc-reply { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 6px 12px; color: var(--muted); font-size: 12px; cursor: pointer; }
+.lc-thread .lc-reply:hover { color: var(--text); }

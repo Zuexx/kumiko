@@ -88,11 +88,46 @@ export interface UndoStep { id: string; kind: string; time: number; external: bo
 export interface UndoCheck { blocked: string | null; pushed: boolean; canRevert: boolean; step: UndoStep | null }
 export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
 export type CheckState = "ok" | "bad" | "run" | "skip";
-export type MergeWay = "merge" | "squash" | "rebase";
+export type MergeWay = "merge" | "squash" | "rebase" | "semilinear";
 export type ReviewKind = "approve" | "request-changes" | "comment";
 export interface Person { login: string; avatar: string }
 export interface GhRepo { host: string; owner: string; name: string; defaultBranch: string; mergeWays: MergeWay[]; autoMerge: boolean; viewer: string }
-export type GhRepoResult = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string };
+export interface AdoRepo {
+  org: string; project: string; name: string; repoId: string; projectId: string; defaultBranch: string;
+  /** 自己的 id */
+  viewer: string; viewerName: string; webUrl: string; expires: string | null;
+}
+export type ForgeResult =
+  | { kind: "ok"; repo: GhRepo }
+  | { kind: "notGithub" }
+  | { kind: "missing" }
+  | { kind: "auth"; host: string }
+  | { kind: "ado"; repo: AdoRepo }
+  | { kind: "adoNoAccount"; org: string }
+  | { kind: "adoAuth"; org: string };
+export interface AdoVote { person: Person; id: string; vote: number; required: boolean }
+export interface AdoPolicy {
+  name: string;
+  kind: "reviewers" | "build" | "other";
+  state: "ok" | "run" | "bad" | "na";
+  blocking: boolean;
+  url: string | null;
+}
+export interface AdoPrInfo {
+  votes: AdoVote[]; myVote: number; policies: AdoPolicy[]; mergeWays: MergeWay[]; conflicts: boolean; sourceCommit: string;
+}
+export interface ThreadComment { id: number; author: Person; body: string; at: string }
+export interface PrThread {
+  id: number;
+  status: "active" | "resolved" | string;
+  system: boolean;
+  path: string | null;
+  side: "new" | "old" | null;
+  start: number | null;
+  end: number | null;
+  comments: ThreadComment[];
+}
+export interface PersonHit { id: string; name: string; email: string }
 export interface PrSummary {
   number: number; title: string; url: string; isDraft: boolean; updatedAt: string; author: Person;
   head: string; base: string;
@@ -104,14 +139,21 @@ export interface PrSummary {
   /** GitHub 的 mergeStateStatus */
   mergeState: string;
   autoMerge: boolean; viewerIsAuthor: boolean; checks: CheckState[];
+  /** Azure DevOps 專屬資料；GitHub 沒有這個欄位 */
+  ado?: AdoPrInfo;
 }
 export interface PrComment { author: Person; body: string; at: string; path: string | null; line: number | null }
 export interface PrReview { author: Person; state: string; body: string; at: string; comments: PrComment[] }
 export interface PrCommit { oid: string; headline: string; author: Person }
 export interface PrCheck { name: string; state: CheckState; startedAt: string | null; completedAt: string | null; url: string | null; runId: number | null }
-export interface PrDetail { body: string; createdAt: string; comments: PrComment[]; reviews: PrReview[]; commits: PrCommit[]; checks: PrCheck[] }
+export interface PrDetail { body: string; createdAt: string; comments: PrComment[]; reviews: PrReview[]; commits: PrCommit[]; checks: PrCheck[]; threads: PrThread[] }
 export interface PrFile { path: string; status: string; additions: number; deletions: number; patch: string | null }
 export interface LocalCommit { hash: string; subject: string }
+
+/** Azure DevOps 帳號（不含權杖）；missing＝鑰匙圈裡找不到權杖 */
+export interface Account {
+  service: string; org: string; id: string; name: string; email: string; expires: string | null; missing: boolean;
+}
 
 export const api = {
   openRepo: (path: string) => invoke<RepoInfo>("open_repo", { path }),
@@ -157,21 +199,34 @@ export const api = {
   resetTo: (repo: string, sha: string, hard: boolean) => invoke<ActionOutcome>("reset_to", { repo, sha, hard }),
   pushRejection: (repo: string) => invoke<Rejection | null>("push_rejection", { repo }),
   forcePush: (repo: string, lease: string) => invoke<void>("force_push", { repo, lease }),
-  ghRepo: (repo: string) => invoke<GhRepoResult>("gh_repo", { repo }),
+  accountsList: () => invoke<Account[]>("accounts_list"),
+  accountConnect: (org: string, token: string, expires: string | null) => invoke<Account>("account_connect", { org, token, expires }),
+  accountRemove: (org: string) => invoke<void>("account_remove", { org }),
+  forgeRepo: (repo: string) => invoke<ForgeResult>("forge_repo", { repo }),
   prList: (repo: string) => invoke<PrSummary[]>("pr_list", { repo }),
   prDetail: (repo: string, number: number) => invoke<PrDetail>("pr_detail", { repo, number }),
   prFiles: (repo: string, number: number) => invoke<PrFile[]>("pr_files", { repo, number }),
   prTemplate: (repo: string) => invoke<string | null>("pr_template", { repo }),
   prCommitsLocal: (repo: string, base: string, head: string) => invoke<LocalCommit[]>("pr_commits_local", { repo, base, head }),
-  prCreate: (repo: string, head: string, base: string, title: string, body: string, draft: boolean, push: boolean) =>
-    invoke<number>("pr_create", { repo, head, base, title, body, draft, push }),
-  prMerge: (repo: string, number: number, way: MergeWay, auto: boolean) => invoke<void>("pr_merge", { repo, number, way, auto }),
+  prCreate: (repo: string, head: string, base: string, title: string, body: string, draft: boolean, push: boolean, reviewers: string[]) =>
+    invoke<number>("pr_create", { repo, head, base, title, body, draft, push, reviewers }),
+  prMerge: (repo: string, number: number, way: MergeWay, auto: boolean, expectHead?: string) =>
+    invoke<void>("pr_merge", { repo, number, way, auto, expectHead: expectHead ?? null }),
   prDisableAuto: (repo: string, number: number) => invoke<void>("pr_disable_auto", { repo, number }),
   prReview: (repo: string, number: number, kind: ReviewKind, body: string) => invoke<void>("pr_review", { repo, number, kind, body }),
   prComment: (repo: string, number: number, body: string) => invoke<void>("pr_comment", { repo, number, body }),
   prReady: (repo: string, number: number) => invoke<void>("pr_ready", { repo, number }),
   prUpdateBranch: (repo: string, number: number) => invoke<void>("pr_update_branch", { repo, number }),
   prRerunFailed: (repo: string, runIds: number[]) => invoke<void>("pr_rerun_failed", { repo, runIds }),
+  prVote: (repo: string, number: number, vote: number) => invoke<void>("pr_vote", { repo, number, vote }),
+  prThreadReply: (repo: string, number: number, thread: number, body: string) =>
+    invoke<void>("pr_thread_reply", { repo, number, thread, body }),
+  prThreadStatus: (repo: string, number: number, thread: number, resolved: boolean) =>
+    invoke<void>("pr_thread_status", { repo, number, thread, resolved }),
+  prLineComment: (repo: string, number: number, path: string, side: "new" | "old", start: number, end: number, body: string) =>
+    invoke<void>("pr_line_comment", { repo, number, path, side, start, end, body }),
+  prSearchPeople: (repo: string, query: string) => invoke<PersonHit[]>("pr_search_people", { repo, query }),
+  adoAvatar: (url: string) => invoke<string>("ado_avatar", { url }),
   prCheckout: (repo: string, number: number) => invoke<void>("pr_checkout", { repo, number }),
   undoHistory: (repo: string) => invoke<UndoStep[]>("undo_history", { repo }),
   undoCheck: (repo: string) => invoke<UndoCheck>("undo_check", { repo }),

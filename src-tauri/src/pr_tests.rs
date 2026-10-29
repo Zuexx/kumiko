@@ -153,9 +153,9 @@ fn gh_repo_without_github_origin_is_not_github() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     let gh = Gh { program: t.path("no-such-gh").into() };
-    assert!(matches!(gh_repo_with(&gh, &r), Ok(GhRepoResult::NotGithub)));
+    assert!(matches!(gh_repo_with(&gh, &r), Ok(ForgeResult::NotGithub)));
     sh(&r, &["remote", "add", "origin", "https://gitlab.com/a/b.git"]);
-    assert!(matches!(gh_repo_with(&gh, &r), Ok(GhRepoResult::NotGithub)));
+    assert!(matches!(gh_repo_with(&gh, &r), Ok(ForgeResult::NotGithub)));
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn gh_repo_without_gh_is_missing() {
     let r = init_repo(&t.path("r"));
     sh(&r, &["remote", "add", "origin", "git@github.com:Zuexx/kumiko.git"]);
     let gh = Gh { program: t.path("no-such-gh").into() };
-    assert!(matches!(gh_repo_with(&gh, &r), Ok(GhRepoResult::Missing)));
+    assert!(matches!(gh_repo_with(&gh, &r), Ok(ForgeResult::Missing)));
 }
 
 #[cfg(unix)]
@@ -175,12 +175,12 @@ fn gh_repo_reads_repo_through_gh() {
     sh(&r, &["remote", "add", "origin", "git@github.com:Zuexx/kumiko.git"]);
     let gh = fake_gh(&t, include_str!("../tests/fixtures/repo.json"), 0, "");
     match gh_repo_with(&gh, &r).unwrap() {
-        GhRepoResult::Ok { repo } => assert_eq!((repo.owner.as_str(), repo.default_branch.as_str()), ("Zuexx", "main")),
+        ForgeResult::Ok { repo } => assert_eq!((repo.owner.as_str(), repo.default_branch.as_str()), ("Zuexx", "main")),
         _ => panic!("應該是 Ok"),
     }
     assert!(gh_args(&t).contains(&"owner=Zuexx".to_string()));
     let gh = fake_gh(&t, "", 4, "gh auth login");
-    assert!(matches!(gh_repo_with(&gh, &r), Ok(GhRepoResult::Auth { host }) if host == "github.com"));
+    assert!(matches!(gh_repo_with(&gh, &r), Ok(ForgeResult::Auth { host }) if host == "github.com"));
 }
 
 #[test]
@@ -217,6 +217,10 @@ fn parse_list_reads_summary_fields() {
     assert_eq!((a.mergeable.as_str(), a.merge_state.as_str()), ("MERGEABLE", "BLOCKED"));
     assert!(!a.cross_repo && !a.is_draft && !a.auto_merge && !a.viewer_is_author);
     assert_eq!(a.checks, ["ok", "bad", "run", "skip", "run", "bad"]);
+    assert!(a.ado.is_none());
+    assert!(!serde_json::to_value(a).unwrap().as_object().unwrap().contains_key("ado"));
+    let d = parse_detail(&data(include_str!("../tests/fixtures/detail.json")).unwrap());
+    assert!(d.threads.is_empty());
 }
 
 #[test]

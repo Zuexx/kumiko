@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Commit, PrSummary } from "../api";
-import { checkSummary, CK_ICON } from "../pr";
+import { checkSummary, CK_ICON, prNum } from "../pr";
 import { edgeLit, type RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
 import { IcHead, IcLocal, IcRemote, IcTag } from "./icons";
@@ -185,9 +185,9 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
             if (!pr) return null;
             const st = checkSummary(pr.checks).state;
             return (
-              <span className={`prbadge ${st}`} title={`#${pr.number} ${pr.title}`}
+              <span className={`prbadge ${st}`} title={`${prNum(pr.number, !!pr.ado)} ${pr.title}`}
                 onMouseDown={(e) => e.stopPropagation()} onClick={() => props.onPr?.(pr.number)}>
-                #{pr.number}{st !== "none" && <i>{CK_ICON[st]}</i>}
+                {prNum(pr.number, !!pr.ado)}{st !== "none" && <i>{CK_ICON[st]}</i>}
               </span>
             );
           })()}

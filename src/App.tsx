@@ -17,7 +17,7 @@ import { activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction,
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 import { SettingsPage } from "./components/SettingsPage";
-import type { SettingKey, Settings } from "./settings";
+import type { SectionId, SettingKey, Settings } from "./settings";
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -122,7 +122,8 @@ export default function App() {
   };
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const [settingsSection, setSettingsSection] = useState<SectionId | undefined>();
+  const openSettings = useCallback((section?: SectionId) => { setSettingsSection(section); setSettingsOpen(true); }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   // 切換或新開分頁就離開設定
   useEffect(() => setSettingsOpen(false), [tabs.active]);
@@ -169,13 +170,13 @@ export default function App() {
               ) : (
                 <TabFrame view={tabView} tabs={inner} side={panes.side}>
                   <Welcome recent={recent} dragging={dragging && on} onOpen={openRepo} onPick={pickRepo} mac={MAC}
-                    isOpen={(r) => isOpen(tabs, r)} onSettings={openSettings} onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
+                    isOpen={(r) => isOpen(tabs, r)} onSettings={() => openSettings()} onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
                 </TabFrame>
               )}
             </div>
           );
         })}
-        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} onClose={closeSettings} /></div>}
+        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} section={settingsSection} onClose={closeSettings} /></div>}
       </div>
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />

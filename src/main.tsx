@@ -11,6 +11,7 @@ import "./styles/tabs.css";
 import "./styles/pr.css";
 import "./styles/undo.css";
 import "./styles/settings.css";
+import "./styles/linecomments.css";
 import App from "./App";
 import { migrateKeys } from "./storage";
 

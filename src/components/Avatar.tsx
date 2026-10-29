@@ -1,14 +1,36 @@
-import { useState } from "react";
-import type { Person } from "../api";
+import { useEffect, useState } from "react";
+import { api, type Person } from "../api";
 import { hue, initials } from "../themes";
 
 const sized = (url: string, px: number) => url + (url.includes("?") ? "&" : "?") + "s=" + px;
 
-/** GitHub 頭像；沒有網址或載入失敗時顯示姓名縮寫 */
+// Azure DevOps 的頭像要帶權杖下載（avatar 以「ado:」開頭）；同一個網址只下載一次，失敗的下次再試
+const adoCache = new Map<string, Promise<string>>();
+function adoAvatar(url: string): Promise<string> {
+  let p = adoCache.get(url);
+  if (!p) {
+    p = api.adoAvatar(url);
+    adoCache.set(url, p);
+    p.catch(() => adoCache.delete(url));
+  }
+  return p;
+}
+
+/** GitHub／Azure DevOps 頭像；沒有網址或載入失敗時顯示姓名縮寫 */
 export function Avatar({ p, size = 16 }: { p: Person; size?: number }) {
   const [bad, setBad] = useState(false);
-  if (p.avatar && !bad) {
-    return <img className="av" src={sized(p.avatar, size * 2)} width={size} height={size} style={{ width: size, height: size }} alt="" title={p.login} onError={() => setBad(true)} />;
+  const ado = p.avatar.startsWith("ado:") ? p.avatar.slice(4) : null;
+  const [data, setData] = useState<string | null>(null);
+  useEffect(() => {
+    setData(null); setBad(false);
+    if (!ado) return;
+    let live = true;
+    adoAvatar(ado).then((s) => live && setData(s)).catch(() => {});
+    return () => { live = false; };
+  }, [ado]);
+  const src = bad ? null : ado !== null ? data : p.avatar ? sized(p.avatar, size * 2) : null;
+  if (src) {
+    return <img className="av" src={src} width={size} height={size} style={{ width: size, height: size }} alt="" title={p.login} onError={() => setBad(true)} />;
   }
   return (
     <span className="av" title={p.login}
