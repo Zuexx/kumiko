@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 逐行留言小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.14);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;--run:#7dcfff;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,textarea{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.note{position:fixed;top:56px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:12px;z-index:70;white-space:nowrap}
+.app{height:100%;display:flex;flex-direction:column;padding-top:84px}
+.head{padding:0 22px 10px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line)}
+.title{font-size:16px;font-weight:700}
+.title .num{color:var(--muted)}
+.meta{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}
+.prov{font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;background:color-mix(in srgb,#4c9ae6 18%,transparent);color:#8cc4ff}
+.bref{font-family:var(--mono);font-size:11.5px;padding:1px 6px;border-radius:4px;background:var(--panel2);color:var(--text)}
+.ptabs{display:flex;gap:2px;margin-top:4px}
+.ptabs span{padding:6px 12px;color:var(--muted);border-bottom:2px solid transparent}
+.ptabs span.on{color:var(--text);border-color:var(--accent);font-weight:700}
+.wrap{flex:1;display:grid;grid-template-columns:230px 1fr;min-height:0}
+.files{border-right:1px solid var(--line);background:var(--panel);padding:8px 6px;overflow:auto}
+.fl{display:flex;gap:8px;align-items:center;padding:5px 10px;border-radius:6px;font-family:var(--mono);font-size:12px}
+.fl.on{background:var(--sel)}
+.fl .c{margin-left:auto;font-family:var(--font);font-size:10.5px;color:var(--mod);background:color-mix(in srgb,var(--mod) 15%,transparent);border-radius:8px;padding:0 6px}
+.pane{overflow:auto;position:relative}
+.fh{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 14px;font-family:var(--mono);font-size:12px;display:flex;gap:10px;align-items:center}
+.fh small{font-family:var(--font);color:var(--muted)}
+
+/* 差異行 */
+.diff{font-family:var(--mono);font-size:12px;line-height:22px}
+.ln{display:grid;grid-template-columns:22px 44px 44px 1fr;position:relative}
+.ln .g{display:grid;place-items:center}
+.ln .n{color:var(--muted);text-align:right;padding-right:10px;opacity:.7;cursor:pointer}
+.ln .t{white-space:pre;padding-left:8px}
+.ln.a{background:color-mix(in srgb,var(--add) 11%,transparent)}
+.ln.x{background:color-mix(in srgb,var(--del) 11%,transparent)}
+.ln.h{color:var(--muted);background:var(--panel)}
+.ln:hover{filter:brightness(1.18)}
+.ln.picked{box-shadow:inset 3px 0 0 var(--accent);background:var(--sel)}
+.plus{width:18px;height:18px;border-radius:5px;background:var(--accent);color:var(--accent-fg);font-weight:700;display:none;place-items:center;cursor:pointer;font-family:var(--font);font-size:14px;line-height:1}
+.mA .ln:not(.h):hover .plus{display:grid}
+
+/* 留言串 */
+.thread{border:1px solid var(--line);border-radius:9px;background:var(--panel2);font-family:var(--font);font-size:13px;line-height:1.6}
+.thread.res{opacity:.6}
+.th{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.th b{color:var(--text)}
+.st{margin-left:auto;font-size:11px;font-weight:700;padding:1px 8px;border-radius:10px;cursor:pointer}
+.st.act{color:var(--mod);background:color-mix(in srgb,var(--mod) 15%,transparent)}
+.st.ok{color:var(--add);background:color-mix(in srgb,var(--add) 15%,transparent)}
+.msg{display:flex;gap:10px;padding:8px 12px}
+.msg+.msg{border-top:1px solid var(--line)}
+.msg .w{display:flex;flex-direction:column;gap:2px}
+.msg .w small{color:var(--muted);font-size:11.5px}
+.av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;color:#14121c;flex:none}
+.compose{padding:8px 12px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line)}
+.compose textarea{width:100%;min-height:52px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px;outline:none;line-height:1.6}
+.compose textarea:focus{border-color:var(--accent)}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+.btn{font-size:12px;padding:4px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.reply{padding:6px 12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;cursor:pointer}
+
+/* A：行內展開 */
+.mA .inl{padding:8px 14px 10px 110px;background:var(--bg)}
+
+/* B：右側註解欄 */
+.mB .pane{display:grid;grid-template-columns:1fr 320px}
+.mB .rail{border-left:1px solid var(--line);background:var(--panel);position:relative}
+.mB .rail .thread{position:absolute;left:10px;right:10px}
+.mB .ln .dotc{width:8px;height:8px;border-radius:50%;background:var(--mod)}
+.mB .ln .dotc.ok{background:var(--add)}
+.conn{position:absolute;left:-1px;height:1px;background:var(--accent);opacity:.5}
+
+/* C：選取後浮動按鈕＋行號徽章 */
+.badge{font-family:var(--font);font-size:10px;font-weight:700;min-width:18px;height:16px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--accent-fg);background:var(--mod)}
+.badge.ok{background:var(--add)}
+.float{position:absolute;z-index:20;font-family:var(--font);background:var(--accent);color:var(--accent-fg);font-weight:700;font-size:12px;padding:5px 12px;border-radius:7px;box-shadow:var(--shadow);cursor:pointer}
+.pop{position:absolute;z-index:30;width:400px;box-shadow:var(--shadow)}
+.hint{color:var(--muted);font-family:var(--font);font-size:12px;padding:14px}
+</style>
+</head>
+<body>
+<div class="switch">
+  <button data-m="A" class="on">A 行內展開</button>
+  <button data-m="B">B 右側註解欄</button>
+  <button data-m="C">C 選取後留言</button>
+</div>
+<div class="note" id="note"></div>
+
+<div class="app">
+  <div class="head">
+    <div class="title"><span class="num">!482</span> 訂單匯出改成背景工作</div>
+    <div class="meta"><span class="prov">Azure DevOps</span><span class="bref">feature/export-job</span> → <span class="bref">main</span> · 王小明 · 2 小時前</div>
+    <div class="ptabs"><span>對話</span><span>提交 3</span><span class="on">檔案 4</span></div>
+  </div>
+  <div class="wrap">
+    <div class="files">
+      <div class="fl on">src/export/job.ts<span class="c">2</span></div>
+      <div class="fl">src/export/queue.ts</div>
+      <div class="fl">src/api/orders.ts<span class="c">1</span></div>
+      <div class="fl">tests/export.test.ts</div>
+    </div>
+    <div class="pane" id="pane"></div>
+  </div>
+</div>
+
+<script>
+const lines = [
+  ["h","","","@@ -12,9 +12,14 @@ export async function runExport(req) {"],
+  ["", 12,12,"  const orders = await loadOrders(req.range);"],
+  ["x", 13,"","  const csv = toCsv(orders);"],
+  ["x", 14,"","  return send(req.user, csv);"],
+  ["a","",13,"  const job = await queue.add('export', {"],
+  ["a","",14,"    user: req.user.id,"],
+  ["a","",15,"    range: req.range,"],
+  ["a","",16,"  });"],
+  ["a","",17,"  return { jobId: job.id };"],
+  ["", 15,18,"}"],
+  ["", 16,19,""],
+  ["", 17,20,"export function toCsv(rows) {"],
+  ["x", 18,"","  return rows.map(r => r.join(',')).join('\\n');"],
+  ["a","",21,"  return rows.map(r => r.map(esc).join(',')).join('\\r\\n');"],
+  ["", 19,22,"}"],
+];
+const threads = {
+  5: {res:false, msgs:[["林","#e0af68","林雅婷","1 小時前","range 沒有檢查，超過一年的範圍會讓背景工作跑很久，要不要限制一下？"],["王","#7aa2f7","王小明","40 分鐘前","好，我加上最多 90 天。"]]},
+  13: {res:true, msgs:[["林","#e0af68","林雅婷","1 小時前","換行改成 \\r\\n 是為了 Excel 嗎？"]]},
+};
+const notes = {
+  A:"滑過某一行，行號左邊出現「＋」，點下去就在這一行底下展開留言框；已有的留言串直接插在程式碼中間",
+  B:"留言集中在右側欄，對齊到所在的行；點行號就在右側開一張新留言卡，程式碼本身不會被撐開",
+  C:"拖曳選取幾行後跳出「留言」按鈕；已有的留言只在行號旁顯示小圓點數字，點了才浮出來"
+};
+let mode = "A", open = null, picked = [];
+
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+function threadHtml(t, compose){
+  if(!t) return `<div class="thread"><div class="th"><b>新留言</b> · 第 ${open} 行</div><div class="compose" style="border:0"><textarea placeholder="寫下你的意見…（支援 Markdown）" autofocus></textarea><div class="acts"><button class="btn" data-x>取消</button><button class="btn pri">留言</button></div></div></div>`;
+  return `<div class="thread ${t.res?"res":""}"><div class="th"><b>${t.msgs.length} 則留言</b><span class="st ${t.res?"ok":"act"}" data-tog>${t.res?"已解決 ✓":"進行中"}</span></div>
+  ${t.msgs.map(m=>`<div class="msg"><span class="av" style="background:${m[1]}">${m[0]}</span><div class="w"><small><b style="color:var(--text)">${m[2]}</b> · ${m[3]}</small>${esc(m[4])}</div></div>`).join("")}
+  ${compose?`<div class="compose"><textarea placeholder="回覆…"></textarea><div class="acts"><button class="btn pri">回覆</button></div></div>`:`<div class="reply">回覆…</div>`}</div>`;
+}
+function lineHtml(l, i, gutter){
+  const cls = l[0] + (picked.includes(i)?" picked":"");
+  return `<div class="ln ${cls}" data-i="${i}"><span class="g">${gutter}</span><span class="n">${l[1]}</span><span class="n">${l[2]}</span><span class="t">${esc(l[3])}</span></div>`;
+}
+function render(){
+  document.getElementById("note").textContent = notes[mode];
+  const app = document.querySelector(".app");
+  app.className = "app m"+mode;
+  const pane = document.getElementById("pane");
+  const fh = `<div class="fh">src/export/job.ts <small>+6 −3</small></div>`;
+  if(mode==="A"){
+    let h = "";
+    lines.forEach((l,i)=>{
+      h += lineHtml(l,i, l[0]==="h"?"":`<span class="plus" data-add="${i}">+</span>`);
+      if(threads[i]) h += `<div class="inl">${threadHtml(threads[i])}</div>`;
+      else if(open===i) h += `<div class="inl">${threadHtml(null)}</div>`;
+    });
+    pane.innerHTML = fh + `<div class="diff">${h}</div>`;
+  } else if(mode==="B"){
+    let h = "";
+    lines.forEach((l,i)=>{
+      const t = threads[i];
+      h += lineHtml(l,i, t?`<span class="dotc ${t.res?"ok":""}"></span>`:"");
+    });
+    let rail = "";
+    const top0 = 37;
+    Object.keys(threads).forEach(k=>{ rail += `<div class="thread-slot" style="position:absolute;top:${top0+k*22}px;left:10px;right:10px">${threadHtml(threads[k])}</div>`; });
+    if(open!==null && !threads[open]) rail += `<div style="position:absolute;top:${top0+open*22}px;left:10px;right:10px">${threadHtml(null)}</div>`;
+    pane.innerHTML = `<div>${fh}<div class="diff">${h}</div></div><div class="rail">${rail}</div>`;
+    pane.querySelectorAll(".rail .thread").forEach(e=>e.style.position="static");
+    pane.querySelectorAll(".ln .n").forEach(n=>n.dataset.add=n.parentNode.dataset.i);
+  } else {
+    let h = "";
+    lines.forEach((l,i)=>{
+      const t = threads[i];
+      h += lineHtml(l,i, t?`<span class="badge ${t.res?"ok":""}" data-pop="${i}">${t.msgs.length}</span>`:"");
+    });
+    let extra = "";
+    if(picked.length && open===null){
+      const last = Math.max(...picked);
+      extra = `<div class="float" data-new style="top:${37+(last+1)*22+4}px;left:200px">💬 對第 ${lines[Math.min(...picked)][2]||lines[Math.min(...picked)][1]}–${lines[last][2]||lines[last][1]} 行留言</div>`;
+    }
+    if(open!==null){
+      extra = `<div class="pop" style="top:${37+(open+1)*22+4}px;left:120px">${threadHtml(threads[open]||null, !!threads[open])}</div>`;
+    }
+    pane.innerHTML = fh + `<div class="diff">${h}</div>` + extra + (picked.length||open!==null?"":`<div class="hint">試試看：在程式碼上按住拖曳選幾行，或點行號旁的圓點。</div>`);
+  }
+}
+document.querySelector(".switch").onclick = e=>{
+  const m = e.target.dataset.m; if(!m) return;
+  mode = m; open = null; picked = [];
+  document.querySelectorAll(".switch button").forEach(b=>b.classList.toggle("on", b.dataset.m===m));
+  render();
+};
+let dragFrom = null;
+document.getElementById("pane").addEventListener("mousedown", e=>{
+  if(mode!=="C") return;
+  const ln = e.target.closest(".ln"); if(!ln || e.target.closest("[data-pop]")) return;
+  dragFrom = +ln.dataset.i; open = null; picked = [dragFrom]; render();
+});
+document.addEventListener("mousemove", e=>{
+  if(dragFrom===null) return;
+  const ln = e.target.closest && e.target.closest(".ln"); if(!ln) return;
+  const i = +ln.dataset.i, a = Math.min(i,dragFrom), b = Math.max(i,dragFrom);
+  const next = []; for(let k=a;k<=b;k++) next.push(k);
+  if(next.join()!==picked.join()){ picked = next; render(); }
+});
+document.addEventListener("mouseup", ()=>{ dragFrom = null; });
+document.getElementById("pane").addEventListener("click", e=>{
+  const t = e.target;
+  if(t.dataset.add!==undefined){ const i=+t.dataset.add; if(threads[i]) return; open = i; picked=[i]; render(); return; }
+  if(t.dataset.pop!==undefined){ open = +t.dataset.pop; picked=[]; render(); return; }
+  if(t.dataset.new!==undefined){ open = picked[0]; render(); return; }
+  if(t.dataset.x!==undefined){ open = null; picked=[]; render(); return; }
+  if(t.dataset.tog!==undefined){ const k = Object.keys(threads).find(k=>t.closest(".thread")===[...document.querySelectorAll(".thread")].find(x=>x.contains(t))); const th=t.closest(".inl,.pop,.thread-slot");
+    const idx = mode==="C"?open:+(Object.keys(threads)[[...document.querySelectorAll(".thread")].indexOf(t.closest(".thread"))]);
+    if(threads[idx]){ threads[idx].res=!threads[idx].res; render(); } }
+});
+render();
+</script>
+</body>
+</html>

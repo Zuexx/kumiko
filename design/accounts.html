@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 帳號小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;
+  --shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:80;display:flex;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.note{position:fixed;top:56px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:12px;z-index:70;white-space:nowrap}
+.settings{position:absolute;inset:84px 0 0 0;display:grid;grid-template-columns:220px 1fr}
+.left{background:var(--panel);border-right:1px solid var(--line);padding:12px 8px}
+.left .t{font-size:20px;font-weight:700;margin:6px 10px 12px}
+.left a{display:block;padding:7px 10px;border-radius:7px;color:var(--muted)}
+.left a.on{background:var(--sel);color:var(--accent);font-weight:700}
+.body{overflow:auto;padding:26px 40px 80px}
+.inner{max-width:760px}
+h2{font-size:17px;margin:0 0 4px}
+.lead{margin:0 0 16px;color:var(--muted);font-size:12px}
+.btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.btn.danger{color:var(--del)}
+.logo{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.lg-gh{background:#e4e4e7;color:#14121c}.lg-az{background:#2f7bd8;color:#fff}.lg-bb{background:#2665d6;color:#fff}.lg-gl{background:#e2552f;color:#fff}
+.tag{font-size:11px;padding:1px 8px;border-radius:10px;font-weight:700}
+.tag.ok{color:var(--add);background:color-mix(in srgb,var(--add) 14%,transparent)}
+.tag.warn{color:var(--mod);background:color-mix(in srgb,var(--mod) 14%,transparent)}
+.tag.off{color:var(--muted);border:1px solid var(--line)}
+.tag.later{color:var(--muted);border:1px dashed var(--line);font-weight:500}
+.sub{color:var(--muted);font-size:12px}
+.mono{font-family:var(--mono);font-size:12px}
+
+/* A 服務卡片 */
+.svc{border:1px solid var(--line);border-radius:10px;background:var(--panel2);margin-bottom:10px}
+.svc .row{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.svc .row .nm{display:flex;flex-direction:column;gap:2px}
+.svc .row .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.svc.dim{opacity:.55}
+.acct{display:flex;align-items:center;gap:10px;padding:9px 14px 9px 56px;border-top:1px solid var(--line)}
+.acct .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.form{border-top:1px solid var(--line);padding:14px 14px 14px 56px;display:flex;flex-direction:column;gap:10px;background:color-mix(in srgb,var(--bg) 50%,var(--panel2))}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.fld input{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px;outline:none}
+.fld input:focus{border-color:var(--accent)}
+.pre{display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.pre span{padding:7px 0 7px 10px;color:var(--muted)}
+.pre input{border:0;flex:1;padding-left:2px}
+.scopes{border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.9;font-size:12px}
+.scopes b{color:var(--text)}
+.scopes .ln{color:var(--accent);cursor:pointer}
+.acts{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.acts .msg{margin-right:auto;font-size:12px}
+.ok{color:var(--add)}
+
+/* B 已連接清單＋新增對話框 */
+.list{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.list .it{display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--panel2)}
+.list .it+.it{border-top:1px solid var(--line)}
+.list .it .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.addrow{margin-top:12px;display:flex;gap:8px}
+.dim-bg{position:fixed;inset:0;background:#0009;z-index:90;display:grid;place-items:center}
+.dlg{width:520px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px}
+.dlg h3{margin:0;font-size:15px}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pick div{border:1px solid var(--line);border-radius:9px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font-size:12px;background:var(--panel2)}
+.pick div.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.pick div.no{opacity:.4;cursor:default}
+
+/* C 從 PR 面板就地連接 */
+.repo{position:absolute;inset:84px 0 0 0;display:grid;grid-template-columns:240px 1fr 380px}
+.repo .side{background:var(--panel);border-right:1px solid var(--line);padding:12px}
+.repo .side h4{font-size:11px;letter-spacing:.06em;color:var(--muted);margin:10px 4px 6px}
+.repo .side .b{padding:5px 8px;border-radius:6px}
+.repo .graph{padding:14px;color:var(--muted)}
+.repo .graph .r{height:28px;display:flex;align-items:center;gap:10px}
+.repo .graph .r i{width:10px;height:10px;border-radius:50%;background:#7aa2f7;display:inline-block}
+.repo .pp{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.repo .pp .hd{padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700}
+.empty{margin:30px 22px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;line-height:1.7}
+.empty .big{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:700}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 14px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center}
+</style>
+</head>
+<body>
+<div class="switch">
+  <button data-m="A" class="on">A 每家一張卡片</button>
+  <button data-m="B">B 帳號清單＋新增對話框</button>
+  <button data-m="C">C 在 PR 面板就地連接</button>
+</div>
+<div class="note" id="note"></div>
+<div id="root"></div>
+
+<script>
+const notes = {
+  A:"設定頁「帳號」列出四家服務，每家一張卡片；按「連接」就在卡片裡展開表單，同一家可以連好幾個組織",
+  B:"上面只列已連接的帳號，按「新增帳號」跳出對話框：先選服務，再貼權杖",
+  C:"不用先進設定：打開公司儲存庫的 PR 面板時，認出是 Azure DevOps 就直接在面板裡請你貼權杖（設定頁仍可管理）"
+};
+let mode = "A", formOpen = true, saved = false, dlg = false;
+
+const scopes = `<div class="scopes">
+  到 Azure DevOps 產生一組權杖：<span class="ln">開啟 dev.azure.com/contoso/_usersSettings/tokens ↗</span><br>
+  需要勾選的權限：<b>Code</b>（讀取與寫入）、<b>Build</b>（讀取）、<b>Identity</b>（讀取，用來搜尋審查者）<br>
+  <span class="sub">權杖存在系統的鑰匙圈，不會寫進設定檔。到期前 14 天會提醒你換新的。</span>
+</div>`;
+const azForm = (withOrg=true) => `
+  ${withOrg?`<div class="fld"><label>組織</label><div class="pre"><span>dev.azure.com/</span><input value="contoso"></div></div>`:""}
+  <div class="fld"><label>個人存取權杖（PAT）</label><input type="password" value="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></div>
+  ${scopes}`;
+const azAcct = `<div class="acct"><span class="mono">contoso</span><span class="sub">陳小華 · hua.chen@contoso.com</span><div class="r"><span class="tag ok">已連接</span><span class="sub">2027/10/29 到期</span><button class="btn ghost">換權杖</button><button class="btn ghost danger">移除</button></div></div>`;
+
+function A(){
+  return `<div class="settings"><div class="left"><div class="t">設定</div><a>外觀</a><a>版面</a><a>編輯與確認</a><a class="on">帳號</a></div>
+  <div class="body"><div class="inner"><h2>帳號</h2><p class="lead">連接 Git 服務後，就能在 Kumiko 裡看 PR、留言、核准與合併。Kumiko 依儲存庫的遠端網址自動選用對應的帳號。</p>
+    <div class="svc"><div class="row"><span class="logo lg-gh">GH</span><div class="nm"><b>GitHub</b><span class="sub">透過 gh 指令列工具</span></div><div class="r"><span class="tag ok">已登入 zuexx</span></div></div></div>
+    <div class="svc"><div class="row"><span class="logo lg-az">Az</span><div class="nm"><b>Azure DevOps</b><span class="sub">用個人存取權杖（PAT）連接</span></div><div class="r">${saved?`<button class="btn" data-open>＋ 再連一個組織</button>`:(formOpen?"":`<span class="tag off">未連接</span><button class="btn pri" data-open>連接</button>`)}</div></div>
+      ${saved?azAcct:""}
+      ${formOpen&&!saved?`<div class="form">${azForm()}<div class="acts"><span class="msg sub">按「連接」會先試著讀一次你的帳號資料，確認權杖可用</span><button class="btn" data-close>取消</button><button class="btn pri" data-save>連接</button></div></div>`:""}
+    </div>
+    <div class="svc dim"><div class="row"><span class="logo lg-bb">Bb</span><div class="nm"><b>Bitbucket</b><span class="sub">之後支援</span></div><div class="r"><span class="tag later">之後做</span></div></div></div>
+    <div class="svc dim"><div class="row"><span class="logo lg-gl">GL</span><div class="nm"><b>GitLab</b><span class="sub">之後支援</span></div><div class="r"><span class="tag later">之後做</span></div></div></div>
+  </div></div></div>`;
+}
+function B(){
+  return `<div class="settings"><div class="left"><div class="t">設定</div><a>外觀</a><a>版面</a><a>編輯與確認</a><a class="on">帳號</a></div>
+  <div class="body"><div class="inner"><h2>帳號</h2><p class="lead">已連接的 Git 服務帳號。Kumiko 依儲存庫的遠端網址自動選用對應的帳號。</p>
+    <div class="list">
+      <div class="it"><span class="logo lg-gh">GH</span><div><b>zuexx</b><div class="sub">GitHub · 透過 gh</div></div><div class="r"><span class="tag ok">已登入</span></div></div>
+      ${saved?`<div class="it"><span class="logo lg-az">Az</span><div><b>contoso</b><div class="sub">Azure DevOps · 陳小華</div></div><div class="r"><span class="tag ok">已連接</span><span class="sub">2027/10/29 到期</span><button class="btn ghost">換權杖</button><button class="btn ghost danger">移除</button></div></div>`:""}
+    </div>
+    <div class="addrow"><button class="btn pri" data-dlg>＋ 新增帳號</button></div>
+  </div></div></div>
+  ${dlg?`<div class="dim-bg"><div class="dlg"><h3>新增帳號</h3>
+    <div class="pick"><div><span class="logo lg-gh">GH</span>GitHub</div><div class="on"><span class="logo lg-az">Az</span>Azure DevOps</div><div class="no"><span class="logo lg-bb">Bb</span>之後做</div><div class="no"><span class="logo lg-gl">GL</span>之後做</div></div>
+    ${azForm()}
+    <div class="acts"><button class="btn" data-close>取消</button><button class="btn pri" data-save>連接</button></div></div></div>`:""}`;
+}
+function C(){
+  return `<div class="repo"><div class="side"><h4>本機</h4><div class="b">● main</div><div class="b">feature/export-job</div><h4>遠端</h4><div class="b">origin</div><div class="sub" style="padding:4px 8px" >dev.azure.com/contoso/Shop/_git/web</div></div>
+  <div class="graph">${["訂單匯出改成背景工作","修正金額四捨五入","新增退貨流程","升級套件"].map(t=>`<div class="r"><i></i>${t}</div>`).join("")}</div>
+  <div class="pp"><div class="hd">Pull Request</div>
+  ${saved?`<div class="empty"><div class="big"><span class="logo lg-az">Az</span>已連接 contoso</div><span class="sub">正在讀取 PR 清單…</span></div>`:
+  `<div class="empty"><div class="big"><span class="logo lg-az">Az</span>這是 Azure DevOps 的儲存庫</div>
+    <span class="sub">組織 <b style="color:var(--text)">contoso</b>（從遠端網址認出來的）還沒連接。貼上一組個人存取權杖，就能在這裡看 PR。</span>
+    <div style="width:100%;display:flex;flex-direction:column;gap:10px">${azForm(false)}</div>
+    <div class="acts" style="width:100%"><button class="btn ghost">之後再說</button><button class="btn pri" data-save>連接</button></div>
+    <span class="sub">之後可以在「設定 → 帳號」換權杖或移除。</span></div>`}
+  </div></div>
+  ${saved?`<div class="toast"><span class="ok">✓</span>已連接 Azure DevOps：contoso</div>`:""}`;
+}
+function render(){
+  document.getElementById("note").textContent = notes[mode];
+  document.getElementById("root").innerHTML = {A,B,C}[mode]();
+}
+document.querySelector(".switch").onclick = e=>{
+  const m = e.target.dataset.m; if(!m) return;
+  mode = m; saved = false; formOpen = true; dlg = false;
+  document.querySelectorAll(".switch button").forEach(b=>b.classList.toggle("on", b.dataset.m===m));
+  render();
+};
+document.getElementById("root").addEventListener("click", e=>{
+  const d = e.target.dataset;
+  if(d.open!==undefined){ formOpen = true; saved = false; }
+  else if(d.close!==undefined){ formOpen = false; dlg = false; }
+  else if(d.save!==undefined){ saved = true; formOpen = false; dlg = false; }
+  else if(d.dlg!==undefined){ dlg = true; }
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>
