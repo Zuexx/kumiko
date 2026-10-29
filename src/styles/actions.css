@@ -1,0 +1,30 @@
+/* 提交右鍵選單的確認窗：沿用 merge.css 的外框，加上危險樣式、清單與勾選框。 */
+.aconfirm.danger { border-top: 3px solid var(--del); }
+.aconfirm .mtitle .ic { flex: none; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; background: var(--panel2); border: 1px solid var(--line); font-size: 13px; }
+.aconfirm .mtitle.danger { color: var(--del); }
+.aconfirm .mtitle.danger .ic { background: color-mix(in srgb, var(--del) 16%, transparent); border-color: transparent; }
+.amode { display: flex; gap: 2px; background: var(--bg); border-radius: 7px; padding: 2px; width: max-content; }
+.amode button { border: 0; background: none; padding: 4px 12px; border-radius: 5px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.amode button.on { background: var(--panel2); color: var(--text); font-weight: 700; }
+.amode button.on.red { color: var(--del); }
+.amode button:disabled { opacity: .4; cursor: default; }
+.anote { color: var(--muted); font-size: 12px; margin-top: -6px; }
+.alist { display: flex; flex-direction: column; gap: 3px; background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.alist h6 { margin: 0 0 3px; font-size: 11px; color: var(--muted); font-weight: 700; }
+.alist > div { display: flex; gap: 8px; align-items: center; line-height: 1.5; min-width: 0; }
+.alist code { font-family: var(--mono); font-size: 11.5px; color: var(--muted); flex: none; }
+.alist .subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alist .who { color: var(--muted); margin-left: auto; flex: none; font-size: 12px; }
+.alist > div.files { display: block; }
+.alist .more { color: var(--muted); font-size: 12px; }
+.alist.red { background: color-mix(in srgb, var(--del) 9%, var(--bg)); }
+.alist.red h6 { color: var(--del); }
+.alist.red > div { color: color-mix(in srgb, var(--del) 45%, var(--text)); }
+.tag { font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 4px; flex: none; }
+.tag.pushed { color: var(--mod); background: color-mix(in srgb, var(--mod) 14%, transparent); }
+.asafe { border-radius: 8px; padding: 8px 12px; background: color-mix(in srgb, var(--add) 10%, transparent); color: var(--add); line-height: 1.6; font-size: 12.5px; }
+.asafe.caution { color: var(--mod); background: color-mix(in srgb, var(--mod) 10%, transparent); }
+.aack { display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; cursor: pointer; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--del) 40%, transparent); border-radius: 8px; color: color-mix(in srgb, var(--del) 45%, var(--text)); }
+.aack input { margin-top: 3px; accent-color: var(--del); }
+.btn.red { background: var(--del); border-color: var(--del); color: var(--bg); font-weight: 700; }
+.btn.red:disabled, .btn.pri:disabled { opacity: .4; cursor: default; }

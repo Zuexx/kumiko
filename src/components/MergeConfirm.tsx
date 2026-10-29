@@ -20,7 +20,7 @@ export interface MergeConfirmProps {
   active?: boolean;
 }
 
-const rich = (r: Rich) => r.map((x, i) => (typeof x === "string" ? x : <b key={i}>{x.b}</b>));
+export const rich = (r: Rich) => r.map((x, i) => (typeof x === "string" ? x : <b key={i}>{x.b}</b>));
 
 export function MergeConfirm(props: MergeConfirmProps) {
   const { view, source: s, target: t, preview: p, sColor, tColor } = props;
@@ -85,7 +85,7 @@ export function MergeConfirm(props: MergeConfirmProps) {
 }
 
 /** B：在放下的目標旁展開；上下都放不下就放右側。 */
-function Popover({ anchor, active, onClose, children }: { anchor: DOMRect | null; active: boolean; onClose: () => void; children: ReactNode }) {
+export function Popover({ anchor, active, onClose, children, className = "mconfirm" }: { anchor: DOMRect | null; active: boolean; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; place: "down" | "up" | "side"; arrow: number } | null>(null);
   useLayoutEffect(() => {
@@ -108,7 +108,7 @@ function Popover({ anchor, active, onClose, children }: { anchor: DOMRect | null
     return () => window.removeEventListener("mousedown", away);
   }, [onClose, active]);
   return (
-    <div ref={ref} className={`mconfirm b ${pos?.place ?? ""}`}
+    <div ref={ref} className={`${className} b ${pos?.place ?? ""}`}
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? 0, ["--arrow" as string]: `${pos?.arrow ?? 20}px` }}>
       {children}
     </div>
