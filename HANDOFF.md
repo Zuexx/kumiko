@@ -3,9 +3,9 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：復原上一步已合併（10/28，user 實測 ⌘Z 復原提交、終端機提交出現在清單都正常）。
-- 測試：前端 vitest 170 項、後端 Rust 163 項全過。
-- 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正（非聚焦分支的線不再亮）、逐行暫存、衝突編輯器（含取消解決）、拖放合併。
+- main 最新：提交右鍵選單已合併（10/29）。
+- 測試：前端 vitest 185 項、後端 Rust 189 項全過。
+- 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單。
 
 ## PR 整合（10/28 完成）
 - 透過 gh：後端 `src-tauri/src/gh.rs`（找執行檔，PATH 沒有時補 `/opt/homebrew/bin`、`/usr/local/bin`；「沒裝」「沒登入」轉成 `GH_MISSING`／`GH_AUTH`）、`github.rs`（純函式：`parse_remote`、GraphQL 查詢與解析、寫入參數）、`pr.rs`（指令）。測試 `pr_tests.rs` 用假的 gh 腳本記錄參數與 stdin，fixture 在 `src-tauri/tests/fixtures/`。
@@ -43,7 +43,7 @@
 - 試驗儲存庫：`C:\Users\Zuexx\AppData\Local\Temp\claude\D--Labs-agent-projects\f4008d30-3e25-44ba-99c5-51af5ed7ef46\scratchpad\衝突試驗`（停在合併衝突，含一個刪除／修改衝突）。
 - 截圖自查做法：在 worktree 暫放 harness.html＋harness.tsx 以假資料渲染元件，`npx vite --port 1430`，用 Edge headless `--screenshot`；用完刪掉不提交。
 
-## 提交右鍵選單（10/29 完成，待 user 實測）
+## 提交右鍵選單（10/29 完成，已合併）
 - 計畫第 8–11 項：提交圖右鍵→「複製這個提交到 ○○」（cherry-pick）、「新增一個提交來抵消它」（revert）、「把 ○○ 退回／移到這裡…」（reset，保留檔案＝soft、完全丟棄＝hard）；推送被拒時改跳強制推送確認窗（`--force-with-lease=<分支>:<確認時看到的上游>`）或「先拉取合併」。
 - 後端 `src-tauri/src/actions.rs`（`action_preview`、`cherry_pick`、`revert_commit`、`reset_to`、`push_rejection`、`force_push`），測試 `actions_tests.rs`。有已追蹤的未提交變更時先自動存入暫存區，訊息 `ACTION_STASH_MSG`＝「Kumiko：操作前自動存入」（前端 `src/commitActions.ts` 同名常數）；衝突時停在衝突狀態，完成或中止後 `offerPop()` 問要不要取出。
 - 復原：新增 `Kind::CherryPick`、`Kind::Reset`；反轉沿用 `Kind::Revert`，和復原的「新增反轉提交」共用 `actions::revert_args`。有衝突的揀選／反轉在 `continue_operation` 完成時才記錄。
@@ -60,6 +60,7 @@
 - 測試：後端 `src-tauri/src/undo_tests.rs`（真的儲存庫，含已推送、合併衝突不記錄、Kumiko 外的提交／重設／重定基底）；前端 `src/undo.test.ts`。
 
 ## 下一步
+- 提交右鍵選單的小問題先不修：往前移時說明誤稱會丟提交、衝突後完成的反轉在復原清單名稱重複、可能抓到舊的自動暫存、確認窗開著時改檔會跳英文錯誤、揀選沒改動的訊息沒寫分支名。
 - 下一項：25 獨立設定頁面（取代工具列「設定」選單裡越來越多的版面選項），要先做小樣給 user 看。
 - 之後：26 帳號整合（GitHub／Azure DevOps／Bitbucket／GitLab），10/29 user 提出，已加進 PLAN 待辦。
 - 復原的小問題先不修（最終審查 M1–M9）：沒變更時「存入」也記一步、「只在本機退回」說明對合併不準、Mac 上 Ctrl+Z 也會復原等。
