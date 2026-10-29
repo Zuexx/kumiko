@@ -4,7 +4,7 @@
 
 ## 現況
 - main 最新：Azure DevOps 已合併（10/29）。
-- **下一件事：寫 GitHub 帳號整合的實作計畫**（superpowers:writing-plans）。設計已經 user 同意：`docs/superpowers/specs/2026-10-29-github-accounts-design.md`，小樣 `design/github.html`（選 B1）。計畫寫到 `docs/superpowers/plans/2026-10-29-github-accounts.md`，實作照慣例在 worktree 開 `feat/github-accounts`。
+- **下一件事：照計畫實作 GitHub 帳號整合**，user 選 Subagent-driven（superpowers:subagent-driven-development）。計畫 `docs/superpowers/plans/2026-10-29-github-accounts.md`（9 項，user 10/29 同意），設計 `docs/superpowers/specs/2026-10-29-github-accounts-design.md`，小樣 `design/github.html`（B1）。在 worktree 開 `feat/github-accounts`。Task 4 要請 user 註冊 OAuth App 並貼回 Client ID。計畫和設計不同的三點（帳號另存 `github-accounts.json`、權杖用只對那次 git 有效的環境變數傳、第二帳號手動測試需要真的第二個帳號）已告知 user。
 - 重點：GitHub 兩種登入（Kumiko 自己的 device flow＋沿用 gh 的權杖），多帳號且有兩個以上時要顯示目前帳號（工具列標籤等）；歡迎頁變寬、右欄列遠端儲存庫（GitHub／Azure DevOps 切換）、點了下載並開啟；Kumiko 的網路 git 指令用環境變數臨時換成 Kumiko 的憑證協助程式，不動全域設定。PR 改成不靠 gh 是下一段，另開設計。需要 user 註冊 GitHub OAuth App（計畫裡要有帶 user 做的步驟）。
 - 之後順序（user 10/29 指定）：PR 不靠 gh → 23 打包安裝檔＋圖示 → 12、13 標籤與分支改名 → 14–16 查歷史。
 - 測試：前端 vitest 220 項、後端 Rust 234 項全過。
