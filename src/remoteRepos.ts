@@ -70,3 +70,10 @@ export function listErrText(code: string, login: string | null): { text: string;
   const text = code === "ADO_AUTH" ? "Azure DevOps 權杖失效，請換一組新的" : login ? errWithAccount(code, login) : adoErrText(code);
   return { text, settings: TO_SETTINGS.has(code) };
 }
+
+/** 推送／強制推送／拉取成功的訊息；login 有值（兩個以上 GitHub 帳號）才寫出用哪個帳號 */
+export function netToast(kind: "push" | "force" | "pull", target: string, login: string | null): string {
+  if (kind === "pull") return login ? `已用 ${login} 拉取 ${target}` : "已拉取";
+  const verb = kind === "push" ? "推送" : "強制推送";
+  return login ? `已用 ${login} ${verb}到 ${target}` : kind === "push" ? "已推送" : `已強制推送到 ${target}`;
+}

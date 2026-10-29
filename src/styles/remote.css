@@ -73,3 +73,8 @@
 .clone-dlg .da { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
 .clone-dlg .msg { margin-right: auto; color: var(--muted); font-size: 12px; }
 .clone-dlg .msg.err { color: var(--del); }
+
+/* 工具列上的目前帳號（RepoView） */
+.tb-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 6px; margin-left: 4px; }
+.tb-chip:hover { background: var(--hover); color: var(--text); }
+.tb-chip .caret { font-size: 9px; }

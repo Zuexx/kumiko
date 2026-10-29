@@ -179,7 +179,7 @@ export default function App() {
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
                   conflictView={conflictView} mergeView={mergeView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} onSettings={openSettings}
-                  tabView={tabView} tabs={inner} onClose={() => close(t.id)}
+                  tabView={tabView} tabs={inner} onClose={() => close(t.id)} gh={gh} reloadGh={reloadGh}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />
               ) : (
                 <TabFrame view={tabView} tabs={inner} side={panes.side}>

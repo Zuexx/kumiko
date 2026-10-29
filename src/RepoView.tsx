@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, errText, MARKERS_ERR, type Commit, type DiffMode, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type PrSummary, type UndoStep } from "./api";
+import { api, errText, MARKERS_ERR, type GhState, type Commit, type DiffMode, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type PrSummary, type UndoStep } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import type { GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -20,6 +20,8 @@ import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./compone
 import { TabFrame } from "./components/RepoTabs";
 import { prByBranch, prNum, type PrView } from "./pr";
 import { adoErrText } from "./accounts";
+import { chipAccount, netToast } from "./remoteRepos";
+import { AccountChip } from "./components/AccountChip";
 import type { SectionId } from "./settings";
 import { connected, usePullRequests } from "./usePullRequests";
 import { PrList, PrRows } from "./components/PrList";
@@ -64,10 +66,12 @@ export interface RepoViewProps {
   onMeta: (m: TabMeta) => void;
   /** 關掉這個分頁 */
   onClose: () => void;
+  /** GitHub 帳號狀態與重讀；兩個以上帳號時工具列顯示目前帳號 */
+  gh: GhState | null; reloadGh: () => void | Promise<void>;
 }
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -444,13 +448,16 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       }
     });
   };
+  // 兩個以上 GitHub 帳號且 origin 是 github.com 時，訊息才寫出用哪個帳號；目標是上游，沒有上游就用分支名
+  const netLogin = prs.forge?.kind === "ok" ? chipAccount(gh)?.login ?? null : null;
+  const pushTarget = refs?.refs.find((x) => x.kind === "local" && x.name === refs.headBranch)?.upstream ?? refs?.headBranch ?? "";
   // 推送被拒（遠端有本機沒有的提交）就跳強制推送確認窗，其他錯誤照舊顯示
   const push = async () => {
     if (!repo) return;
     setBusy("push");
     try {
       await api.push(repo.root);
-      toast("已推送");
+      toast(netToast("push", pushTarget, netLogin));
     } catch (e) {
       const msg = errText(e);
       const r = isPushRejected(msg) ? await api.pushRejection(repo.root).catch(() => null) : null;
@@ -465,12 +472,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!repo || !rejected) return;
     const r = rejected;
     setRejected(null);
-    run("push", () => api.forcePush(repo.root, r.lease), `已強制推送到 ${r.upstream}`);
+    run("push", () => api.forcePush(repo.root, r.lease), netToast("force", r.upstream, netLogin));
   };
   const pullInstead = () => {
     if (!repo) return;
     setRejected(null);
-    run("pull", () => api.pull(repo.root), "已拉取");
+    run("pull", () => api.pull(repo.root), netToast("pull", pushTarget, netLogin));
   };
 
   // 合併或提交操作結束（完成或中止）後，提醒取出操作前自動存入的暫存
@@ -695,8 +702,9 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         {undoView === "C" && <button className={`tb${undoOpen ? " on" : ""}`} onClick={() => setUndoOpen(!undoOpen)}><IcHistory />歷史</button>}
         <span className="vsep" />
         {tbBtn("fetch", "擷取", IcFetch, () => run("fetch", () => api.fetch(repo.root), "已擷取所有遠端"))}
-        {tbBtn("pull", "拉取", IcPull, () => run("pull", () => api.pull(repo.root), "已拉取"), status?.behind || headRef?.behind, !headRef?.upstream)}
+        {tbBtn("pull", "拉取", IcPull, () => run("pull", () => api.pull(repo.root), netToast("pull", pushTarget, netLogin)), status?.behind || headRef?.behind, !headRef?.upstream)}
         {tbBtn("push", "推送", IcPush, push, status?.ahead || headRef?.ahead, !refs?.headBranch)}
+        {prs.forge?.kind === "ok" && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
         {tbBtn("branch", "分支", IcBranch, () => newBranch(selCommit ? selCommit.hash : null))}
         {tbBtn("stash", "暫存", IcStash, () => setDialog({
           kind: "prompt", title: "暫存目前的變更", text: "包含未追蹤的檔案。可以留空。", placeholder: "說明（選填）", ok: "暫存", optional: true,
