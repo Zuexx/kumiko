@@ -81,8 +81,10 @@ export default function App() {
       const info = await api.openRepo(path);
       setTabs((s) => openRoot(s, info.root, newId()));
       setRecent((l) => addRecent(l, info, Date.now()));
+      return true;
     } catch (e) {
       toast(errText(e), true);
+      return false;
     }
   }, [toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -134,7 +136,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SectionId | undefined>();
   const openSettings = useCallback((section?: SectionId) => { setSettingsSection(section); setSettingsOpen(true); }, []);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const [settingsRev, setSettingsRev] = useState(0);
+  const closeSettings = useCallback(() => { setSettingsOpen(false); setSettingsRev((n) => n + 1); }, []);
   // 切換或新開分頁就離開設定
   useEffect(() => setSettingsOpen(false), [tabs.active]);
   const repoMenu = (t: Tab): MenuItem[] => {
@@ -182,7 +185,7 @@ export default function App() {
                 <TabFrame view={tabView} tabs={inner} side={panes.side}>
                   <Welcome recent={recent} dragging={dragging && on} onOpen={openRepo} onPick={pickRepo} mac={MAC}
                     isOpen={(r) => isOpen(tabs, r)} onSettings={() => openSettings()} onRemove={(root) => setRecent((l) => removeRecent(l, root))}
-                    remote={{ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen: openRepo, onSettings: () => openSettings("acct"), toast }} />
+                    remote={{ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen: openRepo, onSettings: () => openSettings("acct"), toast, rev: settingsRev }} />
                 </TabFrame>
               )}
             </div>

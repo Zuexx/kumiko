@@ -46,16 +46,18 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   }, []);
 
   const close = () => onClose();
+  const closeRef = useRef(close);
+  closeRef.current = close;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // 藏起來的分頁（inert）不接 Esc
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || box.current?.closest("[inert]")) return;
-      e.preventDefault(); close();
+      e.preventDefault(); closeRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
   const pick = async () => {
     const dir = await open({ directory: true, title: "選擇放在哪裡", defaultPath: target });

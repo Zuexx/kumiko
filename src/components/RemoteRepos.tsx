@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { homeDir } from "@tauri-apps/api/path";
 import { api, type Account, type GhState, type RemoteList, type RemoteRepo } from "../api";
 import { chipAccount, cloneTarget, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, pickService, type Service } from "../remoteRepos";
+import { errWithAccount } from "../accounts";
 import { hue, relTime } from "../themes";
 import { Avatar } from "./Avatar";
 import { CloneDialog, SvcLogo } from "./CloneDialog";
@@ -15,9 +16,12 @@ interface Props {
   candidates: string[];
   cloneRoot: string;
   cloneByOwner: boolean;
-  onOpen: (root: string) => Promise<void> | void;
+  /** 回傳是否成功開啟 */
+  onOpen: (root: string) => Promise<boolean> | boolean;
   onSettings: () => void;
-  toast: (text: string) => void;
+  toast: (text: string, err?: boolean) => void;
+  /** 設定關掉時加一，用來重抓 Azure DevOps 帳號與清單 */
+  rev: number;
 }
 
 // 關掉程式就沒了；先顯示上次的結果，背景再抓
@@ -33,9 +37,9 @@ const saveSvc = (s: Service) => { try { localStorage.setItem(SVC_KEY, s); } catc
 
 type Load = { state: "loading" } | { state: "ok"; list: RemoteList } | { state: "err"; code: string };
 
-export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen, onSettings, toast }: Props) {
+export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen, onSettings, toast, rev }: Props) {
   const [ado, setAdo] = useState<Account[] | null>(null);
-  useEffect(() => { api.accountsList().then(setAdo).catch(() => setAdo([])); }, []);
+  useEffect(() => { api.accountsList().then(setAdo).catch(() => setAdo([])); }, [rev]);
   const [home, setHome] = useState("");
   useEffect(() => { homeDir().then(setHome).catch(() => {}); }, []);
   const windows = home.includes("\\");
@@ -54,20 +58,21 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   cand.current = candidates;
   const seq = useRef(0);
 
+  const loaded = ado !== null;
   const fetchList = useCallback(() => {
-    if (!svc) return;
+    if (!svc || !loaded) return;
     const n = ++seq.current;
     const have = cache.get(key);
     setLoad(have ? { state: "ok", list: have } : { state: "loading" });
     api.remoteRepos(svc, cand.current, cloneRoot)
       .then((list) => { cache.set(key, list); if (n === seq.current) setLoad({ state: "ok", list }); })
       .catch((e) => { if (n === seq.current) setLoad({ state: "err", code: String(e) }); });
-  }, [svc, key, cloneRoot]);
+  }, [svc, key, cloneRoot, loaded, rev]);
   useEffect(fetchList, [fetchList]);
 
   const choose = (s: Service) => { setSaved(s); saveSvc(s); setQ(""); };
   const switchAccount = async (login: string) => {
-    try { await api.ghAccountUse(login); await reloadGh(); } catch { /* 清單會顯示錯誤 */ }
+    try { await api.ghAccountUse(login); await reloadGh(); } catch (e) { toast(errWithAccount(String(e), login), true); }
   };
   const closeMenu = useCallback(() => setMenu(null), []);
 
@@ -81,8 +86,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
       cache.set(key, list);
       setLoad({ state: "ok", list });
     }
-    await onOpen(dest);
-    toast(`已下載並開啟 ${repo.name}`);
+    if (await onOpen(dest)) toast(`已下載並開啟 ${repo.name}`);
   };
 
   const ready = gh !== null && ado !== null;
@@ -119,7 +123,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
               {g.title}<span className="n">{g.repos.length}</span>
             </div>
             {g.repos.map((r) => (
-              <Row key={r.key} r={r} onClick={() => (r.localPath ? void onOpen(r.localPath) : setClone(r))} />
+              <Row key={r.key} r={r} onClick={() => (r.localPath ? void onOpen(r.localPath) : root ? setClone(r) : toast("還在找下載資料夾，請稍後再試", true))} />
             ))}
           </div>
         ))}
