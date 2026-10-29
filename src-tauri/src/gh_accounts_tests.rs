@@ -188,3 +188,22 @@ fn app_creds() {
     assert_eq!((c.user.as_str(), c.token.as_str()), ("zuexx", "k-tok"));
     assert!(creds.ado("org").is_none());
 }
+
+#[test]
+fn parse_combined_stderr_output() {
+    // gh 有帳號異常時文字寫在 stderr 且結束碼非零
+    let out = crate::gh::combine_output("", STATUS_TXT);
+    assert_eq!(parse_status_text(&out), vec!["zuexx", "work-bot"]);
+    let out = crate::gh::combine_output("github.com\n", "  ✓ Logged in to github.com account zuexx (keyring)\n");
+    assert_eq!(parse_status_text(&out), vec!["zuexx"]);
+}
+
+#[test]
+fn kumiko_without_keyring_token_is_invalid() {
+    let dir = tmp("gh-nokey");
+    let s = MemSecrets::default();
+    let cli = FakeCli::default();
+    add_token(&dir, &s, &FakeGh::ok(), "t", "kumiko").unwrap();
+    s.map.lock().unwrap().clear();
+    assert!(state(&dir, &s, &cli).unwrap().accounts[0].invalid);
+}

@@ -59,9 +59,10 @@ impl GhCli for RealGhCli {
         match gh.run(".", &args(&["auth", "status", "--json", "hosts"]), None) {
             Ok(out) => Ok(parse_status_json(&out)),
             Err(e) if e == GH_MISSING => Ok(vec![]),
-            Err(_) => match gh.run(".", &args(&["auth", "status"]), None) {
+            Err(_) => match gh.run_combined(&args(&["auth", "status"])) {
                 Ok(out) => Ok(parse_status_text(&out)),
-                Err(_) => Ok(vec![]),
+                Err(e) if e == GH_MISSING => Ok(vec![]),
+                Err(e) => Err(e),
             },
         }
     }
@@ -329,8 +330,8 @@ pub async fn gh_login_wait(app: tauri::AppHandle, flow: String) -> Result<GhAcco
 
 #[tauri::command]
 pub fn gh_login_cancel(flow: String) {
-    if let Ok(f) = flows().lock() {
-        if let Some((_, c)) = f.get(&flow) {
+    if let Ok(mut f) = flows().lock() {
+        if let Some((_, c)) = f.remove(&flow) {
             c.store(true, Ordering::SeqCst);
         }
     }
