@@ -43,6 +43,20 @@ pub(crate) fn forge(repo: &str) -> Forge {
     parse_remote(&url).map_or(Forge::None, Forge::Github)
 }
 
+/// origin 是 https://github.com（主機名稱完全相符）；Kumiko 的 GitHub 帳號只用在這種遠端
+pub(crate) fn is_https_github(url: &str) -> bool {
+    let u = url.trim();
+    let Some(rest) = u.get(..8).filter(|p| p.eq_ignore_ascii_case("https://")).map(|_| &u[8..]) else { return false };
+    let hostpart = rest.split('/').next().unwrap_or("");
+    let host = hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h);
+    host.eq_ignore_ascii_case("github.com")
+}
+
+#[tauri::command]
+pub async fn origin_is_github(repo: String) -> Result<bool, String> {
+    blocking(move || Ok(origin_url(&repo).is_some_and(|u| is_https_github(&u)))).await
+}
+
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct AdoRepo {

@@ -213,6 +213,7 @@ export const api = {
   accountsList: () => invoke<Account[]>("accounts_list"),
   accountConnect: (org: string, token: string, expires: string | null) => invoke<Account>("account_connect", { org, token, expires }),
   accountRemove: (org: string) => invoke<void>("account_remove", { org }),
+  originIsGithub: (repo: string) => invoke<boolean>("origin_is_github", { repo }),
   forgeRepo: (repo: string) => invoke<ForgeResult>("forge_repo", { repo }),
   prList: (repo: string) => invoke<PrSummary[]>("pr_list", { repo }),
   prDetail: (repo: string, number: number) => invoke<PrDetail>("pr_detail", { repo, number }),

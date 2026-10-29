@@ -94,6 +94,7 @@ pub fn run() {
             undo::undo,
             undo::redo,
             pr::forge_repo,
+            pr::origin_is_github,
             pr::ado_avatar,
             pr::pr_list,
             pr::pr_detail,

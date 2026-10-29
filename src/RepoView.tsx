@@ -154,6 +154,13 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
 
   const [missing, setMissing] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // origin 是 https://github.com 才用 Kumiko 的 GitHub 帳號；和 gh 能不能用無關
+  const [ghOrigin, setGhOrigin] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.originIsGithub(root).then((b) => live && setGhOrigin(b)).catch(() => live && setGhOrigin(false));
+    return () => { live = false; };
+  }, [root, prs.forge]);
   useEffect(() => {
     let live = true;
     setMissing(null);
@@ -448,8 +455,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       }
     });
   };
-  // 兩個以上 GitHub 帳號且 origin 是 github.com 時，訊息才寫出用哪個帳號；目標是上游，沒有上游就用分支名
-  const netLogin = prs.forge?.kind === "ok" ? chipAccount(gh)?.login ?? null : null;
+  // 兩個以上 GitHub 帳號且 origin 是 https://github.com 時，訊息才寫出用哪個帳號；目標是上游，沒有上游就用分支名
+  const netLogin = ghOrigin ? chipAccount(gh)?.login ?? null : null;
   const pushTarget = refs?.refs.find((x) => x.kind === "local" && x.name === refs.headBranch)?.upstream ?? refs?.headBranch ?? "";
   // 推送被拒（遠端有本機沒有的提交）就跳強制推送確認窗，其他錯誤照舊顯示
   const push = async () => {
@@ -704,7 +711,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         {tbBtn("fetch", "擷取", IcFetch, () => run("fetch", () => api.fetch(repo.root), "已擷取所有遠端"))}
         {tbBtn("pull", "拉取", IcPull, () => run("pull", () => api.pull(repo.root), netToast("pull", pushTarget, netLogin)), status?.behind || headRef?.behind, !headRef?.upstream)}
         {tbBtn("push", "推送", IcPush, push, status?.ahead || headRef?.ahead, !refs?.headBranch)}
-        {prs.forge?.kind === "ok" && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
+        {ghOrigin && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
         {tbBtn("branch", "分支", IcBranch, () => newBranch(selCommit ? selCommit.hash : null))}
         {tbBtn("stash", "暫存", IcStash, () => setDialog({
           kind: "prompt", title: "暫存目前的變更", text: "包含未追蹤的檔案。可以留空。", placeholder: "說明（選填）", ok: "暫存", optional: true,

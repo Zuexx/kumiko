@@ -2,12 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { homeDir } from "@tauri-apps/api/path";
 import { api, type Account, type GhState, type RemoteList, type RemoteRepo } from "../api";
 import { chipAccount, cloneTarget, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, pickService, type Service } from "../remoteRepos";
-import { errWithAccount } from "../accounts";
 import { hue, relTime } from "../themes";
-import { Avatar } from "./Avatar";
+import { AccountChip } from "./AccountChip";
 import { CloneDialog, SvcLogo } from "./CloneDialog";
 import { IcSearch } from "./icons";
-import { Menu } from "./ui";
 
 interface Props {
   gh: GhState | null;
@@ -52,7 +50,6 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
 
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [q, setQ] = useState("");
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [clone, setClone] = useState<RemoteRepo | null>(null);
   const cand = useRef(candidates);
   cand.current = candidates;
@@ -71,10 +68,6 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   useEffect(fetchList, [fetchList]);
 
   const choose = (s: Service) => { setSaved(s); saveSvc(s); setQ(""); };
-  const switchAccount = async (login: string) => {
-    try { await api.ghAccountUse(login); await reloadGh(); } catch (e) { toast(errWithAccount(String(e), login), true); }
-  };
-  const closeMenu = useCallback(() => setMenu(null), []);
 
   const root = cloneRoot || (home ? defaultCloneRoot(home, windows) : "");
   const done = async (repo: RemoteRepo, dest: string) => {
@@ -154,11 +147,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
             {services.map((s) => <button key={s} className={s === svc ? "on" : ""} onClick={() => choose(s)}>{NAMES[s]}</button>)}
           </div>
         ) : <h4>{svc ? NAMES[svc] : "遠端儲存庫"}</h4>}
-        {chip && (
-          <button className="rchip" title="切換 GitHub 帳號" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setMenu({ x: b.left, y: b.bottom + 4 }); }}>
-            <Avatar p={chip} size={18} />{chip.login}<span className="caret">▾</span>
-          </button>
-        )}
+        {chip && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
         {svc && (
           <label className="rfilter"><IcSearch />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="篩選" spellCheck={false} />
@@ -166,10 +155,6 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
         )}
       </div>
       <div className="rlist">{body}</div>
-      {menu && gh && (
-        <Menu x={menu.x} y={menu.y} onClose={closeMenu}
-          items={gh.accounts.map((a) => ({ label: a.login, on: a.login === gh.active, disabled: a.invalid ? "已失效" : undefined, onClick: () => void switchAccount(a.login) }))} />
-      )}
       {clone && (
         <CloneDialog repo={clone} dest={cloneTarget(root, clone, cloneByOwner, windows)} windows={windows} login={chip?.login ?? null}
           onClose={() => setClone(null)} onDone={(d) => done(clone, d)} />

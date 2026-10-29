@@ -406,3 +406,13 @@ fn pr_create_pushes_first_and_sends_body_via_stdin() {
     assert_eq!(gh_stdin(&t), body);
     assert!(gh_args(&t).contains(&"--head".to_string()));
 }
+
+#[test]
+fn https_github_com_only() {
+    for url in ["https://github.com/zuexx/kumiko.git", "https://github.com/zuexx/kumiko", "HTTPS://GitHub.com/zuexx/kumiko", "https://user:tok@github.com/zuexx/kumiko.git"] {
+        assert!(is_https_github(url), "{url}");
+    }
+    for url in ["git@github.com:zuexx/kumiko.git", "ssh://git@github.com/zuexx/kumiko.git", "http://github.com/zuexx/kumiko", "https://github.corp.com/a/b", "https://dev.azure.com/o/p/_git/r", "https://github.com.evil.io/a/b", ""] {
+        assert!(!is_https_github(url), "{url}");
+    }
+}
