@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 提交右鍵小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--mod:#e0af68;--del:#f7768e;--conflict:#ff9e64;
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+code{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.switch label{display:flex;align-items:center;gap:5px;color:var(--muted);padding:0 8px;cursor:pointer}
+.app{height:100%;display:grid;grid-template-columns:230px 1fr;padding-top:52px}
+.side{background:var(--panel);border-right:1px solid var(--line);padding-bottom:12px}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.sb{display:flex;align-items:center;gap:8px;padding:0 14px;height:28px;border-radius:6px;margin:0 6px}
+.sb .dot{width:8px;height:8px;border-radius:50%}
+.sb .head{margin-left:auto;font-size:10px;color:var(--accent);font-weight:700}
+.sb.remote{color:var(--muted)}
+.main{display:flex;flex-direction:column;min-width:0;position:relative}
+.bar{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px}
+.bar b{color:var(--text)}
+.demo{margin-left:auto;display:flex;gap:6px}
+.btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--muted)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.red{background:var(--del);border-color:var(--del);color:#1a0d10;font-weight:700}
+.btn.sm{font-size:11px;padding:3px 9px}
+.graph{position:relative;padding:8px 0}
+.row{position:relative;display:flex;align-items:center;height:28px;padding-left:90px;cursor:default}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--sel)}
+.row .msg{margin-left:10px}
+.row .who{margin-left:auto;margin-right:16px;color:var(--muted);font-size:12px}
+.graph svg.lanes{position:absolute;left:0;top:8px;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:1px 8px;border-radius:5px;margin-right:4px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+.chip.head::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.remote{opacity:.7;font-weight:500}
+/* 右鍵選單 */
+.menu{position:fixed;z-index:45;min-width:250px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);padding:5px;animation:pop .1s}
+.mi{padding:6px 10px;border-radius:6px;cursor:pointer;line-height:1.35}
+.mi:hover{background:var(--hover)}
+.mi.off{cursor:default;color:var(--muted)}
+.mi.off:hover{background:none}
+.mi small{display:block;font-size:11px;color:var(--muted);opacity:.85}
+.mi.danger{color:var(--del)}
+.msep{height:1px;background:var(--line);margin:4px 6px}
+/* 確認內容（共用） */
+.mtitle{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;flex-wrap:wrap}
+.mtitle .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:12px;background:var(--panel2);border:1px solid var(--line)}
+.mtitle.danger{color:var(--del)}
+.mtitle.danger .ic{background:color-mix(in srgb,var(--del) 16%,transparent);border-color:transparent}
+.mode{display:flex;gap:2px;background:var(--bg);border-radius:7px;padding:2px;width:max-content}
+.mode button{border:0;background:none;padding:4px 12px;border-radius:5px;font-size:12px;color:var(--muted);cursor:pointer}
+.mode button.on{background:var(--panel2);color:var(--text);font-weight:700}
+.mode button.on.red{color:var(--del)}
+.mode button:disabled{opacity:.4;cursor:default}
+.lead{line-height:1.7;color:#c4c4cc}
+.lead b{color:var(--text)}
+.dia{display:flex;align-items:center;gap:4px;justify-content:center;background:var(--bg);border-radius:8px;padding:10px 6px}
+.dia figure{margin:0;text-align:center}
+.dia figcaption{font-size:11px;color:var(--muted);margin-bottom:2px}
+.dia .arrow{color:var(--muted);font-size:18px}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.steps li{display:flex;gap:8px;align-items:flex-start;line-height:1.5;color:#c4c4cc}
+.steps li i{flex:none;width:18px;height:18px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-style:normal;font-size:10.5px;display:grid;place-items:center;color:var(--muted);margin-top:1px}
+.steps li.note{color:var(--muted);font-size:12px}
+.steps li.note i{border:0;background:none}
+.list{display:flex;flex-direction:column;gap:3px;background:var(--bg);border-radius:8px;padding:8px 10px}
+.list h6{margin:0 0 3px;font-size:11px;color:var(--muted);font-weight:700}
+.list div{display:flex;gap:8px;align-items:center;line-height:1.5}
+.list .more{color:var(--muted);font-size:12px}
+.list.red{background:color-mix(in srgb,var(--del) 9%,var(--bg))}
+.list.red h6{color:var(--del)}
+.list.red div{color:#f0c4cc}
+.tag{font-size:10px;font-weight:700;padding:0 6px;border-radius:4px;flex:none}
+.tag.pushed{color:var(--mod);background:color-mix(in srgb,var(--mod) 14%,transparent)}
+.warn{border-radius:8px;padding:10px 12px;background:color-mix(in srgb,var(--conflict) 12%,transparent);color:var(--conflict);line-height:1.6}
+.warn b{color:var(--text)}
+.safe{border-radius:8px;padding:8px 12px;background:color-mix(in srgb,var(--add) 10%,transparent);color:var(--add);line-height:1.6;font-size:12.5px}
+.ok-box{display:flex;gap:8px;align-items:flex-start;line-height:1.5;color:#f0c4cc;cursor:pointer;padding:8px 10px;border:1px solid color-mix(in srgb,var(--del) 40%,transparent);border-radius:8px}
+.ok-box input{margin-top:3px;accent-color:var(--del)}
+.acts{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.acts .kbd{margin-right:auto;color:var(--muted);font-size:11px}
+/* A：中央對話框 */
+.backdrop{position:fixed;inset:0;background:#0009;z-index:40;display:grid;place-items:center;animation:fade .15s}
+.modal{width:580px;max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:14px;animation:pop .18s}
+.modal.danger,.pop.danger,.drawer.danger{border-top:3px solid var(--del)}
+/* B：就地展開 */
+.pop{position:fixed;z-index:40;width:360px;max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:14px;display:flex;flex-direction:column;gap:11px;animation:pop .15s}
+.pop .mtitle{font-size:13.5px}
+.pop .lead{font-size:12.5px}
+.pop .dia,.drawer .dia{flex-direction:column;gap:2px}
+.pop .dia .arrow,.drawer .dia .arrow{transform:rotate(90deg)}
+/* C：側邊面板 */
+.drawer{position:absolute;top:0;right:0;bottom:0;width:400px;z-index:40;background:var(--panel);border-left:1px solid var(--line);box-shadow:-20px 0 40px #0006;padding:18px;display:flex;flex-direction:column;gap:16px;animation:slide .2s ease-out;overflow:auto}
+.drawer .acts{margin-top:auto}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:70;display:flex;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 16px;box-shadow:var(--shadow);animation:pop .15s}
+.toast b{color:var(--add)}
+.toast button{border:0;background:none;color:var(--accent);cursor:pointer;font-weight:700}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+</style>
+</head>
+<body>
+<div class="switch" id="sw">
+  <button data-s="A" class="on">A 中央對話框</button>
+  <button data-s="B">B 就地展開</button>
+  <button data-s="C">C 側邊面板</button>
+  <span class="sep"></span>
+  <label><input type="checkbox" id="dirty"> 有未提交的變更</label>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <h4>本機分支</h4>
+    <div class="sb"><span class="dot" style="background:var(--l0)"></span>main<span class="head">目前</span></div>
+    <div class="sb"><span class="dot" style="background:var(--l1)"></span>feature/login</div>
+    <h4>遠端 origin</h4>
+    <div class="sb remote"><span class="dot" style="background:var(--l0)"></span>origin/main</div>
+  </aside>
+  <main class="main" id="main">
+    <div class="bar">
+      <span>在任一提交上<b>按右鍵</b>；目前在 <b>main</b></span>
+      <span class="demo">
+        <button class="btn sm" data-demo="pick">示範：複製</button>
+        <button class="btn sm" data-demo="revert">示範：抵消</button>
+        <button class="btn sm" data-demo="soft">示範：退回（保留檔案）</button>
+        <button class="btn sm" data-demo="hard">示範：完全丟棄</button>
+        <button class="btn sm" data-demo="push">示範：推送被拒</button>
+      </span>
+    </div>
+    <div class="graph" id="graph"></div>
+  </main>
+</div>
+
+<script>
+// 假資料：由新到舊。main 在 m4；origin/main 在 m3（m4 還沒推送）。
+const COMMITS = [
+  {id:"m4", sha:"a41f9c2", msg:"調整首頁按鈕顏色", who:"Zuexx", parents:["m3"], lane:0},
+  {id:"f2", sha:"7c03e1b", msg:"登入表單驗證", who:"Zuexx", parents:["f1"], lane:1},
+  {id:"m3", sha:"e92d4a0", msg:"修正首頁標題", who:"Mina", parents:["m2"], lane:0},
+  {id:"f1", sha:"3b8e7d5", msg:"新增登入頁", who:"Mina", parents:["m2"], lane:1},
+  {id:"m2", sha:"58aa0f3", msg:"合併 fix/typo", who:"Zuexx", parents:["m1","t1"], lane:0},
+  {id:"t1", sha:"c17b2e9", msg:"修錯字", who:"Mina", parents:["m1"], lane:2},
+  {id:"m1", sha:"0d4c6b8", msg:"初始化專案", who:"Zuexx", parents:[], lane:0},
+];
+const REFS = {m4:[["main","l0",true]], f2:[["feature/login","l1"]], m3:[["origin/main","l0",false,true]]};
+const MAIN = ["m1","m2","m3","m4"];       // main 上的提交（由舊到新）
+const PUSHED = new Set(["m1","m2","m3","t1"]);
+const by = Object.fromEntries(COMMITS.map((c,i)=>[c.id,{...c,i}]));
+const RH=28, LX=l=>22+l*18;
+
+let style="A", dirty=false, menu=null, panel=null;
+
+function drawGraph(){
+  const g=document.getElementById("graph");
+  let paths="", dots="";
+  for(const c of COMMITS){
+    const i=by[c.id].i, x=LX(c.lane), y=i*RH+RH/2;
+    for(const p of c.parents){
+      const q=by[p], px=LX(q.lane), py=q.i*RH+RH/2;
+      const col=`var(--l${c.lane===q.lane?c.lane:Math.max(c.lane,q.lane)})`;
+      paths+= x===px ? `<line x1="${x}" y1="${y}" x2="${px}" y2="${py}" stroke="${col}" stroke-width="2"/>`
+        : `<path d="M${x} ${y} L${x} ${py-RH/2} Q${x} ${py} ${px} ${py}" fill="none" stroke="${col}" stroke-width="2"/>`;
+    }
+    const merge=c.parents.length>1;
+    dots+=`<circle cx="${x}" cy="${y}" r="${merge?4:6}" fill="${merge?"var(--bg)":`var(--l${c.lane})`}" stroke="var(--l${c.lane})" stroke-width="2"/>`;
+  }
+  const rows=COMMITS.map(c=>{
+    const chips=(REFS[c.id]||[]).map(([n,l,h,r])=>`<span class="chip${h?" head":""}${r?" remote":""}" style="--c:var(--${l})">${n}</span>`).join("");
+    return `<div class="row" data-id="${c.id}"><code>${c.sha}</code><span class="msg">${chips}${c.msg}</span><span class="who">${c.who}</span></div>`;
+  }).join("");
+  g.innerHTML=`<svg class="lanes" width="90" height="${COMMITS.length*RH}">${paths}${dots}</svg>${rows}`;
+  g.querySelectorAll(".row").forEach(r=>r.addEventListener("contextmenu",e=>{e.preventDefault();openMenu(r.dataset.id,e.clientX,e.clientY);}));
+}
+
+// ---------- 右鍵選單：停用的項目寫原因 ----------
+function openMenu(id,x,y){
+  closeAll();
+  sel(id);
+  const c=by[id], onMain=MAIN.includes(id), head=id==="m4", merge=c.parents.length>1;
+  const pick = onMain ? "已經在 main 上了" : merge ? "合併提交不能複製" : null;
+  const rev = onMain ? null : "不在目前分支 main 上";
+  const reset = head ? "main 已經在這裡了" : null;
+  const items=[
+    {label:"在這裡建立分支…"},
+    {label:"切換到這個提交（分離 HEAD）"},
+    {sep:1},
+    {label:"複製這個提交到 main", off:pick, act:()=>open("pick",id)},
+    {label:"新增一個提交來抵消它", off:rev, act:()=>open("revert",id)},
+    {label: onMain?"把 main 退回到這裡…":"把 main 移到這裡…", off:reset, act:()=>open(onMain?"soft":"hard",id), danger:!onMain},
+    {sep:1},
+    {label:"複製提交編號"},{label:"複製摘要"},
+  ];
+  const m=document.createElement("div");
+  m.className="menu";
+  m.innerHTML=items.map((it,k)=>it.sep?`<div class="msep"></div>`
+    :`<div class="mi${it.off?" off":""}${it.danger&&!it.off?" danger":""}" data-k="${k}">${it.label}${it.off?`<small>${it.off}</small>`:""}</div>`).join("");
+  document.body.append(m);
+  m.style.left=Math.min(x,innerWidth-m.offsetWidth-8)+"px";
+  m.style.top=Math.min(y,innerHeight-m.offsetHeight-8)+"px";
+  m.querySelectorAll(".mi").forEach(el=>el.addEventListener("click",()=>{const it=items[el.dataset.k]; if(it.off)return; closeMenu(); it.act?.();}));
+  menu=m;
+}
+function sel(id){document.querySelectorAll(".row").forEach(r=>r.classList.toggle("sel",r.dataset.id===id));}
+function closeMenu(){menu?.remove();menu=null;}
+function closeAll(){closeMenu();panel?.remove();panel=null;}
+
+// ---------- 小圖：main 一排由左到右（舊→新），feature 在上面 ----------
+const POS={m1:[18,52],m2:[62,52],m3:[106,52],m4:[150,52],f1:[90,18],f2:[134,18]};
+function mini(o){
+  // o: {nodes:{id:state}, extra:[...], label:{at,text}} state: n 一般、hi 選中、gone 拿掉、kept 內容保留、faded
+  const W=230,H=78; let s="";
+  const line=(a,b,st)=>{const [x1,y1]=a,[x2,y2]=b; const c=st||"var(--l0)";
+    return y1===y2?`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2"/>`
+      :`<path d="M${x1} ${y1} Q${x1} ${y2} ${x2} ${y2}" fill="none" stroke="${c}" stroke-width="2"/>`;};
+  const st=id=>o.nodes?.[id]||"n";
+  const col=id=>id.startsWith("f")?"var(--l1)":"var(--l0)";
+  const ec=(id)=>st(id)==="gone"?"var(--del)":st(id)==="kept"?"var(--muted)":col(id);
+  s+=line(POS.m1,POS.m2)+line(POS.m2,POS.m3,ec("m3"))+line(POS.m3,POS.m4,ec("m4"));
+  s+=line(POS.m2,POS.f1,"var(--l1)")+line(POS.f1,POS.f2,"var(--l1)");
+  for(const e of o.extra||[]) s+=e;
+  for(const id of Object.keys(POS)){
+    const [x,y]=POS[id], k=st(id);
+    if(k==="gone") s+=`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="var(--del)" stroke-width="2" stroke-dasharray="3 2"/><path d="M${x-4} ${y-4}L${x+4} ${y+4}M${x+4} ${y-4}L${x-4} ${y+4}" stroke="var(--del)" stroke-width="2"/>`;
+    else if(k==="kept") s+=`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="3 2"/>`;
+    else s+=`<circle cx="${x}" cy="${y}" r="${id==="m2"?5:7}" fill="${id==="m2"?"var(--bg)":col(id)}" stroke="${col(id)}" stroke-width="2"/>`
+      +(k==="hi"?`<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="var(--accent)" stroke-width="2"/>`:"");
+  }
+  if(o.label){const [x,y]=o.label.at; s+=`<rect x="${x-24}" y="${y+12}" width="48" height="16" rx="4" fill="color-mix(in srgb,var(--l0) 22%,transparent)"/><text x="${x}" y="${y+24}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--l0)">${o.label.text}</text>`;}
+  return `<svg width="${W}" height="${H+18}" viewBox="0 0 ${W} ${H+18}">${s}</svg>`;
+}
+const newNode=(x,y,ch)=>`<circle cx="${x}" cy="${y}" r="7" fill="var(--accent)" stroke="var(--accent)" stroke-width="2"/><text x="${x}" y="${y+3.5}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--accent-fg)">${ch}</text>`;
+const link=(a,b,c="var(--accent)",dash="")=>`<path d="M${a[0]} ${a[1]} L${b[0]} ${b[1]}" stroke="${c}" stroke-width="2" ${dash?`stroke-dasharray="${dash}"`:""} fill="none"/>`;
+
+// ---------- 每種操作的內容 ----------
+const C=id=>by[id];
+const name=id=>`<b>${C(id).sha.slice(0,7)}「${C(id).msg}」</b>`;
+const stashStep=()=>dirty?[`你有未提交的變更，會先<b>自動存入暫存區</b>，完成後問你要不要取出`]:[];
+
+function spec(kind,id){
+  const N=[200,52];
+  if(kind==="pick") return {
+    icon:"⧉", title:`複製 ${name(id)} 到 <span class="chip head" style="--c:var(--l0)">main</span>`,
+    lead:`<b>main</b> 會多一個新提交，內容和 ${name(id)} 一樣。原本那個提交、<b>feature/login</b> 都不受影響。`,
+    before:mini({nodes:{[id]:"hi"},label:{at:POS.m4,text:"main"}}),
+    after:mini({nodes:{[id]:"hi"},extra:[link(POS.m4,N,"var(--l0)"),link(POS[id],N,"var(--accent)","3 3"),newNode(...N,"+")],label:{at:N,text:"main"}}),
+    steps:[...stashStep(),`把 ${name(id)} 的改動套用到 main`,`用同樣的訊息建立新提交`],
+    note:"如果 main 也改過同一段，會打開衝突編輯器讓你選要留哪邊",
+    ok:"複製", toast:`已複製到 <b>main</b>`,
+  };
+  if(kind==="revert"){
+    const merge=C(id).parents.length>1;
+    return {
+      icon:"↺", title:`抵消 ${name(id)}`,
+      lead: merge
+        ? `<b>main</b> 會多一個新提交，把<b>這次合併帶進來的變更全部改回去</b>。歷史不會被改寫，已經推送也可以放心用。`
+        : `<b>main</b> 會多一個新提交，把 ${name(id)} 改的內容<b>改回去</b>。歷史不會被改寫，已經推送也可以放心用。`,
+      before:mini({nodes:{[id]:"hi"},label:{at:POS.m4,text:"main"}}),
+      after:mini({nodes:{[id]:"hi"},extra:[link(POS.m4,N,"var(--l0)"),newNode(...N,"↺")],label:{at:N,text:"main"}}),
+      steps:[...stashStep(),`算出 ${name(id)} 的相反改動`,`建立新提交「Revert "${C(id).msg}"」`],
+      note:"如果之後的提交又改過同一段，會打開衝突編輯器",
+      ok:"新增抵消提交", toast:`已新增抵消提交`,
+    };
+  }
+  // 退回／移動
+  const back=MAIN.includes(id);
+  const leave = back ? MAIN.slice(MAIN.indexOf(id)+1).reverse() : ["m4","m3"];
+  const join = back ? [] : ["f2","f1"];
+  const pushedLeave = leave.filter(x=>PUSHED.has(x));
+  return {back, leave, join, pushedLeave, id};
+}
+
+function resetBody(id, mode){
+  const s=spec("reset",id), soft=mode==="soft";
+  const nodes={[id]:"hi"}; s.leave.forEach(x=>nodes[x]=soft?"kept":"gone");
+  const list=(ids,cls,title)=>ids.length?`<div class="list ${cls}"><h6>${title}</h6>${ids.slice(0,5).map(x=>`<div><code>${C(x).sha}</code>${C(x).msg}${PUSHED.has(x)?`<span class="tag pushed">已推送</span>`:""}</div>`).join("")}${ids.length>5?`<div class="more">還有 ${ids.length-5} 筆</div>`:""}</div>`:"";
+  const dirtyList = dirty && !soft ? `<div class="list red"><h6>未提交的變更（會被丟掉）</h6><div>3 個檔案：<code>src/home.tsx</code>、<code>src/app.css</code>…</div></div>`:"";
+  let lead, extra="";
+  if(soft) lead=`<b>main</b> 退回到 ${name(id)}。下面這些提交會從 main 拿掉，但它們<b>改過的內容都留在已暫存區</b>，不會丟東西；想要的話可以重新提交。`;
+  else if(s.back) lead=`<b>main</b> 退回到 ${name(id)}。下面這些提交，連同改過的內容，<b>都會被丟掉</b>。`;
+  else lead=`<b>main</b> 會改成指到 ${name(id)}，變成和 <b>feature/login</b> 一樣。main 原本獨有的提交會<b>被丟掉</b>。`;
+  const tip = soft
+    ? `<div class="safe">${dirty?"你原本未提交的變更會先存入暫存區，完成後再問要不要取出。":"不會丟掉任何東西。"}按 ⌘Z 可以復原。</div>`
+    : `<div class="safe" style="color:var(--mod);background:color-mix(in srgb,var(--mod) 10%,transparent)">按錯了可以用「復原上一步」（⌘Z）救回來，大約兩週內有效。未追蹤的新檔案不會被動到。</div>`;
+  const pushedWarn = s.pushedLeave.length ? `<div class="warn">其中 <b>${s.pushedLeave.length} 筆已經推送</b>到 origin。之後推送時會被拒絕，需要<b>強制推送</b>，會影響已經拉取的人。</div>`:"";
+  return {
+    danger:!soft,
+    icon: soft?"⤺":"⚠",
+    title: s.back?`把 <span class="chip head" style="--c:var(--l0)">main</span> 退回到 ${name(id)}`:`把 <span class="chip head" style="--c:var(--l0)">main</span> 移到 ${name(id)}`,
+    mode:{soft, canSoft:s.back},
+    lead,
+    before:mini({nodes:{[id]:"hi"},label:{at:POS.m4,text:"main"}}),
+    after:mini({nodes,label:{at:POS[id],text:"main"}}),
+    lists: list(s.leave, soft?"":"red", soft?"從 main 拿掉（內容留在已暫存區）":"會被丟掉的提交") + list(s.join,"", "會加入 main 的提交") + dirtyList,
+    extra: pushedWarn + tip,
+    confirm: !soft,
+    ok: soft?"退回":"丟掉並"+(s.back?"退回":"移動"),
+    toast: soft?`已退回，內容在<b>已暫存區</b>`:`已${s.back?"退回":"移動"} main`,
+  };
+}
+
+function pushBody(){
+  return {
+    danger:true, icon:"⚠", title:`推送被拒絕：遠端有你本機沒有的提交`,
+    lead:`origin 上的 <b>main</b> 有下面這個提交，你本機的 main 沒有（可能是你剛剛退回過，或是別人推送了新的）。`,
+    lists:`<div class="list red"><h6>強制推送會蓋掉遠端的這些提交</h6><div><code>e92d4a0</code>修正首頁標題<span style="color:var(--muted);margin-left:auto">Mina・2 小時前</span></div></div>`,
+    extra:`<div class="warn">強制推送後，遠端會變成和你本機一樣。<b>已經拉取過的人</b>下次拉取會出問題，需要額外處理。這一步<b>沒辦法用復原上一步退回</b>。</div>
+      <div class="safe">不想蓋掉的話，選「先拉取合併」：把遠端的提交合併進來，再正常推送。</div>`,
+    confirm:true, push:true,
+    ok:"強制推送", toast:`已強制推送到 <b>origin/main</b>`,
+  };
+}
+
+// ---------- 開窗 ----------
+let cur=null;
+function open(kind,id,mode){
+  closeAll();
+  cur={kind,id,mode:mode||kind};
+  if(id) sel(id);
+  render();
+}
+function render(){
+  panel?.remove();
+  const {kind,id}=cur;
+  const b = kind==="push" ? pushBody() : (kind==="soft"||kind==="hard") ? resetBody(id,cur.mode) : spec(kind,id);
+  const vertical = style!=="A";
+  const modeTabs = b.mode ? `<div class="mode">
+      <button data-m="soft" class="${b.mode.soft?"on":""}" ${b.mode.canSoft?"":`disabled title="往前或往旁邊移時無法保留檔案"`}>保留檔案</button>
+      <button data-m="hard" class="${b.mode.soft?"":"on red"}">完全丟棄</button></div>`
+    + (b.mode.canSoft?"":`<div style="color:var(--muted);font-size:12px;margin-top:-6px">往旁邊移時沒有「保留檔案」：那樣會把另一條分支的內容反過來放進已暫存區，容易搞混。</div>`) : "";
+  const dia = b.before ? `<div class="dia"><figure><figcaption>現在</figcaption>${b.before}</figure><span class="arrow">→</span><figure><figcaption>之後</figcaption>${b.after}</figure></div>`:"";
+  const steps = b.steps ? `${style==="C"?"<h5>步驟</h5>":""}<ol class="steps">${b.steps.map((s,i)=>`<li><i>${i+1}</i><span>${s}</span></li>`).join("")}${b.note?`<li class="note"><i>ⓘ</i><span>${b.note}</span></li>`:""}</ol>`:"";
+  const confirm = b.confirm ? `<label class="ok-box"><input type="checkbox" id="iknow"><span>我了解上面紅字列出的會${b.push?"被蓋掉":"被丟掉"}</span></label>`:"";
+  const acts = `<div class="acts"><span class="kbd">Esc 取消${b.confirm?"":"・Enter 確定"}</span>
+      <button class="btn" data-x>取消</button>
+      ${b.push?`<button class="btn" data-pull>先拉取合併</button>`:""}
+      <button class="btn ${b.danger?"red":"pri"}" data-ok ${b.confirm?"disabled":""}>${b.ok}</button></div>`;
+  const html = `<div class="mtitle${b.danger?" danger":""}"><span class="ic">${b.icon}</span>${b.title}</div>
+    ${modeTabs}<div class="lead">${b.lead}</div>${style==="C"&&dia?"<h5>會發生什麼</h5>":""}${dia}${b.lists||""}${steps}${b.extra||""}${confirm}${acts}`;
+
+  let box;
+  if(style==="A"){ panel=document.createElement("div"); panel.className="backdrop"; box=document.createElement("div"); box.className="modal"; panel.append(box); document.body.append(panel); panel.addEventListener("mousedown",e=>{if(e.target===panel)closeAll();}); }
+  else if(style==="B"){ box=panel=document.createElement("div"); box.className="pop"; document.body.append(box); }
+  else { box=panel=document.createElement("div"); box.className="drawer"; document.getElementById("main").append(box); }
+  if(b.danger) box.classList.add("danger");
+  box.innerHTML=html;
+  if(style==="B"){
+    const row = id ? document.querySelector(`.row[data-id="${id}"]`) : document.querySelector(".bar");
+    const r=row.getBoundingClientRect();
+    box.style.left=Math.min(r.left+260, innerWidth-box.offsetWidth-12)+"px";
+    box.style.top=Math.max(60, Math.min(r.top, innerHeight-box.offsetHeight-12))+"px";
+  }
+  box.querySelectorAll("[data-m]").forEach(el=>el.addEventListener("click",()=>{cur.mode=el.dataset.m;render();}));
+  box.querySelector("#iknow")?.addEventListener("change",e=>{box.querySelector("[data-ok]").disabled=!e.target.checked;});
+  box.querySelector("[data-x]").addEventListener("click",closeAll);
+  box.querySelector("[data-pull]")?.addEventListener("click",()=>{closeAll();toast("已拉取並合併，現在可以正常推送",false);});
+  box.querySelector("[data-ok]").addEventListener("click",()=>{closeAll();toast(b.toast,!b.push);});
+}
+
+function toast(msg,undo){
+  document.querySelector(".toast")?.remove();
+  const t=document.createElement("div"); t.className="toast";
+  t.innerHTML=`<span>${msg}</span>${undo?`<button>復原</button>`:""}`;
+  document.body.append(t);
+  t.querySelector("button")?.addEventListener("click",()=>{t.remove();toast("已復原",false);});
+  setTimeout(()=>t.remove(),4000);
+}
+
+document.addEventListener("mousedown",e=>{if(menu&&!menu.contains(e.target))closeMenu();});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape") closeAll();
+  if(e.key==="Enter"&&panel){const ok=panel.querySelector("[data-ok]"); if(ok&&!ok.disabled){e.preventDefault();ok.click();}}
+});
+document.querySelectorAll("#sw [data-s]").forEach(b=>b.addEventListener("click",()=>{
+  style=b.dataset.s; document.querySelectorAll("#sw [data-s]").forEach(x=>x.classList.toggle("on",x===b)); if(cur&&panel) render();
+}));
+document.getElementById("dirty").addEventListener("change",e=>{dirty=e.target.checked; if(cur&&panel) render();});
+const DEMO={pick:["pick","f2"],revert:["revert","m3"],soft:["soft","m2"],hard:["hard","m2","hard"],push:["push",null]};
+document.querySelectorAll("[data-demo]").forEach(b=>b.addEventListener("click",()=>open(...DEMO[b.dataset.demo])));
+drawGraph();
+</script>
+</body>
+</html>

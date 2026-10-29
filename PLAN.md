@@ -73,6 +73,10 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 21. 快捷鍵與指令面板（Ctrl+P）
 22. 提交超過 5000 筆往下捲自動載入
 
+設定與帳號（10/29 user 提出）
+25. 獨立的設定頁面（取代工具列「設定」選單裡越來越多的版面選項）
+26. Git 帳號整合：GitHub、Azure DevOps、Bitbucket、GitLab（目前 PR 只靠 gh 支援 GitHub；要在 Kumiko 內登入，各家 PR 介面不同，需單獨規劃）
+
 上線
 23. ★ 打包安裝檔、程式圖示（Windows 與 macOS）
 24. ~~改名 Kumiko~~（10/26 完成：文件、視窗標題、歡迎頁、productName／identifier（dev.zuexx.kumiko）、Cargo 與 package.json；舊的 `gitlane.*` 設定啟動時自動搬到 `kumiko.*`，見 src/storage.ts）
