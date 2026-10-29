@@ -68,7 +68,7 @@
 
 ## 下一步
 - 提交右鍵選單的小問題先不修：往前移時說明誤稱會丟提交、衝突後完成的反轉在復原清單名稱重複、可能抓到舊的自動暫存、確認窗開著時改檔會跳英文錯誤、揀選沒改動的訊息沒寫分支名。
-- 下一項：26 帳號整合（GitHub／Azure DevOps／Bitbucket／GitLab），10/29 user 提出，已加進 PLAN 待辦。
+- 下一項：26 帳號整合，先做 Azure DevOps（10/29 設計與計畫已提交）。設計 `docs/superpowers/specs/2026-10-29-azure-devops-design.md`、計畫 `docs/superpowers/plans/2026-10-29-azure-devops.md`、小樣 `design/accounts.html`（A）與 `design/line-comments.html`（A）。user 選 **subagent-driven** 執行，從 Task 1 開始；分支 `feat/azure-devops`，用 worktree。Task 3 結束時請 user 用自己的 PAT 連測試組織（不要貼在對話裡）。Bitbucket 之後另開。
 - 復原的小問題先不修（最終審查 M1–M9）：沒變更時「存入」也記一步、「只在本機退回」說明對合併不準、Mac 上 Ctrl+Z 也會復原等。
 - PR 詳情的 B、C 版面還沒請 user 實際看過；有空可在「設定 → PR 詳情的位置」切換看看。
 - rebase 類 user 很少用、不太懂概念，延後；做的話接在確認窗已預留、目前停用的「重定基底」分頁，用圖解說明結果。
