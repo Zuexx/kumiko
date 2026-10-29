@@ -341,6 +341,7 @@ fn ado_local_files_rejects_bad_refs_and_shas() {
     let go = |s: &str, tg: &str, ss: &str, ts: &str| ado_pr::local_files(&b, "origin", 7, s, tg, ss, ts);
     assert!(go("--upload-pack=x", "refs/heads/main", &source, &target).is_err());
     assert!(go("refs/heads/feature/demo", "-x", &source, &target).is_err());
+    assert!(go("refs/x:refs/heads/main", "refs/heads/main", &source, &target).is_err());
     assert!(go("heads/feature/demo", "refs/heads/main", &source, &target).is_err());
     assert_eq!(go("refs/heads/feature/demo", "refs/heads/main", "--all", &target).unwrap_err(), "ADO_STALE");
     assert_eq!(go("refs/heads/feature/demo", "refs/heads/main", &source, "HEAD").unwrap_err(), "ADO_STALE");
@@ -357,4 +358,13 @@ fn ado_files_with_reads_pr_fields() {
     let id = AdoId { org: "c".into(), project: "p".into(), repo: "r".into() };
     let files = ado_pr::files_with(&http, &b, "origin", &id, 7).unwrap();
     assert_eq!(files.len(), 4);
+}
+
+#[test]
+fn ado_local_files_deleted_source_branch_is_stale() {
+    let t = Tmp::new();
+    let (b, source, target) = files_fixture(&t);
+    sh(&t.path("a"), &["push", "-q", "origin", "--delete", "feature/demo"]);
+    let r = ado_pr::local_files(&b, "origin", 7, "refs/heads/feature/demo", "refs/heads/main", &source, &target);
+    assert_eq!(r.unwrap_err(), "ADO_STALE");
 }

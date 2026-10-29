@@ -331,7 +331,7 @@ pub fn avatar_with(http: &dyn Http, url: &str) -> Result<String, String> {
 }
 
 fn valid_ref(r: &str) -> bool {
-    r.starts_with("refs/") && !r.contains(['\0', '\n', ' ']) && !r.contains("..")
+    r.starts_with("refs/") && !r.contains("..") && !r.contains([' ', ':', '\\', '*', '?', '[', '^', '~']) && !r.chars().any(|c| c.is_control())
 }
 
 fn valid_sha(x: &str) -> bool {
@@ -421,7 +421,9 @@ pub(crate) fn local_files(
     if !valid_sha(source_sha) || !valid_sha(target_sha) {
         return Err("ADO_STALE".into());
     }
-    git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", target, source])?;
+    git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", target])?;
+    // 來源分支可能已被刪除：失敗就當作提交不在本機，交給後面的檢查判斷
+    let _ = git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", source]);
     if !has_commit(repo, source_sha) || !has_commit(repo, target_sha) {
         // 盡力而為：PR 的合併預覽參考也許還留著來源提交
         let spec = format!("+refs/pull/{number}/merge:refs/kumiko/pr/{number}");
