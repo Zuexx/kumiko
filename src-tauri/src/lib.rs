@@ -8,6 +8,7 @@ mod gh;
 mod git;
 mod git_auth;
 mod github;
+mod github_http;
 mod pr;
 mod undo;
 
@@ -17,6 +18,8 @@ mod accounts_tests;
 mod ado_tests;
 #[cfg(test)]
 mod git_auth_tests;
+#[cfg(test)]
+mod github_http_tests;
 
 /// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
 #[cfg(target_os = "macos")]

@@ -1,0 +1,20 @@
+{
+  "login": "zuexx",
+  "id": 1234567,
+  "node_id": "MDQ6VXNlcjEyMzQ1Njc=",
+  "avatar_url": "https://avatars.githubusercontent.com/u/1234567?v=4",
+  "gravatar_id": "",
+  "url": "https://api.github.com/users/zuexx",
+  "html_url": "https://github.com/zuexx",
+  "type": "User",
+  "site_admin": false,
+  "name": "Zuexx",
+  "company": null,
+  "blog": "",
+  "location": null,
+  "email": null,
+  "public_repos": 12,
+  "followers": 3,
+  "following": 5,
+  "created_at": "2015-03-01T08:00:00Z"
+}
