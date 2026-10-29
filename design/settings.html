@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 設定小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:var(--muted);font-size:12px;background:#000a;border:1px solid var(--line);border-radius:8px;padding:6px 12px;max-width:90vw;text-align:center}
+
+/* 背後的程式畫面 */
+.app{height:100%;display:grid;grid-template-rows:56px 1fr}
+.toolbar{display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;margin-right:8px;border-right:1px solid var(--line)}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.tb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 10px;border-radius:6px;color:var(--muted);font-size:11px;cursor:pointer;border:0;background:none}
+.tb:hover{background:var(--hover);color:var(--text)}
+.tb.on{background:var(--sel);color:var(--accent)}
+.tb svg{width:18px;height:18px}
+.spacer{flex:1}
+.main{display:grid;grid-template-columns:230px 1fr;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);padding-bottom:12px}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.sb{display:flex;align-items:center;gap:8px;padding:0 14px;height:28px;border-radius:6px;margin:0 6px}
+.sb .dot{width:8px;height:8px;border-radius:50%}
+.graph{position:relative;padding:8px 0;overflow:hidden}
+.row{display:flex;align-items:center;height:28px;padding-left:24px;gap:10px}
+.row i{width:9px;height:9px;border-radius:50%;border:2px solid var(--c);flex:none}
+.row .who{margin-left:auto;margin-right:16px;color:var(--muted);font-size:12px}
+
+/* 設定內容（三種外框共用） */
+.nav{display:flex;flex-direction:column;gap:2px;padding:10px 8px}
+.nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:7px;color:var(--muted);cursor:pointer}
+.nav a:hover{background:var(--hover);color:var(--text)}
+.nav a.on{background:var(--sel);color:var(--accent);font-weight:700}
+.nav a svg{width:16px;height:16px;flex:none}
+.nav a .later{margin-left:auto;font-size:10px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.nav .grow{flex:1}
+.sec{padding:4px 0 18px}
+.sec>h2{font-size:17px;margin:0 0 4px}
+.sec>p.lead{margin:0 0 14px;color:var(--muted);font-size:12px}
+.set{padding:14px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0}
+.set h3{margin:0;font-size:13.5px}
+.set .hint{color:var(--muted);font-size:12px;margin:3px 0 10px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.opt{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:7px}
+.opt:hover{border-color:var(--muted)}
+.opt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;background:color-mix(in srgb,var(--accent) 7%,var(--panel2))}
+.opt .lb{display:flex;align-items:center;gap:6px;font-size:12px}
+.opt .lb .rd{width:13px;height:13px;border-radius:50%;border:2px solid var(--muted);flex:none}
+.opt.on .lb .rd{border-color:var(--accent);background:radial-gradient(var(--accent) 40%,transparent 46%)}
+.opt .lb .def{margin-left:auto;font-size:10px;color:var(--muted)}
+.thumb{position:relative;aspect-ratio:16/10;border-radius:6px;background:#101013;border:1px solid #26262c;overflow:hidden}
+.thumb .r{position:absolute;border-radius:2px}
+.thumb .base{background:#2a2a31}
+.thumb .hl{background:var(--accent);opacity:.85}
+.thumb .shade{background:#0007}
+.theme-thumb{aspect-ratio:16/10;border-radius:6px;overflow:hidden;position:relative;border:1px solid #26262c}
+.theme-thumb svg{position:absolute;inset:0;width:100%;height:100%}
+.compact .opts{grid-template-columns:repeat(3,1fr);gap:8px}
+.opts.four,.compact .opts.four{grid-template-columns:repeat(4,1fr)}
+.compact .opt{padding:6px;gap:5px}
+.compact .opt .lb{font-size:11.5px}
+.compact .opt .lb .def{display:none}
+.acct{border:1px dashed var(--line);border-radius:10px;padding:18px;color:var(--muted);line-height:1.8}
+.acct b{color:var(--text)}
+.acct .prov{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acct .prov span{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px}
+.acct .prov span.ok{border-color:color-mix(in srgb,var(--l3) 50%,transparent);color:var(--l3)}
+.row2{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.reset{font-size:12px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+.reset:hover{color:var(--text);border-color:var(--muted)}
+.x{margin-left:auto;color:var(--muted);cursor:pointer;padding:3px 8px;border-radius:6px;border:0;background:none;font-size:15px}
+.x:hover{background:var(--hover);color:var(--text)}
+
+/* A：整頁 */
+.page{display:grid;grid-template-columns:220px 1fr;min-height:0;background:var(--bg)}
+.page .left{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.page .back{display:flex;align-items:center;gap:6px;margin:12px 12px 4px;padding:6px 8px;border-radius:7px;color:var(--muted);cursor:pointer}
+.page .back:hover{background:var(--hover);color:var(--text)}
+.page .title{font-size:20px;font-weight:700;margin:6px 18px 6px}
+.page .body{overflow:auto;padding:26px 40px 80px;scroll-behavior:smooth}
+.page .body .inner{max-width:760px}
+/* B：對話框 */
+.backdrop{position:fixed;inset:0;background:#000a;z-index:50;display:grid;place-items:center;animation:fade .15s}
+.dlg{width:min(860px,94vw);height:min(600px,86vh);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);display:grid;grid-template-columns:200px 1fr;overflow:hidden;animation:pop .18s}
+.dlg .left{background:var(--panel2);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.dlg .left .title{font-size:15px;font-weight:700;padding:16px 18px 4px}
+.dlg .right{display:flex;flex-direction:column;min-height:0}
+.dlg .hd{display:flex;align-items:center;padding:12px 14px 0 24px}
+.dlg .body{overflow:auto;padding:4px 24px 24px}
+/* C：右側抽屜 */
+.drawer-wrap{position:fixed;inset:56px 0 0 0;z-index:50;pointer-events:none}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:440px;background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 40px #0006;display:flex;flex-direction:column;pointer-events:auto;animation:slide .2s ease-out}
+.drawer .hd{display:flex;align-items:center;gap:8px;padding:12px 14px 10px 18px;border-bottom:1px solid var(--line)}
+.drawer .hd b{font-size:15px}
+.drawer .chips{display:flex;gap:6px;padding:10px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.drawer .chips a{font-size:11.5px;padding:3px 10px;border-radius:12px;border:1px solid var(--line);color:var(--muted);cursor:pointer}
+.drawer .chips a.on{border-color:var(--accent);color:var(--accent)}
+.drawer .body{overflow:auto;padding:14px 18px 60px;scroll-behavior:smooth}
+.drawer .sec>h2{font-size:14px;color:var(--muted);letter-spacing:.04em}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+@keyframes slide{from{transform:translateX(30px);opacity:0}}
+</style>
+</head>
+<body>
+<div class="switch" id="sw"></div>
+<div class="app">
+  <div class="toolbar">
+    <div class="tb-group"><small>儲存庫</small><span>kumiko</span></div>
+    <div class="tb-group"><small>分支</small><span>main</span></div>
+    <button class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/></svg>擷取</button>
+    <button class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v14m-5-5 5 5 5-5"/></svg>拉取</button>
+    <button class="tb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 20V6m-5 5 5-5 5 5"/></svg>推送</button>
+    <div class="spacer"></div>
+    <button class="tb" id="gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
+  </div>
+  <div class="main" id="main"></div>
+</div>
+<div id="overlay"></div>
+<div class="note" id="note"></div>
+
+<script>
+const IC = {
+  look:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A5.5 5.5 0 0 0 22 10c0-4.4-4.5-8-10-8z"/></svg>`,
+  layout:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M9 10h12"/></svg>`,
+  confirm:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>`,
+  acct:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>`,
+  back:`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`,
+};
+const THEMES = [
+  {id:"B",label:"石墨極簡",bg:"#141417",panel:"#1b1b1f",pal:["#7aa2f7","#bb9af7","#e0af68","#9ece6a"],accent:"#a78bfa"},
+  {id:"A",label:"暗夜霓彩",bg:"#0d1021",panel:"#141833",pal:["#2bb3ff","#ff5ca8","#ffb020","#4ade80"],accent:"#2bb3ff"},
+  {id:"C",label:"晨光淺色",bg:"#f7f7f9",panel:"#ffffff",pal:["#2563eb","#db2777","#d97706","#059669"],accent:"#2563eb",light:true},
+  {id:"E",label:"Lofi 黃昏",bg:"#232136",panel:"#2a273f",pal:["#f2a07b","#9ccfd8","#c4a7e7","#f6c177"],accent:"#f2a07b"},
+];
+// 縮圖：x,y,w,h 以百分比；b＝底（工具列、側欄等），h＝這個選項強調的位置
+const TB={b:[0,0,100,12]}, SIDE={b:[0,12,22,88]};
+const LAYOUTS = {
+  tabView:{title:"儲存庫分頁的位置",hint:"同時開好幾個儲存庫時，分頁要放哪裡。",opts:[
+    {id:"A",label:"頂端分頁列",r:[["b",0,10,100,10],["b",0,20,22,80],["h",2,1.5,18,7],["h",22,1.5,18,7],["h",42,1.5,14,7]]},
+    {id:"B",label:"工具列內切換",r:[["b",0,0,100,12],["b",0,12,22,88],["h",3,3,26,6]]},
+    {id:"C",label:"側欄儲存庫清單",def:1,r:[["b",0,0,100,12],["b",0,12,22,88],["h",2,15,18,5],["h",2,22,18,5],["h",2,29,18,5]]},
+  ]},
+  undoView:{title:"操作歷史的位置",hint:"按工具列「復原」旁的歷史清單，會出現在哪裡。",opts:[
+    {id:"A",label:"工具列下拉",def:1,r:[["b",0,0,100,12],["b",0,12,22,88],["h",30,13,30,46]]},
+    {id:"B",label:"側欄區塊",r:[["b",0,0,100,12],["b",0,12,22,88],["h",2,58,18,38]]},
+    {id:"C",label:"右側面板",r:[["b",0,0,100,12],["b",0,12,22,88],["h",72,12,28,88]]},
+  ]},
+  prView:{title:"PR 詳情的位置",hint:"點開一個 PR 時，詳情要怎麼顯示。",opts:[
+    {id:"A",label:"右側面板",def:1,r:[["b",0,0,100,12],["b",0,12,22,88],["h",64,12,36,88]]},
+    {id:"B",label:"主區域整頁",r:[["b",0,0,100,12],["b",0,12,22,88],["h",22,12,78,88]]},
+    {id:"C",label:"大型浮動視窗",r:[["b",0,0,100,12],["b",0,12,22,88],["s",0,0,100,100],["h",12,16,76,76]]},
+  ]},
+  conflictView:{title:"衝突編輯器預設版面",hint:"打開衝突檔案時先用哪一種；編輯器裡隨時可以再換。",opts:[
+    {id:"C",label:"三欄並排",def:1,r:[["b",0,0,100,12],["h",2,16,30,80],["h",35,16,30,80],["h",68,16,30,80]]},
+    {id:"A",label:"三窗格",r:[["b",0,0,100,12],["h",2,16,47,38],["h",51,16,47,38],["h",2,58,96,38]]},
+    {id:"B",label:"單欄卡片",r:[["b",0,0,100,12],["h",20,16,60,24],["h",20,44,60,24],["h",20,72,60,24]]},
+  ]},
+  mergeView:{title:"合併與提交操作的確認方式",hint:"拖放合併、揀選、反轉、重設前的確認窗長怎樣。危險操作一律用紅色警告窗。",opts:[
+    {id:"A",label:"中央對話框",def:1,r:[["b",0,0,100,12],["b",0,12,22,88],["s",0,0,100,100],["h",28,26,44,50]]},
+    {id:"B",label:"就地展開",r:[["b",0,0,100,12],["b",0,12,22,88],["b",24,20,74,6],["h",24,28,74,26],["b",24,56,74,6]]},
+    {id:"C",label:"側邊面板",r:[["b",0,0,100,12],["b",0,12,22,88],["h",70,12,30,88]]},
+  ]},
+};
+const SECS = [
+  {id:"look",label:"外觀",lead:"配色與提交圖的線條樣式。",keys:["theme"]},
+  {id:"layout",label:"版面",lead:"各個面板出現的位置。",keys:["tabView","undoView","prView"]},
+  {id:"confirm",label:"編輯與確認",lead:"衝突編輯器與操作前確認窗的樣式。",keys:["conflictView","mergeView"]},
+  {id:"acct",label:"帳號",later:true},
+];
+const DEF = {theme:"B",tabView:"C",undoView:"A",prView:"A",conflictView:"C",mergeView:"A"};
+let state = {...DEF}, style = ["A","B","C"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "A", open = true, cur = "look";
+const $ = s => document.querySelector(s);
+
+function themeThumb(t){
+  const lanes = t.pal.map((c,i)=>`<path d="M${14+i*10} 0 V100" stroke="${c}" stroke-width="2.2" fill="none" opacity="${i<2?1:.8}"/>`).join("");
+  const nodes = [0,1,2,3,0,1].map((l,i)=>`<circle cx="${14+l*10}" cy="${12+i*15}" r="3.2" fill="${t.bg}" stroke="${t.pal[l]}" stroke-width="2"/><rect x="58" y="${10+i*15}" width="${60+(i*17)%50}" height="4" rx="2" fill="${t.light?"#0002":"#fff2"}"/>`).join("");
+  return `<div class="theme-thumb" style="background:${t.bg}"><svg viewBox="0 0 160 100" preserveAspectRatio="none">${lanes}${nodes}</svg></div>`;
+}
+function layoutThumb(o){
+  return `<div class="thumb">${o.r.map(([k,x,y,w,h])=>`<div class="r ${k==="b"?"base":k==="h"?"hl":"shade"}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></div>`).join("")}</div>`;
+}
+function setting(key){
+  if(key==="theme") return `<div class="set"><h3>主題</h3><div class="hint">整個介面的配色。</div><div class="opts four">${THEMES.map(t=>
+    `<div class="opt ${state.theme===t.id?"on":""}" data-k="theme" data-v="${t.id}">${themeThumb(t)}<div class="lb"><span class="rd"></span>${t.label}${t.id==="B"?'<span class="def">預設</span>':""}</div></div>`).join("")}</div></div>`;
+  const L = LAYOUTS[key];
+  return `<div class="set"><h3>${L.title}</h3><div class="hint">${L.hint}</div><div class="opts">${L.opts.map(o=>
+    `<div class="opt ${state[key]===o.id?"on":""}" data-k="${key}" data-v="${o.id}">${layoutThumb(o)}<div class="lb"><span class="rd"></span>${o.label}${o.def?'<span class="def">預設</span>':""}</div></div>`).join("")}</div></div>`;
+}
+function acctSec(){
+  return `<div class="acct"><b>帳號整合（之後做）</b><br>在 Kumiko 裡登入 Git 服務，PR 與權限都從這裡管。目前 PR 透過已登入的 gh 指令列工具。
+    <div class="prov"><span class="ok">GitHub · 透過 gh 已連線</span><span>Azure DevOps</span><span>Bitbucket</span><span>GitLab</span></div></div>`;
+}
+function secHtml(s){
+  if(s.later) return `<div class="sec" id="sec-${s.id}"><h2>${s.label}</h2>${acctSec()}</div>`;
+  return `<div class="sec" id="sec-${s.id}"><h2>${s.label}</h2><p class="lead">${s.lead}</p>${s.keys.map(setting).join("")}</div>`;
+}
+function navHtml(){
+  return `<div class="nav">${SECS.map(s=>`<a class="${cur===s.id?"on":""}" data-sec="${s.id}">${IC[s.id]}${s.label}${s.later?'<span class="later">之後</span>':""}</a>`).join("")}</div>`;
+}
+const resetBtn = `<button class="reset" data-reset>全部恢復預設</button>`;
+
+function background(){
+  const p = THEMES.find(t=>t.id===state.theme).pal;
+  const rows = ["提交圖：分支切點標示","衝突編輯器：取消解決","拖放合併：確認窗","PR 面板：詳情分頁","復原上一步","多儲存庫分頁","提交右鍵選單","歡迎頁美化","逐行暫存","修正分支聚焦"];
+  return `<div class="side"><h4>本機分支</h4>${["main","feat/settings","feat/commit-actions"].map((b,i)=>`<div class="sb"><span class="dot" style="background:${p[i]}"></span>${b}</div>`).join("")}<h4>遠端</h4><div class="sb"><span class="dot" style="background:${p[3]}"></span>origin/main</div></div>
+    <div class="graph">${rows.map((r,i)=>`<div class="row" style="padding-left:${24+(i%3)*14}px"><i style="--c:${p[i%3]}"></i>${r}<span class="who">zuexx</span></div>`).join("")}</div>`;
+}
+function applyTheme(){
+  const t = THEMES.find(t=>t.id===state.theme), r = document.documentElement.style;
+  if(t.light){ r.setProperty("--bg",t.bg);r.setProperty("--panel","#fff");r.setProperty("--panel2","#f2f2f5");r.setProperty("--line","#e3e3e8");r.setProperty("--hover","#ececf1");r.setProperty("--text","#1f1f24");r.setProperty("--muted","#80808a"); }
+  else { r.setProperty("--bg",t.bg);r.setProperty("--panel",t.panel);r.setProperty("--panel2",`color-mix(in srgb,${t.panel} 85%,#fff 4%)`);r.setProperty("--line",`color-mix(in srgb,${t.panel} 80%,#fff 12%)`);r.setProperty("--hover",`color-mix(in srgb,${t.panel} 85%,#fff 8%)`);r.setProperty("--text","#e4e4e7");r.setProperty("--muted","#8a8a96"); }
+  r.setProperty("--accent",t.accent);r.setProperty("--sel",`color-mix(in srgb,${t.accent} 14%,transparent)`);r.setProperty("--accent-fg",t.light?"#fff":"#14121c");
+}
+
+function render(){
+  applyTheme();
+  $("#sw").innerHTML = [["A","A 整頁"],["B","B 對話框"],["C","C 右側抽屜"]].map(([k,l])=>`<button class="${style===k?"on":""}" data-style="${k}">${l}</button>`).join("");
+  $("#gear").classList.toggle("on",open);
+  const main = $("#main"), ov = $("#overlay");
+  ov.innerHTML = "";
+  main.style.gridTemplateColumns = "";
+  if(open && style==="A"){
+    main.style.gridTemplateColumns = "1fr";
+    main.innerHTML = `<div class="page"><div class="left"><div class="back" data-close>${IC.back}回到儲存庫</div><div class="title">設定</div>${navHtml()}</div>
+      <div class="body" id="scroller"><div class="inner">${SECS.map(secHtml).join("")}<div class="row2" style="margin-top:8px"><span style="color:var(--muted);font-size:12px">設定立即生效，所有分頁共用。</span>${resetBtn}</div></div></div></div>`;
+    $("#note").textContent = "A 整頁：設定佔滿主區域（像一個分頁），左邊分類點了會捲到該段；按「回到儲存庫」或 Esc 離開。空間最大，之後選項變多也放得下。";
+  } else {
+    main.innerHTML = background();
+    if(open && style==="B"){
+      const s = SECS.find(s=>s.id===cur);
+      ov.innerHTML = `<div class="backdrop" data-close-bg><div class="dlg"><div class="left"><div class="title">設定</div>${navHtml()}<div style="flex:1"></div><div style="padding:12px 16px">${resetBtn}</div></div>
+        <div class="right"><div class="hd"><span style="color:var(--muted);font-size:12px">設定立即生效</span><button class="x" data-close>✕</button></div><div class="body">${secHtml(s)}</div></div></div></div>`;
+      $("#note").textContent = "B 對話框：像 GitKraken 的偏好設定，一次只顯示一個分類；背景變暗，看不到即時效果（主題除外）。點外面、✕ 或 Esc 關閉。";
+    } else if(open && style==="C"){
+      ov.innerHTML = `<div class="drawer-wrap"><div class="drawer"><div class="hd"><b>設定</b><button class="x" data-close>✕</button></div>
+        <div class="chips">${SECS.map(s=>`<a class="${cur===s.id?"on":""}" data-sec="${s.id}">${s.label}</a>`).join("")}</div>
+        <div class="body compact" id="scroller">${SECS.map(secHtml).join("")}<div class="row2" style="margin-top:4px"><span></span>${resetBtn}</div></div></div></div>`;
+      $("#note").textContent = "C 右側抽屜：從右邊滑出，左邊的儲存庫畫面不擋住，改主題能馬上看到效果；縮圖比較小。再按一次「設定」或 Esc 關閉。";
+    } else {
+      $("#note").textContent = "按右上角「設定」打開。上方可切換 A／B／C 三種樣式；點選項會真的切換（試試改主題）。";
+    }
+  }
+  const sc = $("#scroller");
+  if(sc) sc.onscroll = () => {
+    let on = SECS[0].id;
+    for(const s of SECS){ const el = document.getElementById("sec-"+s.id); if(el && el.offsetTop - sc.offsetTop <= sc.scrollTop + 40) on = s.id; }
+    if(on!==cur){ cur = on; document.querySelectorAll("[data-sec]").forEach(a=>a.classList.toggle("on",a.dataset.sec===cur)); }
+  };
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-style],[data-k],[data-sec],[data-close],[data-reset],#gear") || (e.target.matches("[data-close-bg]") ? e.target : null);
+  if(!t) return;
+  if(t.dataset.style){ style = t.dataset.style; open = true; cur = "look"; render(); return; }
+  if(t.id==="gear"){ open = !open; cur = "look"; render(); return; }
+  if(t.dataset.close!==undefined || t.dataset.closeBg!==undefined){ open = false; render(); return; }
+  if(t.dataset.reset!==undefined){ state = {...DEF}; keepScroll(render); return; }
+  if(t.dataset.k){ state[t.dataset.k] = t.dataset.v; keepScroll(render); return; }
+  if(t.dataset.sec){
+    cur = t.dataset.sec;
+    const sc = $("#scroller"), el = document.getElementById("sec-"+cur);
+    if(style==="B"){ render(); return; }
+    if(sc && el) sc.scrollTop = el.offsetTop - sc.offsetTop - 10;
+    document.querySelectorAll("[data-sec]").forEach(a=>a.classList.toggle("on",a.dataset.sec===cur));
+  }
+});
+function keepScroll(fn){
+  const y = $("#scroller")?.scrollTop ?? 0, b = document.querySelector(".dlg .body")?.scrollTop ?? 0;
+  const sb = $("#scroller"); if(sb) sb.style.scrollBehavior = "auto";
+  fn();
+  const s = $("#scroller"); if(s){ s.style.scrollBehavior = "auto"; s.scrollTop = y; s.style.scrollBehavior = ""; }
+  const d = document.querySelector(".dlg .body"); if(d) d.scrollTop = b;
+}
+document.addEventListener("keydown", e => { if(e.key==="Escape" && open){ open = false; render(); } });
+render();
+</script>
+</body>
+</html>

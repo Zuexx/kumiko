@@ -1,0 +1,154 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
+import { LAYOUT_SETTINGS, SECTIONS, SETTING_DEFAULTS, currentSection, type LayoutKey, type Rect, type SectionId, type SettingKey, type Settings } from "../settings";
+import { IcBack, IcLayout, IcPalette, IcShield, IcUser } from "./icons";
+
+interface Props {
+  values: Settings;
+  onChange: <K extends SettingKey>(key: K, value: Settings[K]) => void;
+  onClose: () => void;
+}
+
+const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, acct: <IcUser /> };
+
+/** 設定整頁：佔滿分頁區域，左邊分類（點了捲到該段），右邊所有設定；改了立即生效 */
+export function SettingsPage({ values, onChange, onClose }: Props) {
+  const [cur, setCur] = useState<SectionId>("look");
+  const body = useRef<HTMLDivElement>(null);
+  const secs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const onScroll = () => {
+    const el = body.current;
+    if (!el) return;
+    const tops = SECTIONS.map((s) => ({ id: s.id, top: (secs.current[s.id]?.offsetTop ?? 0) - el.offsetTop }));
+    setCur(currentSection(tops, el.scrollTop, el.scrollTop + el.clientHeight >= el.scrollHeight - 2));
+  };
+  const jump = (id: SectionId) => {
+    const el = body.current, sec = secs.current[id];
+    if (el && sec) el.scrollTo({ top: sec.offsetTop - el.offsetTop - 10, behavior: "smooth" });
+  };
+  const reset = () => (Object.keys(SETTING_DEFAULTS) as SettingKey[]).forEach((k) => onChange(k, SETTING_DEFAULTS[k]));
+
+  return (
+    <div className="settings">
+      <div className="settings-left">
+        <button className="settings-back" onClick={onClose}><IcBack />回到儲存庫</button>
+        <div className="settings-title">設定</div>
+        <nav className="settings-nav">
+          {SECTIONS.map((s) => (
+            <a key={s.id} className={cur === s.id ? "on" : ""} onClick={() => jump(s.id)}>
+              {SEC_ICON[s.id]}{s.label}{s.later && <span className="later">之後</span>}
+            </a>
+          ))}
+        </nav>
+      </div>
+      <div className="settings-body" ref={body} onScroll={onScroll}>
+        <div className="settings-inner">
+          {SECTIONS.map((s) => (
+            <section key={s.id} className="settings-sec" ref={(el) => { secs.current[s.id] = el; }}>
+              <h2>{s.label}</h2>
+              {s.later ? <AccountPlaceholder /> : (
+                <>
+                  <p className="lead">{s.lead}</p>
+                  {s.keys.map((k) => k === "theme"
+                    ? <ThemeSetting key={k} value={values.theme} onChange={(v) => onChange("theme", v)} />
+                    : <LayoutSetting key={k} k={k} value={values[k]} onChange={(v) => onChange(k, v as never)} />)}
+                </>
+              )}
+            </section>
+          ))}
+          <div className="settings-foot">
+            <span>設定立即生效，所有分頁共用。</span>
+            <button className="btn" onClick={reset}>全部恢復預設</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Option({ on, label, isDefault, onClick, children }: { on: boolean; label: string; isDefault: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button className={`settings-opt${on ? " on" : ""}`} onClick={onClick} aria-pressed={on}>
+      {children}
+      <span className="lb"><span className="rd" />{label}{isDefault && <span className="def">預設</span>}</span>
+    </button>
+  );
+}
+
+function ThemeSetting({ value, onChange }: { value: ThemeId; onChange: (v: ThemeId) => void }) {
+  return (
+    <div className="settings-set">
+      <h3>主題</h3>
+      <div className="hint">整個介面的配色。</div>
+      <div className="settings-opts four">
+        {THEME_ORDER.map((id) => (
+          <Option key={id} on={value === id} label={THEMES[id].label} isDefault={id === SETTING_DEFAULTS.theme} onClick={() => onChange(id)}>
+            <ThemeThumb id={id} />
+          </Option>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 用該主題自己的配色（data-theme 換掉 CSS 變數）畫一小段提交圖 */
+function ThemeThumb({ id }: { id: ThemeId }) {
+  const pal = THEMES[id].palette.slice(0, 4);
+  return (
+    <span className="theme-thumb" data-theme={id}>
+      <svg viewBox="0 0 160 100" preserveAspectRatio="none">
+        {pal.map((c, i) => <path key={c} d={`M${14 + i * 10} 0V100`} stroke={c} strokeWidth={2.2} fill="none" />)}
+        {[0, 1, 2, 3, 0, 1].map((l, i) => (
+          <g key={i}>
+            <circle cx={14 + l * 10} cy={12 + i * 15} r={3.2} fill="var(--bg)" stroke={pal[l]} strokeWidth={2} />
+            <rect x={58} y={10 + i * 15} width={60 + (i * 17) % 50} height={4} rx={2} fill="var(--muted)" opacity={0.35} />
+          </g>
+        ))}
+      </svg>
+    </span>
+  );
+}
+
+function LayoutSetting({ k, value, onChange }: { k: LayoutKey; value: string; onChange: (v: string) => void }) {
+  const s = LAYOUT_SETTINGS[k];
+  return (
+    <div className="settings-set">
+      <h3>{s.title}</h3>
+      <div className="hint">{s.hint}</div>
+      <div className="settings-opts">
+        {s.opts.map((o) => (
+          <Option key={o.id} on={value === o.id} label={o.label} isDefault={o.id === SETTING_DEFAULTS[k]} onClick={() => onChange(o.id)}>
+            <LayoutThumb rects={o.rects} />
+          </Option>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LayoutThumb({ rects }: { rects: Rect[] }) {
+  return (
+    <span className="layout-thumb">
+      {rects.map(([kind, x, y, w, h], i) => (
+        <i key={i} className={kind} style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }} />
+      ))}
+    </span>
+  );
+}
+
+function AccountPlaceholder() {
+  return (
+    <div className="settings-acct">
+      <b>帳號整合（之後做）</b><br />
+      在 Kumiko 裡登入 Git 服務，PR 與權限都從這裡管。目前 PR 透過已登入的 gh 指令列工具。
+      <div className="prov"><span>GitHub</span><span>Azure DevOps</span><span>Bitbucket</span><span>GitLab</span></div>
+    </div>
+  );
+}

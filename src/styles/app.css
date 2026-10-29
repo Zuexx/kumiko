@@ -227,3 +227,4 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .toast.err { border-left-color: var(--del); }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+.welcome-settings { position: absolute; top: 10px; right: 12px; }

@@ -1,0 +1,89 @@
+// 設定頁的純邏輯：分類、預設值、版面選項的縮圖、捲動時亮起哪個分類。
+import type { ThemeId } from "./themes";
+import { CONFLICT_VIEWS, type ConflictView } from "./conflict";
+import { MERGE_VIEWS, type MergeView } from "./merge";
+import { PR_VIEWS, type PrView } from "./pr";
+import { UNDO_VIEWS, type UndoView } from "./undo";
+import { TAB_VIEWS, type TabView } from "./tabs";
+
+export interface Settings {
+  theme: ThemeId;
+  tabView: TabView;
+  undoView: UndoView;
+  prView: PrView;
+  conflictView: ConflictView;
+  mergeView: MergeView;
+}
+export type SettingKey = keyof Settings;
+export type LayoutKey = Exclude<SettingKey, "theme">;
+
+export const SETTING_DEFAULTS: Settings = {
+  theme: "B", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A",
+};
+
+export type SectionId = "look" | "layout" | "confirm" | "acct";
+export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
+  { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
+  { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView"] },
+  { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView"] },
+  { id: "acct", label: "帳號", lead: "", keys: [], later: true },
+];
+
+/** 縮圖裡的一塊：b＝底（工具列、側欄），h＝這個選項強調的位置，s＝背景變暗；座標是百分比 */
+export type Rect = ["b" | "h" | "s", number, number, number, number];
+const TB: Rect = ["b", 0, 0, 100, 12], SIDE: Rect = ["b", 0, 12, 22, 88], DIM: Rect = ["s", 0, 0, 100, 100];
+
+interface LayoutSetting { title: string; hint: string; opts: { id: string; label: string; rects: Rect[] }[] }
+const withThumbs = (views: { id: string; label: string }[], thumbs: Record<string, Rect[]>) =>
+  views.map((v) => ({ ...v, rects: thumbs[v.id] }));
+
+export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
+  tabView: {
+    title: "儲存庫分頁的位置", hint: "同時開好幾個儲存庫時，分頁要放哪裡。",
+    opts: withThumbs(TAB_VIEWS, {
+      A: [["b", 0, 10, 100, 10], ["b", 0, 20, 22, 80], ["h", 2, 1.5, 18, 7], ["h", 22, 1.5, 18, 7], ["h", 42, 1.5, 14, 7]],
+      B: [TB, SIDE, ["h", 3, 3, 26, 6]],
+      C: [TB, SIDE, ["h", 2, 15, 18, 5], ["h", 2, 22, 18, 5], ["h", 2, 29, 18, 5]],
+    }),
+  },
+  undoView: {
+    title: "操作歷史的位置", hint: "工具列「復原」旁的歷史清單會出現在哪裡。",
+    opts: withThumbs(UNDO_VIEWS, {
+      A: [TB, SIDE, ["h", 30, 13, 30, 46]],
+      B: [TB, SIDE, ["h", 2, 58, 18, 38]],
+      C: [TB, SIDE, ["h", 72, 12, 28, 88]],
+    }),
+  },
+  prView: {
+    title: "PR 詳情的位置", hint: "點開一個 PR 時，詳情要怎麼顯示。",
+    opts: withThumbs(PR_VIEWS, {
+      A: [TB, SIDE, ["h", 64, 12, 36, 88]],
+      B: [TB, SIDE, ["h", 22, 12, 78, 88]],
+      C: [TB, SIDE, DIM, ["h", 12, 16, 76, 76]],
+    }),
+  },
+  conflictView: {
+    title: "衝突編輯器預設版面", hint: "打開衝突檔案時先用哪一種；編輯器裡隨時可以再換。",
+    opts: withThumbs(CONFLICT_VIEWS, {
+      C: [TB, ["h", 2, 16, 30, 80], ["h", 35, 16, 30, 80], ["h", 68, 16, 30, 80]],
+      A: [TB, ["h", 2, 16, 47, 38], ["h", 51, 16, 47, 38], ["h", 2, 58, 96, 38]],
+      B: [TB, ["h", 20, 16, 60, 24], ["h", 20, 44, 60, 24], ["h", 20, 72, 60, 24]],
+    }),
+  },
+  mergeView: {
+    title: "合併與提交操作的確認方式", hint: "拖放合併、揀選、反轉、重設前的確認窗長怎樣；危險操作一律用紅色警告窗。",
+    opts: withThumbs(MERGE_VIEWS, {
+      A: [TB, SIDE, DIM, ["h", 28, 26, 44, 50]],
+      B: [TB, SIDE, ["b", 24, 20, 74, 6], ["h", 24, 28, 74, 26], ["b", 24, 56, 74, 6]],
+      C: [TB, SIDE, ["h", 70, 12, 30, 88]],
+    }),
+  },
+};
+
+/** 捲動位置 scrollTop 時要亮起的分類：標題已捲到頂端（留 40px 寬容）的最後一個；捲到底就是最後一個 */
+export function currentSection<T extends string>(tops: { id: T; top: number }[], scrollTop: number, atEnd = false): T {
+  if (atEnd) return tops[tops.length - 1].id;
+  let on = tops[0].id;
+  for (const t of tops) if (t.top <= scrollTop + 40) on = t.id;
+  return on;
+}

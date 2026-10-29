@@ -51,8 +51,8 @@ export interface RepoViewProps {
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
   repoMenu: MenuItem[];
-  /** 工具列「設定」按鈕的選單 */
-  settingsMenu: MenuItem[];
+  /** 工具列「設定」按鈕：打開設定頁 */
+  onSettings: () => void;
   /** 是不是目前分頁 */
   active: boolean;
   tabView: TabView;
@@ -65,7 +65,7 @@ export interface RepoViewProps {
 }
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, settingsMenu, active, tabView, tabs, onMeta, onClose }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -713,7 +713,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             }} />
           {matches && <span className="count">{matches.size} 筆</span>}
         </div>
-        <button className="tb" title="設定" onClick={(e) => setMenu({ x: e.clientX - 180, y: e.clientY + 12, items: settingsMenu })}><IcPalette />設定</button>
+        <button className="tb" title="設定" onClick={onSettings}><IcPalette />設定</button>
       </div>
 
       <div className="main" style={{ gridTemplateColumns: `${panes.side}px minmax(0, 1fr) ${panes.detail}px${undoPanel ? " 380px" : ""}` }}>

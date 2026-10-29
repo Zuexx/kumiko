@@ -27,3 +27,7 @@ export const IcHead = (p: P) => <svg {...base} strokeWidth={3} {...p}><path d="m
 export const IcLocal = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21h8" /></svg>;
 export const IcRemote = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z" /></svg>;
 export const IcTag = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1.2" /></svg>;
+export const IcBack = (p: P) => <svg {...base} {...p}><path d="m15 18-6-6 6-6" /></svg>;
+export const IcLayout = (p: P) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /><path d="M9 10h12" /></svg>;
+export const IcShield = (p: P) => <svg {...base} {...p}><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg>;
+export const IcUser = (p: P) => <svg {...base} {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>;

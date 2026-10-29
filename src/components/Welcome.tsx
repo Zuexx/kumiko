@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type RepoSummary } from "../api";
 import type { RecentRepo } from "../recent";
 import { relTime } from "../themes";
-import { IcBranch, IcClose, IcFolder, IcSearch } from "./icons";
+import { IcBranch, IcClose, IcFolder, IcPalette, IcSearch } from "./icons";
 
 interface Props {
   recent: RecentRepo[];
@@ -13,12 +13,14 @@ interface Props {
   /** 已經開在某個分頁裡 */
   isOpen: (root: string) => boolean;
   mac: boolean;
+  /** 打開設定頁 */
+  onSettings: () => void;
 }
 
 /** 清單超過這個數量才出現篩選框 */
 const FILTER_AT = 6;
 
-export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac }: Props) {
+export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac, onSettings }: Props) {
   const [sums, setSums] = useState<Record<string, RepoSummary>>({});
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(0);
@@ -51,6 +53,7 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
 
   return (
     <div className={`welcome${dragging ? " dragging" : ""}`} onKeyDown={onKey}>
+      <button className="tb welcome-settings" title="設定" onClick={onSettings}><IcPalette />設定</button>
       <div className="card">
         <div className="brand">
           <Logo />
