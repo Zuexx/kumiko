@@ -3,9 +3,9 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：設定頁已合併（10/29），待 user 實際看過。
+- main 最新：設定頁已合併（10/29），user 確認。
 - 測試：前端 vitest 190 項、後端 Rust 189 項全過。
-- 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單。
+- 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁。
 
 ## PR 整合（10/28 完成）
 - 透過 gh：後端 `src-tauri/src/gh.rs`（找執行檔，PATH 沒有時補 `/opt/homebrew/bin`、`/usr/local/bin`；「沒裝」「沒登入」轉成 `GH_MISSING`／`GH_AUTH`）、`github.rs`（純函式：`parse_remote`、GraphQL 查詢與解析、寫入參數）、`pr.rs`（指令）。測試 `pr_tests.rs` 用假的 gh 腳本記錄參數與 stdin，fixture 在 `src-tauri/tests/fixtures/`。
