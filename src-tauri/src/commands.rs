@@ -290,7 +290,7 @@ pub struct Status {
 }
 
 /// 進行中的 rebase／合併／cherry-pick／還原。
-fn operation_of(repo: &str) -> Result<Option<&'static str>, String> {
+pub(crate) fn operation_of(repo: &str) -> Result<Option<&'static str>, String> {
     let gitdir = git(repo, &["rev-parse", "--absolute-git-dir"])?.trim().to_string();
     let g = Path::new(&gitdir);
     Ok(if g.join("rebase-merge").exists() || g.join("rebase-apply").exists() {
@@ -999,7 +999,7 @@ fn current_branch(repo: &str) -> Option<String> {
     git(repo, &["symbolic-ref", "-q", "--short", "HEAD"]).ok().map(|s| s.trim().to_string())
 }
 
-fn tracked_dirty(repo: &str) -> Result<bool, String> {
+pub(crate) fn tracked_dirty(repo: &str) -> Result<bool, String> {
     Ok(!git(repo, &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty())
 }
 

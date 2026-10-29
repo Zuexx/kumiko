@@ -60,6 +60,8 @@ pub enum Kind {
     StashPush,
     StashPop,
     Revert,
+    CherryPick,
+    Reset,
 }
 
 impl Kind {
@@ -857,7 +859,7 @@ fn next_done(list: &[Item]) -> Option<&Item> { list.iter().find(|i| !i.step.undo
 fn pushed(repo: &str, src: &Source) -> bool {
     // 這一步新產生了提交，而且已經在上游裡
     let new_commit = match src {
-        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Amend | Kind::Merge | Kind::Revert),
+        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Amend | Kind::Merge | Kind::Revert | Kind::CherryPick),
         Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Amend { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
     };
     if !new_commit || (is_merge(src) && !real_merge(repo, src)) { return false; }
@@ -872,7 +874,7 @@ fn pushed(repo: &str, src: &Source) -> bool {
 
 fn can_revert(repo: &str, src: &Source) -> bool {
     let ok = match src {
-        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Merge | Kind::Revert),
+        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Merge | Kind::Revert | Kind::CherryPick),
         Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
     };
     ok && (!is_merge(src) || real_merge(repo, src))
