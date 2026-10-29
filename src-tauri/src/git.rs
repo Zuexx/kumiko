@@ -21,6 +21,19 @@ pub fn run(repo: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<Output, St
 }
 
 pub fn run_env(repo: &str, args: &[&str], stdin: Option<&[u8]>, env: &[(&str, &str)]) -> Result<Output, String> {
+    run_env_with(crate::git_auth::source(), repo, args, stdin, env)
+}
+
+pub(crate) fn run_env_with(
+    src: Option<&dyn crate::git_auth::CredSource>,
+    repo: &str,
+    args: &[&str],
+    stdin: Option<&[u8]>,
+    env: &[(&str, &str)],
+) -> Result<Output, String> {
+    let auth = src
+        .and_then(|s| crate::git_auth::net_urls(repo, args).map(|urls| crate::git_auth::env_for(&urls, s)))
+        .unwrap_or_default();
     let mut cmd = Command::new("git");
     cmd.current_dir(repo)
         .args(["-c", "core.quotepath=false", "-c", "color.ui=false"])
@@ -31,6 +44,9 @@ pub fn run_env(repo: &str, args: &[&str], stdin: Option<&[u8]>, env: &[(&str, &s
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    for (k, v) in &auth {
+        cmd.env(k, v);
+    }
     for (k, v) in env {
         cmd.env(k, v);
     }

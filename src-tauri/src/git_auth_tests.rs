@@ -1,0 +1,103 @@
+// git_auth：用真的 git credential fill 驗證只對那一次指令有效的憑證協助程式。
+
+use crate::commands::tests::{init_repo, sh, Tmp};
+use crate::git;
+use crate::git_auth::*;
+
+struct FakeSource {
+    none: bool,
+}
+impl CredSource for FakeSource {
+    fn github(&self) -> Option<Cred> {
+        (!self.none).then(|| Cred { user: "kumiko-user".into(), token: "tok-123".into() })
+    }
+    fn ado(&self, org: &str) -> Option<Cred> {
+        (!self.none).then(|| Cred { user: format!("ado-{org}"), token: format!("ado-tok-{org}") })
+    }
+}
+
+fn fill(repo: &str, env: &[(String, String)], stdin: &str) -> String {
+    let e: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    let out = git::run_env(repo, &["credential", "fill"], Some(stdin.as_bytes()), &e).unwrap();
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn urls(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+
+#[test]
+fn fills_from_kumiko() {
+    let t = Tmp::new();
+    let repo = init_repo(&t.path("r"));
+    let env = env_for(&urls(&["https://github.com/o/r.git"]), &FakeSource { none: false });
+    let out = fill(&repo, &env, "protocol=https\nhost=github.com\npath=o/r.git\n\n");
+    assert!(out.contains("username=kumiko-user"), "{out}");
+    assert!(out.contains("password=tok-123"), "{out}");
+}
+
+#[test]
+fn ignores_user_helper() {
+    let t = Tmp::new();
+    let repo = init_repo(&t.path("r"));
+    sh(&repo, &["config", "credential.helper", "!f() { echo username=old; echo password=wrong; }; f"]);
+    let env = env_for(&urls(&["https://github.com/o/r.git"]), &FakeSource { none: false });
+    let out = fill(&repo, &env, "protocol=https\nhost=github.com\npath=o/r.git\n\n");
+    assert!(out.contains("password=tok-123"), "{out}");
+    assert!(!out.contains("wrong"), "{out}");
+}
+
+#[test]
+fn env_per_remote() {
+    let t = Tmp::new();
+    let repo = init_repo(&t.path("r"));
+    let env = env_for(
+        &urls(&[
+            "https://github.com/a/b",
+            "https://dev.azure.com/org1/p/_git/r",
+            "https://org2@dev.azure.com/org2/p/_git/r",
+            "git@github.com:a/b.git",
+        ]),
+        &FakeSource { none: false },
+    );
+    let users = env.iter().filter(|(k, _)| k.starts_with("KUMIKO_CRED_USER_")).count();
+    assert_eq!(users, 3);
+    let out = fill(&repo, &env, "protocol=https\nhost=dev.azure.com\npath=org2/p/_git/r\n\n");
+    assert!(out.contains("password=ado-tok-org2"), "{out}");
+    let out = fill(&repo, &env, "protocol=https\nhost=dev.azure.com\npath=org1/p/_git/r\n\n");
+    assert!(out.contains("password=ado-tok-org1"), "{out}");
+    let out = fill(&repo, &env, "protocol=https\nhost=github.com\npath=a/b\n\n");
+    assert!(out.contains("password=tok-123"), "{out}");
+}
+
+#[test]
+fn no_account_no_env() {
+    let env = env_for(&urls(&["https://github.com/o/r", "https://dev.azure.com/o/p/_git/r"]), &FakeSource { none: true });
+    assert!(env.is_empty());
+}
+
+#[test]
+fn token_not_in_config_values() {
+    let env = env_for(
+        &urls(&["https://github.com/o/r", "https://dev.azure.com/org1/p/_git/r"]),
+        &FakeSource { none: false },
+    );
+    assert!(!env.is_empty());
+    for (k, v) in &env {
+        if k.starts_with("GIT_CONFIG_") {
+            assert!(!v.contains("tok-123") && !v.contains("ado-tok"), "{k}={v}");
+        }
+    }
+}
+
+#[test]
+fn net_urls_only_for_network() {
+    let t = Tmp::new();
+    let repo = init_repo(&t.path("r"));
+    sh(&repo, &["remote", "add", "origin", "https://github.com/o/r.git"]);
+    sh(&repo, &["remote", "add", "upstream", "git@github.com:u/r.git"]);
+    let mut got = net_urls(&repo, &["push"]).unwrap();
+    got.sort();
+    assert_eq!(got, vec!["git@github.com:u/r.git", "https://github.com/o/r.git"]);
+    assert!(net_urls(&repo, &["status"]).is_none());
+}
