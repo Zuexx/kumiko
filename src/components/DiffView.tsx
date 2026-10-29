@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { errText, type Diff } from "../api";
-import { parseDiff } from "../diff";
+import { parseDiff, type DiffLine } from "../diff";
 import { anchorOf } from "../lineComments";
 import { buildPatch, changeIndices, rangeIndices } from "../patch";
 import { IcClose } from "./icons";
@@ -60,6 +60,9 @@ export function DiffView({ path, label, load, ops, busy, onApply, onClose, activ
   const dels = lines.filter((l) => l.kind === "del").length;
   const lineOps = !!ops && !!onApply && !!diff && !diff.binary && !diff.truncated;
 
+  // 逐行暫存只選變更行；只有留言時，任何有行號的列（含情境行）都能選
+  const keep = inline && !lineOps ? (l: DiffLine) => anchorOf(l) !== null : undefined;
+
   const apply = (op: LineOp, ix: Iterable<number>) => {
     const set = new Set(ix);
     const p = diff && buildPatch(diff.text, set, op !== "stage");
@@ -71,7 +74,7 @@ export function DiffView({ path, label, load, ops, busy, onApply, onClose, activ
     if (e.button !== 0) return;
     e.preventDefault();
     if (e.shiftKey && anchor.current !== null) {
-      setSel(new Set([...sel, ...rangeIndices(lines, anchor.current, i)]));
+      setSel(new Set([...sel, ...rangeIndices(lines, anchor.current, i, keep)]));
       return;
     }
     const add = !sel.has(i);
@@ -83,7 +86,7 @@ export function DiffView({ path, label, load, ops, busy, onApply, onClose, activ
     const d = drag.current;
     if (!d) return;
     const n = new Set(d.base);
-    for (const j of rangeIndices(lines, d.start, i)) d.add ? n.add(j) : n.delete(j);
+    for (const j of rangeIndices(lines, d.start, i, keep)) d.add ? n.add(j) : n.delete(j);
     setSel(n);
   };
 
@@ -125,7 +128,7 @@ export function DiffView({ path, label, load, ops, busy, onApply, onClose, activ
               const below = inline?.rows.get(i);
               return (
                 <Fragment key={i}>
-                  <div className={`dl ${l.kind}${sel.has(i) ? " sel" : ""}`} onMouseEnter={pickable ? () => extend(i) : undefined}>
+                  <div className={`dl ${l.kind}${sel.has(i) ? " sel" : ""}${inline && pickable ? " pk" : ""}`} onMouseEnter={pickable ? () => extend(i) : undefined}>
                     {inline && pickable && (
                       <span className="lc-plus" title="在這一行留言"
                         onMouseDown={(e) => e.stopPropagation()}

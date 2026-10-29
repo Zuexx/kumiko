@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errText, type GhRepo, type MergeWay, type PrDetail as Detail, type PrFile, type PrSummary, type ReviewKind } from "../api";
-import { renderMarkdown } from "../markdown";
 import {
   checkSummary, CK_ICON, duration, failedRunIds, isoRel, loadMergeWay, MERGE_WAYS, mergeState, reviewText,
   saveMergeWay, timeline, type PrAction, type PrView,
 } from "../pr";
 import { Avatar } from "./Avatar";
+import { Md } from "./Markdown";
 import { DiffView } from "./DiffView";
 import { Menu } from "./ui";
 
@@ -26,17 +26,6 @@ interface Props {
   onResolve: () => void;
   /** 合併成功（問要不要刪遠端分支、擷取） */
   onMerged: () => void;
-}
-
-function Md({ text }: { text: string }) {
-  const html = useMemo(() => renderMarkdown(text), [text]);
-  return (
-    <div className="md" dangerouslySetInnerHTML={{ __html: html }}
-      onClick={(e) => {
-        const a = (e.target as HTMLElement).closest("a");
-        if (a?.href) { e.preventDefault(); openUrl(a.href).catch(() => {}); }
-      }} />
-  );
 }
 
 export function PrDetail({ root, repo, pr, layout, active, busy, run, onChanged, onCheckout, onResolve, onMerged }: Props) {

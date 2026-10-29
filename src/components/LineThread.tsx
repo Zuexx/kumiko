@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { useEffect, useState } from "react";
 import { api, type Person, type PrThread } from "../api";
-import { renderMarkdown } from "../markdown";
 import { isoRel } from "../pr";
 import { hue, initials } from "../themes";
 import { Avatar } from "./Avatar";
+import { Md } from "./Markdown";
 
 // Azure DevOps 的頭像要帶權杖下載；同一個網址只下載一次
 const adoCache = new Map<string, Promise<string>>();
@@ -41,17 +40,6 @@ function Face({ p }: { p: Person }) {
   return <Avatar p={p} size={size} />;
 }
 
-function Body({ text }: { text: string }) {
-  const html = useMemo(() => renderMarkdown(text), [text]);
-  return (
-    <div className="md" dangerouslySetInnerHTML={{ __html: html }}
-      onClick={(e) => {
-        const a = (e.target as HTMLElement).closest("a");
-        if (a?.href) { e.preventDefault(); openUrl(a.href).catch(() => {}); }
-      }} />
-  );
-}
-
 interface ThreadProps {
   thread: PrThread;
   onReply: (body: string) => void | Promise<unknown>;
@@ -67,8 +55,8 @@ export function LineThread({ thread, onReply, onToggle, busy }: ThreadProps) {
   const resolved = thread.status === "resolved";
   const send = async () => {
     const body = text.trim();
-    if (!body) return;
-    await onReply(body);
+    if (!body || busy) return;
+    try { await onReply(body); } catch { return; }
     setText(""); setReplying(false);
   };
   return (
@@ -85,7 +73,7 @@ export function LineThread({ thread, onReply, onToggle, busy }: ThreadProps) {
           <Face p={c.author} />
           <div className="lc-w">
             <small><b>{c.author.login}</b> · {isoRel(c.at)}</small>
-            <Body text={c.body} />
+            <Md text={c.body} />
           </div>
         </div>
       ))}
@@ -119,7 +107,12 @@ interface ComposeProps {
 /** 新留言框；Esc 取消，且不讓差異檢視的 Esc 跟著關閉 */
 export function LineCompose({ label, onSubmit, onCancel, busy }: ComposeProps) {
   const [text, setText] = useState("");
-  const send = () => { const body = text.trim(); if (body) onSubmit(body); };
+  const send = async () => {
+    const body = text.trim();
+    if (!body || busy) return;
+    try { await onSubmit(body); } catch { return; }
+    setText("");
+  };
   return (
     <div className="lc-thread">
       <div className="lc-th"><b>新留言</b> · {label}</div>

@@ -111,6 +111,17 @@ describe("rangeIndices", () => {
     const k = lines.findIndex((l) => l.text === "k");
     expect(rangeIndices(lines, k, k)).toEqual([k]);
   });
+
+  it("可自訂要保留哪些行（例如連情境行也要）", () => {
+    const b = lines.findIndex((l) => l.text === "b");
+    const n2 = lines.findIndex((l) => l.text === "new2");
+    const ix = rangeIndices(lines, b, n2, (l) => l.kind !== "hunk");
+    expect(ix.length).toBeGreaterThanOrEqual(4);
+    expect(ix.every((i) => lines[i].kind !== "hunk")).toBe(true);
+    const ctx = lines.findIndex((l) => l.kind === "ctx");
+    expect(rangeIndices(lines, ctx, ctx, () => true)).toEqual([ctx]);
+    expect(rangeIndices(lines, ctx, ctx)).toEqual([]);
+  });
 });
 
 // ---------- 用真的 git 驗證產生的 patch 套得上去 ----------

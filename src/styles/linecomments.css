@@ -1,6 +1,6 @@
 /* ---------- 逐行留言（差異檢視的「＋」與行內留言串）；全部掛在 .lc 底下 ---------- */
 .lc .dl { position: relative; }
-.lc .dl .ln, .lc .dl .sg { cursor: pointer; }
+.lc .dl.pk .ln, .lc .dl.pk .sg { cursor: pointer; }
 .lc .lc-plus { position: absolute; left: 4px; top: 1px; width: 18px; height: 18px; border-radius: 5px; background: var(--accent); color: var(--accent-fg); font-weight: 700; display: none; place-items: center; cursor: pointer; font-family: var(--font); font-size: 14px; line-height: 1; user-select: none; }
 .lc .dl:hover > .lc-plus { display: grid; }
 .lc .inl { padding: 8px 14px 10px 110px; background: var(--bg); font-family: var(--font); white-space: normal; user-select: text; }
