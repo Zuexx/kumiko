@@ -1,7 +1,9 @@
+mod accounts;
 mod actions;
 // 後續 task 接上 command 後拿掉
 #[allow(dead_code)]
 mod ado;
+mod ado_http;
 mod commands;
 mod gh;
 mod git;
@@ -9,6 +11,8 @@ mod github;
 mod pr;
 mod undo;
 
+#[cfg(test)]
+mod accounts_tests;
 #[cfg(test)]
 mod ado_tests;
 
@@ -51,6 +55,9 @@ pub fn run() {
     let builder = builder.menu(mac_menu);
     builder
         .invoke_handler(tauri::generate_handler![
+            accounts::accounts_list,
+            accounts::account_connect,
+            accounts::account_remove,
             commands::open_repo,
             undo::undo_history,
             undo::undo_check,

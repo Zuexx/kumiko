@@ -97,3 +97,16 @@ pub fn parse_ado_remote(url: &str) -> Option<AdoId> {
         repo: dec(repo)?,
     })
 }
+
+/// 從 connectionData 取出 (使用者 id, 顯示名稱, email)
+pub fn parse_connection(v: &serde_json::Value) -> Option<(String, String, String)> {
+    let u = v.get("authenticatedUser")?;
+    let id = u.get("id")?.as_str()?.to_string();
+    let name = u.get("providerDisplayName").and_then(|x| x.as_str()).unwrap_or_default().to_string();
+    let email = u
+        .pointer("/properties/Account/$value")
+        .and_then(|x| x.as_str())
+        .unwrap_or_default()
+        .to_string();
+    Some((id, name, email))
+}
