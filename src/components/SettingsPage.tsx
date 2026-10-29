@@ -4,6 +4,7 @@ import { homeDir } from "@tauri-apps/api/path";
 import type { GhState } from "../api";
 import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
 import { LAYOUT_SETTINGS, SECTIONS, SETTING_DEFAULTS, currentSection, type LayoutKey, type Rect, type SectionId, type SettingKey, type Settings } from "../settings";
+import { defaultCloneRoot } from "../remoteRepos";
 import { AccountsSection } from "./AccountsSection";
 import { IcBack, IcLayout, IcPalette, IcShield, IcUser } from "./icons";
 
@@ -96,8 +97,7 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh 
 function CloneSetting({ root, byOwner, onRoot, onByOwner }: { root: string; byOwner: boolean; onRoot: (v: string) => void; onByOwner: (v: boolean) => void }) {
   const [home, setHome] = useState("");
   useEffect(() => { homeDir().then(setHome).catch(() => {}); }, []);
-  const sep = home.includes("\\") ? "\\" : "/";
-  const def = `${home.replace(/[\\/]+$/, "")}${sep}Documents${sep}GitHub`;
+  const def = defaultCloneRoot(home, home.includes("\\"));
   const shown = root || (home ? def : "~/Documents/GitHub");
   const change = async () => {
     const dir = await open({ directory: true, title: "選擇下載位置", defaultPath: shown });

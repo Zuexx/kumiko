@@ -94,6 +94,13 @@ export interface Person { login: string; avatar: string }
 export interface GhRepo { host: string; owner: string; name: string; defaultBranch: string; mergeWays: MergeWay[]; autoMerge: boolean; viewer: string }
 export interface GhAccount { login: string; avatar: string; source: "kumiko" | "gh"; invalid: boolean; ghGone: boolean }
 export interface GhState { active: string | null; accounts: GhAccount[]; ghLogins: string[] }
+export interface RemoteRepo {
+  service: "github" | "ado"; key: string; owner: string; name: string; project: string | null;
+  group: "mine" | "org" | "collab" | "ado"; private: boolean; description: string | null; language: string | null;
+  pushedAt: string | null; cloneUrl: string; localPath: string | null;
+}
+export interface RemoteList { repos: RemoteRepo[]; errors: { org: string; code: string }[]; login: string | null }
+export interface CloneProgress { job: string; phase: "receiving" | "resolving"; percent: number }
 export interface LoginCode { flow: string; userCode: string; verificationUri: string; expiresIn: number }
 
 export interface AdoRepo {
@@ -238,6 +245,10 @@ export const api = {
   ghAccountUse: (login: string) => invoke<void>("gh_account_use", { login }),
   ghAccountRemove: (login: string) => invoke<void>("gh_account_remove", { login }),
   adoAvatar: (url: string) => invoke<string>("ado_avatar", { url }),
+  remoteRepos: (service: "github" | "ado", candidates: string[], cloneRoot: string) =>
+    invoke<RemoteList>("remote_repos", { service, candidates, cloneRoot }),
+  cloneRepo: (job: string, url: string, dest: string) => invoke<string>("clone_repo", { job, url, dest }),
+  cloneCancel: (job: string) => invoke<void>("clone_cancel", { job }),
   prCheckout: (repo: string, number: number) => invoke<void>("pr_checkout", { repo, number }),
   undoHistory: (repo: string) => invoke<UndoStep[]>("undo_history", { repo }),
   undoCheck: (repo: string) => invoke<UndoCheck>("undo_check", { repo }),

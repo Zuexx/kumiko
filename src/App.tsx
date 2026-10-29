@@ -121,7 +121,8 @@ export default function App() {
   const [cloneByOwner, setCloneByOwnerState] = useState(loadCloneByOwner);
   const setCloneByOwner = (v: boolean) => { setCloneByOwnerState(v); saveCloneByOwner(v); };
   const [gh, setGh] = useState<GhState | null>(null);
-  const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => {}), []);
+  // 讀不到時當成沒有帳號，歡迎頁右欄才不會一直停在載入中
+  const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
   useEffect(() => { void reloadGh(); }, [reloadGh]);
 
   const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, cloneRoot, cloneByOwner };
@@ -161,6 +162,7 @@ export default function App() {
       onContext={(id, x, y) => { const t = tabs.list.find((t) => t.id === id); if (t) setMenu({ x, y, items: repoMenu(t) }); }} />
   );
   const inner = tabView === "A" ? null : tabBar(tabView);
+  const candidates = [...new Set([...recent.map((r) => r.root), ...tabs.list.flatMap((t) => (t.root ? [t.root] : []))])];
 
   return (
     <div className="app">
@@ -179,7 +181,8 @@ export default function App() {
               ) : (
                 <TabFrame view={tabView} tabs={inner} side={panes.side}>
                   <Welcome recent={recent} dragging={dragging && on} onOpen={openRepo} onPick={pickRepo} mac={MAC}
-                    isOpen={(r) => isOpen(tabs, r)} onSettings={() => openSettings()} onRemove={(root) => setRecent((l) => removeRecent(l, root))} />
+                    isOpen={(r) => isOpen(tabs, r)} onSettings={() => openSettings()} onRemove={(root) => setRecent((l) => removeRecent(l, root))}
+                    remote={{ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen: openRepo, onSettings: () => openSettings("acct"), toast }} />
                 </TabFrame>
               )}
             </div>
