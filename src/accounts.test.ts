@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { adoErrText, expiryState, tokenPageUrl } from "./accounts";
 
 describe("帳號", () => {
-  const now = new Date("2026-10-29");
+  const now = new Date(2026, 9, 29, 1, 0);
   it("到期狀態", () => {
     expect(expiryState("2026-11-20", now)).toBe("ok");
     expect(expiryState("2026-11-12", now)).toBe("soon");

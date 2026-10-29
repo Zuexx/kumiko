@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type Account } from "../api";
+import { Dialog, type DialogSpec } from "./ui";
 import { adoErrText, expiryState, tokenPageUrl } from "../accounts";
 
 /** 表單開著時的對象：null＝收起；org 為 null＝新連接，否則是替該組織換權杖（組織欄鎖定） */
@@ -11,18 +12,22 @@ export function AccountsSection() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [listErr, setListErr] = useState("");
   const [form, setForm] = useState<FormTarget>(null);
+  const [dialog, setDialog] = useState<DialogSpec | null>(null);
 
   const reload = () => api.accountsList().then((l) => { setAccounts(l); setListErr(""); }).catch((e) => setListErr(adoErrText(String(e))));
   useEffect(() => { void reload(); }, []);
 
-  const remove = async (org: string) => {
-    if (!window.confirm(`移除組織「${org}」的帳號？儲存在鑰匙圈的權杖也會一併刪除。`)) return;
-    try { await api.accountRemove(org); } catch (e) { setListErr(adoErrText(String(e))); return; }
-    void reload();
-  };
+  const remove = (org: string) => setDialog({
+    kind: "confirm", danger: true, ok: "移除",
+    title: `移除組織 ${org}？`, text: "儲存在系統鑰匙圈的權杖也會一併刪除；之後要再用得重新連接。",
+    onOk: async () => {
+      try { await api.accountRemove(org); } catch (e) { setListErr(adoErrText(String(e))); return; }
+      void reload();
+    },
+  });
 
   return (
-    <>
+    <div className="accts">
       <div className="svc">
         <div className="row">
           <span className="logo lg-gh">GH</span>
@@ -56,7 +61,8 @@ export function AccountsSection() {
 
       <div className="svc dim"><div className="row"><span className="logo lg-bb">Bb</span><div className="nm"><b>Bitbucket</b><span className="sub">之後支援</span></div><div className="r"><span className="tag later">之後做</span></div></div></div>
       <div className="svc dim"><div className="row"><span className="logo lg-gl">GL</span><div className="nm"><b>GitLab</b><span className="sub">之後支援</span></div><div className="r"><span className="tag later">之後做</span></div></div></div>
-    </>
+      {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
+    </div>
   );
 }
 

@@ -21,7 +21,7 @@ export function SettingsPage({ values, onChange, onClose, section }: Props) {
   const secs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onClose(); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".overlay")) { e.preventDefault(); onClose(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
