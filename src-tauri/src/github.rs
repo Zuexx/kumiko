@@ -1,5 +1,6 @@
 //! GitHub 相關的純函式：判斷遠端網址、GraphQL 查詢與回應解析、gh 寫入指令的參數。
 
+use crate::ado_pr::{AdoPrInfo, PrThread};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -178,6 +179,9 @@ pub struct PrSummary {
     pub auto_merge: bool,
     pub viewer_is_author: bool,
     pub checks: Vec<String>,
+    /// Azure DevOps 專屬資料；GitHub 為 None（序列化時省略）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ado: Option<AdoPrInfo>,
 }
 
 pub fn parse_list(d: &Value) -> Vec<PrSummary> {
@@ -203,6 +207,7 @@ pub fn parse_list(d: &Value) -> Vec<PrSummary> {
             auto_merge: !p["autoMergeRequest"].is_null(),
             viewer_is_author: p["viewerDidAuthor"].as_bool().unwrap_or(false),
             checks: rollup(p, "commits").iter().map(|n| check_state(n).to_string()).collect(),
+            ado: None,
         })
         .collect()
 }
@@ -260,6 +265,8 @@ pub struct PrDetail {
     pub reviews: Vec<PrReview>,
     pub commits: Vec<PrCommit>,
     pub checks: Vec<PrCheck>,
+    /// Azure DevOps 的討論串；GitHub 為空
+    pub threads: Vec<PrThread>,
 }
 
 fn comment(c: &Value) -> PrComment {
@@ -319,6 +326,7 @@ pub fn parse_detail(d: &Value) -> PrDetail {
                 }
             })
             .collect(),
+        threads: vec![],
     }
 }
 

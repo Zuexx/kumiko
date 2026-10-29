@@ -8,13 +8,13 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 /// 依網址子字串回傳預設的 (狀態, 內容)，並記錄請求網址
-struct FakeHttp {
+pub(crate) struct FakeHttp {
     replies: Vec<(String, u16, String)>,
-    seen: Mutex<Vec<String>>,
+    pub(crate) seen: Mutex<Vec<String>>,
 }
 
 impl FakeHttp {
-    fn new(replies: &[(&str, u16, &str)]) -> Self {
+    pub(crate) fn new(replies: &[(&str, u16, &str)]) -> Self {
         Self {
             replies: replies.iter().map(|(k, s, b)| (k.to_string(), *s, b.to_string())).collect(),
             seen: Mutex::new(vec![]),
@@ -40,8 +40,8 @@ impl Http for FakeHttp {
 }
 
 #[derive(Default)]
-struct MemSecrets {
-    map: Mutex<HashMap<String, String>>,
+pub(crate) struct MemSecrets {
+    pub(crate) map: Mutex<HashMap<String, String>>,
     fail_set: bool,
 }
 
@@ -62,14 +62,14 @@ impl Secrets for MemSecrets {
     }
 }
 
-fn tmp(name: &str) -> PathBuf {
+pub(crate) fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("kumiko-acc-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
 }
 
-const CONN: &str = r#"{"authenticatedUser":{"id":"u-1","providerDisplayName":"小明","properties":{"Account":{"$value":"ming@contoso.com"}}}}"#;
+pub(crate) const CONN: &str = r#"{"authenticatedUser":{"id":"u-1","providerDisplayName":"小明","properties":{"Account":{"$value":"ming@contoso.com"}}}}"#;
 
 fn ok_http() -> FakeHttp {
     FakeHttp::new(&[("connectionData", 200, CONN)])

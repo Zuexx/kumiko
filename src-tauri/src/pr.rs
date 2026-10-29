@@ -1,10 +1,15 @@
 //! PR 整合的後端指令：讀取走 gh api graphql，寫入走 gh pr …。
 
+use crate::accounts::{account_for, data_dir, token_for, Keyring, Secrets};
+use crate::ado::{avatar_org, org_url, parse_ado_remote, parse_connection, web_repo_url, AdoId};
+use crate::ado_http::{call, Http, Reqwest};
+use crate::ado_pr;
 use crate::commands::blocking;
 use crate::gh::{Gh, GH_AUTH, GH_MISSING};
 use crate::git::git;
 use crate::github::*;
 use serde::Serialize;
+use std::path::Path;
 
 /// 優先用 origin，沒有就用第一個遠端
 pub(crate) fn remote_name(repo: &str) -> Option<String> {
@@ -21,30 +26,118 @@ pub(crate) fn repo_id(repo: &str) -> Result<RepoId, String> {
     origin_url(repo).as_deref().and_then(parse_remote).ok_or_else(|| "這個儲存庫的遠端不是 GitHub".to_string())
 }
 
+pub enum Forge {
+    // RepoId 目前只用來區分平台，後續 task 會讀
+    #[allow(dead_code)]
+    Github(RepoId),
+    Ado(AdoId),
+    None,
+}
+
+/// 依 origin 判斷是哪個平台
+pub(crate) fn forge(repo: &str) -> Forge {
+    let Some(url) = origin_url(repo) else { return Forge::None };
+    if let Some(id) = parse_ado_remote(&url) {
+        return Forge::Ado(id);
+    }
+    parse_remote(&url).map_or(Forge::None, Forge::Github)
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoRepo {
+    pub org: String,
+    pub project: String,
+    pub name: String,
+    pub repo_id: String,
+    pub project_id: String,
+    pub default_branch: String,
+    /// 自己的 id
+    pub viewer: String,
+    pub viewer_name: String,
+    pub web_url: String,
+    pub expires: Option<String>,
+}
+
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum GhRepoResult {
+pub enum ForgeResult {
     Ok { repo: GhRepo },
     NotGithub,
     Missing,
     Auth { host: String },
+    Ado { repo: AdoRepo },
+    AdoNoAccount { org: String },
+    AdoAuth { org: String },
 }
 
-pub(crate) fn gh_repo_with(gh: &Gh, repo: &str) -> Result<GhRepoResult, String> {
+/// 建立某個權杖用的 HTTP 連線；測試換成假的
+pub(crate) type MakeHttp<'a> = &'a dyn Fn(String) -> Box<dyn Http>;
+
+pub(crate) fn gh_repo_with(gh: &Gh, repo: &str) -> Result<ForgeResult, String> {
     let Some(id) = origin_url(repo).as_deref().and_then(parse_remote) else {
-        return Ok(GhRepoResult::NotGithub);
+        return Ok(ForgeResult::NotGithub);
     };
     match gh.run(repo, &graphql_args(&id, REPO_Q, None), None) {
-        Ok(out) => Ok(GhRepoResult::Ok { repo: parse_repo(&id, &data(&out)?) }),
-        Err(e) if e == GH_MISSING => Ok(GhRepoResult::Missing),
-        Err(e) if e == GH_AUTH => Ok(GhRepoResult::Auth { host: id.host }),
+        Ok(out) => Ok(ForgeResult::Ok { repo: parse_repo(&id, &data(&out)?) }),
+        Err(e) if e == GH_MISSING => Ok(ForgeResult::Missing),
+        Err(e) if e == GH_AUTH => Ok(ForgeResult::Auth { host: id.host }),
         Err(e) => Err(e),
     }
 }
 
+pub(crate) fn ado_repo_with(dir: &Path, secrets: &dyn Secrets, mk: MakeHttp, id: &AdoId) -> Result<ForgeResult, String> {
+    let no_account = || ForgeResult::AdoNoAccount { org: id.org.clone() };
+    let Some(account) = account_for(dir, &id.org) else { return Ok(no_account()) };
+    let Ok(token) = token_for(dir, secrets, &id.org) else { return Ok(no_account()) };
+    let http = mk(token);
+    let fetched = call(&*http, "GET", &org_url(&id.org, "connectionData?api-version=7.1-preview.1"), None)
+        .and_then(|conn| {
+            let me = parse_connection(&conn).ok_or("無法讀取帳號資料")?;
+            Ok((me, call(&*http, "GET", &id.api(""), None)?))
+        });
+    let ((viewer, viewer_name, _), r) = match fetched {
+        Ok(x) => x,
+        Err(e) if e == "ADO_AUTH" => return Ok(ForgeResult::AdoAuth { org: id.org.clone() }),
+        Err(e) => return Err(e),
+    };
+    let branch = r["defaultBranch"].as_str().unwrap_or("refs/heads/main");
+    Ok(ForgeResult::Ado {
+        repo: AdoRepo {
+            org: id.org.clone(),
+            project: id.project.clone(),
+            name: id.repo.clone(),
+            repo_id: s(&r, "id"),
+            project_id: s(&r["project"], "id"),
+            default_branch: branch.strip_prefix("refs/heads/").unwrap_or(branch).to_string(),
+            viewer,
+            viewer_name,
+            web_url: web_repo_url(id),
+            expires: account.expires,
+        },
+    })
+}
+
+pub(crate) fn forge_repo_with(gh: &Gh, repo: &str, dir: &Path, secrets: &dyn Secrets, mk: MakeHttp) -> Result<ForgeResult, String> {
+    match forge(repo) {
+        Forge::Ado(id) => ado_repo_with(dir, secrets, mk, &id),
+        _ => gh_repo_with(gh, repo),
+    }
+}
+
+fn real_http(t: String) -> Box<dyn Http> {
+    Box::new(Reqwest::new(t))
+}
+
 #[tauri::command]
-pub async fn gh_repo(repo: String) -> Result<GhRepoResult, String> {
-    blocking(move || gh_repo_with(&Gh::find(), &repo)).await
+pub async fn forge_repo(app: tauri::AppHandle, repo: String) -> Result<ForgeResult, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http)).await
+}
+
+/// 用組織的權杖建立 HTTP；沒帳號回 ADO_NO_ACCOUNT
+fn ado_http(dir: &Path, org: &str) -> Result<Reqwest, String> {
+    token_for(dir, &Keyring, org).map(Reqwest::new)
 }
 
 pub(crate) fn pr_list_with(gh: &Gh, repo: &str) -> Result<Vec<PrSummary>, String> {
@@ -54,8 +147,13 @@ pub(crate) fn pr_list_with(gh: &Gh, repo: &str) -> Result<Vec<PrSummary>, String
 }
 
 #[tauri::command]
-pub async fn pr_list(repo: String) -> Result<Vec<PrSummary>, String> {
-    blocking(move || pr_list_with(&Gh::find(), &repo)).await
+pub async fn pr_list(app: tauri::AppHandle, repo: String) -> Result<Vec<PrSummary>, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || match forge(&repo) {
+        Forge::Ado(id) => ado_pr::list_with(&ado_http(&dir, &id.org)?, &dir, &id),
+        _ => pr_list_with(&Gh::find(), &repo),
+    })
+    .await
 }
 
 pub(crate) fn pr_detail_with(gh: &Gh, repo: &str, number: u64) -> Result<PrDetail, String> {
@@ -65,8 +163,24 @@ pub(crate) fn pr_detail_with(gh: &Gh, repo: &str, number: u64) -> Result<PrDetai
 }
 
 #[tauri::command]
-pub async fn pr_detail(repo: String, number: u64) -> Result<PrDetail, String> {
-    blocking(move || pr_detail_with(&Gh::find(), &repo, number)).await
+pub async fn pr_detail(app: tauri::AppHandle, repo: String, number: u64) -> Result<PrDetail, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || match forge(&repo) {
+        Forge::Ado(id) => ado_pr::detail_with(&ado_http(&dir, &id.org)?, &id, number),
+        _ => pr_detail_with(&Gh::find(), &repo, number),
+    })
+    .await
+}
+
+/// 下載頭像轉成 data URL；依網址裡的組織取權杖
+#[tauri::command]
+pub async fn ado_avatar(app: tauri::AppHandle, url: String) -> Result<String, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || {
+        let org = avatar_org(&url).ok_or("不是 Azure DevOps 的網址")?;
+        ado_pr::avatar_with(&ado_http(&dir, &org)?, &url)
+    })
+    .await
 }
 
 pub(crate) fn pr_files_with(gh: &Gh, repo: &str, number: u64) -> Result<Vec<PrFile>, String> {

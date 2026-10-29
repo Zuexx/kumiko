@@ -13,6 +13,11 @@ pub struct AdoId {
 }
 
 impl AdoId {
+    /// 編碼後的專案名稱（放進網址路徑用）
+    pub fn project_seg(&self) -> String {
+        enc(&self.project)
+    }
+
     /// 專案 REST API 網址；path 不含 api-version
     pub fn api(&self, path: &str) -> String {
         format!(
@@ -109,4 +114,22 @@ pub fn parse_connection(v: &serde_json::Value) -> Option<(String, String, String
         .unwrap_or_default()
         .to_string();
     Some((id, name, email))
+}
+
+/// 網頁上的儲存庫網址
+pub fn web_repo_url(id: &AdoId) -> String {
+    format!("https://dev.azure.com/{}/{}/_git/{}", id.org, enc(&id.project), enc(&id.repo))
+}
+
+/// 頭像網址所屬的組織；只認 https 的 dev.azure.com／<org>.visualstudio.com，其他回 None（避免把權杖送到別處）
+pub fn avatar_org(url: &str) -> Option<String> {
+    let rest = url.trim().strip_prefix("ado:").unwrap_or(url.trim()).strip_prefix("https://")?;
+    let (host, path) = rest.split_once('/')?;
+    let host = host.to_ascii_lowercase();
+    let org = if host == "dev.azure.com" {
+        path.split('/').next()?.to_string()
+    } else {
+        host.strip_suffix(".visualstudio.com")?.to_string()
+    };
+    (!org.is_empty() && !org.contains(['@', ':'])).then(|| org.to_ascii_lowercase())
 }

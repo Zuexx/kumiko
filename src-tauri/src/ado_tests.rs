@@ -47,3 +47,184 @@ fn ado_org_and_web_urls() {
         "https://dev.azure.com/contoso/Shop%20Web/_git/web/pullrequest/7"
     );
 }
+
+// ---------- 讀取（用 tests/fixtures/ado 的真實回應與假的 Http） ----------
+
+use crate::accounts;
+use crate::accounts_tests::{tmp, FakeHttp, MemSecrets};
+use crate::ado_http::Http;
+use crate::ado_pr;
+use crate::commands::tests::{init_repo, sh, Tmp};
+use crate::gh::Gh;
+use crate::pr::{forge, forge_repo_with, Forge, ForgeResult};
+use serde_json::Value;
+
+const CONNECTION: &str = include_str!("../tests/fixtures/ado/connection.json");
+const PR_LIST: &str = include_str!("../tests/fixtures/ado/pr-list.json");
+const PR_ONE: &str = include_str!("../tests/fixtures/ado/pr.json");
+const THREADS: &str = include_str!("../tests/fixtures/ado/threads.json");
+const POLICIES: &str = include_str!("../tests/fixtures/ado/policies.json");
+const POLICIES_BUILD: &str = include_str!("../tests/fixtures/ado/policies-build.json");
+
+fn kumiko() -> AdoId {
+    AdoId { org: "contoso".into(), project: "kumiko".into(), repo: "kumiko".into() }
+}
+
+fn json(t: &str) -> Value {
+    serde_json::from_str(t).unwrap()
+}
+
+/// 已連接 contoso 的資料夾（帳號 id 取自 connection.json）
+fn dir_with_account(name: &str) -> (std::path::PathBuf, MemSecrets) {
+    let dir = tmp(name);
+    let s = MemSecrets::default();
+    let http = FakeHttp::new(&[("connectionData", 200, CONNECTION)]);
+    accounts::connect(&dir, &s, &http, "contoso", "SECRET-PAT", None).unwrap();
+    (dir, s)
+}
+
+#[test]
+fn parse_list_fixture() {
+    let (dir, _) = dir_with_account("list");
+    let http = FakeHttp::new(&[("policy/evaluations", 200, POLICIES), ("pullrequests", 200, PR_LIST)]);
+    let list = ado_pr::list_with(&http, &dir, &kumiko()).unwrap();
+    assert_eq!(list.len(), 2);
+    assert!(list[0].is_draft);
+    let demo = list.iter().find(|p| p.title == "示範 PR").unwrap();
+    assert_eq!((demo.head.as_str(), demo.base.as_str()), ("feature/demo", "main"));
+    assert!(demo.author.avatar.starts_with("ado:"));
+    assert_eq!(demo.ado.as_ref().unwrap().my_vote, 10);
+    assert!(demo.viewer_is_author);
+    assert_eq!(demo.url, "https://dev.azure.com/contoso/kumiko/_git/kumiko/pullrequest/1");
+    assert!(demo.requested.is_empty());
+    // 每個 PR 一次原則請求
+    assert_eq!(http.seen.lock().unwrap().iter().filter(|u| u.contains("policy/evaluations")).count(), 2);
+}
+
+#[test]
+fn parse_threads_fixture() {
+    let th = ado_pr::parse_threads(&json(THREADS));
+    let by = |id: u64| th.iter().find(|t| t.id == id).unwrap();
+    assert!(by(5).system && by(6).system);
+    assert!(!by(1).system);
+    assert_eq!(by(4).status, "resolved");
+    assert_eq!(by(4).comments.len(), 2);
+    assert_eq!(by(2).status, "active");
+    let new = by(2);
+    assert_eq!((new.side.as_deref(), new.start, new.end), (Some("new"), Some(3), Some(3)));
+    assert_eq!(new.path.as_deref(), Some("src/app.js"));
+    assert_eq!(by(3).side.as_deref(), Some("old"));
+    assert_eq!(by(1).path, None);
+    assert_eq!(by(1).side, None);
+}
+
+#[test]
+fn parse_policies_build() {
+    let p = ado_pr::parse_policies(&json(POLICIES_BUILD), &kumiko());
+    assert_eq!(p.len(), 4);
+    let build = &p[1];
+    assert_eq!((build.kind.as_str(), build.state.as_str(), build.blocking), ("build", "run", true));
+    assert!(build.url.as_deref().unwrap().ends_with("/kumiko/_build/results?buildId=42"));
+    assert_eq!((p[0].kind.as_str(), p[0].state.as_str()), ("reviewers", "ok"));
+    assert_eq!((p[2].state.as_str(), p[2].blocking), ("bad", false));
+    assert_eq!(ado_pr::merge_ways(&json(POLICIES_BUILD)), ["squash", "merge"]);
+    assert_eq!(ado_pr::merge_ways(&json(POLICIES)), ["merge", "squash", "rebase", "rebaseMerge"]);
+}
+
+#[test]
+fn detail_maps_policies_to_checks_and_threads() {
+    let http = FakeHttp::new(&[
+        ("policy/evaluations", 200, POLICIES_BUILD),
+        ("/threads", 200, THREADS),
+        ("/commits", 200, r#"{"value":[{"commitId":"abc","comment":"標題\n內文","author":{"name":"小華"}}]}"#),
+        ("pullrequests/1", 200, PR_ONE),
+    ]);
+    let d = ado_pr::detail_with(&http, &kumiko(), 1).unwrap();
+    assert!(d.comments.is_empty() && d.reviews.is_empty());
+    assert_eq!(d.threads.len(), 7);
+    assert_eq!(d.checks.len(), 4);
+    assert_eq!(d.checks[1].state, "run");
+    assert_eq!(d.checks[1].run_id, None);
+    assert_eq!((d.commits[0].oid.as_str(), d.commits[0].headline.as_str()), ("abc", "標題"));
+    assert_eq!(d.body, "這是測試用的 PR。");
+}
+
+fn repo_with_origin(t: &Tmp, url: &str) -> String {
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", url]);
+    r
+}
+
+#[test]
+fn forge_repo_no_account() {
+    let t = Tmp::new();
+    let r = repo_with_origin(&t, "https://dev.azure.com/contoso/kumiko/_git/kumiko");
+    let gh = Gh { program: t.path("no-such-gh").into() };
+    let mk = |_t: String| -> Box<dyn Http> { Box::new(FakeHttp::new(&[("connectionData", 203, "<html>")])) };
+    let empty = tmp("noacc");
+    let res = forge_repo_with(&gh, &r, &empty, &MemSecrets::default(), &mk).unwrap();
+    assert!(matches!(res, ForgeResult::AdoNoAccount { org } if org == "contoso"));
+
+    // 帳號存在、權杖壞掉 → AdoAuth
+    let (dir, s) = dir_with_account("auth");
+    let res = forge_repo_with(&gh, &r, &dir, &s, &mk).unwrap();
+    assert!(matches!(res, ForgeResult::AdoAuth { org } if org == "contoso"));
+}
+
+#[test]
+fn forge_repo_reads_ado_repo() {
+    let t = Tmp::new();
+    let r = repo_with_origin(&t, "https://dev.azure.com/contoso/kumiko/_git/kumiko");
+    let gh = Gh { program: t.path("no-such-gh").into() };
+    let (dir, s) = dir_with_account("ok");
+    let repo = r#"{"id":"rid","defaultBranch":"refs/heads/main","project":{"id":"pid"}}"#;
+    let mk = move |_t: String| -> Box<dyn Http> {
+        Box::new(FakeHttp::new(&[("connectionData", 200, CONNECTION), ("repositories/kumiko", 200, repo)]))
+    };
+    match forge_repo_with(&gh, &r, &dir, &s, &mk).unwrap() {
+        ForgeResult::Ado { repo } => {
+            assert_eq!((repo.repo_id.as_str(), repo.project_id.as_str(), repo.default_branch.as_str()), ("rid", "pid", "main"));
+            assert_eq!(repo.viewer, "5be93d23-acf3-67a8-8e23-e02194145725");
+            assert_eq!(repo.viewer_name, "陳小華");
+            assert_eq!(repo.web_url, "https://dev.azure.com/contoso/kumiko/_git/kumiko");
+        }
+        _ => panic!("應該是 Ado"),
+    }
+}
+
+#[test]
+fn ado_project_with_space() {
+    let t = Tmp::new();
+    let r = repo_with_origin(&t, "https://dev.azure.com/contoso/Shop%20Web/_git/web");
+    let Forge::Ado(id) = forge(&r) else { panic!("應該是 Ado") };
+    let (dir, _) = dir_with_account("space");
+    let http = FakeHttp::new(&[("pullrequests", 200, r#"{"value":[]}"#)]);
+    ado_pr::list_with(&http, &dir, &id).unwrap();
+    let urls = http.seen.lock().unwrap();
+    assert!(urls[0].contains("/contoso/Shop%20Web/_apis/git/repositories/web/pullrequests"), "{}", urls[0]);
+}
+
+#[test]
+fn avatar_org_only_for_azure_hosts() {
+    use crate::ado::avatar_org;
+    assert_eq!(avatar_org("ado:https://dev.azure.com/Contoso/_apis/x").as_deref(), Some("contoso"));
+    assert_eq!(avatar_org("https://contoso.visualstudio.com/_apis/x").as_deref(), Some("contoso"));
+    assert_eq!(avatar_org("https://evil.com/contoso/x"), None);
+    assert_eq!(avatar_org("https://dev.azure.com.evil.com/contoso/x"), None);
+    assert_eq!(avatar_org("http://dev.azure.com/contoso/x"), None);
+}
+
+#[test]
+fn avatar_becomes_data_url() {
+    struct Img;
+    impl Http for Img {
+        fn send(&self, _: &str, _: &str, _: Option<&Value>) -> Result<(u16, String), String> {
+            Err("ADO_NET".into())
+        }
+        fn bytes(&self, url: &str) -> Result<(String, Vec<u8>), String> {
+            assert!(url.starts_with("https://"), "{url}");
+            Ok(("image/png".into(), vec![1, 2, 3]))
+        }
+    }
+    assert_eq!(ado_pr::avatar_with(&Img, "ado:https://dev.azure.com/c/x").unwrap(), "data:image/png;base64,AQID");
+}

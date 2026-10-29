@@ -8,8 +8,6 @@ pub const API_VERSION: &str = "7.1";
 pub trait Http: Send + Sync {
     /// 回傳 (狀態碼, 內容)；連線失敗回 `ADO_NET`
     fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<(u16, String), String>;
-    // 頭像功能（後續 task）才會用到
-    #[allow(dead_code)]
     /// 下載二進位（頭像用），回傳 (content-type, 內容)
     fn bytes(&self, url: &str) -> Result<(String, Vec<u8>), String>;
 }
@@ -45,7 +43,6 @@ impl Http for Reqwest {
         Ok((status, text))
     }
 
-    #[allow(dead_code)]
     fn bytes(&self, url: &str) -> Result<(String, Vec<u8>), String> {
         let res = Self::client()?
             .get(url)

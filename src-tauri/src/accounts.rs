@@ -116,8 +116,6 @@ pub fn remove(dir: &Path, s: &dyn Secrets, org: &str) -> Result<(), String> {
     write_file(dir, &accounts)
 }
 
-// PR 操作（後續 task）才會用到
-#[allow(dead_code)]
 /// 取出組織的權杖；沒帳號或沒權杖都是 `ADO_NO_ACCOUNT`
 pub fn token_for(dir: &Path, s: &dyn Secrets, org: &str) -> Result<String, String> {
     let org = org.to_ascii_lowercase();
@@ -130,13 +128,12 @@ pub fn token_for(dir: &Path, s: &dyn Secrets, org: &str) -> Result<String, Strin
     }
 }
 
-#[allow(dead_code)]
 pub fn account_for(dir: &Path, org: &str) -> Option<Account> {
     let org = org.to_ascii_lowercase();
     read_file(dir).ok()?.into_iter().find(|a| a.org == org)
 }
 
-fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|e| e.to_string())
 }
 

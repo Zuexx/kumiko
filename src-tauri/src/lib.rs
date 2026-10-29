@@ -1,8 +1,7 @@
 mod accounts;
 mod actions;
-// 後續 task 接上 command 後拿掉
-#[allow(dead_code)]
 mod ado;
+mod ado_pr;
 mod ado_http;
 mod commands;
 mod gh;
@@ -63,7 +62,8 @@ pub fn run() {
             undo::undo_check,
             undo::undo,
             undo::redo,
-            pr::gh_repo,
+            pr::forge_repo,
+            pr::ado_avatar,
             pr::pr_list,
             pr::pr_detail,
             pr::pr_files,
