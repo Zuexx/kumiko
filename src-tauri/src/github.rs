@@ -348,19 +348,23 @@ pub fn files_args(id: &RepoId, number: u64) -> Vec<String> {
     ]
 }
 
+pub fn parse_file(v: &Value) -> PrFile {
+    PrFile {
+        path: s(v, "filename"),
+        status: s(v, "status"),
+        additions: v["additions"].as_u64().unwrap_or(0),
+        deletions: v["deletions"].as_u64().unwrap_or(0),
+        patch: v["patch"].as_str().map(String::from),
+    }
+}
+
 /// --jq '.[]' 讓每個檔案一行 JSON，分頁也不用合併陣列
 pub fn parse_files(raw: &str) -> Result<Vec<PrFile>, String> {
     raw.lines()
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
             let v: Value = serde_json::from_str(l).map_err(|e| format!("看不懂 GitHub 的回應：{e}"))?;
-            Ok(PrFile {
-                path: s(&v, "filename"),
-                status: s(&v, "status"),
-                additions: v["additions"].as_u64().unwrap_or(0),
-                deletions: v["deletions"].as_u64().unwrap_or(0),
-                patch: v["patch"].as_str().map(String::from),
-            })
+            Ok(parse_file(&v))
         })
         .collect()
 }
