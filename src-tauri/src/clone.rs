@@ -122,7 +122,7 @@ pub fn clone_with(
 ) -> Result<(), String> {
     let prep = prepare_dest(dest)?;
     let cwd = dest.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
-    let mut cmd = Command::new("git");
+    let mut cmd = Command::new(crate::git::git_program());
     cmd.current_dir(cwd)
         .args(["clone", "--progress", "--", url])
         .arg(dest)
@@ -140,7 +140,10 @@ pub fn clone_with(
         Ok(c) => c,
         Err(e) => {
             cleanup(dest, &prep);
-            return Err(format!("CLONE_FAILED:無法執行 git：{e}"));
+            return Err(match crate::git::spawn_error_text(e) {
+                m if m == crate::git::GIT_MISSING => m,
+                m => format!("CLONE_FAILED:{m}"),
+            });
         }
     };
 

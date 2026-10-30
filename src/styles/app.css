@@ -233,3 +233,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
 .welcome-settings { position: absolute; top: 10px; right: 12px; }
+
+/* 找不到 Git：固定在視窗頂端的橫幅，不擋操作 */
+.gitmissing { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: color-mix(in srgb, var(--conflict) 14%, var(--bg)); color: var(--conflict); font-size: 12.5px; border-bottom: 1px solid color-mix(in srgb, var(--conflict) 30%, transparent); }
+.gitmissing .msg { flex: 1; }

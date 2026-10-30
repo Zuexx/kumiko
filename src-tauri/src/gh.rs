@@ -25,10 +25,15 @@ pub struct Gh {
 
 /// 在 PATH 與額外目錄裡找 gh；找不到回傳 None。
 pub fn locate(path_env: Option<OsString>, extra: &[&str]) -> Option<PathBuf> {
-    let exe = if cfg!(windows) { "gh.exe" } else { "gh" };
+    locate_exe("gh", path_env, extra)
+}
+
+/// 在 PATH 與額外目錄裡找執行檔（Windows 自動加 .exe）；找不到回傳 None。
+pub fn locate_exe(name: &str, path_env: Option<OsString>, extra: &[&str]) -> Option<PathBuf> {
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
     let mut dirs: Vec<PathBuf> = path_env.map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     dirs.extend(extra.iter().map(PathBuf::from));
-    dirs.into_iter().map(|d| d.join(exe)).find(|p| p.is_file())
+    dirs.into_iter().map(|d| d.join(&exe)).find(|p| p.is_file())
 }
 
 /// 合併標準輸出與標準錯誤（gh 的狀態文字可能寫在 stderr）

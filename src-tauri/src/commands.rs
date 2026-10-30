@@ -26,6 +26,12 @@ pub struct RepoInfo {
     name: String,
 }
 
+/// 這台電腦能不能執行 git（沒裝 Git 時前端顯示提示）
+#[tauri::command]
+pub async fn git_check() -> bool {
+    tauri::async_runtime::spawn_blocking(|| crate::git::check_with(&crate::git::git_program())).await.unwrap_or(true)
+}
+
 #[tauri::command]
 pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
     blocking(move || {

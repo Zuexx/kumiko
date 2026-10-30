@@ -29,6 +29,8 @@ mod gh_pr_tests;
 #[cfg(test)]
 mod git_auth_tests;
 #[cfg(test)]
+mod git_tests;
+#[cfg(test)]
 mod github_http_tests;
 #[cfg(test)]
 mod remote_repos_tests;
@@ -78,6 +80,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::git_check,
             accounts::accounts_list,
             accounts::account_connect,
             accounts::account_remove,

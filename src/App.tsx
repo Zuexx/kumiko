@@ -17,6 +17,7 @@ import { activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction,
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 import { SettingsPage } from "./components/SettingsPage";
+import { GitMissing } from "./components/GitMissing";
 import { loadCloneByOwner, loadCloneRoot, saveCloneByOwner, saveCloneRoot, type SectionId, type SettingKey, type Settings } from "./settings";
 
 function store<T>(key: string, fallback: T): T {
@@ -169,6 +170,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <GitMissing />
       {tabView === "A" && tabBar("A")}
       <div className="pages">
         {tabs.list.filter((t) => seen.current.has(t.id)).map((t) => {
