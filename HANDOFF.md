@@ -8,7 +8,7 @@
 - 14–16 查歷史 10/30 完成，user 實測正常，已合回 main（feat/history 分支已刪）。
 - 18 後半「建立新儲存庫」10/30 完成，user 實測正常，已合回 main。
 - 下一步：待辦清單剩 17 stash 管理、19 檔案右鍵、20 定時擷取、21 指令面板、22 捲動載入更多、26 Bitbucket／GitLab，由 user 挑。
-- `D:\Labsgent-projects\kumiko-history` 已不是 worktree，只剩 `.vite` 快取和 user 實測建的 `test` 儲存庫，等 user 決定要不要刪。
+- `D:\Labs\agent-projects\kumiko-history` 已不是 worktree，只剩 `.vite` 快取和 user 實測建的 `test` 儲存庫，等 user 決定要不要刪。
 - 測試（Windows，main）：前端 vitest 312 項、後端 Rust 381 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
 
