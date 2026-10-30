@@ -6,11 +6,13 @@
 - main 最新：23 打包安裝檔＋程式圖示（10/30 完成，發布 v0.1.0-beta.1）。
 - 12、13 標籤與分支 10/30 完成，user 實測正常，已合回 main。
 - 14–16 查歷史 10/30 完成，user 實測正常，已合回 main（feat/history 分支已刪）。
-- 18 後半「建立新儲存庫」10/30 做完，在 `feat/new-repo`（還沒合回 main），**等 user 實測**；正常再 `--no-ff` 合回 main。
-- 測試（Windows，feat/new-repo）：前端 vitest 312 項、後端 Rust 381 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
+- 18 後半「建立新儲存庫」10/30 完成，user 實測正常，已合回 main。
+- 下一步：待辦清單剩 17 stash 管理、19 檔案右鍵、20 定時擷取、21 指令面板、22 捲動載入更多、26 Bitbucket／GitLab，由 user 挑。
+- `D:\Labsgent-projects\kumiko-history` 已不是 worktree，只剩 `.vite` 快取和 user 實測建的 `test` 儲存庫，等 user 決定要不要刪。
+- 測試（Windows，main）：前端 vitest 312 項、後端 Rust 381 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
 
-## 建立新儲存庫（18 後半，10/30 做完，待 user 實測）
+## 建立新儲存庫（18 後半，10/30 完成，user 實測正常）
 - 小樣 `design/new-repo.html`：A 中央對話框、B 歡迎頁左欄就地展開（右欄淡掉）、C 分步驟（本機 → 雲端 → 確認），user 決定三種都留；預設 A（我的決定），設定頁「版面」可切（`kumiko.newRepoView`）。
 - 後端 `src-tauri/src/new_repo.rs`（測試 `new_repo_tests.rs`）：`dir_info`（存在／已是儲存庫／檔案數，數到 10000）、`init_with`（`git init`＋`symbolic-ref` 設主要分支，相容舊版 git；忽略清單範本內嵌在 `TEMPLATES`；已存在的 README／.gitignore 不覆蓋；有檔案的資料夾不加 README，看「把現有檔案做成第一筆提交」；要提交前先用 `git var GIT_AUTHOR_IDENT` 檢查身分，沒設回 `NEW_REPO_NO_IDENTITY`，什麼都不動；失敗時收回：新建的資料夾整個刪，原有資料夾只刪 .git 與這次寫的檔案）、`publish`（設或改 origin，有提交才 `push -u`，權杖照 `git::run` 自動帶）、GitHub `owners`（自己＋`/user/orgs`）、`name_free`（`GET /repos/…` 404＝可用）、`create`（`/user/repos` 或 `/orgs/{o}/repos`，422 already exists → `NEW_REPO_TAKEN`）。`github_http` 的 `server_message`、`status_error` 改成 `pub(crate)`。
 - 前端：純邏輯 `src/newRepo.ts`（設定、`localNameError`、`ghName`（照 GitHub 規則換成 -）、`suggestName`、`planLines` 白話說明、`willCommit`（和後端同規則）、`newRepoErr`）；`src/components/NewRepo.tsx` 的 `useNewRepo` 回傳 `button`、`layer`（A／C 的對話框）、`inline`（B）；歡迎頁接上，B 時左欄換成表單、右欄淡掉。樣式 `src/styles/newrepo.css`（欄位沿用下載對話框 `.clone-dlg`）。
