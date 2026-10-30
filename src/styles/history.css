@@ -1,0 +1,40 @@
+/* ---------- 查歷史：差異標題列控制、並排、字詞標示 ---------- */
+.diffhead .path { min-width: 0; }
+.diffhead .dcount { font-size: 12px; flex: none; }
+.ftabs { display: inline-flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px; flex: none; }
+.ftabs button { border: 0; background: none; padding: 3px 10px; border-radius: 6px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
+.ftabs button:hover:not(:disabled) { color: var(--text); }
+.ftabs button.on { background: var(--panel2); color: var(--text); font-weight: 700; box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.ftabs button:disabled { opacity: .4; cursor: default; }
+.dseg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; flex: none; }
+.dseg button { border: 0; background: none; padding: 3px 10px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
+.dseg button.on { background: var(--panel2); color: var(--text); font-weight: 700; }
+.dseg button:disabled { cursor: default; }
+.dtgl { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; flex: none; white-space: nowrap; }
+.dtgl .sw { width: 26px; height: 15px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
+.dtgl .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--muted); transition: left .15s, background .15s; }
+.dtgl.on { color: var(--text); }
+.dtgl.on .sw { background: var(--accent); }
+.dtgl.on .sw::after { left: 13px; background: var(--accent-fg); }
+.diffhint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.wa { background: color-mix(in srgb, var(--add) 36%, transparent); border-radius: 3px; }
+.wd { background: color-mix(in srgb, var(--del) 38%, transparent); border-radius: 3px; }
+
+/* 並排：每列左右兩格，長行換行，兩邊高度自然對齊 */
+.diffbody.split .hunk { position: static; }
+.sr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.sr.note { grid-template-columns: 44px 1fr; color: var(--muted); }
+.sc { display: grid; grid-template-columns: 44px minmax(0, 1fr); white-space: pre-wrap; word-break: break-all; }
+.sc + .sc { border-left: 1px solid var(--line); }
+.sc .ln { color: var(--muted); text-align: right; padding-right: 8px; opacity: .7; user-select: none; }
+.sc .tx { padding-left: 6px; }
+.sc.add { background: var(--diff-add); }
+.sc.add .ln { background: var(--diff-add-strong); }
+.sc.del { background: var(--diff-del); }
+.sc.del .ln { background: var(--diff-del-strong); }
+.sc.pad { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--text) 4%, transparent) 5px 10px); }
+.diffbody.ops .sc.add .ln, .diffbody.ops .sc.del .ln { cursor: pointer; }
+.diffbody.ops .sc.add:hover .ln, .diffbody.ops .sc.del:hover .ln { opacity: 1; color: var(--text); }
+.sc.sel { box-shadow: inset 3px 0 0 var(--accent); }
+.sc.sel .ln { background: color-mix(in srgb, var(--accent) 38%, transparent); color: var(--text); opacity: 1; }

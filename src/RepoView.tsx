@@ -373,9 +373,9 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     onOk: () => repo && run("discard", () => api.discard(repo.root, files.filter((f) => !f.untracked).map((f) => f.path), files.filter((f) => f.untracked).map((f) => f.path)), "已捨棄變更"),
   });
 
-  const diffLoad = useCallback(() => {
+  const diffLoad = useCallback((ignoreWs: boolean) => {
     const d = diffTarget!;
-    return api.diff(repo!.root, d.mode, d.path, d.origPath, d.hash);
+    return api.diff(repo!.root, d.mode, d.path, d.origPath, d.hash, ignoreWs);
   }, [diffTarget, repo, diffVer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 逐行暫存／取消暫存／捨棄；捨棄無法復原所以先確認
@@ -816,7 +816,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               onSave={(text) => resolved(() => api.resolveConflict(repo.root, diffTarget.path, text))}
               onSide={(side) => resolved(() => api.resolveSide(repo.root, diffTarget.path, side))} />
           ) : diffTarget && (
-            <DiffView active={active} path={diffTarget.path} label={diffTarget.label} load={diffLoad} ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
+            <DiffView active={active} path={diffTarget.path} label={diffTarget.label} load={diffLoad} canIgnoreWs ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
           )}
           {acting && mergeView === "C" && (
             <ActionConfirm active={active} view={mergeView} kind={acting.kind} preview={acting.preview} sha={acting.sha} mode={acting.mode}
