@@ -9,6 +9,7 @@ import type { TreeMode } from "./components/Detail";
 import { loadConflictView, saveConflictView, type ConflictView } from "./conflict";
 import { loadPrView, savePrView, type PrView } from "./pr";
 import { loadMergeView, saveMergeView, type MergeView } from "./merge";
+import { loadRefEditView, saveRefEditView, type RefEditView } from "./refEdit";
 import { loadUndoView, saveUndoView, type UndoView } from "./undo";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
@@ -52,6 +53,8 @@ export default function App() {
   const setConflictView = (v: ConflictView) => { setConflictViewState(v); saveConflictView(v); };
   const [mergeView, setMergeViewState] = useState<MergeView>(loadMergeView);
   const setMergeView = (v: MergeView) => { setMergeViewState(v); saveMergeView(v); };
+  const [refEditView, setRefEditViewState] = useState<RefEditView>(loadRefEditView);
+  const setRefEditView = (v: RefEditView) => { setRefEditViewState(v); saveRefEditView(v); };
   const [undoView, setUndoViewState] = useState<UndoView>(loadUndoView);
   const setUndoView = (v: UndoView) => { setUndoViewState(v); saveUndoView(v); };
   const [prView, setPrViewState] = useState<PrView>(loadPrView);
@@ -130,9 +133,9 @@ export default function App() {
   const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
   useEffect(() => { void reloadGh(); }, [reloadGh]);
 
-  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, cloneRoot, cloneByOwner };
+  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, refEditView, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
-    theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView,
+    theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView, refEditView: setRefEditView,
     cloneRoot: setCloneRoot, cloneByOwner: setCloneByOwner,
   };
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
@@ -188,7 +191,7 @@ export default function App() {
             <div key={t.id} {...pageAttrs(on)}>
               {t.root ? (
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
-                  conflictView={conflictView} mergeView={mergeView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
+                  conflictView={conflictView} mergeView={mergeView} refEditView={refEditView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} onSettings={openSettings}
                   tabView={tabView} tabs={inner} onClose={() => close(t.id)} gh={gh} reloadGh={reloadGh}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />
