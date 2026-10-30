@@ -21,6 +21,8 @@ export function useBranchDrag(opts: Opts): ReactNode {
     const clear = () => document.querySelectorAll(".drop-hot").forEach((x) => x.classList.remove("drop-hot"));
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || !o.current.active) return;
+      // 就地改名的輸入框裡拖曳是選字，不是拖分支
+      if ((e.target as HTMLElement).closest("input, textarea")) return;
       const el = (e.target as HTMLElement).closest<HTMLElement>("[data-branch]");
       if (el) d = { source: el.dataset.branch!, el, x: e.clientX, y: e.clientY, on: false, hot: null };
     };
