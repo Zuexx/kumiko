@@ -1287,3 +1287,290 @@ fn merge_switch_failure_restores_stash() {
     assert_eq!(read(&r, "README.md"), "改了\n");
     assert_eq!(stash_count(&r), 0);
 }
+
+// ---------- 標籤與分支 ----------
+
+fn tags(repo: &str) -> Vec<String> {
+    sh(repo, &["tag", "--list"]).lines().map(String::from).collect()
+}
+
+/// 遠端拒絕所有刪除（pre-receive hook）
+fn reject_deletes(remote: &str) {
+    let hook = Path::new(remote).join("hooks").join("pre-receive");
+    std::fs::write(&hook, "#!/bin/sh\nwhile read o n r; do\n  case $n in 0000000000000000000000000000000000000000) echo 不准刪除 >&2; exit 1;; esac\ndone\nexit 0\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+#[test]
+fn pick_remote_prefers_upstream_then_origin() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert_eq!(pick_remote(&r, Some("main")), None, "沒有遠端");
+    let _ = with_remote(&t, &r);
+    let other = t.path("other.git");
+    std::fs::create_dir_all(&other).unwrap();
+    sh(&other, &["init", "-q", "--bare", "-b", "main"]);
+    sh(&r, &["remote", "add", "aaa", &other]);
+    sh(&r, &["checkout", "-q", "-b", "side"]);
+    sh(&r, &["push", "-q", "-u", "aaa", "side"]);
+    assert_eq!(pick_remote(&r, Some("side")).as_deref(), Some("aaa"), "有上游用上游的遠端");
+    assert_eq!(pick_remote(&r, Some("main")).as_deref(), Some("origin"));
+    assert_eq!(pick_remote(&r, None).as_deref(), Some("origin"), "沒指定分支用 origin");
+    sh(&r, &["remote", "rename", "origin", "zzz"]);
+    sh(&r, &["branch", "plain"]);
+    assert_eq!(pick_remote(&r, Some("plain")).as_deref(), Some("aaa"), "沒有 origin 用第一個");
+}
+
+#[test]
+fn check_ref_name_cases() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["tag", "v1"]);
+    let chk = |k: &str, n: &str| run(check_ref_name(r.clone(), k.into(), n.into())).unwrap();
+    assert_eq!(chk("tag", "  ").as_deref(), Some("請輸入名稱"));
+    assert_eq!(chk("tag", "a b").as_deref(), Some(BAD_REF_NAME));
+    assert_eq!(chk("branch", "a..b").as_deref(), Some(BAD_REF_NAME));
+    assert_eq!(chk("tag", "v1").as_deref(), Some("已經有叫 v1 的標籤"));
+    assert_eq!(chk("branch", "main").as_deref(), Some("已經有叫 main 的分支"));
+    assert_eq!(chk("tag", "v0.1.0-beta.2"), None);
+    assert_eq!(chk("branch", "feature/新功能"), None);
+}
+
+#[test]
+fn remote_tags_lists_pushed() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    assert_eq!(run(remote_tags(r.clone())).unwrap(), Some(vec![]), "沒有遠端");
+    let _ = with_remote(&t, &r);
+    sh(&r, &["tag", "-a", "v1", "-m", "附註"]);
+    sh(&r, &["tag", "v2"]);
+    sh(&r, &["tag", "local-only"]);
+    sh(&r, &["push", "-q", "origin", "v1", "v2"]);
+    let mut got = run(remote_tags(r.clone())).unwrap().unwrap();
+    got.sort();
+    assert_eq!(got, vec!["v1", "v2"]);
+}
+
+#[test]
+fn remote_tags_none_when_unreachable() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", &t.path("nope.git")]);
+    assert_eq!(run(remote_tags(r.clone())).unwrap(), None);
+}
+
+#[test]
+fn create_lightweight_tag() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let h = head(&r);
+    assert_eq!(run(create_tag(r.clone(), "v1".into(), h.clone(), None, false)).unwrap(), None);
+    assert_eq!(sh(&r, &["cat-file", "-t", "v1"]).trim(), "commit");
+    assert_eq!(sh(&r, &["rev-parse", "v1^{commit}"]).trim(), h);
+    run(create_tag(r.clone(), "v2".into(), h, Some("  ".into()), false)).unwrap();
+    assert_eq!(sh(&r, &["cat-file", "-t", "v2"]).trim(), "commit", "空白說明也是輕量標籤");
+}
+
+#[test]
+fn create_annotated_tag_with_message() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "a.txt", "a", "第二筆");
+    let first = sh(&r, &["rev-parse", "HEAD~1"]).trim().to_string();
+    run(create_tag(r.clone(), "v1".into(), first.clone(), Some("修正登入問題".into()), false)).unwrap();
+    assert_eq!(sh(&r, &["cat-file", "-t", "v1"]).trim(), "tag");
+    assert_eq!(sh(&r, &["rev-parse", "v1^{commit}"]).trim(), first);
+    assert!(sh(&r, &["tag", "-l", "-n1", "v1"]).contains("修正登入問題"));
+}
+
+#[test]
+fn create_tag_and_push() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    let step = run(create_tag(r.clone(), "v1".into(), head(&r), None, true)).unwrap().unwrap();
+    assert_eq!(step.remote, "origin");
+    assert_eq!(step.error, None);
+    assert_eq!(tags(&remote), vec!["v1"]);
+}
+
+#[test]
+fn create_tag_push_fails_keeps_local() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", &t.path("nope.git")]);
+    let step = run(create_tag(r.clone(), "v1".into(), head(&r), None, true)).unwrap().unwrap();
+    assert!(step.error.is_some());
+    assert_eq!(tags(&r), vec!["v1"]);
+}
+
+#[test]
+fn create_tag_rejects_bad_name() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["tag", "v1"]);
+    assert_eq!(run(create_tag(r.clone(), "v1".into(), head(&r), None, false)).err().unwrap(), "已經有叫 v1 的標籤");
+    assert!(run(create_tag(r.clone(), "a b".into(), head(&r), None, false)).is_err());
+}
+
+#[test]
+fn push_tag_pushes_only_that_tag() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    sh(&r, &["tag", "v1"]);
+    sh(&r, &["tag", "v2"]);
+    sh(&r, &["branch", "v1"]); // 同名分支不能被推上去
+    assert_eq!(run(push_tag(r.clone(), "v1".into())).unwrap(), "origin");
+    assert_eq!(tags(&remote), vec!["v1"]);
+    assert!(!sh(&remote, &["branch", "--list", "v1"]).contains("v1"));
+}
+
+#[test]
+fn delete_tag_local_only_keeps_remote() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    sh(&r, &["tag", "v1"]);
+    sh(&r, &["push", "-q", "origin", "v1"]);
+    assert_eq!(run(delete_tag(r.clone(), "v1".into(), false)).unwrap(), None);
+    assert!(tags(&r).is_empty());
+    assert_eq!(tags(&remote), vec!["v1"]);
+}
+
+#[test]
+fn delete_tag_with_remote() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    sh(&r, &["tag", "v1"]);
+    sh(&r, &["push", "-q", "origin", "v1"]);
+    let step = run(delete_tag(r.clone(), "v1".into(), true)).unwrap().unwrap();
+    assert_eq!(step.error, None);
+    assert!(tags(&r).is_empty());
+    assert!(tags(&remote).is_empty());
+}
+
+#[test]
+fn delete_tag_remote_fails_reports() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    sh(&r, &["tag", "v1"]);
+    sh(&r, &["push", "-q", "origin", "v1"]);
+    reject_deletes(&remote);
+    let step = run(delete_tag(r.clone(), "v1".into(), true)).unwrap().unwrap();
+    assert!(step.error.is_some());
+    assert!(tags(&r).is_empty(), "本機已刪除");
+}
+
+fn upstream_of(repo: &str, b: &str) -> String {
+    git(repo, &["rev-parse", "--abbrev-ref", &format!("{b}@{{u}}")]).map(|s| s.trim().to_string()).unwrap_or_default()
+}
+
+/// main 之外再推一個 feat 分支並設上游
+fn pushed_feat(t: &Tmp) -> (String, String) {
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(t, &r);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "f.txt", "f", "功能");
+    sh(&r, &["push", "-q", "-u", "origin", "feat"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    (r, remote)
+}
+
+fn remote_branches(remote: &str) -> Vec<String> {
+    sh(remote, &["branch", "--format=%(refname:short)"]).lines().map(String::from).collect()
+}
+
+#[test]
+fn rename_local_only_keeps_upstream() {
+    let t = Tmp::new();
+    let (r, remote) = pushed_feat(&t);
+    let res = run(rename_branch(r.clone(), "feat".into(), "feat2".into(), false)).unwrap();
+    assert_eq!(res.remote, None);
+    assert!(branches(&r).contains(&"feat2".to_string()));
+    assert!(!branches(&r).contains(&"feat".to_string()));
+    assert_eq!(upstream_of(&r, "feat2"), "origin/feat");
+    assert!(remote_branches(&remote).contains(&"feat".to_string()));
+}
+
+#[test]
+fn rename_current_branch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(rename_branch(r.clone(), "main".into(), "trunk".into(), false)).unwrap();
+    assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "trunk");
+}
+
+#[test]
+fn rename_with_remote() {
+    let t = Tmp::new();
+    let (r, remote) = pushed_feat(&t);
+    let res = run(rename_branch(r.clone(), "feat".into(), "feat2".into(), true)).unwrap();
+    assert_eq!(res.remote.as_deref(), Some("origin"));
+    assert_eq!((res.push_error, res.delete_error), (None, None));
+    let on_remote = remote_branches(&remote);
+    assert!(on_remote.contains(&"feat2".to_string()));
+    assert!(!on_remote.contains(&"feat".to_string()));
+    assert_eq!(upstream_of(&r, "feat2"), "origin/feat2");
+}
+
+#[test]
+fn rename_remote_delete_fails_reports_step() {
+    let t = Tmp::new();
+    let (r, remote) = pushed_feat(&t);
+    reject_deletes(&remote);
+    let res = run(rename_branch(r.clone(), "feat".into(), "feat2".into(), true)).unwrap();
+    assert_eq!(res.push_error, None, "新名稱已推送");
+    assert!(res.delete_error.is_some());
+    assert!(branches(&r).contains(&"feat2".to_string()), "本機已改名");
+}
+
+#[test]
+fn rename_push_fails_reports_step() {
+    let t = Tmp::new();
+    let (r, _remote) = pushed_feat(&t);
+    sh(&r, &["remote", "set-url", "origin", &t.path("nope.git")]);
+    let res = run(rename_branch(r.clone(), "feat".into(), "feat2".into(), true)).unwrap();
+    assert!(res.push_error.is_some());
+    assert_eq!(res.delete_error, None);
+    assert!(branches(&r).contains(&"feat2".to_string()));
+}
+
+#[test]
+fn rename_refuses_remote_when_upstream_differs() {
+    let t = Tmp::new();
+    let (r, _remote) = pushed_feat(&t);
+    sh(&r, &["branch", "other"]);
+    sh(&r, &["branch", "--set-upstream-to=origin/feat", "other"]);
+    assert_eq!(run(rename_branch(r.clone(), "other".into(), "o2".into(), true)).err().unwrap(), "上游名稱和分支不同，只能改本機");
+    assert!(branches(&r).contains(&"other".to_string()), "什麼都沒動");
+    assert_eq!(run(rename_branch(r.clone(), "main".into(), "feat".into(), false)).err().unwrap(), "已經有叫 feat 的分支");
+}
+
+#[test]
+fn set_and_unset_upstream() {
+    let t = Tmp::new();
+    let (r, _remote) = pushed_feat(&t);
+    sh(&r, &["branch", "x"]);
+    run(set_upstream(r.clone(), "x".into(), Some("origin/feat".into()))).unwrap();
+    assert_eq!(upstream_of(&r, "x"), "origin/feat");
+    run(set_upstream(r.clone(), "x".into(), None)).unwrap();
+    assert_eq!(upstream_of(&r, "x"), "");
+}
+
+#[test]
+fn refs_marks_remote_head() {
+    let t = Tmp::new();
+    let (r, _remote) = pushed_feat(&t);
+    sh(&r, &["remote", "set-head", "origin", "main"]);
+    let refs = run(refs(r.clone())).unwrap();
+    let rh = |n: &str| refs.refs.iter().find(|x| x.kind == "remote" && x.name == n).unwrap().remote_head;
+    assert!(rh("origin/main"));
+    assert!(!rh("origin/feat"));
+}

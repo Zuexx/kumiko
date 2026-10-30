@@ -192,6 +192,8 @@ pub struct Ref {
     ahead: u32,
     behind: u32,
     gone: bool,
+    /// 遠端分支是不是該遠端的預設分支（refs/remotes/<遠端>/HEAD 指向它）
+    remote_head: bool,
 }
 
 #[derive(Serialize)]
@@ -229,7 +231,13 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
                     continue;
                 }
                 let remote = remotes.iter().filter(|x| name.starts_with(&format!("{x}/"))).max_by_key(|x| x.len()).cloned();
-                list.push(Ref { name, kind: "remote".into(), remote, hash: target.to_string(), upstream: None, ahead: 0, behind: 0, gone: false });
+                let remote_head = remote.as_ref().is_some_and(|rm| {
+                    r.find_reference(&format!("refs/remotes/{rm}/HEAD"))
+                        .ok()
+                        .and_then(|h| h.symbolic_target().ok().flatten().map(String::from))
+                        .is_some_and(|t| t == format!("refs/remotes/{name}"))
+                });
+                list.push(Ref { name, kind: "remote".into(), remote, hash: target.to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head });
                 continue;
             }
             let (mut upstream, mut ahead, mut behind, mut gone) = (None, 0, 0, false);
@@ -246,13 +254,13 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
                 // 有設定上游但遠端分支已不存在
                 Err(_) => gone = b.get().name().map(|n| r.branch_upstream_name(n).is_ok()).unwrap_or(false),
             }
-            list.push(Ref { name, kind: "local".into(), remote: None, hash: target.to_string(), upstream, ahead: ahead, behind, gone });
+            list.push(Ref { name, kind: "local".into(), remote: None, hash: target.to_string(), upstream, ahead: ahead, behind, gone, remote_head: false });
         }
         for rf in r.references_glob("refs/tags/*").map_err(e2s)? {
             let rf = rf.map_err(e2s)?;
             let Some(name) = rf.shorthand().ok().map(String::from) else { continue };
             let Ok(c) = rf.peel_to_commit() else { continue }; // 指向非提交的標籤略過
-            list.push(Ref { name, kind: "tag".into(), remote: None, hash: c.id().to_string(), upstream: None, ahead: 0, behind: 0, gone: false });
+            list.push(Ref { name, kind: "tag".into(), remote: None, hash: c.id().to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head: false });
         }
         let head = r.find_reference("HEAD").ok();
         let head_branch = head
@@ -750,6 +758,191 @@ pub async fn delete_remote_branch(repo: String, remote: String, branch: String) 
     .await
 }
 
+// ---------- 標籤與分支 ----------
+
+/// 推送與刪除遠端時用哪個遠端：分支有上游用上游的遠端，否則 origin，沒有就第一個。
+pub(crate) fn pick_remote(repo: &str, branch: Option<&str>) -> Option<String> {
+    let remotes: Vec<String> = git(repo, &["remote"]).ok()?.lines().map(String::from).collect();
+    if let Some(b) = branch {
+        if let Ok(r) = git(repo, &["config", "--get", &format!("branch.{b}.remote")]) {
+            let r = r.trim();
+            if remotes.iter().any(|x| x == r) {
+                return Some(r.to_string());
+            }
+        }
+    }
+    remotes.iter().find(|r| *r == "origin").or(remotes.first()).cloned()
+}
+
+pub(crate) const BAD_REF_NAME: &str = "名稱不能有空格、~ ^ : ? * [ \\ 或 ..";
+
+fn ref_name_error(repo: &str, kind: &str, name: &str) -> Option<String> {
+    if name.trim().is_empty() {
+        return Some("請輸入名稱".into());
+    }
+    let (full, label, ok) = if kind == "tag" {
+        let full = format!("refs/tags/{name}");
+        let ok = git(repo, &["check-ref-format", &full]).is_ok();
+        (full, "標籤", ok)
+    } else {
+        let ok = git(repo, &["check-ref-format", "--branch", name]).is_ok();
+        (format!("refs/heads/{name}"), "分支", ok)
+    };
+    if !ok {
+        return Some(BAD_REF_NAME.into());
+    }
+    if git(repo, &["show-ref", "--verify", "--quiet", &full]).is_ok() {
+        return Some(format!("已經有叫 {name} 的{label}"));
+    }
+    None
+}
+
+/// 檢查標籤或分支名稱（kind：tag | branch）；沒問題回 None，否則回白話說明。
+#[tauri::command]
+pub async fn check_ref_name(repo: String, kind: String, name: String) -> Result<Option<String>, String> {
+    blocking(move || Ok(ref_name_error(&repo, &kind, &name))).await
+}
+
+/// 遠端上有哪些標籤；沒有遠端回空清單，連不上回 None（前端當作「不知道」）。
+#[tauri::command]
+pub async fn remote_tags(repo: String) -> Result<Option<Vec<String>>, String> {
+    blocking(move || {
+        let Some(remote) = pick_remote(&repo, None) else { return Ok(Some(vec![])) };
+        let Ok(out) = git(&repo, &["ls-remote", "--tags", &remote]) else { return Ok(None) };
+        let mut names: Vec<String> = out
+            .lines()
+            .filter_map(|l| l.split('\t').nth(1))
+            .filter_map(|r| r.strip_prefix("refs/tags/"))
+            .map(|n| n.trim_end_matches("^{}").to_string())
+            .collect();
+        names.sort();
+        names.dedup();
+        Ok(Some(names))
+    })
+    .await
+}
+
+/// 遠端那一步的結果：error 為 None 表示成功。
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteStep {
+    remote: String,
+    error: Option<String>,
+}
+
+fn remote_step(repo: &str, remote: String, args: &[&str]) -> RemoteStep {
+    let mut full = vec!["push", remote.as_str()];
+    full.extend_from_slice(args);
+    let error = git(repo, &full).err();
+    RemoteStep { remote, error }
+}
+
+/// 建立標籤；message 有字就建附註標籤。push 時推到遠端，推送失敗不算整個失敗。
+#[tauri::command]
+pub async fn create_tag(
+    repo: String,
+    name: String,
+    target: String,
+    message: Option<String>,
+    push: bool,
+) -> Result<Option<RemoteStep>, String> {
+    blocking(move || {
+        if let Some(e) = ref_name_error(&repo, "tag", &name) {
+            return Err(e);
+        }
+        match message.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+            Some(m) => git_stdin(&repo, &["tag", "-a", &name, "-F", "-", &target], Some(m.as_bytes()))?,
+            None => git(&repo, &["tag", &name, &target])?,
+        };
+        if !push {
+            return Ok(None);
+        }
+        let full = format!("refs/tags/{name}");
+        Ok(pick_remote(&repo, None).map(|rm| remote_step(&repo, rm, &[&full])))
+    })
+    .await
+}
+
+/// 把一個標籤推到遠端，回傳遠端名稱。
+#[tauri::command]
+pub async fn push_tag(repo: String, name: String) -> Result<String, String> {
+    blocking(move || {
+        let remote = pick_remote(&repo, None).ok_or("這個儲存庫沒有設定遠端")?;
+        git(&repo, &["push", &remote, &format!("refs/tags/{name}")])?;
+        Ok(remote)
+    })
+    .await
+}
+
+/// 刪除本機標籤；remote 時也從遠端刪除，遠端失敗不算整個失敗。
+#[tauri::command]
+pub async fn delete_tag(repo: String, name: String, remote: bool) -> Result<Option<RemoteStep>, String> {
+    blocking(move || {
+        git(&repo, &["tag", "-d", &name])?;
+        if !remote {
+            return Ok(None);
+        }
+        let full = format!("refs/tags/{name}");
+        Ok(pick_remote(&repo, None).map(|rm| remote_step(&repo, rm, &["--delete", &full])))
+    })
+    .await
+}
+
+/// 改名結果：remote 有值表示試過改遠端；push_error／delete_error 分別是推送新名稱、刪除舊名稱失敗的原因。
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameResult {
+    remote: Option<String>,
+    push_error: Option<String>,
+    delete_error: Option<String>,
+}
+
+/// 本機分支改名；remote 時推送新名稱、刪除遠端舊名稱並改追蹤新名稱（上游名稱必須和舊名相同）。
+#[tauri::command]
+pub async fn rename_branch(repo: String, old: String, new: String, remote: bool) -> Result<RenameResult, String> {
+    blocking(move || {
+        let upstream_remote = if remote {
+            let cfg = |k: &str| git(&repo, &["config", "--get", &format!("branch.{old}.{k}")]).ok().map(|s| s.trim().to_string());
+            match (cfg("remote"), cfg("merge")) {
+                (Some(rm), Some(m)) if m == format!("refs/heads/{old}") && rm != "." => Some(rm),
+                _ => return Err("上游名稱和分支不同，只能改本機".into()),
+            }
+        } else {
+            None
+        };
+        if let Some(e) = ref_name_error(&repo, "branch", &new) {
+            return Err(e);
+        }
+        let detail = Detail { from: Some(old.clone()), to: Some(new.clone()), remote: upstream_remote.clone(), ..Default::default() };
+        track(&repo, Kind::RenameBranch, detail, false, || {
+            git(&repo, &["branch", "-m", &old, &new])?;
+            Ok(())
+        })?;
+        let mut res = RenameResult { remote: upstream_remote.clone(), push_error: None, delete_error: None };
+        if let Some(rm) = upstream_remote {
+            res.push_error = git(&repo, &["push", "-u", &rm, &format!("refs/heads/{new}:refs/heads/{new}")]).err();
+            if res.push_error.is_none() {
+                res.delete_error = git(&repo, &["push", &rm, "--delete", &format!("refs/heads/{old}")]).err();
+            }
+        }
+        Ok(res)
+    })
+    .await
+}
+
+/// 設定上游（upstream 是遠端分支全名，例如 origin/main）；None 為不追蹤。
+#[tauri::command]
+pub async fn set_upstream(repo: String, branch: String, upstream: Option<String>) -> Result<(), String> {
+    blocking(move || {
+        match upstream {
+            Some(u) => git(&repo, &["branch", &format!("--set-upstream-to={u}"), &branch])?,
+            None => git(&repo, &["branch", "--unset-upstream", &branch])?,
+        };
+        Ok(())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn fetch(repo: String) -> Result<(), String> {
     blocking(move || {
@@ -782,13 +975,7 @@ pub async fn push(repo: String) -> Result<String, String> {
         let out = if has_upstream {
             run(&repo, &["push"], None)?
         } else {
-            let remotes = git(&repo, &["remote"])?;
-            let remote = remotes
-                .lines()
-                .find(|r| *r == "origin")
-                .or_else(|| remotes.lines().next())
-                .ok_or("這個儲存庫沒有設定遠端")?
-                .to_string();
+            let remote = pick_remote(&repo, None).ok_or("這個儲存庫沒有設定遠端")?;
             run(&repo, &["push", "-u", &remote, &branch], None)?
         };
         if out.code != 0 {

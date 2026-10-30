@@ -62,6 +62,7 @@ pub enum Kind {
     Revert,
     CherryPick,
     Reset,
+    RenameBranch,
 }
 
 impl Kind {
