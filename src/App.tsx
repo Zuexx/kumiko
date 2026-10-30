@@ -11,6 +11,7 @@ import { loadPrView, savePrView, type PrView } from "./pr";
 import { loadMergeView, saveMergeView, type MergeView } from "./merge";
 import { loadRefEditView, saveRefEditView, type RefEditView } from "./refEdit";
 import { loadUndoView, saveUndoView, type UndoView } from "./undo";
+import { loadNewRepoView, saveNewRepoView, type NewRepoView } from "./newRepo";
 import {
   DIFF_LAYOUT_EVENT, loadBlameView, loadDiffLayout, loadHistoryView, saveBlameView, saveDiffLayout, saveHistoryView,
   type BlameView, type DiffLayout, type HistoryView,
@@ -73,6 +74,8 @@ export default function App() {
   const [undoView, setUndoViewState] = useState<UndoView>(loadUndoView);
   const setUndoView = (v: UndoView) => { setUndoViewState(v); saveUndoView(v); };
   const [prView, setPrViewState] = useState<PrView>(loadPrView);
+  const [newRepoView, setNewRepoViewState] = useState<NewRepoView>(loadNewRepoView);
+  const setNewRepoView = (v: NewRepoView) => { setNewRepoViewState(v); saveNewRepoView(v); };
   const setPrView = (v: PrView) => { setPrViewState(v); savePrView(v); };
   const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("kumiko.treeMode", "tree"));
   const setTreeMode = (m: TreeMode) => { setTreeModeState(m); save("kumiko.treeMode", m); };
@@ -148,10 +151,10 @@ export default function App() {
   const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
   useEffect(() => { void reloadGh(); }, [reloadGh]);
 
-  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, cloneRoot, cloneByOwner };
+  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, newRepoView, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
     theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView, refEditView: setRefEditView,
-    historyView: setHistoryView, blameView: setBlameView, diffLayout: saveDiffLayout,
+    historyView: setHistoryView, blameView: setBlameView, diffLayout: saveDiffLayout, newRepoView: setNewRepoView,
     cloneRoot: setCloneRoot, cloneByOwner: setCloneByOwner,
   };
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
@@ -215,7 +218,8 @@ export default function App() {
                 <TabFrame view={tabView} tabs={inner} side={panes.side}>
                   <Welcome recent={recent} dragging={dragging && on} onOpen={openRepo} onPick={pickRepo} mac={MAC}
                     isOpen={(r) => isOpen(tabs, r)} onSettings={() => openSettings()} onRemove={(root) => setRecent((l) => removeRecent(l, root))}
-                    remote={{ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen: openRepo, onSettings: () => openSettings("acct"), toast, rev: settingsRev }} />
+                    remote={{ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen: openRepo, onSettings: () => openSettings("acct"), toast, rev: settingsRev }}
+                    newRepo={{ view: newRepoView, gh, cloneRoot, onOpen: openRepo, onSettings: () => openSettings("acct") }} />
                 </TabFrame>
               )}
             </div>

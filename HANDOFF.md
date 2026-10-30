@@ -5,11 +5,19 @@
 ## 現況
 - main 最新：23 打包安裝檔＋程式圖示（10/30 完成，發布 v0.1.0-beta.1）。
 - 12、13 標籤與分支 10/30 完成，user 實測正常，已合回 main。
-- 14–16 查歷史 10/30 完成，user 實測正常，已合回 main。worktree `D:\Labs\agent-projects\kumiko-history` 當時被佔用刪不掉，下次先 `git worktree remove ../kumiko-history` 再 `git branch -d feat/history`。
-- 下一步：18 後半「建立新儲存庫」，先出小樣（`design/new-repo.html`），user 看過再做。
-- 之後：18 後半「建立新儲存庫」（user 10/30 指定要做；先前提議本機 `git init`＋可勾同時在 GitHub 建立），要先出小樣。
-- 測試（Windows，feat/history）：前端 vitest 301 項、後端 Rust 364 項全過。`pr_tests.rs` 用假 gh 的三個測試改成只在 Unix 跑（原本 Windows 編譯不過）。
+- 14–16 查歷史 10/30 完成，user 實測正常，已合回 main（feat/history 分支已刪）。
+- 18 後半「建立新儲存庫」10/30 做完，在 `feat/new-repo`（還沒合回 main），**等 user 實測**；正常再 `--no-ff` 合回 main。
+- 測試（Windows，feat/new-repo）：前端 vitest 312 項、後端 Rust 381 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
+
+## 建立新儲存庫（18 後半，10/30 做完，待 user 實測）
+- 小樣 `design/new-repo.html`：A 中央對話框、B 歡迎頁左欄就地展開（右欄淡掉）、C 分步驟（本機 → 雲端 → 確認），user 決定三種都留；預設 A（我的決定），設定頁「版面」可切（`kumiko.newRepoView`）。
+- 後端 `src-tauri/src/new_repo.rs`（測試 `new_repo_tests.rs`）：`dir_info`（存在／已是儲存庫／檔案數，數到 10000）、`init_with`（`git init`＋`symbolic-ref` 設主要分支，相容舊版 git；忽略清單範本內嵌在 `TEMPLATES`；已存在的 README／.gitignore 不覆蓋；有檔案的資料夾不加 README，看「把現有檔案做成第一筆提交」；要提交前先用 `git var GIT_AUTHOR_IDENT` 檢查身分，沒設回 `NEW_REPO_NO_IDENTITY`，什麼都不動；失敗時收回：新建的資料夾整個刪，原有資料夾只刪 .git 與這次寫的檔案）、`publish`（設或改 origin，有提交才 `push -u`，權杖照 `git::run` 自動帶）、GitHub `owners`（自己＋`/user/orgs`）、`name_free`（`GET /repos/…` 404＝可用）、`create`（`/user/repos` 或 `/orgs/{o}/repos`，422 already exists → `NEW_REPO_TAKEN`）。`github_http` 的 `server_message`、`status_error` 改成 `pub(crate)`。
+- 前端：純邏輯 `src/newRepo.ts`（設定、`localNameError`、`ghName`（照 GitHub 規則換成 -）、`suggestName`、`planLines` 白話說明、`willCommit`（和後端同規則）、`newRepoErr`）；`src/components/NewRepo.tsx` 的 `useNewRepo` 回傳 `button`、`layer`（A／C 的對話框）、`inline`（B）；歡迎頁接上，B 時左欄換成表單、右欄淡掉。樣式 `src/styles/newrepo.css`（欄位沿用下載對話框 `.clone-dlg`）。
+- 流程：建立 → （GitHub）建立遠端 → 設 origin＋推送，逐步打勾；失敗停在那一步，可「再試一次」（從失敗那步接著做）或「開啟儲存庫」（本機已建好時）；全部成功就開新分頁。
+- 沒登入 GitHub 時雲端那段只顯示「到設定 → 帳號登入」；Azure DevOps 先不支援（要選專案，之後再說）。
+- 自查截圖（harness，已刪）看過 A 填寫／已有檔案／名稱被用／推送失敗、B、C 三步；沒在真的 app 裡點過。
+- 已知限制（先不修）：GitHub 名稱查不到（網路錯）時先放行，建立時 GitHub 會擋；建立中不能取消；忽略清單範本只有內嵌的 9 種。
 
 ## 查歷史（14–16，10/30 完成，user 實測正常）
 - 小樣 `design/history.html`；設計 `docs/superpowers/specs/2026-10-30-history-design.md`；計畫 `docs/superpowers/plans/2026-10-30-history.md`。

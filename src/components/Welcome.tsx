@@ -4,6 +4,7 @@ import type { RecentRepo } from "../recent";
 import { relTime } from "../themes";
 import { IcBranch, IcClose, IcFolder, IcPalette, IcSearch } from "./icons";
 import { RemoteRepos } from "./RemoteRepos";
+import { useNewRepo, type NewRepoProps } from "./NewRepo";
 
 interface Props {
   recent: RecentRepo[];
@@ -18,12 +19,14 @@ interface Props {
   onSettings: () => void;
   /** 右欄「遠端儲存庫」 */
   remote: React.ComponentProps<typeof RemoteRepos>;
+  newRepo: NewRepoProps;
 }
 
 /** 清單超過這個數量才出現篩選框 */
 const FILTER_AT = 6;
 
-export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac, onSettings, remote }: Props) {
+export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac, onSettings, remote, newRepo }: Props) {
+  const nr = useNewRepo(newRepo);
   const [sums, setSums] = useState<Record<string, RepoSummary>>({});
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(0);
@@ -44,6 +47,8 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
   useEffect(() => setCur(0), [q]);
 
   const onKey = (e: React.KeyboardEvent) => {
+    // 建立新儲存庫的表單裡打字不要動到清單
+    if (nr.shown || (e.target as HTMLElement).closest("input, select, textarea")) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const n = Math.max(0, Math.min(shown.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
@@ -68,11 +73,17 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
 
         <div className="acts">
           <button className="btn pri" onClick={onPick}><IcFolder />開啟儲存庫…<kbd>{mac ? "⌘O" : "Ctrl O"}</kbd></button>
+          {nr.button}
           <span className="hint">或把資料夾拖進視窗</span>
         </div>
 
         <div className="cols">
-          <div className="col">
+          {nr.inline ? (
+            <div className="col">
+              <div className="rhead"><h4>建立新儲存庫</h4></div>
+              {nr.inline}
+            </div>
+          ) : <div className="col">
             <div className="rhead">
               <h4>最近開啟</h4>
               {recent.length >= FILTER_AT && (
@@ -112,10 +123,11 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
               })}
               {shown.length === 0 && <div className="empty" style={{ padding: 16 }}>{recent.length ? "沒有符合的儲存庫" : "開過的儲存庫會列在這裡"}</div>}
             </div>
-          </div>
-          <RemoteRepos {...remote} />
+          </div>}
+          <div className={nr.inline ? "nr-dim" : "nr-right"}><RemoteRepos {...remote} /></div>
         </div>
       </div>
+      {nr.layer}
       {dragging && <div className="dropzone"><IcFolder />放開以開啟這個儲存庫</div>}
     </div>
   );
