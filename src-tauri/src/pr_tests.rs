@@ -614,4 +614,92 @@ mod route {
         let out = forge_repo_with(&gh, &r, &dir, &MemSecrets::default(), &mk, &FakeCli::default(), &Seq::new(vec![])).unwrap();
         assert!(matches!(out, ForgeResult::GhAuth { login } if login == "a"));
     }
+
+    /// 記下哪一支被呼叫
+    #[derive(Default)]
+    struct Hits(std::sync::Mutex<Vec<&'static str>>);
+
+    impl Hits {
+        fn hit(&self, w: &'static str) {
+            self.0.lock().unwrap().push(w);
+        }
+        fn list(&self) -> Vec<&'static str> {
+            self.0.lock().unwrap().clone()
+        }
+    }
+
+    fn run_route(dir: &std::path::Path, s: &MemSecrets, repo: &str, api_result: Result<u8, String>, hits: &Hits) -> Result<u8, String> {
+        let http = Seq::new(vec![]);
+        route(
+            dir,
+            s,
+            &FakeCli::default(),
+            &http,
+            repo,
+            |_| {
+                hits.hit("ado");
+                Ok(1)
+            },
+            |_, token, id| {
+                assert_eq!((token, id.owner.as_str(), id.name.as_str()), ("tok-a", "Zuexx", "kumiko"));
+                hits.hit("api");
+                api_result
+            },
+            || {
+                hits.hit("gh");
+                Ok(3)
+            },
+        )
+    }
+
+    #[test]
+    fn route_picks_api_with_account() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
+        let dir = tmp("route-fn-api");
+        write_accounts(&dir, "a", &[("a", "kumiko")]);
+        let s = secrets(&[("a", "tok-a")]);
+        let invalid = || state(&dir, &s, &FakeCli::default()).unwrap().accounts[0].invalid;
+        let hits = Hits::default();
+        assert_eq!(run_route(&dir, &s, &r, Ok(2), &hits), Ok(2));
+        assert_eq!(hits.list(), ["api"]);
+        let hits = Hits::default();
+        assert_eq!(run_route(&dir, &s, &r, Err("GH_AUTH_EXPIRED".into()), &hits), Err("GH_AUTH_EXPIRED".into()));
+        assert_eq!(hits.list(), ["api"]);
+        assert!(invalid());
+        assert_eq!(run_route(&dir, &s, &r, Ok(2), &Hits::default()), Ok(2));
+        assert!(!invalid());
+    }
+
+    #[test]
+    fn route_picks_gh_without_account() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
+        let hits = Hits::default();
+        assert_eq!(run_route(&tmp("route-fn-gh"), &MemSecrets::default(), &r, Ok(2), &hits), Ok(3));
+        assert_eq!(hits.list(), ["gh"]);
+    }
+
+    #[test]
+    fn route_expired_skips_both() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
+        let dir = tmp("route-fn-exp");
+        write_accounts(&dir, "a", &[("a", "kumiko")]);
+        let hits = Hits::default();
+        assert_eq!(run_route(&dir, &MemSecrets::default(), &r, Ok(2), &hits), Err("GH_AUTH_EXPIRED".into()));
+        assert!(hits.list().is_empty());
+    }
+
+    #[test]
+    fn route_ado_unchanged() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://dev.azure.com/contoso/Shop%20Web/_git/web");
+        let dir = tmp("route-fn-ado");
+        write_accounts(&dir, "a", &[("a", "kumiko")]);
+        let s = secrets(&[("a", "tok-a")]);
+        let hits = Hits::default();
+        assert_eq!(run_route(&dir, &s, &r, Ok(2), &hits), Ok(1));
+        assert_eq!(hits.list(), ["ado"]);
+    }
 }
