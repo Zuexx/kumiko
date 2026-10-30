@@ -6,6 +6,7 @@ import { PR_VIEWS, type PrView } from "./pr";
 import { UNDO_VIEWS, type UndoView } from "./undo";
 import { TAB_VIEWS, type TabView } from "./tabs";
 import { REF_EDIT_VIEWS, type RefEditView } from "./refEdit";
+import { BLAME_VIEWS, DIFF_LAYOUTS, HISTORY_VIEWS, type BlameView, type DiffLayout, type HistoryView } from "./history";
 
 export interface Settings {
   theme: ThemeId;
@@ -15,6 +16,9 @@ export interface Settings {
   conflictView: ConflictView;
   mergeView: MergeView;
   refEditView: RefEditView;
+  historyView: HistoryView;
+  blameView: BlameView;
+  diffLayout: DiffLayout;
   /** 下載位置；空字串＝預設（家目錄/Documents/GitHub） */
   cloneRoot: string;
   /** 下載時依擁有者分資料夾 */
@@ -25,6 +29,7 @@ export type LayoutKey = Exclude<SettingKey, "theme" | "cloneRoot" | "cloneByOwne
 
 export const SETTING_DEFAULTS: Settings = {
   theme: "B", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A", refEditView: "A",
+  historyView: "A", blameView: "A", diffLayout: "auto",
   cloneRoot: "", cloneByOwner: true,
 };
 
@@ -47,7 +52,7 @@ export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
 export type SectionId = "look" | "layout" | "confirm" | "acct" | "about";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
   { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
-  { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView"] },
+  { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout"] },
   { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView", "refEditView"] },
   { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。", keys: ["cloneRoot", "cloneByOwner"] },
   { id: "about", label: "關於", lead: "版本與回報問題時要附上的資訊。", keys: [] },
@@ -100,6 +105,30 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
       A: [TB, SIDE, DIM, ["h", 28, 26, 44, 50]],
       B: [TB, SIDE, ["b", 24, 20, 74, 6], ["h", 24, 28, 74, 26], ["b", 24, 56, 74, 6]],
       C: [TB, SIDE, ["h", 70, 12, 30, 88]],
+    }),
+  },
+  historyView: {
+    title: "檔案歷史的版面", hint: "在檔案上按右鍵「檔案歷史」，或差異上方切到「檔案歷史」時的樣子。",
+    opts: withThumbs(HISTORY_VIEWS, {
+      A: [TB, SIDE, ["h", 22, 12, 20, 88], ["b", 43, 12, 35, 88]],
+      B: [TB, SIDE, ["h", 24, 16, 46, 5], ["h", 24, 28, 46, 5], ["h", 24, 40, 46, 5], ["b", 78, 12, 22, 88]],
+      C: [TB, SIDE, ["b", 22, 12, 56, 88], ["h", 78, 12, 22, 88]],
+    }),
+  },
+  blameView: {
+    title: "逐行追溯的樣式", hint: "每一行是誰、什麼時候改的要怎麼標。",
+    opts: withThumbs(BLAME_VIEWS, {
+      A: [TB, SIDE, ["h", 22, 12, 22, 88], ["b", 46, 16, 40, 4], ["b", 46, 24, 32, 4], ["b", 46, 32, 44, 4]],
+      B: [TB, SIDE, ["h", 22, 12, 2.5, 88], ["b", 28, 16, 40, 4], ["b", 28, 24, 32, 4], ["h", 30, 30, 26, 18]],
+      C: [TB, SIDE, ["b", 24, 16, 40, 4], ["b", 24, 24, 32, 4], ["h", 58, 24, 30, 4], ["b", 24, 32, 44, 4]],
+    }),
+  },
+  diffLayout: {
+    title: "差異的版面", hint: "自動：差異區夠寬時並排，否則單欄。差異上方也能隨時切換。",
+    opts: withThumbs(DIFF_LAYOUTS, {
+      auto: [TB, SIDE, ["h", 24, 16, 36, 80], ["h", 62, 16, 36, 80], ["s", 62, 16, 36, 80]],
+      split: [TB, SIDE, ["h", 24, 16, 36, 80], ["h", 62, 16, 36, 80]],
+      unified: [TB, SIDE, ["h", 24, 16, 74, 80]],
     }),
   },
   refEditView: {

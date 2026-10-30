@@ -11,6 +11,10 @@ import { loadPrView, savePrView, type PrView } from "./pr";
 import { loadMergeView, saveMergeView, type MergeView } from "./merge";
 import { loadRefEditView, saveRefEditView, type RefEditView } from "./refEdit";
 import { loadUndoView, saveUndoView, type UndoView } from "./undo";
+import {
+  DIFF_LAYOUT_EVENT, loadBlameView, loadDiffLayout, loadHistoryView, saveBlameView, saveDiffLayout, saveHistoryView,
+  type BlameView, type DiffLayout, type HistoryView,
+} from "./history";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
 import { Menu, Toasts, type MenuItem, type Toast, type ToastAction } from "./components/ui";
@@ -55,6 +59,17 @@ export default function App() {
   const setMergeView = (v: MergeView) => { setMergeViewState(v); saveMergeView(v); };
   const [refEditView, setRefEditViewState] = useState<RefEditView>(loadRefEditView);
   const setRefEditView = (v: RefEditView) => { setRefEditViewState(v); saveRefEditView(v); };
+  const [historyView, setHistoryViewState] = useState<HistoryView>(loadHistoryView);
+  const setHistoryView = (v: HistoryView) => { setHistoryViewState(v); saveHistoryView(v); };
+  const [blameView, setBlameViewState] = useState<BlameView>(loadBlameView);
+  const setBlameView = (v: BlameView) => { setBlameViewState(v); saveBlameView(v); };
+  // 差異的版面也能在差異標題列改，靠事件同步
+  const [diffLayout, setDiffLayoutState] = useState<DiffLayout>(loadDiffLayout);
+  useEffect(() => {
+    const on = (e: Event) => setDiffLayoutState((e as CustomEvent<DiffLayout>).detail);
+    window.addEventListener(DIFF_LAYOUT_EVENT, on);
+    return () => window.removeEventListener(DIFF_LAYOUT_EVENT, on);
+  }, []);
   const [undoView, setUndoViewState] = useState<UndoView>(loadUndoView);
   const setUndoView = (v: UndoView) => { setUndoViewState(v); saveUndoView(v); };
   const [prView, setPrViewState] = useState<PrView>(loadPrView);
@@ -133,9 +148,10 @@ export default function App() {
   const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
   useEffect(() => { void reloadGh(); }, [reloadGh]);
 
-  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, refEditView, cloneRoot, cloneByOwner };
+  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
     theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView, refEditView: setRefEditView,
+    historyView: setHistoryView, blameView: setBlameView, diffLayout: saveDiffLayout,
     cloneRoot: setCloneRoot, cloneByOwner: setCloneByOwner,
   };
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
@@ -191,7 +207,7 @@ export default function App() {
             <div key={t.id} {...pageAttrs(on)}>
               {t.root ? (
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
-                  conflictView={conflictView} mergeView={mergeView} refEditView={refEditView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
+                  conflictView={conflictView} mergeView={mergeView} refEditView={refEditView} historyView={historyView} blameView={blameView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} onSettings={openSettings}
                   tabView={tabView} tabs={inner} onClose={() => close(t.id)} gh={gh} reloadGh={reloadGh}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />

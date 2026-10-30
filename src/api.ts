@@ -56,6 +56,15 @@ export interface Status {
 
 export interface FileChange { status: string; path: string; origPath: string | null }
 export interface Diff { text: string; binary: boolean; truncated: boolean }
+
+/** 改過某個檔案的一個提交；path 是這個提交裡的檔名，origPath 是改名前的檔名 */
+export interface HistoryEntry { commit: Commit; path: string; origPath: string | null; adds: number | null; dels: number | null }
+export interface FileHistory { entries: HistoryEntry[]; more: boolean }
+export interface BlameCommit {
+  hash: string; author: string; email: string; avatar: string; time: number; summary: string;
+  prevHash: string | null; prevPath: string | null; uncommitted: boolean;
+}
+export interface Blame { lines: { text: string; c: number }[]; commits: BlameCommit[] }
 export interface ConflictFile { text: string | null; binary: boolean; ours: boolean; theirs: boolean }
 export interface MergePreview {
   kind: "merge" | "ff" | "included";
@@ -182,8 +191,12 @@ export const api = {
   refs: (repo: string) => invoke<Refs>("refs", { repo }),
   status: (repo: string) => invoke<Status>("status", { repo }),
   commitFiles: (repo: string, hash: string) => invoke<FileChange[]>("commit_files", { repo, hash }),
-  diff: (repo: string, mode: DiffMode, path: string, origPath: string | null, hash?: string) =>
-    invoke<Diff>("diff", { repo, mode, path, origPath, hash: hash ?? null }),
+  diff: (repo: string, mode: DiffMode, path: string, origPath: string | null, hash?: string, ignoreWs = false) =>
+    invoke<Diff>("diff", { repo, mode, path, origPath, hash: hash ?? null, ignoreWs }),
+  fileHistory: (repo: string, path: string, rev: string | null, limit: number) =>
+    invoke<FileHistory>("file_history", { repo, path, rev, limit }),
+  blame: (repo: string, path: string, rev: string | null) => invoke<Blame>("blame", { repo, path, rev }),
+  commitInfo: (repo: string, hash: string) => invoke<Commit>("commit_info", { repo, hash }),
   stage: (repo: string, paths: string[]) => invoke<void>("stage", { repo, paths }),
   unstage: (repo: string, paths: string[]) => invoke<void>("unstage", { repo, paths }),
   discard: (repo: string, tracked: string[], untracked: string[]) => invoke<void>("discard", { repo, tracked, untracked }),
