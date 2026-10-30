@@ -4,7 +4,7 @@
 
 ## 現況
 - main 最新：GitHub 帳號整合（10/29 完成，分支 `feat/github-accounts`，user 確認後 `--no-ff` 合回 main）。
-- **下一件事：PR 不靠 gh**（GitHub PR 改用 Kumiko 帳號的權杖打 API），要先另開設計（superpowers:brainstorming）。
+- **下一件事：PR 不靠 gh**，設計 `docs/superpowers/specs/2026-10-30-pr-without-gh-design.md`、計畫 `docs/superpowers/plans/2026-10-30-pr-without-gh.md`（10/30 user 已核准設計），照計畫從 Task 1 開始實作。
 - 之後順序（user 10/29 指定）：PR 不靠 gh → 23 打包安裝檔＋圖示 → 12、13 標籤與分支改名 → 14–16 查歷史。
 - 測試：前端 vitest 235 項、後端 Rust 293 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁、Azure DevOps、GitHub 帳號（登入、下載私有庫、拉取）。
