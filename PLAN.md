@@ -42,6 +42,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - 10/29 設定頁：小樣 design/settings.html，user 選 A 整頁（另有 B 對話框、C 右側抽屜沒做）；工具列「設定」與歡迎頁右上角都能打開，分類：外觀、版面、編輯與確認、帳號（預留給 26）
 - 10/29 Azure DevOps：小樣 design/accounts.html（A）、design/line-comments.html（A）；設定頁「帳號」用 PAT 連組織（存鑰匙圈），PR 清單／詳情／開新 PR／審查投票／合併／逐行留言都支援 Azure DevOps；檔案差異在本機用 git 算；user 在測試組織實測逐行留言正常
 - 10/29 GitHub 帳號整合：小樣 design/github.html（B1）；設定頁可用 Kumiko 自己登入（device flow）或沿用 gh 的帳號，多個帳號可切換；歡迎頁右欄列出 GitHub／Azure DevOps 的遠端儲存庫，點了下載並開啟；Kumiko 的推送、拉取、擷取用目前帳號的權杖；兩個以上帳號時工具列顯示目前帳號、推送訊息寫出帳號；user 實測登入、下載私有庫、拉取正常
+- 10/30 PR 不靠 gh：有 Kumiko GitHub 帳號時 PR 全部功能（清單、詳情、開新、審查、留言、合併、取出、重跑檢查）直接呼叫 GitHub API，不需要 gh；帳號失效時請 user 重新登入、不改用 gh；沒帳號照舊用 gh
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段
@@ -79,7 +80,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 
 設定與帳號（10/29 user 提出）
 25. ~~獨立的設定頁面~~（10/29 完成）
-26. Git 帳號整合：~~GitHub~~（10/29 完成帳號；PR 仍靠 gh，下一段改）、~~Azure DevOps~~（10/29 完成）、Bitbucket（待規劃）、GitLab（各家 PR 介面不同，需單獨規劃）
+26. Git 帳號整合：~~GitHub~~（10/29 完成帳號；10/30 PR 改用 Kumiko 帳號直接呼叫 API，gh 只當沒有帳號時的備用）、~~Azure DevOps~~（10/29 完成）、Bitbucket（待規劃）、GitLab（各家 PR 介面不同，需單獨規劃）
 
 上線
 23. ★ 打包安裝檔、程式圖示（Windows 與 macOS）

@@ -205,3 +205,107 @@ fn wait_fails_after_four_transient_in_a_row() {
     assert_eq!(r.unwrap_err(), "GH_NET");
     assert_eq!(slept.len(), 4);
 }
+
+// ---- call_json / graphql ----
+
+use serde_json::{json, Value};
+
+type Call = (String, String, Option<Value>);
+
+/// 記錄 send 收到的請求，固定回同一個回應
+struct Rec {
+    calls: Mutex<Vec<Call>>,
+    res: Result<Res, String>,
+}
+
+impl Rec {
+    fn new(status: u16, body: &str) -> Self {
+        Self { calls: Mutex::new(vec![]), res: Ok(Res { status, body: body.into(), next: None }) }
+    }
+}
+
+impl GhHttp for Rec {
+    fn get(&self, _: &str, _: &str) -> Result<Res, String> {
+        Err("GH_NET".into())
+    }
+    fn post_form(&self, _: &str, _: &[(&str, &str)]) -> Result<Res, String> {
+        Err("GH_NET".into())
+    }
+    fn send(&self, method: &str, url: &str, _token: &str, body: Option<&Value>) -> Result<Res, String> {
+        self.calls.lock().unwrap().push((method.into(), url.into(), body.cloned()));
+        self.res.clone()
+    }
+}
+
+fn call(status: u16, body: &str) -> Result<(Value, Option<String>), String> {
+    call_json(&Rec::new(status, body), "GET", "https://api.github.com/x", "t", None)
+}
+
+#[test]
+fn call_json_maps_status() {
+    assert_eq!(call(401, "").unwrap_err(), "GH_AUTH_EXPIRED");
+    assert_eq!(call(403, "").unwrap_err(), "GH_NO_ACCESS");
+    assert_eq!(call(404, "").unwrap_err(), "GH_NO_ACCESS");
+    assert_eq!(call(403, r#"{"message":"Resource not accessible"}"#).unwrap_err(), "GH_NO_ACCESS");
+    assert_eq!(call(409, "").unwrap_err(), "GH_STALE");
+    assert_eq!(call(422, r#"{"message":"Validation Failed"}"#).unwrap_err(), "Validation Failed");
+    assert_eq!(call(204, "").unwrap(), (Value::Null, None));
+    assert_eq!(call(200, r#"{"a":1}"#).unwrap().0, json!({"a":1}));
+}
+
+#[test]
+fn call_json_passes_method_url_body() {
+    let rec = Rec::new(200, "{}");
+    let b = json!({"k": "v"});
+    call_json(&rec, "PUT", "https://api.github.com/y", "t", Some(&b)).unwrap();
+    assert_eq!(
+        rec.calls.lock().unwrap()[0],
+        ("PUT".to_string(), "https://api.github.com/y".to_string(), Some(b))
+    );
+}
+
+#[test]
+fn call_json_net_error_passes_through() {
+    let rec = Rec { calls: Mutex::new(vec![]), res: Err("GH_NET".into()) };
+    assert_eq!(call_json(&rec, "GET", "u", "t", None).unwrap_err(), "GH_NET");
+}
+
+#[test]
+fn graphql_sends_query_and_vars() {
+    let rec = Rec::new(200, r#"{"data":{"x":1}}"#);
+    let v = graphql(&rec, "t", "q", json!({"a":1})).unwrap();
+    assert_eq!(v, json!({"x":1}));
+    assert_eq!(
+        rec.calls.lock().unwrap()[0],
+        (
+            "POST".to_string(),
+            "https://api.github.com/graphql".to_string(),
+            Some(json!({"query":"q","variables":{"a":1}}))
+        )
+    );
+}
+
+#[test]
+fn graphql_forbidden_is_no_access() {
+    for t in ["FORBIDDEN", "NOT_FOUND"] {
+        let body = json!({"errors":[{"type":t,"message":"nope"}]}).to_string();
+        let rec = Rec::new(200, &body);
+        assert_eq!(graphql(&rec, "t", "q", json!({})).unwrap_err(), "GH_NO_ACCESS");
+    }
+    let rec = Rec::new(200, r#"{"errors":[{"message":"boom"}]}"#);
+    assert_eq!(graphql(&rec, "t", "q", json!({})).unwrap_err(), "boom");
+}
+
+#[test]
+fn graphql_401_is_expired() {
+    let rec = Rec::new(401, r#"{"message":"Bad credentials"}"#);
+    assert_eq!(graphql(&rec, "t", "q", json!({})).unwrap_err(), "GH_AUTH_EXPIRED");
+}
+
+#[test]
+fn call_json_403_rate_limit_keeps_github_message() {
+    let m = "API rate limit exceeded for user ID 1.";
+    assert_eq!(call(403, &json!({ "message": m }).to_string()).unwrap_err(), m);
+    let m2 = "You have exceeded a secondary Rate Limit.";
+    assert_eq!(call(403, &json!({ "message": m2 }).to_string()).unwrap_err(), m2);
+}

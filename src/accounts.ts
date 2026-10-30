@@ -33,6 +33,8 @@ const ERR_TEXT: Record<string, string> = {
   GH_NO_ACCOUNT: "還沒登入 GitHub",
   GH_AUTH_EXPIRED: "GitHub 帳號已失效，請重新登入",
   GH_NET: "連不上 GitHub，請檢查網路",
+  GH_NO_ACCESS: "這個帳號沒有權限，可能要到 GitHub 授權 Kumiko 存取這個組織",
+  GH_STALE: "PR 有新的提交，請重新整理後再合併",
   GH_DEVICE_EXPIRED: "代碼過期了",
   GH_DEVICE_DENIED: "你在瀏覽器拒絕了授權",
   CLONE_EXISTS: "這個位置已經有東西",

@@ -22,6 +22,8 @@ describe("帳號", () => {
     expect(adoErrText("KEYRING")).toBe("無法存取系統鑰匙圈，請確認 Kumiko 有權限");
     expect(adoErrText("ADO_SOURCE_GONE")).toContain("來源分支");
     expect(adoErrText("壞了")).toBe("壞了");
+    expect(adoErrText("GH_STALE")).toBe("PR 有新的提交，請重新整理後再合併");
+    expect(adoErrText("GH_NO_ACCESS")).toContain("授權 Kumiko");
   });
   it("權杖頁網址", () => {
     expect(tokenPageUrl("contoso")).toBe("https://dev.azure.com/contoso/_usersSettings/tokens");

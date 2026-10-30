@@ -113,6 +113,8 @@ export type ForgeResult =
   | { kind: "notGithub" }
   | { kind: "missing" }
   | { kind: "auth"; host: string }
+  | { kind: "ghNoAccount" }
+  | { kind: "ghAuth"; login: string }
   | { kind: "ado"; repo: AdoRepo }
   | { kind: "adoNoAccount"; org: string }
   | { kind: "adoAuth"; org: string };

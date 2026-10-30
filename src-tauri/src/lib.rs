@@ -7,6 +7,7 @@ mod clone;
 mod commands;
 mod gh;
 mod gh_accounts;
+mod gh_pr;
 mod git;
 mod git_auth;
 mod github;
@@ -23,6 +24,8 @@ mod ado_tests;
 mod clone_tests;
 #[cfg(test)]
 mod gh_accounts_tests;
+#[cfg(test)]
+mod gh_pr_tests;
 #[cfg(test)]
 mod git_auth_tests;
 #[cfg(test)]

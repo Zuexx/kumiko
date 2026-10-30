@@ -6,7 +6,7 @@ use std::time::Duration;
 
 pub const CLIENT_ID: &str = "Ov23li173heSl5vuodER";
 pub const SCOPE: &str = "repo read:org workflow";
-const API: &str = "https://api.github.com";
+pub const API: &str = "https://api.github.com";
 const DEVICE_CODE_URL: &str = "https://github.com/login/device/code";
 const TOKEN_URL: &str = "https://github.com/login/oauth/access_token";
 
@@ -22,6 +22,10 @@ pub trait GhHttp: Send + Sync {
     /// 連線失敗回 `GH_NET`
     fn get(&self, url: &str, token: &str) -> Result<Res, String>;
     fn post_form(&self, url: &str, form: &[(&str, &str)]) -> Result<Res, String>;
+    /// 帶權杖的 JSON 請求（GET／POST／PUT／DELETE）；有 body 時以 JSON 送出
+    fn send(&self, _method: &str, _url: &str, _token: &str, _body: Option<&Value>) -> Result<Res, String> {
+        Err("GH_NET".into())
+    }
 }
 
 pub struct Reqwest;
@@ -58,6 +62,20 @@ impl GhHttp for Reqwest {
             .send()
             .map_err(|_| "GH_NET".to_string())?;
         finish(res)
+    }
+
+    fn send(&self, method: &str, url: &str, token: &str, body: Option<&Value>) -> Result<Res, String> {
+        let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| "GH_NET".to_string())?;
+        let mut req = Self::client()?
+            .request(method, url)
+            .bearer_auth(token)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "Kumiko");
+        if let Some(b) = body {
+            req = req.json(b);
+        }
+        finish(req.send().map_err(|_| "GH_NET".to_string())?)
     }
 
     fn post_form(&self, url: &str, form: &[(&str, &str)]) -> Result<Res, String> {
@@ -103,6 +121,53 @@ pub fn get_json(http: &dyn GhHttp, url: &str, token: &str) -> Result<(Value, Opt
     }
     let v = serde_json::from_str(&res.body).map_err(|_| "伺服器回應格式不正確".to_string())?;
     Ok((v, res.next))
+}
+
+/// 把非 2xx 狀態對應成固定錯誤碼；2xx 回 None
+fn status_error(res: &Res) -> Option<String> {
+    match res.status {
+        200..=299 => None,
+        401 => Some("GH_AUTH_EXPIRED".into()),
+        // 403 也可能是次數上限：照 GitHub 的說法顯示，不要誤導成沒權限
+        403 if server_message(&res.body).is_some_and(|m| m.to_lowercase().contains("rate limit")) => server_message(&res.body),
+        403 | 404 => Some("GH_NO_ACCESS".into()),
+        409 => Some("GH_STALE".into()),
+        s => Some(server_message(&res.body).unwrap_or_else(|| format!("GitHub 回應 {s}"))),
+    }
+}
+
+/// 帶權杖的 JSON 請求並對應狀態；成功回 (JSON, 下一頁網址)，空回應（204）為 `Null`
+pub fn call_json(
+    http: &dyn GhHttp,
+    method: &str,
+    url: &str,
+    token: &str,
+    body: Option<&Value>,
+) -> Result<(Value, Option<String>), String> {
+    let res = http.send(method, url, token, body)?;
+    if let Some(e) = status_error(&res) {
+        return Err(e);
+    }
+    if res.body.trim().is_empty() {
+        return Ok((Value::Null, res.next));
+    }
+    let v = serde_json::from_str(&res.body).map_err(|_| "伺服器回應格式不正確".to_string())?;
+    Ok((v, res.next))
+}
+
+/// GraphQL 查詢；回 `data`。權限不足（FORBIDDEN／NOT_FOUND）回 `GH_NO_ACCESS`
+pub fn graphql(http: &dyn GhHttp, token: &str, query: &str, vars: Value) -> Result<Value, String> {
+    let body = serde_json::json!({ "query": query, "variables": vars });
+    let res = http.send("POST", &format!("{API}/graphql"), token, Some(&body))?;
+    if let Some(e) = status_error(&res) {
+        return Err(e);
+    }
+    if let Ok(v) = serde_json::from_str::<Value>(&res.body) {
+        if matches!(v["errors"][0]["type"].as_str(), Some("FORBIDDEN" | "NOT_FOUND")) {
+            return Err("GH_NO_ACCESS".into());
+        }
+    }
+    crate::github::data(&res.body)
 }
 
 #[derive(Debug, Clone, PartialEq)]

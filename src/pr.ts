@@ -1,6 +1,7 @@
 // PR 整合的純邏輯：檢查與審查狀態的白話文字、能不能合併、分支對應、預設標題、版面設定。
 
-import type { CheckState, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./api";
+import { adoErrText } from "./accounts";
+import type { CheckState, ForgeResult, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./api";
 import { adoMergeState, adoReviewLabel } from "./ado";
 import { relTime } from "./themes";
 
@@ -158,4 +159,33 @@ export function duration(a: string | null, b: string | null): string {
 
 export function failedRunIds(checks: PrCheck[]): number[] {
   return [...new Set(checks.filter((c) => c.state === "bad" && c.runId !== null).map((c) => c.runId!))];
+}
+
+export interface ForgeHint { text: string; code?: string[]; settings?: string }
+
+/** PR 區還不能用時的白話提示；`code` 是 text 裡要用等寬字顯示的指令；能用或不是 GitHub／Azure DevOps 時回 null */
+export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
+  switch (f.kind) {
+    case "ghNoAccount": return { text: "登入 GitHub 才能看 PR", settings: "到設定登入" };
+    case "ghAuth": return { text: `GitHub 帳號 ${f.login} 已失效，請重新登入`, settings: "到設定" };
+    case "missing": {
+      const code = [mac ? "brew install gh" : "winget install GitHub.cli", "gh auth login"];
+      return { text: `需要 GitHub CLI：先執行 ${code[0]}，再執行 ${code[1]}`, code };
+    }
+    case "auth":
+      // Kumiko 的帳號只對 github.com 有用；Enterprise 只能靠 gh
+      return f.host === "github.com"
+        ? { text: `gh 還沒登入 ${f.host}：在終端機執行 gh auth login，或在 Kumiko 登入 GitHub`, code: ["gh auth login"], settings: "到設定登入" }
+        : { text: `gh 還沒登入 ${f.host}：在終端機執行 gh auth login`, code: ["gh auth login"] };
+    case "adoNoAccount":
+    case "adoAuth":
+      return { text: `${adoErrText(f.kind === "adoNoAccount" ? "ADO_NO_ACCOUNT" : "ADO_AUTH")}（${f.org}）`, settings: "到設定連接" };
+    default: return null;
+  }
+}
+
+/** 取出 PR 成功後的提示；fork 的 PR 要提醒推送的限制 */
+export function checkoutToast(p: PrSummary): string {
+  const n = prNum(p.number, !!p.ado);
+  return !p.ado && p.crossRepo ? `已取出 ${n}（這是 fork 的 PR，推送要推到對方的儲存庫，Kumiko 目前不支援）` : `已取出 ${n}`;
 }

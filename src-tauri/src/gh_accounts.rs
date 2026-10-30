@@ -231,6 +231,13 @@ pub fn active_cred(dir: &Path, s: &dyn Secrets, cli: &dyn GhCli) -> Result<Optio
     Ok(Some(Cred { user: a.login.clone(), token }))
 }
 
+/// 目前使用中帳號的 login（不碰權杖）
+pub fn active_login(dir: &Path) -> Option<String> {
+    let st = read_store(dir).ok()?;
+    let active = st.active?;
+    st.accounts.iter().find(|a| same(&a.login, &active)).map(|a| a.login.clone())
+}
+
 fn set_invalid(dir: &Path, login: &str, invalid: bool) {
     let _g = store_lock();
     let Ok(mut st) = read_store(dir) else { return };

@@ -1,4 +1,4 @@
-//! PR 整合的後端指令：讀取走 gh api graphql，寫入走 gh pr …。
+//! PR 整合的後端指令：ADO 走 REST；github.com 有 Kumiko 帳號走 GitHub API，否則走 gh。
 
 use crate::accounts::{account_for, data_dir, token_for, Keyring, Secrets};
 use crate::ado::{avatar_org, org_url, parse_ado_remote, parse_connection, web_repo_url, AdoId};
@@ -6,6 +6,9 @@ use crate::ado_http::{call, Http, Reqwest};
 use crate::ado_pr;
 use crate::commands::blocking;
 use crate::gh::{Gh, GH_AUTH, GH_MISSING};
+use crate::gh_accounts::{active_cred, active_login, mark_invalid, mark_valid, GhCli, RealGhCli};
+use crate::gh_pr;
+use crate::github_http::{self, GhHttp};
 use crate::git::git;
 use crate::github::*;
 use serde::Serialize;
@@ -79,6 +82,39 @@ pub enum ForgeResult {
     Ado { repo: AdoRepo },
     AdoNoAccount { org: String },
     AdoAuth { org: String },
+    /// github.com 的儲存庫，沒有 Kumiko 帳號也沒有 gh
+    GhNoAccount,
+    /// 有 GitHub 帳號但權杖不能用（登入失效或取不到）
+    GhAuth { login: String },
+}
+
+/// PR 呼叫走哪條路：github.com 且有使用中的帳號就走 API，否則用 gh
+pub(crate) enum GhRoute {
+    Api { token: String, login: String, id: RepoId },
+    Cli,
+}
+
+/// 每次呼叫重新判斷，不快取，切換或登出帳號後下一次就會生效。
+/// 有帳號但拿不到權杖時回錯誤（`GH_AUTH_EXPIRED`／`GH_TOKEN_UNAVAILABLE:<login>`），不退回 gh。
+pub(crate) fn gh_route(dir: &Path, s: &dyn Secrets, cli: &dyn GhCli, repo: &str) -> Result<GhRoute, String> {
+    let Some(id) = origin_url(repo).as_deref().and_then(parse_remote) else { return Ok(GhRoute::Cli) };
+    if id.host != "github.com" {
+        return Ok(GhRoute::Cli);
+    }
+    Ok(match active_cred(dir, s, cli)? {
+        Some(c) => GhRoute::Api { token: c.token, login: c.user, id },
+        None => GhRoute::Cli,
+    })
+}
+
+/// 包住一次 API 呼叫：權杖失效就標記帳號，成功就清掉失效標記
+pub(crate) fn api_call<T>(dir: &Path, login: &str, r: Result<T, String>) -> Result<T, String> {
+    match &r {
+        Err(e) if e == "GH_AUTH_EXPIRED" => mark_invalid(dir, login),
+        Ok(_) => mark_valid(dir, login),
+        _ => {}
+    }
+    r
 }
 
 /// 建立某個權杖用的 HTTP 連線；測試換成假的
@@ -128,10 +164,32 @@ pub(crate) fn ado_repo_with(dir: &Path, secrets: &dyn Secrets, mk: MakeHttp, id:
     })
 }
 
-pub(crate) fn forge_repo_with(gh: &Gh, repo: &str, dir: &Path, secrets: &dyn Secrets, mk: MakeHttp) -> Result<ForgeResult, String> {
-    match forge(repo) {
-        Forge::Ado(id) => ado_repo_with(dir, secrets, mk, &id),
-        _ => gh_repo_with(gh, repo),
+pub(crate) fn forge_repo_with(
+    gh: &Gh,
+    repo: &str,
+    dir: &Path,
+    secrets: &dyn Secrets,
+    mk: MakeHttp,
+    cli: &dyn GhCli,
+    ghttp: &dyn GhHttp,
+) -> Result<ForgeResult, String> {
+    if let Forge::Ado(id) = forge(repo) {
+        return ado_repo_with(dir, secrets, mk, &id);
+    }
+    let auth = || ForgeResult::GhAuth { login: active_login(dir).unwrap_or_default() };
+    match gh_route(dir, secrets, cli, repo) {
+        Err(_) => Ok(auth()),
+        Ok(GhRoute::Api { token, login, id }) => match api_call(dir, &login, gh_pr::repo_with(ghttp, &token, &id)) {
+            Ok(repo) => Ok(ForgeResult::Ok { repo }),
+            Err(e) if e == "GH_AUTH_EXPIRED" => Ok(ForgeResult::GhAuth { login }),
+            Err(e) => Err(e),
+        },
+        Ok(GhRoute::Cli) => match gh_repo_with(gh, repo)? {
+            ForgeResult::Missing if origin_url(repo).as_deref().and_then(parse_remote).is_some_and(|id| id.host == "github.com") => {
+                Ok(ForgeResult::GhNoAccount)
+            }
+            r => Ok(r),
+        },
     }
 }
 
@@ -142,7 +200,7 @@ fn real_http(t: String) -> Box<dyn Http> {
 #[tauri::command]
 pub async fn forge_repo(app: tauri::AppHandle, repo: String) -> Result<ForgeResult, String> {
     let dir = data_dir(&app)?;
-    blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http)).await
+    blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http, &RealGhCli, &github_http::Reqwest)).await
 }
 
 /// 用組織的權杖建立 HTTP；沒帳號回 ADO_NO_ACCOUNT
@@ -158,11 +216,14 @@ pub(crate) fn pr_list_with(gh: &Gh, repo: &str) -> Result<Vec<PrSummary>, String
 
 #[tauri::command]
 pub async fn pr_list(app: tauri::AppHandle, repo: String) -> Result<Vec<PrSummary>, String> {
-    let dir = data_dir(&app)?;
-    blocking(move || match forge(&repo) {
-        Forge::Ado(id) => ado_pr::list_with(&ado_http(&dir, &id.org)?, &dir, &id),
-        _ => pr_list_with(&Gh::find(), &repo),
-    })
+    let r = repo.clone();
+    routed(
+        app,
+        repo,
+        |dir, id, http| ado_pr::list_with(http, dir, id),
+        |http, token, id| gh_pr::list_with(http, token, id),
+        move || pr_list_with(&Gh::find(), &r),
+    )
     .await
 }
 
@@ -174,11 +235,14 @@ pub(crate) fn pr_detail_with(gh: &Gh, repo: &str, number: u64) -> Result<PrDetai
 
 #[tauri::command]
 pub async fn pr_detail(app: tauri::AppHandle, repo: String, number: u64) -> Result<PrDetail, String> {
-    let dir = data_dir(&app)?;
-    blocking(move || match forge(&repo) {
-        Forge::Ado(id) => ado_pr::detail_with(&ado_http(&dir, &id.org)?, &id, number),
-        _ => pr_detail_with(&Gh::find(), &repo, number),
-    })
+    let r = repo.clone();
+    routed(
+        app,
+        repo,
+        move |_, id, http| ado_pr::detail_with(http, id, number),
+        move |http, token, id| gh_pr::detail_with(http, token, id, number),
+        move || pr_detail_with(&Gh::find(), &r, number),
+    )
     .await
 }
 
@@ -200,14 +264,17 @@ pub(crate) fn pr_files_with(gh: &Gh, repo: &str, number: u64) -> Result<Vec<PrFi
 
 #[tauri::command]
 pub async fn pr_files(app: tauri::AppHandle, repo: String, number: u64) -> Result<Vec<PrFile>, String> {
-    let dir = data_dir(&app)?;
-    blocking(move || match forge(&repo) {
-        Forge::Ado(id) => {
-            let remote = remote_name(&repo).ok_or("這個儲存庫沒有設定遠端")?;
-            ado_pr::files_with(&ado_http(&dir, &id.org)?, &repo, &remote, &id, number)
-        }
-        _ => pr_files_with(&Gh::find(), &repo, number),
-    })
+    let (r1, r2) = (repo.clone(), repo.clone());
+    routed(
+        app,
+        repo,
+        move |_, id, http| {
+            let remote = remote_name(&r1).ok_or("這個儲存庫沒有設定遠端")?;
+            ado_pr::files_with(http, &r1, &remote, id, number)
+        },
+        move |http, token, id| gh_pr::files_with(http, token, id, number),
+        move || pr_files_with(&Gh::find(), &r2, number),
+    )
     .await
 }
 
@@ -283,40 +350,98 @@ pub async fn pr_create(
     push: bool,
     reviewers: Option<Vec<String>>,
 ) -> Result<u64, String> {
-    let dir = data_dir(&app)?;
-    blocking(move || match forge(&repo) {
-        Forge::Ado(id) => {
+    let (r1, r2, r3) = (repo.clone(), repo.clone(), repo.clone());
+    let (h1, h2, h3) = (head.clone(), head.clone(), head);
+    let (b1, b2, b3) = (base.clone(), base.clone(), base);
+    let (t1, t2, t3) = (title.clone(), title.clone(), title);
+    let (d1, d2, d3) = (body.clone(), body.clone(), body);
+    routed(
+        app,
+        r1,
+        move |_, id, http| {
             if push {
-                let remote = remote_name(&repo).ok_or("這個儲存庫沒有設定遠端")?;
-                if head.starts_with('-') {
-                    return Err("分支名稱不正確".into());
-                }
-                git(&repo, &["push", "-u", &remote, "--", &head])?;
+                push_head(&r2, &h1)?;
             }
-            ado_pr::create_with(&ado_http(&dir, &id.org)?, &id, &head, &base, &title, &body, draft, &reviewers.unwrap_or_default())
-        }
-        _ => pr_create_with(&Gh::find(), &repo, &head, &base, &title, &body, draft, push),
+            ado_pr::create_with(http, id, &h1, &b1, &t1, &d1, draft, &reviewers.unwrap_or_default())
+        },
+        move |http, token, id| {
+            if push {
+                push_head(&r3, &h2)?;
+            }
+            gh_pr::create_with(http, token, id, &h2, &b2, &t2, &d2, draft)
+        },
+        move || pr_create_with(&Gh::find(), &repo, &h3, &b3, &t3, &d3, draft, push),
+    )
+    .await
+}
+
+/// `git push -u <remote> -- <head>`；head 以 `-` 開頭會被當成選項，先擋
+fn push_head(repo: &str, head: &str) -> Result<(), String> {
+    let remote = remote_name(repo).ok_or("這個儲存庫沒有設定遠端")?;
+    if head.starts_with('-') {
+        return Err("分支名稱不正確".into());
+    }
+    git(repo, &["push", "-u", &remote, "--", head]).map(|_| ())
+}
+
+/// 依儲存庫選路線：ADO 走 `ado`；github.com 且有使用中的 Kumiko 帳號走 `api`（帶權杖）；
+/// 其他走 `gh`。帳號權杖拿不到時回錯誤，兩支都不呼叫。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn route<T>(
+    dir: &Path,
+    s: &dyn Secrets,
+    cli: &dyn GhCli,
+    http: &dyn GhHttp,
+    repo: &str,
+    ado: impl FnOnce(&AdoId) -> Result<T, String>,
+    api: impl FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String>,
+    gh: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    if let Forge::Ado(id) = forge(repo) {
+        return ado(&id);
+    }
+    match gh_route(dir, s, cli, repo)? {
+        GhRoute::Api { token, login, id } => api_call(dir, &login, api(http, &token, &id)),
+        GhRoute::Cli => gh(),
+    }
+}
+
+/// `route` 的指令版：帶入鑰匙圈、gh 與真的 HTTP；ADO 那支拿組織權杖建好的連線
+async fn routed<T: Send + 'static>(
+    app: tauri::AppHandle,
+    repo: String,
+    ado: impl FnOnce(&Path, &AdoId, &Reqwest) -> Result<T, String> + Send + 'static,
+    api: impl FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String> + Send + 'static,
+    gh: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || {
+        route(
+            &dir,
+            &Keyring,
+            &RealGhCli,
+            &github_http::Reqwest,
+            &repo,
+            |id| ado(&dir, id, &ado_http(&dir, &id.org)?),
+            api,
+            gh,
+        )
     })
     .await
 }
 
-/// 在 ADO 儲存庫上執行寫入；其他平台走 `other`
-async fn ado_write<T: Send + 'static>(
+/// 只有 ADO 才有的指令（投票、討論串、逐行留言、找人）
+async fn ado_only<T: Send + 'static>(
     app: tauri::AppHandle,
     repo: String,
     ado: impl FnOnce(&Path, &AdoId, &Reqwest) -> Result<T, String> + Send + 'static,
-    other: impl FnOnce(String) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     let dir = data_dir(&app)?;
     blocking(move || match forge(&repo) {
         Forge::Ado(id) => ado(&dir, &id, &ado_http(&dir, &id.org)?),
-        _ => other(repo),
+        _ => Err("這個儲存庫不是 Azure DevOps".into()),
     })
     .await
-}
-
-fn not_ado<T>(_: String) -> Result<T, String> {
-    Err("這個儲存庫不是 Azure DevOps".into())
 }
 
 fn unsupported<T>(_: &Path, _: &AdoId, _: &Reqwest) -> Result<T, String> {
@@ -326,82 +451,118 @@ fn unsupported<T>(_: &Path, _: &AdoId, _: &Reqwest) -> Result<T, String> {
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn pr_merge(app: tauri::AppHandle, repo: String, number: u64, way: String, auto: bool, expect_head: Option<String>) -> Result<(), String> {
-    let w = way.clone();
-    ado_write(
+    let (w1, w2) = (way.clone(), way.clone());
+    let e1 = expect_head.clone();
+    let r = repo.clone();
+    routed(
         app,
         repo,
         move |_, id, http| ado_pr::merge_with(http, id, number, &way, auto, expect_head.as_deref()),
-        move |repo| gh_run(repo, |id| merge_args(id, number, &w, auto), None),
+        move |http, token, id| gh_pr::merge_with(http, token, id, number, &w1, auto, e1.as_deref()),
+        move || gh_run(r, |id| merge_args(id, number, &w2, auto), None),
     )
     .await
 }
 
 #[tauri::command]
 pub async fn pr_disable_auto(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
-    ado_write(app, repo, unsupported, move |repo| gh_run(repo, |id| Ok(disable_auto_args(id, number)), None)).await
+    let r = repo.clone();
+    routed(
+        app,
+        repo,
+        unsupported,
+        move |http, token, id| gh_pr::disable_auto_with(http, token, id, number),
+        move || gh_run(r, |id| Ok(disable_auto_args(id, number)), None),
+    )
+    .await
 }
 
 #[tauri::command]
 pub async fn pr_review(app: tauri::AppHandle, repo: String, number: u64, kind: String, body: String) -> Result<(), String> {
-    ado_write(app, repo, unsupported, move |repo| gh_run(repo, |id| review_args(id, number, &kind), Some(body))).await
+    let (k, b) = (kind.clone(), body.clone());
+    let r = repo.clone();
+    routed(
+        app,
+        repo,
+        unsupported,
+        move |http, token, id| gh_pr::review_with(http, token, id, number, &k, &b),
+        move || gh_run(r, |id| review_args(id, number, &kind), Some(body)),
+    )
+    .await
 }
 
 #[tauri::command]
 pub async fn pr_comment(app: tauri::AppHandle, repo: String, number: u64, body: String) -> Result<(), String> {
-    let b = body.clone();
-    ado_write(
+    let (b1, b2) = (body.clone(), body.clone());
+    let r = repo.clone();
+    routed(
         app,
         repo,
-        move |_, id, http| ado_pr::comment_with(http, id, number, &b),
-        move |repo| gh_run(repo, |id| Ok(comment_args(id, number)), Some(body)),
+        move |_, id, http| ado_pr::comment_with(http, id, number, &b1),
+        move |http, token, id| gh_pr::comment_with(http, token, id, number, &b2),
+        move || gh_run(r, |id| Ok(comment_args(id, number)), Some(body)),
     )
     .await
 }
 
 #[tauri::command]
 pub async fn pr_ready(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
-    ado_write(
+    let r = repo.clone();
+    routed(
         app,
         repo,
         move |_, id, http| ado_pr::ready_with(http, id, number),
-        move |repo| gh_run(repo, |id| Ok(ready_args(id, number)), None),
+        move |http, token, id| gh_pr::ready_with(http, token, id, number),
+        move || gh_run(r, |id| Ok(ready_args(id, number)), None),
     )
     .await
 }
 
 #[tauri::command]
 pub async fn pr_update_branch(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
-    ado_write(app, repo, unsupported, move |repo| gh_run(repo, |id| Ok(update_branch_args(id, number)), None)).await
+    let r = repo.clone();
+    routed(
+        app,
+        repo,
+        unsupported,
+        move |http, token, id| gh_pr::update_branch_with(http, token, id, number),
+        move || gh_run(r, |id| Ok(update_branch_args(id, number)), None),
+    )
+    .await
 }
 
 #[tauri::command]
 pub async fn pr_checkout(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
-    let r = repo.clone();
-    ado_write(
+    let (r1, r2, r3) = (repo.clone(), repo.clone(), repo.clone());
+    routed(
         app,
         repo,
         move |_, id, http| {
-            let remote = remote_name(&r).ok_or("這個儲存庫沒有設定遠端")?;
-            ado_pr::checkout_with(http, &r, &remote, id, number)
+            let remote = remote_name(&r1).ok_or("這個儲存庫沒有設定遠端")?;
+            ado_pr::checkout_with(http, &r1, &remote, id, number)
         },
-        move |repo| gh_run(repo, |id| Ok(checkout_args(id, number)), None),
+        move |http, token, id| {
+            let remote = remote_name(&r2).ok_or("這個儲存庫沒有設定遠端")?;
+            gh_pr::checkout_with(http, token, &r2, &remote, id, number)
+        },
+        move || gh_run(r3, |id| Ok(checkout_args(id, number)), None),
     )
     .await
 }
 
 #[tauri::command]
 pub async fn pr_vote(app: tauri::AppHandle, repo: String, number: u64, vote: i32) -> Result<(), String> {
-    ado_write(app, repo, move |dir, id, http| ado_pr::vote_with(http, dir, id, number, vote), not_ado).await
+    ado_only(app, repo, move |dir, id, http| ado_pr::vote_with(http, dir, id, number, vote)).await
 }
 
 #[tauri::command]
 pub async fn pr_thread_reply(app: tauri::AppHandle, repo: String, number: u64, thread: u64, body: String) -> Result<(), String> {
-    ado_write(app, repo, move |_, id, http| ado_pr::thread_reply_with(http, id, number, thread, &body), not_ado).await
+    ado_only(app, repo, move |_, id, http| ado_pr::thread_reply_with(http, id, number, thread, &body)).await
 }
 
 #[tauri::command]
 pub async fn pr_thread_status(app: tauri::AppHandle, repo: String, number: u64, thread: u64, resolved: bool) -> Result<(), String> {
-    ado_write(app, repo, move |_, id, http| ado_pr::thread_status_with(http, id, number, thread, resolved), not_ado).await
+    ado_only(app, repo, move |_, id, http| ado_pr::thread_status_with(http, id, number, thread, resolved)).await
 }
 
 #[tauri::command]
@@ -416,12 +577,12 @@ pub async fn pr_line_comment(
     end: u32,
     body: String,
 ) -> Result<(), String> {
-    ado_write(app, repo, move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, &side, start, end, &body), not_ado).await
+    ado_only(app, repo, move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, &side, start, end, &body)).await
 }
 
 #[tauri::command]
 pub async fn pr_search_people(app: tauri::AppHandle, repo: String, query: String) -> Result<Vec<ado_pr::PersonHit>, String> {
-    ado_write(app, repo, move |_, id, http| ado_pr::search_people_with(http, id, &query), not_ado).await
+    ado_only(app, repo, move |_, id, http| ado_pr::search_people_with(http, id, &query)).await
 }
 
 /// 執行一個只需要儲存庫與參數的 gh 寫入指令
@@ -432,21 +593,26 @@ fn gh_run(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String
 
 /// 同一個工作流程執行裡的多項檢查只重跑一次
 #[tauri::command]
-pub async fn pr_rerun_failed(repo: String, run_ids: Vec<u64>) -> Result<(), String> {
-    blocking(move || {
-        if matches!(forge(&repo), Forge::Ado(_)) {
-            return Err(ado_pr::UNSUPPORTED.to_string());
-        }
-        let id = repo_id(&repo)?;
-        let gh = Gh::find();
-        let mut ids = run_ids;
-        ids.sort_unstable();
-        ids.dedup();
-        for r in ids {
-            gh.run(&repo, &rerun_args(&id, r), None)?;
-        }
-        Ok(())
-    })
+pub async fn pr_rerun_failed(app: tauri::AppHandle, repo: String, run_ids: Vec<u64>) -> Result<(), String> {
+    let ids = run_ids.clone();
+    let r = repo.clone();
+    routed(
+        app,
+        repo,
+        unsupported,
+        move |http, token, id| gh_pr::rerun_with(http, token, id, &ids),
+        move || {
+            let id = repo_id(&r)?;
+            let gh = Gh::find();
+            let mut ids = run_ids;
+            ids.sort_unstable();
+            ids.dedup();
+            for run in ids {
+                gh.run(&r, &rerun_args(&id, run), None)?;
+            }
+            Ok(())
+        },
+    )
     .await
 }
 

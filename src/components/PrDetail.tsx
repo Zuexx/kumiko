@@ -67,8 +67,8 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   // 從對話分頁點「在 <檔案> 第 <行> 行」跳過來，要捲到的串
   const [jumpTo, setJumpTo] = useState<number | null>(null);
   const diffRef = useRef<HTMLDivElement>(null);
-  // Azure DevOps 的錯誤碼轉白話
-  const say = (e: unknown) => (ado ? adoErrText(errText(e)) : errText(e));
+  // 錯誤碼轉白話（不是錯誤碼的文字原樣傳回）
+  const say = (e: unknown) => adoErrText(errText(e));
 
   // 換 PR 時回到對話分頁
   useEffect(() => { setTab("conv"); setDetail(null); setFiles(null); setFilesErr(null); setOpenFile(null); setText(""); setCompose(null); setJumpTo(null); }, [n]);
