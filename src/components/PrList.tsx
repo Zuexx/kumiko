@@ -1,7 +1,8 @@
 import { useState } from "react";
+import type { JSX } from "react";
 import type { PrSummary } from "../api";
-import { adoErrText, daysLeft, expiryState } from "../accounts";
-import { checkSummary, CK_ICON, prNum, reviewLabel } from "../pr";
+import { daysLeft, expiryState } from "../accounts";
+import { checkSummary, CK_ICON, forgeHint, prNum, reviewLabel } from "../pr";
 import type { PullRequests } from "../usePullRequests";
 import { Avatar } from "./Avatar";
 
@@ -28,6 +29,15 @@ export function PrRows({ prs, viewer, selected, onOpen }: { prs: PrSummary[]; vi
   );
 }
 
+/** 把 text 裡的指令用等寬字顯示 */
+function hintText({ text, code = [] }: { text: string; code?: string[] }) {
+  return code.reduce<(string | JSX.Element)[]>((parts, c) => parts.flatMap((p, i) => {
+    if (typeof p !== "string") return [p];
+    const [head, ...rest] = p.split(c);
+    return rest.length ? [head, <code key={`${c}${i}`}>{c}</code>, rest.join(c)] : [p];
+  }), [text]);
+}
+
 /** 側欄的「拉取要求」區；origin 不是 GitHub 也不是 Azure DevOps 時整區不顯示 */
 export function PrList({ state, selected, onOpen, onNew, onSettings }: {
   state: PullRequests; selected: number | null; onOpen: (n: number) => void; onNew: () => void;
@@ -37,6 +47,7 @@ export function PrList({ state, selected, onOpen, onNew, onSettings }: {
   const [closed, setClosed] = useState(false);
   const { forge, prs, error } = state;
   if (!forge || forge.kind === "notGithub") return null;
+  const hint = forgeHint(forge, MAC);
   const ado = forge.kind === "ado" || forge.kind === "adoNoAccount" || forge.kind === "adoAuth";
   const expires = forge.kind === "ado" ? forge.repo.expires : null;
   const left = expires && expiryState(expires, new Date()) === "soon" ? daysLeft(expires, new Date()) : null;
@@ -54,16 +65,10 @@ export function PrList({ state, selected, onOpen, onNew, onSettings }: {
         </span>
       </h4>
       {!closed && (
-        forge.kind === "missing" ? <div className="prs-hint">需要 GitHub CLI：先執行 <code>{MAC ? "brew install gh" : "winget install GitHub.cli"}</code>，再執行 <code>gh auth login</code></div>
-        : forge.kind === "auth" ? <div className="prs-hint">gh 還沒登入 {forge.host}：在終端機執行 <code>gh auth login</code></div>
-        : forge.kind === "adoNoAccount" || forge.kind === "adoAuth" ? (
-          <div className="prs-hint">
-            {adoErrText(forge.kind === "adoNoAccount" ? "ADO_NO_ACCOUNT" : "ADO_AUTH")}（{forge.org}）
-            <button className="btn sm prs-go" onClick={onSettings}>到設定連接</button>
-          </div>
-        )
+        hint ? <div className="prs-hint">{hintText(hint)}{hint.settings && <button className="btn sm prs-go" onClick={onSettings}>{hint.settings}</button>}</div>
         : prs.length === 0 ? <div className="empty">沒有開啟中的 PR</div>
-        : <PrRows prs={prs} viewer={forge.repo.viewer} selected={selected} onOpen={onOpen} />
+        : forge.kind === "ok" || forge.kind === "ado" ? <PrRows prs={prs} viewer={forge.repo.viewer} selected={selected} onOpen={onOpen} />
+        : null
       )}
     </div>
   );

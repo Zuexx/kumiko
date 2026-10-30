@@ -18,7 +18,7 @@ import { Sidebar } from "./components/Sidebar";
 import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
 import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./components/ui";
 import { TabFrame } from "./components/RepoTabs";
-import { prByBranch, prNum, type PrView } from "./pr";
+import { checkoutToast, prByBranch, prNum, type PrView } from "./pr";
 import { adoErrText } from "./accounts";
 import { chipAccount, netToast } from "./remoteRepos";
 import { AccountChip } from "./components/AccountChip";
@@ -95,7 +95,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const statusSig = useRef("");
   const prs = usePullRequests(repo?.root ?? null, active);
   // Azure DevOps 的錯誤是錯誤碼，顯示前轉成白話
-  const adoForge = prs.forge?.kind === "ado" || prs.forge?.kind === "adoNoAccount" || prs.forge?.kind === "adoAuth";
   const [prOpen, setPrOpen] = useState<{ kind: "detail"; number: number } | { kind: "create"; head: string | null } | null>(null);
   const [undoSteps, setUndoSteps] = useState<UndoStep[]>([]);
   // A 下拉、C 面板是否打開；B 側欄是否顯示全部
@@ -218,14 +217,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       if (ok) toast(ok);
       return true;
     } catch (e) {
-      toast(adoForge ? adoErrText(errText(e)) : errText(e), true);
+      toast(adoErrText(errText(e)), true);
       return false;
     } finally {
       setBusy(null);
       refresh(repo.root).catch((e) => toast(errText(e), true));
       if (label === "fetch" || label === "pull" || label === "push" || label.startsWith("pr-")) prs.refresh();
     }
-  }, [repo, refresh, toast, prs.refresh, adoForge]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [repo, refresh, toast, prs.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
@@ -599,7 +598,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const closePr = useCallback(() => setPrOpen(null), []);
   const prCheckout = (p: PrSummary, then?: () => void) => {
     if (!repo) return;
-    const go = () => run("pr-checkout", () => api.prCheckout(repo.root, p.number), `已取出 ${prNum(p.number, !!p.ado)}`).then((ok) => { if (ok) then?.(); });
+    const go = () => run("pr-checkout", () => api.prCheckout(repo.root, p.number), checkoutToast(p)).then((ok) => { if (ok) then?.(); });
     if (!wipCount) return go();
     setDialog({
       kind: "confirm", title: "有未提交的變更", ok: "存入暫存區後繼續",

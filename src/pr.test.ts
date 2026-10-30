@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GhRepo, PrDetail, PrSummary, Ref } from "./api";
 import {
-  checkSummary, defaultTitle, duration, failedRunIds, loadMergeWay, loadPrView, MERGE_WAYS, mergeState, needsPush,
+  checkoutToast, checkSummary, defaultTitle, duration, failedRunIds, forgeHint, loadMergeWay, loadPrView, MERGE_WAYS, mergeState, needsPush,
   prByBranch, prNum, reviewLabel, saveMergeWay, savePrView, timeline,
 } from "./pr";
 
@@ -156,5 +156,27 @@ describe("prNum", () => {
   it("GitHub 用 #，Azure DevOps 用 !", () => {
     expect(prNum(42, false)).toBe("#42");
     expect(prNum(482, true)).toBe("!482");
+  });
+});
+
+describe("forgeHint", () => {
+  it("沒帳號／失效／gh 狀態", () => {
+    expect(forgeHint({ kind: "ghNoAccount" }, true)).toEqual({ text: "登入 GitHub 才能看 PR", settings: "到設定登入" });
+    expect(forgeHint({ kind: "ghAuth", login: "Zuexx" }, true)).toEqual({ text: "GitHub 帳號 Zuexx 已失效，請重新登入", settings: "到設定" });
+    expect(forgeHint({ kind: "auth", host: "github.com" }, true)?.settings).toBe("到設定登入");
+    expect(forgeHint({ kind: "missing" }, true)?.code).toEqual(["brew install gh", "gh auth login"]);
+    expect(forgeHint({ kind: "missing" }, false)?.code?.[0]).toBe("winget install GitHub.cli");
+    expect(forgeHint({ kind: "adoAuth", org: "contoso" }, true)).toEqual({ text: "權杖錯誤或已過期，請換一組新的（contoso）", settings: "到設定連接" });
+  });
+  it("正常與非 GitHub 不提示", () => {
+    expect(forgeHint({ kind: "notGithub" }, true)).toBeNull();
+    expect(forgeHint({ kind: "ok", repo }, true)).toBeNull();
+  });
+});
+
+describe("checkoutToast", () => {
+  it("fork 的 PR 提醒不能推送", () => {
+    expect(checkoutToast(pr({ number: 9, crossRepo: true }))).toContain("fork");
+    expect(checkoutToast(pr({ number: 9, crossRepo: false }))).toBe("已取出 #9");
   });
 });
