@@ -4,13 +4,13 @@
 
 ## 現況
 - main 最新：23 打包安裝檔＋程式圖示（10/30 完成，發布 v0.1.0-beta.1）。
-- **12、13 標籤與分支已做完，在分支 `feat/tags-branches`（worktree `D:\Labs\agent-projects\kumiko-tags`），等 user 實測**（步驟見計畫 Task 9 Step 4），確認後 `--no-ff` 合回 main。
+- 12、13 標籤與分支 10/30 完成，user 實測正常，已合回 main。
 - 之後：14–16 查歷史（user 10/29 指定的順序）。
 - 待 user 決定：「建立新儲存庫」要不要做、排在哪（本機 `git init`＋可勾同時在 GitHub 建立，提議合成一個歡迎頁功能）。
 - 測試（Windows）：前端 vitest 281 項、後端 Rust 352 項全過。`pr_tests.rs` 用假 gh 的三個測試改成只在 Unix 跑（原本 Windows 編譯不過）。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
 
-## 標籤與分支（12、13，10/30 完成，待實測）
+## 標籤與分支（12、13，10/30 完成，user 實測正常）
 - 小樣 `design/tags-branches.html`；設計 `docs/superpowers/specs/2026-10-30-tags-branches-design.md`；計畫 `docs/superpowers/plans/2026-10-30-tags-branches.md`。
 - 後端（`commands.rs` 的「標籤與分支」段）：`pick_remote`（有上游用上游的遠端，否則 origin，否則第一個；`push` 也改用它）、`check_ref_name`、`remote_tags`（`ls-remote --tags`，連不上回 None）、`create_tag`（有說明就 `-a -F -`）、`push_tag`（推 `refs/tags/<名稱>`）、`delete_tag`、`rename_branch`（`branch -m`；遠端一起改＝`push -u` 新名稱再 `--delete` 舊名稱，上游名稱必須和舊名相同）、`set_upstream`。推送那一步失敗不回 Err，回 `RemoteStep.error`／`RenameResult.pushError`、`deleteError`，前端照實寫到哪一步。`Ref` 多 `remoteHead`（遠端預設分支）。
 - 復原：`Kind::RenameBranch`，`apply` 用 `branch -m` 改回去（上游設定跟著搬）；標籤、上游設定不進復原。
