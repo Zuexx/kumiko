@@ -56,6 +56,8 @@ use crate::ado_http::Http;
 use crate::ado_pr;
 use crate::commands::tests::{init_repo, sh, Tmp};
 use crate::gh::Gh;
+use crate::gh_accounts_tests::FakeCli;
+use crate::github_http::{GhHttp, Res};
 use crate::pr::{forge, forge_repo_with, Forge, ForgeResult};
 use serde_json::Value;
 
@@ -65,6 +67,18 @@ const PR_ONE: &str = include_str!("../tests/fixtures/ado/pr.json");
 const THREADS: &str = include_str!("../tests/fixtures/ado/threads.json");
 const POLICIES: &str = include_str!("../tests/fixtures/ado/policies.json");
 const POLICIES_BUILD: &str = include_str!("../tests/fixtures/ado/policies-build.json");
+
+/// ADO 路徑不會碰 GitHub API
+struct NoHttp;
+
+impl GhHttp for NoHttp {
+    fn get(&self, _: &str, _: &str) -> Result<Res, String> {
+        unreachable!()
+    }
+    fn post_form(&self, _: &str, _: &[(&str, &str)]) -> Result<Res, String> {
+        unreachable!()
+    }
+}
 
 fn kumiko() -> AdoId {
     AdoId { org: "contoso".into(), project: "kumiko".into(), repo: "kumiko".into() }
@@ -189,12 +203,12 @@ fn forge_repo_no_account() {
     let gh = Gh { program: t.path("no-such-gh").into() };
     let mk = |_t: String| -> Box<dyn Http> { Box::new(FakeHttp::new(&[("connectionData", 203, "<html>")])) };
     let empty = tmp("noacc");
-    let res = forge_repo_with(&gh, &r, &empty, &MemSecrets::default(), &mk).unwrap();
+    let res = forge_repo_with(&gh, &r, &empty, &MemSecrets::default(), &mk, &FakeCli::default(), &NoHttp).unwrap();
     assert!(matches!(res, ForgeResult::AdoNoAccount { org } if org == "contoso"));
 
     // 帳號存在、權杖壞掉 → AdoAuth
     let (dir, s) = dir_with_account("auth");
-    let res = forge_repo_with(&gh, &r, &dir, &s, &mk).unwrap();
+    let res = forge_repo_with(&gh, &r, &dir, &s, &mk, &FakeCli::default(), &NoHttp).unwrap();
     assert!(matches!(res, ForgeResult::AdoAuth { org } if org == "contoso"));
 }
 
@@ -208,7 +222,7 @@ fn forge_repo_reads_ado_repo() {
     let mk = move |_t: String| -> Box<dyn Http> {
         Box::new(FakeHttp::new(&[("connectionData", 200, CONNECTION), ("repositories/kumiko", 200, repo)]))
     };
-    match forge_repo_with(&gh, &r, &dir, &s, &mk).unwrap() {
+    match forge_repo_with(&gh, &r, &dir, &s, &mk, &FakeCli::default(), &NoHttp).unwrap() {
         ForgeResult::Ado { repo } => {
             assert_eq!((repo.repo_id.as_str(), repo.project_id.as_str(), repo.default_branch.as_str()), ("rid", "pid", "main"));
             assert_eq!(repo.viewer, "5be93d23-acf3-67a8-8e23-e02194145725");

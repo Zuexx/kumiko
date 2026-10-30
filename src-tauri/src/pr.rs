@@ -6,6 +6,9 @@ use crate::ado_http::{call, Http, Reqwest};
 use crate::ado_pr;
 use crate::commands::blocking;
 use crate::gh::{Gh, GH_AUTH, GH_MISSING};
+use crate::gh_accounts::{active_cred, active_login, mark_invalid, mark_valid, GhCli, RealGhCli};
+use crate::gh_pr;
+use crate::github_http::{self, GhHttp};
 use crate::git::git;
 use crate::github::*;
 use serde::Serialize;
@@ -79,6 +82,41 @@ pub enum ForgeResult {
     Ado { repo: AdoRepo },
     AdoNoAccount { org: String },
     AdoAuth { org: String },
+    /// github.com 的儲存庫，沒有 Kumiko 帳號也沒有 gh
+    GhNoAccount,
+    /// 有 GitHub 帳號但權杖不能用（登入失效或取不到）
+    GhAuth { login: String },
+}
+
+/// PR 呼叫走哪條路：github.com 且有使用中的帳號就走 API，否則用 gh
+pub(crate) enum GhRoute {
+    Api { token: String, login: String, id: RepoId },
+    Cli,
+}
+
+/// 每次呼叫重新判斷，不快取，切換或登出帳號後下一次就會生效。
+/// 有帳號但拿不到權杖時回錯誤（`GH_AUTH_EXPIRED`／`GH_TOKEN_UNAVAILABLE:<login>`），不退回 gh。
+pub(crate) fn gh_route(dir: &Path, s: &dyn Secrets, cli: &dyn GhCli, repo: &str) -> Result<GhRoute, String> {
+    let Some(id) = origin_url(repo).as_deref().and_then(parse_remote) else { return Ok(GhRoute::Cli) };
+    if id.host != "github.com" {
+        return Ok(GhRoute::Cli);
+    }
+    Ok(match active_cred(dir, s, cli)? {
+        Some(c) => GhRoute::Api { token: c.token, login: c.user, id },
+        None => GhRoute::Cli,
+    })
+}
+
+/// 包住一次 API 呼叫：權杖失效就標記帳號，成功就清掉失效標記
+// Task 5 會讓其他 PR 指令使用
+#[allow(dead_code)]
+pub(crate) fn api_call<T>(dir: &Path, login: &str, r: Result<T, String>) -> Result<T, String> {
+    match &r {
+        Err(e) if e == "GH_AUTH_EXPIRED" => mark_invalid(dir, login),
+        Ok(_) => mark_valid(dir, login),
+        _ => {}
+    }
+    r
 }
 
 /// 建立某個權杖用的 HTTP 連線；測試換成假的
@@ -128,10 +166,32 @@ pub(crate) fn ado_repo_with(dir: &Path, secrets: &dyn Secrets, mk: MakeHttp, id:
     })
 }
 
-pub(crate) fn forge_repo_with(gh: &Gh, repo: &str, dir: &Path, secrets: &dyn Secrets, mk: MakeHttp) -> Result<ForgeResult, String> {
-    match forge(repo) {
-        Forge::Ado(id) => ado_repo_with(dir, secrets, mk, &id),
-        _ => gh_repo_with(gh, repo),
+pub(crate) fn forge_repo_with(
+    gh: &Gh,
+    repo: &str,
+    dir: &Path,
+    secrets: &dyn Secrets,
+    mk: MakeHttp,
+    cli: &dyn GhCli,
+    ghttp: &dyn GhHttp,
+) -> Result<ForgeResult, String> {
+    if let Forge::Ado(id) = forge(repo) {
+        return ado_repo_with(dir, secrets, mk, &id);
+    }
+    let auth = || ForgeResult::GhAuth { login: active_login(dir).unwrap_or_default() };
+    match gh_route(dir, secrets, cli, repo) {
+        Err(_) => Ok(auth()),
+        Ok(GhRoute::Api { token, login, id }) => match api_call(dir, &login, gh_pr::repo_with(ghttp, &token, &id)) {
+            Ok(repo) => Ok(ForgeResult::Ok { repo }),
+            Err(e) if e == "GH_AUTH_EXPIRED" => Ok(ForgeResult::GhAuth { login }),
+            Err(e) => Err(e),
+        },
+        Ok(GhRoute::Cli) => match gh_repo_with(gh, repo)? {
+            ForgeResult::Missing if origin_url(repo).as_deref().and_then(parse_remote).is_some_and(|id| id.host == "github.com") => {
+                Ok(ForgeResult::GhNoAccount)
+            }
+            r => Ok(r),
+        },
     }
 }
 
@@ -142,7 +202,7 @@ fn real_http(t: String) -> Box<dyn Http> {
 #[tauri::command]
 pub async fn forge_repo(app: tauri::AppHandle, repo: String) -> Result<ForgeResult, String> {
     let dir = data_dir(&app)?;
-    blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http)).await
+    blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http, &RealGhCli, &github_http::Reqwest)).await
 }
 
 /// 用組織的權杖建立 HTTP；沒帳號回 ADO_NO_ACCOUNT
