@@ -4,7 +4,7 @@
 
 ## 現況
 - main 最新：PR 不靠 gh（10/30 完成，分支 `feat/pr-without-gh`，user 確認後 `--no-ff` 合回 main）。
-- **下一件事：23 打包安裝檔＋程式圖示（Windows 與 macOS）**，需先開設計。
+- **下一件事：23 打包安裝檔＋程式圖示（Windows 與 macOS）**：設計 `docs/superpowers/specs/2026-10-30-installers-design.md`、計畫 `docs/superpowers/plans/2026-10-30-installers.md` 都已經 user 確認。執行方式 user 選「我自己一路做完（superpowers:executing-plans），最後請一位審閱者看整個分支」。在 worktree 開支線 `feat/installers` 從 Task 1 開始；Task 7（推送、發布）前要先問 user。
 - 之後順序（user 10/29 指定）：23 打包安裝檔＋圖示 → 12、13 標籤與分支改名 → 14–16 查歷史。
 - 測試：前端 vitest 241 項、後端 Rust 333 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁、Azure DevOps、GitHub 帳號（登入、下載私有庫、拉取）。
