@@ -2,16 +2,15 @@
 // 檢查 → 跑測試 → 改版號 → 提交、打 tag → 推送（推 tag 會觸發雲端打包）。
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { checkClean, nextVersion, type RepoState } from "./version.ts";
-
-const win = process.platform === "win32";
+import { checkClean, commandFor, nextVersion, pushArgs, recoveryHint, type RepoState } from "./version.ts";
 
 function out(cmd: string, args: string[]): string {
   return execFileSync(cmd, args, { encoding: "utf8" }).trim();
 }
 
 function run(cmd: string, args: string[]) {
-  execFileSync(cmd, args, { stdio: "inherit", shell: win });
+  const { file, shell } = commandFor(cmd, process.platform);
+  execFileSync(file, args, { stdio: "inherit", shell });
 }
 
 function stop(msg: string): never {
@@ -52,17 +51,26 @@ try {
   stop("測試沒有全過，沒有改任何檔案。");
 }
 
-pkg.version = version;
-writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
-const cargoPath = "src-tauri/Cargo.toml";
-const cargo = readFileSync(cargoPath, "utf8");
-// 只改 [package] 段落裡的第一個 version。
-const updated = cargo.replace(/(\[package\][^[]*?\nversion\s*=\s*)"[^"]*"/, `$1"${version}"`);
-if (updated === cargo) stop("在 Cargo.toml 找不到 [package] 的 version。");
-writeFileSync(cargoPath, updated);
-run("cargo", ["update", "-p", "kumiko", "--manifest-path", cargoPath]);
+let stage: "files" | "commit" | "tag" | null = null;
+try {
+  pkg.version = version;
+  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+  stage = "files";
+  const cargoPath = "src-tauri/Cargo.toml";
+  const cargo = readFileSync(cargoPath, "utf8");
+  // 只改 [package] 段落裡的第一個 version。
+  const updated = cargo.replace(/(\[package\][^[]*?\nversion\s*=\s*)"[^"]*"/, `$1"${version}"`);
+  if (updated === cargo) throw new Error("在 Cargo.toml 找不到 [package] 的 version。");
+  writeFileSync(cargoPath, updated);
+  run("cargo", ["update", "-p", "kumiko", "--offline", "--manifest-path", cargoPath]);
 
-run("git", ["commit", "-am", `版本 ${version}`]);
-run("git", ["tag", tag]);
-run("git", ["push", "origin", "main", tag]);
+  run("git", ["commit", "-am", `版本 ${version}`]);
+  stage = "commit";
+  run("git", ["tag", tag]);
+  stage = "tag";
+  run("git", pushArgs(tag));
+} catch (e) {
+  const hint = stage ? `\n${recoveryHint(stage, tag)}` : "";
+  stop(`${(e as Error).message.split("\n")[0]}${hint}`);
+}
 console.log(`已推送 ${tag}，雲端打包中：https://github.com/Zuexx/kumiko/actions`);

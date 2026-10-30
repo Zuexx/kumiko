@@ -29,3 +29,33 @@ describe("checkClean", () => {
     expect(checkClean({ ...ok, ahead: 1 })).toMatch(/推送/);
   });
 });
+
+import { commandFor, pushArgs, recoveryHint } from "./version";
+describe("commandFor", () => {
+  it("Windows 只有 pnpm 走 shell（pnpm.cmd），git／cargo 不走，避免參數被空白拆開", () => {
+    expect(commandFor("pnpm", "win32")).toEqual({ file: "pnpm.cmd", shell: true });
+    expect(commandFor("git", "win32")).toEqual({ file: "git", shell: false });
+    expect(commandFor("cargo", "win32")).toEqual({ file: "cargo", shell: false });
+  });
+  it("Mac 一律不走 shell", () => {
+    expect(commandFor("pnpm", "darwin")).toEqual({ file: "pnpm", shell: false });
+  });
+});
+describe("pushArgs", () => {
+  it("提交和 tag 一起推，要嘛都成功要嘛都失敗", () => {
+    expect(pushArgs("v0.1.0-beta.1")).toEqual(["push", "--atomic", "origin", "main", "v0.1.0-beta.1"]);
+  });
+});
+describe("recoveryHint", () => {
+  it("改了檔案還沒提交：告訴怎麼還原", () => {
+    expect(recoveryHint("files", "v1.0.0-beta.1")).toMatch(/git checkout -- \./);
+  });
+  it("已提交但 tag 失敗：告訴怎麼退回提交", () => {
+    expect(recoveryHint("commit", "v1.0.0-beta.1")).toMatch(/git reset --hard HEAD~1/);
+  });
+  it("已提交並打 tag 但推送失敗：給重推的指令，也給放棄的指令", () => {
+    const h = recoveryHint("tag", "v1.0.0-beta.1");
+    expect(h).toContain("git push --atomic origin main v1.0.0-beta.1");
+    expect(h).toContain("git tag -d v1.0.0-beta.1");
+  });
+});
