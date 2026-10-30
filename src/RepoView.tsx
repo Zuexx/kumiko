@@ -699,24 +699,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     ) : null;
   const prList = forge ? <PrRows prs={prs.prs} viewer={forge.repo.viewer} selected={openedPr?.number ?? null} onOpen={openPr} /> : null;
 
-  // ---------- 畫面 ----------
-  if (missing !== null) return (
-    <TabFrame view={tabView} tabs={tabs} side={panes.side}>
-      <div className="missing-repo">
-        <h3>找不到這個儲存庫</h3>
-        <div className="path">{root}</div>
-        <div className="why">{missing}</div>
-        <div className="acts">
-          <button className="btn" onClick={onClose}>移除分頁</button>
-          <button className="btn pri" onClick={() => setAttempt((n) => n + 1)}>重試</button>
-        </div>
-      </div>
-    </TabFrame>
-  );
-  if (!repo) return <TabFrame view={tabView} tabs={tabs} side={panes.side}><div className="loading">讀取中…</div></TabFrame>;
-
-  const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
-
   // ---------- 檔案歷史、逐行追溯 ----------
   // 換了別的檔案的差異（或關掉）就離開歷史／追溯
   useEffect(() => {
@@ -766,6 +748,25 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       { label: "複製路徑", onClick: () => copy(t.path) },
     ] });
   };
+
+  // ---------- 畫面 ----------
+  if (missing !== null) return (
+    <TabFrame view={tabView} tabs={tabs} side={panes.side}>
+      <div className="missing-repo">
+        <h3>找不到這個儲存庫</h3>
+        <div className="path">{root}</div>
+        <div className="why">{missing}</div>
+        <div className="acts">
+          <button className="btn" onClick={onClose}>移除分頁</button>
+          <button className="btn pri" onClick={() => setAttempt((n) => n + 1)}>重試</button>
+        </div>
+      </div>
+    </TabFrame>
+  );
+  if (!repo) return <TabFrame view={tabView} tabs={tabs} side={panes.side}><div className="loading">讀取中…</div></TabFrame>;
+
+  const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
+
   const headRef = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch);
   const undoKey = isMac() ? "⌘" : "Ctrl+";
   const undoHist = (compact: boolean, detail?: boolean) => (
