@@ -3,7 +3,7 @@ import type { Commit, Ref, Refs } from "./api";
 import { baseTip, groupPills, searchCommits } from "./refs";
 
 const ref = (kind: Ref["kind"], name: string, hash: string, remote: string | null = null): Ref =>
-  ({ kind, name, hash, remote, upstream: null, ahead: 0, behind: 0, gone: false });
+  ({ kind, name, hash, remote, upstream: null, ahead: 0, behind: 0, gone: false, remoteHead: false });
 const refsOf = (list: Ref[], headBranch: string | null = null, headHash: string | null = null): Refs =>
   ({ headBranch, headHash, refs: list, remotes: [], stashes: [] });
 const brief = (r: Refs, hash: string) =>

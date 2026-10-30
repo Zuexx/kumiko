@@ -3,7 +3,7 @@ import type { MergePreview, Refs } from "./api";
 import { canDrop, loadMergeView, mergeCopy, saveMergeView, type Rich } from "./merge";
 
 const ref = (name: string, kind: "local" | "remote" | "tag") =>
-  ({ name, kind, remote: kind === "remote" ? "origin" : null, hash: "a", upstream: null, ahead: 0, behind: 0, gone: false });
+  ({ name, kind, remote: kind === "remote" ? "origin" : null, hash: "a", upstream: null, ahead: 0, behind: 0, gone: false, remoteHead: false });
 const refs: Refs = {
   headBranch: "main", headHash: "a", remotes: ["origin"], stashes: [],
   refs: [ref("main", "local"), ref("feat", "local"), ref("origin/feat", "remote"), ref("v1", "tag")],

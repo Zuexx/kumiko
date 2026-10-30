@@ -92,7 +92,7 @@ describe("defaultTitle", () => {
 });
 
 describe("needsPush", () => {
-  const ref = (o: Partial<Ref>): Ref => ({ name: "feat/x", kind: "local", remote: null, hash: "h", upstream: "origin/feat/x", ahead: 0, behind: 0, gone: false, ...o });
+  const ref = (o: Partial<Ref>): Ref => ({ name: "feat/x", kind: "local", remote: null, hash: "h", upstream: "origin/feat/x", ahead: 0, behind: 0, gone: false, remoteHead: false, ...o });
   it("沒有上游、上游不見、領先時要推送", () => {
     expect(needsPush(undefined)).toBe(true);
     expect(needsPush(ref({ upstream: null }))).toBe(true);
