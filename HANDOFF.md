@@ -5,7 +5,8 @@
 ## 現況
 - main 最新：23 打包安裝檔＋程式圖示（10/30 完成，發布 v0.1.0-beta.1）。
 - 12、13 標籤與分支 10/30 完成，user 實測正常，已合回 main。
-- 14–16 查歷史 10/30 做完，在分支 `feat/history`（worktree `D:\Labs\agent-projects\kumiko-history`），等 user 實測後才合回 main。
+- 14–16 查歷史 10/30 完成，user 實測正常，已合回 main。worktree `D:\Labs\agent-projects\kumiko-history` 當時被佔用刪不掉，下次先 `git worktree remove ../kumiko-history` 再 `git branch -d feat/history`。
+- 下一步：18 後半「建立新儲存庫」，先出小樣（`design/new-repo.html`），user 看過再做。
 - 之後：18 後半「建立新儲存庫」（user 10/30 指定要做；先前提議本機 `git init`＋可勾同時在 GitHub 建立），要先出小樣。
 - 測試（Windows，feat/history）：前端 vitest 301 項、後端 Rust 364 項全過。`pr_tests.rs` 用假 gh 的三個測試改成只在 Unix 跑（原本 Windows 編譯不過）。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
