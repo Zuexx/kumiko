@@ -20,6 +20,7 @@ describe("帳號", () => {
   it("錯誤碼轉白話", () => {
     expect(adoErrText("ADO_AUTH")).toBe("權杖錯誤或已過期，請換一組新的");
     expect(adoErrText("KEYRING")).toBe("無法存取系統鑰匙圈，請確認 Kumiko 有權限");
+    expect(adoErrText("GIT_MISSING")).toBe("這台電腦還沒裝 Git，Kumiko 需要它才能運作");
     expect(adoErrText("ADO_SOURCE_GONE")).toContain("來源分支");
     expect(adoErrText("壞了")).toBe("壞了");
     expect(adoErrText("GH_STALE")).toBe("PR 有新的提交，請重新整理後再合併");

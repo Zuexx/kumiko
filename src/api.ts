@@ -169,6 +169,8 @@ export interface Account {
 }
 
 export const api = {
+  gitCheck: () => invoke<boolean>("git_check"),
+  platformInfo: () => invoke<{ os: string; arch: string }>("platform_info"),
   openRepo: (path: string) => invoke<RepoInfo>("open_repo", { path }),
   repoSummary: (root: string) => invoke<RepoSummary>("repo_summary", { root }),
   log: (repo: string, limit: number) => invoke<Commit[]>("log", { repo, limit }),

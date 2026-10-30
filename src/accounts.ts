@@ -41,6 +41,7 @@ const ERR_TEXT: Record<string, string> = {
   CLONE_AUTH: "沒有權限下載這個儲存庫",
   CLONE_NET: "連不上，請檢查網路",
   KEYRING: "無法存取系統鑰匙圈，請確認 Kumiko 有權限",
+  GIT_MISSING: "這台電腦還沒裝 Git，Kumiko 需要它才能運作",
 };
 
 const CLONE_FAILED = "CLONE_FAILED:";

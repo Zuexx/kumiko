@@ -42,12 +42,13 @@ export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
   try { s?.setItem("kumiko.cloneByOwner", String(v)); } catch { /* 忽略 */ }
 }
 
-export type SectionId = "look" | "layout" | "confirm" | "acct";
+export type SectionId = "look" | "layout" | "confirm" | "acct" | "about";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
   { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
   { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView"] },
   { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView"] },
   { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。", keys: ["cloneRoot", "cloneByOwner"] },
+  { id: "about", label: "關於", lead: "版本與回報問題時要附上的資訊。", keys: [] },
 ];
 
 /** 縮圖裡的一塊：b＝底（工具列、側欄），h＝這個選項強調的位置，s＝背景變暗；座標是百分比 */
