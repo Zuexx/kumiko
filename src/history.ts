@@ -62,14 +62,14 @@ export function blameBlocks(lines: { c: number }[]): boolean[] {
   return lines.map((l, i) => i === 0 || lines[i - 1].c !== l.c);
 }
 
-/** 依提交時間分 6 級：最新 0、最舊 5；尚未提交 -1 */
+/** 依提交時間的先後名次分 6 級：最新 0、最舊 5；尚未提交 -1。用名次而不是時間比例，一個很舊的提交才不會把其他全擠成同一色 */
 export function ageLevels(commits: { time: number; uncommitted: boolean }[]): number[] {
-  const times = commits.filter((c) => !c.uncommitted).map((c) => c.time);
-  const max = Math.max(...times), min = Math.min(...times);
+  const times = [...new Set(commits.filter((c) => !c.uncommitted).map((c) => c.time))].sort((a, b) => b - a);
+  const rank = new Map(times.map((t, i) => [t, i]));
   return commits.map((c) => {
     if (c.uncommitted) return -1;
-    if (max === min) return 0;
-    return Math.round(((max - c.time) / (max - min)) * 5);
+    if (times.length < 2) return 0;
+    return Math.round((rank.get(c.time)! / (times.length - 1)) * 5);
   });
 }
 

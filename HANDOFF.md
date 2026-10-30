@@ -5,10 +5,18 @@
 ## 現況
 - main 最新：23 打包安裝檔＋程式圖示（10/30 完成，發布 v0.1.0-beta.1）。
 - 12、13 標籤與分支 10/30 完成，user 實測正常，已合回 main。
-- 之後：14–16 查歷史（user 10/29 指定的順序）。
-- 待 user 決定：「建立新儲存庫」要不要做、排在哪（本機 `git init`＋可勾同時在 GitHub 建立，提議合成一個歡迎頁功能）。
-- 測試（Windows）：前端 vitest 281 項、後端 Rust 352 項全過。`pr_tests.rs` 用假 gh 的三個測試改成只在 Unix 跑（原本 Windows 編譯不過）。
+- 14–16 查歷史 10/30 做完，在分支 `feat/history`（worktree `D:\Labs\agent-projects\kumiko-history`），等 user 實測後才合回 main。
+- 之後：18 後半「建立新儲存庫」（user 10/30 指定要做；先前提議本機 `git init`＋可勾同時在 GitHub 建立），要先出小樣。
+- 測試（Windows，feat/history）：前端 vitest 301 項、後端 Rust 364 項全過。`pr_tests.rs` 用假 gh 的三個測試改成只在 Unix 跑（原本 Windows 編譯不過）。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
+
+## 查歷史（14–16，10/30 完成，待 user 實測）
+- 小樣 `design/history.html`；設計 `docs/superpowers/specs/2026-10-30-history-design.md`；計畫 `docs/superpowers/plans/2026-10-30-history.md`。
+- 後端 `src-tauri/src/history.rs`（測試在 `history_tests.rs`）：`file_history`（`git log --follow -M --numstat -z`，上限 1000 筆，多抓一筆判斷 `more`）、`blame`（`git blame --porcelain`；二進位回 `BLAME_BINARY`、超過 20000 行回 `BLAME_TOO_BIG`；工作目錄裡還沒提交過的檔案整份當「尚未提交」）、`commit_info`。`commands::diff` 多 `ignore_ws`（`-w`）。
+- 前端純邏輯：`src/history.ts`（版面設定存讀、`effectiveLayout`、`blameBlocks`、`ageLevels` 依名次分 6 級、`historyNote`、`gapsBetween`）、`src/wordDiff.ts`（字詞 LCS；行太長、組合太多或共同字詞不到 30% 就不標）、`src/splitDiff.ts`（並排的列配對）。
+- 畫面：`DiffView` 重寫（單欄／並排切換、忽略空白、字詞標示、標題列分頁「差異｜逐行追溯｜檔案歷史」；忽略空白時不能逐行暫存；有逐行留言時固定單欄）；`components/FileHistory.tsx`（`useFileHistory`）、`components/Blame.tsx`（`useBlame`，可一路往回追，有「回到原本的版本」），都回傳 `{center, detail}` 由 `RepoView` 放；樣式 `src/styles/history.css`。
+- 入口：檔案清單右鍵「檔案歷史／逐行追溯／複製路徑」（新檔案不能看歷史、提交裡被刪的檔案不能追溯）；差異標題列的分頁。差異版面改了用 `kumiko:diffLayout` 事件同步。
+- 自查截圖（harness，已刪）看過歷史 A/B/C、追溯 A/B/C、並排與單欄差異；截圖後把年代色從時間比例改成名次（一個很舊的提交會把其他全擠成同色）。沒在真的 app 裡點過。
 
 ## 標籤與分支（12、13，10/30 完成，user 實測正常）
 - 小樣 `design/tags-branches.html`；設計 `docs/superpowers/specs/2026-10-30-tags-branches-design.md`；計畫 `docs/superpowers/plans/2026-10-30-tags-branches.md`。

@@ -54,6 +54,11 @@ describe("ageLevels", () => {
     const cs = [{ time: 100, uncommitted: false }, { time: 600, uncommitted: false }, { time: 350, uncommitted: false }, { time: 0, uncommitted: true }];
     expect(ageLevels(cs)).toEqual([5, 0, 3, -1]);
   });
+  it("依先後名次分級，不被很舊的一個提交壓扁", () => {
+    const day = 86400;
+    const cs = [0, 1, 2, 9, 200].map((d) => ({ time: 1e9 - d * day, uncommitted: false }));
+    expect(ageLevels(cs)).toEqual([0, 1, 3, 4, 5]);
+  });
   it("時間都一樣時都算最新", () => {
     expect(ageLevels([{ time: 5, uncommitted: false }, { time: 5, uncommitted: false }])).toEqual([0, 0]);
   });
