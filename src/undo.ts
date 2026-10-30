@@ -39,6 +39,7 @@ export function stepTitle(s: UndoStep): Title {
     case "createBranch": return ["建立分支 ", c(d.branch)];
     case "deleteBranch": return ["刪除分支 ", c(d.branch)];
     case "deleteRemote": return ["刪除遠端分支 ", c(`${d.remote}/${d.branch}`)];
+    case "renameBranch": return ["把分支 ", c(d.from), " 改名成 ", c(d.to)];
     case "discard": return d.files.length === 1 ? ["捨棄 ", c(d.files[0]), " 的變更"] : [`捨棄 ${d.files.length} 個檔案的變更`];
     case "stashPush": return ["存入暫存區"];
     case "stashPop": return ["取出暫存"];
@@ -67,6 +68,7 @@ export function stepEffect(s: UndoStep, undone: boolean): string {
     case "createBranch": return r("刪掉這個分支");
     case "deleteBranch": return r("在原位置重建");
     case "deleteRemote": return r("把分支推回遠端");
+    case "renameBranch": return r(`改回 ${d.from ?? ""}${d.remote ? `（${d.remote} 上的名稱不會改回來）` : ""}`);
     case "discard": return r("從備份把檔案放回來");
     case "stashPush": return r("把變更取回工作目錄");
     case "stashPop": return r("變更收回暫存區");

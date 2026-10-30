@@ -34,6 +34,8 @@ import { afterPick, backRange, isTypingTarget, remoteConfirm, stepPlain, type Un
 import { UndoHistory } from "./components/UndoHistory";
 import { BackConfirm, PushedChoice } from "./components/UndoDialogs";
 import type { ToastAction } from "./components/ui";
+import { useRefEdit } from "./components/RefEdit";
+import type { RefEditView } from "./refEdit";
 
 const LIMIT = 5000;
 const WIP = "WIP";
@@ -50,7 +52,7 @@ export interface RepoViewProps {
   T: GraphTheme;
   panes: Panes; setPanes: (p: Panes) => void;
   cols: GraphCols; setCols: (c: GraphCols) => void;
-  conflictView: ConflictView; mergeView: MergeView; prView: PrView; undoView: UndoView;
+  conflictView: ConflictView; mergeView: MergeView; refEditView: RefEditView; prView: PrView; undoView: UndoView;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
@@ -70,8 +72,10 @@ export interface RepoViewProps {
   gh: GhState | null; reloadGh: () => void | Promise<void>;
 }
 
+const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
+
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -105,6 +109,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     | { kind: "pushed"; step: UndoStep; canRevert: boolean; rest: number }
     | null>(null);
   const undoRef = useRef<HTMLDivElement>(null);
+  // 遠端有哪些標籤；null＝還不知道（還沒查完或連不上）
+  const [remoteTags, setRemoteTags] = useState<Set<string> | null>(null);
+  const loadRemoteTags = useCallback((root: string) => {
+    api.remoteTags(root).then((t) => setRemoteTags(t ? new Set(t) : null)).catch(() => setRemoteTags(null));
+  }, []);
 
   const jump = useCallback((hash: string) => { setSelected(hash); setScrollTo({ hash, n: Date.now() }); }, []);
 
@@ -168,10 +177,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         if (!live) return;
         setRepo(info);
         refresh(info.root).catch((e) => toast(errText(e), true));
+        loadRemoteTags(info.root);
       })
       .catch((e) => live && setMissing(errText(e)));
     return () => { live = false; };
-  }, [root, refresh, toast, attempt]);
+  }, [root, refresh, toast, attempt, loadRemoteTags]);
 
   // ---------- 衍生資料 ----------
   const wipCount = status ? new Set(status.entries.map((e) => e.path)).size : 0;
@@ -186,6 +196,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const graph = useMemo(() => layoutGraph(rows), [rows]);
   const parentsOf = useMemo(() => new Map(commits.map((c) => [c.hash, c.parents])), [commits]);
   const byHash = useMemo(() => new Map(commits.map((c) => [c.hash, c])), [commits]);
+  const refEdit = useRefEdit({
+    repo: repo?.root ?? "", refs: refs ?? NO_REFS, view: refEditView, remoteTags, openPrs: prs.prs,
+    inGraph: (h) => byHash.has(h), jump, toast,
+    changed: (tags) => {
+      if (!repo) return;
+      refresh(repo.root).catch((e) => toast(errText(e), true));
+      if (tags) loadRemoteTags(repo.root);
+    },
+  });
   const colOf = useMemo(() => new Map(rows.map((r, i) => [r.hash, graph.rows[i].col])), [rows, graph]);
   const colorOf = useCallback((h: string) => { const c = colOf.get(h); return c === undefined ? "var(--muted)" : T.palette[c % T.palette.length]; }, [colOf, T]);
 
@@ -223,8 +242,9 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       setBusy(null);
       refresh(repo.root).catch((e) => toast(errText(e), true));
       if (label === "fetch" || label === "pull" || label === "push" || label.startsWith("pr-")) prs.refresh();
+      if (label === "fetch" || label === "tag") loadRemoteTags(repo.root);
     }
-  }, [repo, refresh, toast, prs.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [repo, refresh, toast, prs.refresh, loadRemoteTags]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
@@ -305,6 +325,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       const act = (kind: ActionKind) => () => p && setActing({ kind, sha: hash, preview: p, mode: p.inHead ? "soft" : "hard", anchor });
       setMenu({ x, y, items: [
         { label: "在這裡建立分支…", onClick: () => newBranch(hash) },
+        { label: "在這裡加標籤…", onClick: () => refEdit.start({ kind: "tag", target: hash, title: hash.slice(0, 7), subject: c?.subject }) },
         { label: "切換到這個提交（分離 HEAD）", onClick: () => run("checkout", () => api.checkout(repo.root, hash), `已切換到 ${hash.slice(0, 7)}`) },
         ...(p && m ? [
           { sep: true as const },
@@ -742,12 +763,31 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         {refs ? (
           <Sidebar top={tabView === "C" ? tabs : null} refs={refs} colorOf={colorOf} focusTip={focusTip}
             onClickRef={(r) => { setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
-            onCheckout={checkoutRef}
-            onBranchMenu={(r, x, y) => setMenu({ x, y, items: [
-              ...(r.kind !== "tag" ? [{ label: "切換到這個分支", onClick: () => checkoutRef(r) }] : []),
+            onCheckout={checkoutRef} remoteTags={remoteTags} editing={refEdit.sideSlot}
+            onBranchMenu={(r, x, y) => setMenu({ x, y, items: r.kind === "tag" ? [
+              { label: "切換到這個標籤（分離 HEAD）", onClick: () => run("checkout", () => api.checkout(repo!.root, r.hash), `已切換到 ${r.name}`) },
               { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
+              { sep: true },
+              ...(refs.remotes.length && !remoteTags?.has(r.name)
+                ? [{ label: `推送到 ${refs.remotes.includes("origin") ? "origin" : refs.remotes[0]}`, onClick: () => run("tag", async () => {
+                    const rm = await api.pushTag(repo!.root, r.name);
+                    toast(`已把 ${r.name} 推送到 ${rm}`);
+                  }) }] : []),
+              { label: "複製名稱", onClick: () => copy(r.name) },
+              { sep: true },
+              { label: "刪除標籤…", onClick: () => refEdit.start({ kind: "deleteTag", ref: r }), danger: true },
+            ] : [
+              { label: "切換到這個分支", onClick: () => checkoutRef(r) },
+              { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
+              { label: "在這裡加標籤…", onClick: () => refEdit.start({ kind: "tag", target: r.hash, title: r.name, subject: byHash.get(r.hash)?.subject }) },
               ...(r.kind === "local" && connected(prs.forge) ? [{ label: "為這個分支開 PR…", onClick: () => setPrOpen({ kind: "create", head: r.name }) }] : []),
               { sep: true },
+              ...(r.kind === "local" ? [
+                { label: "改名…", onClick: () => refEdit.start({ kind: "rename", ref: r }) },
+                refs.refs.some((x) => x.kind === "remote")
+                  ? { label: "設定上游…", onClick: () => refEdit.start({ kind: "upstream", ref: r }) }
+                  : { label: "設定上游…", onClick: () => {}, disabled: "還沒有遠端分支，先推送一次" },
+              ] : []),
               { label: "複製名稱", onClick: () => copy(r.name) },
               ...(r.kind === "remote" || (r.kind === "local" && r.name !== refs.headBranch)
                 ? [{ sep: true } as MenuItem, { label: "刪除分支…", onClick: () => deleteRef(r) }] : []),
@@ -768,7 +808,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             <CommitGraph rows={rows} layout={graph.rows} maxLanes={graph.maxLanes} theme={T} pills={pills}
               selected={selected} focus={focus} matches={matches} wipText={`${wipCount} 個檔案已變更`} scrollTo={scrollTo}
               onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext} prOf={prOf} onPr={openPr}
-              cols={cols} onCols={setCols} />
+              cols={cols} onCols={setCols} slot={refEdit.graphSlot} />
           ) : <div className="loading">讀取中…</div>}
           {diffTarget?.key.startsWith("c:") ? (
             <ConflictEditor active={active} path={diffTarget.path} load={conflictLoad} operation={status?.operation ?? null} headBranch={refs?.headBranch ?? null}
@@ -858,6 +898,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       )}
       {dialog && <Dialog spec={dialog} onClose={closeDialog} />}
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
+      {refEdit.layer}
     </div>
   );
 }

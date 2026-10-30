@@ -3,10 +3,21 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：23 打包安裝檔＋程式圖示（10/30 完成，`feat/installers` `--no-ff` 合回 main，發布 v0.1.0-beta.1）。
-- **下一件事：12、13 標籤與分支改名**，之後 14–16 查歷史（user 10/29 指定的順序）。
-- 12、13 小樣已定案：`design/tags-branches.html`，A 對話框／B 就地兩種都留，設定頁可切換（預設 A 是我的決定）。小樣內容：提交圖與側欄右鍵加「在這裡加標籤…」「改名…」「設定上游…」，標籤右鍵加「推送到 origin」「刪除標籤…」；建立標籤預填下一個版號、有說明就建附註標籤、可勾「建立後推送」（記住上次）；刪除已推送的標籤可勾「也從 origin 刪除」（預設不勾）；已推送分支改名問「遠端也一起改／只改本機」；設定上游列出遠端分支（同名排第一、可搜尋、可不追蹤）；側欄雲朵斜線＝只在本機的標籤／沒有上游的分支。設計 `docs/superpowers/specs/2026-10-30-tags-branches-design.md`、計畫 `docs/superpowers/plans/2026-10-30-tags-branches.md`（10/30 寫好），下一步照計畫從 main 切 `feat/tags-branches` 實作。實測可用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
-- 測試：前端 vitest 258 項、後端 Rust 341 項全過。
+- main 最新：23 打包安裝檔＋程式圖示（10/30 完成，發布 v0.1.0-beta.1）。
+- 12、13 標籤與分支 10/30 完成，user 實測正常，已合回 main。
+- 之後：14–16 查歷史（user 10/29 指定的順序）。
+- 待 user 決定：「建立新儲存庫」要不要做、排在哪（本機 `git init`＋可勾同時在 GitHub 建立，提議合成一個歡迎頁功能）。
+- 測試（Windows）：前端 vitest 281 項、後端 Rust 352 項全過。`pr_tests.rs` 用假 gh 的三個測試改成只在 Unix 跑（原本 Windows 編譯不過）。
+- 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
+
+## 標籤與分支（12、13，10/30 完成，user 實測正常）
+- 小樣 `design/tags-branches.html`；設計 `docs/superpowers/specs/2026-10-30-tags-branches-design.md`；計畫 `docs/superpowers/plans/2026-10-30-tags-branches.md`。
+- 後端（`commands.rs` 的「標籤與分支」段）：`pick_remote`（有上游用上游的遠端，否則 origin，否則第一個；`push` 也改用它）、`check_ref_name`、`remote_tags`（`ls-remote --tags`，連不上回 None）、`create_tag`（有說明就 `-a -F -`）、`push_tag`（推 `refs/tags/<名稱>`）、`delete_tag`、`rename_branch`（`branch -m`；遠端一起改＝`push -u` 新名稱再 `--delete` 舊名稱，上游名稱必須和舊名相同）、`set_upstream`。推送那一步失敗不回 Err，回 `RemoteStep.error`／`RenameResult.pushError`、`deleteError`，前端照實寫到哪一步。`Ref` 多 `remoteHead`（遠端預設分支）。
+- 復原：`Kind::RenameBranch`，`apply` 用 `branch -m` 改回去（上游設定跟著搬）；標籤、上游設定不進復原。
+- 前端：純邏輯 `src/refEdit.ts`（`suggestTags`、`refNameError`、`upstreamChoices`、`renamePlan`、`cloudSlash`、設定 `kumiko.refEditView`／`kumiko.tagPush`）；`src/components/RefEdit.tsx` 的 `useRefEdit` 回傳 `start`、`graphSlot`（B 的虛線標籤，畫在 `CommitGraph` 那一列）、`sideSlot`（B 的側欄改名輸入框／上游小清單的錨點）、`layer`（對話框或小卡片）；小卡片找 `[data-inline-edit]` 定位。遠端標籤集合在 `RepoView`（開儲存庫、擷取、標籤操作後重查）。樣式 `src/styles/refedit.css`。
+- 改名時有開著的 PR（同儲存庫、head 是這個分支）預設「只改本機」並紅字列出會關閉的 PR；遠端預設分支不能從這裡改遠端名稱。
+- 自查截圖（harness，已刪）看過 A 三個對話框、刪除確認窗、B 的建立標籤與改名小卡片、上游小清單；沒在真的 app 裡點過。
+- 已知限制（先不修）：B 樣式要加標籤的提交不在已載入的 5000 筆內時改用對話框；本機分支區收起時 B 改名會直接取消；名稱相同但指向不同提交的標籤當作已推送。
 
 ## 打包安裝檔＋程式圖示（10/30 完成）
 - 設計 `docs/superpowers/specs/2026-10-30-installers-design.md`，計畫 `docs/superpowers/plans/2026-10-30-installers.md`。

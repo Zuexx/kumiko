@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Commit, PrSummary } from "../api";
 import { checkSummary, CK_ICON, prNum } from "../pr";
 import { edgeLit, type RowLayout } from "../graph";
@@ -44,6 +44,8 @@ interface Props {
   onPr?: (n: number) => void;
   cols: GraphCols;
   onCols: (c: GraphCols) => void;
+  /** 就地加標籤：畫在那一列分支標籤的最前面 */
+  slot?: { hash: string; node: ReactNode } | null;
 }
 
 /** 欄寬；graph 為 null 時依車道數自動 */
@@ -179,6 +181,7 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
         onMouseDown={() => props.onSelect(c.hash)}
         onContextMenu={(e) => { e.preventDefault(); props.onSelect(c.hash); if (!c.wip) props.onContext(c.hash, e.clientX, e.clientY); }}>
         <div className="refs">
+          {props.slot?.hash === c.hash && props.slot.node}
           {rp?.length ? <PillView pills={rp} color={lc} T={T} onPill={props.onPill} /> : null}
           {(() => {
             const pr = rp && props.prOf ? rp.map(props.prOf).find(Boolean) : undefined;

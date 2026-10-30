@@ -5,6 +5,7 @@ import { MERGE_VIEWS, type MergeView } from "./merge";
 import { PR_VIEWS, type PrView } from "./pr";
 import { UNDO_VIEWS, type UndoView } from "./undo";
 import { TAB_VIEWS, type TabView } from "./tabs";
+import { REF_EDIT_VIEWS, type RefEditView } from "./refEdit";
 
 export interface Settings {
   theme: ThemeId;
@@ -13,6 +14,7 @@ export interface Settings {
   prView: PrView;
   conflictView: ConflictView;
   mergeView: MergeView;
+  refEditView: RefEditView;
   /** 下載位置；空字串＝預設（家目錄/Documents/GitHub） */
   cloneRoot: string;
   /** 下載時依擁有者分資料夾 */
@@ -22,7 +24,7 @@ export type SettingKey = keyof Settings;
 export type LayoutKey = Exclude<SettingKey, "theme" | "cloneRoot" | "cloneByOwner">;
 
 export const SETTING_DEFAULTS: Settings = {
-  theme: "B", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A",
+  theme: "B", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A", refEditView: "A",
   cloneRoot: "", cloneByOwner: true,
 };
 
@@ -46,7 +48,7 @@ export type SectionId = "look" | "layout" | "confirm" | "acct" | "about";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
   { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
   { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView"] },
-  { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView"] },
+  { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView", "refEditView"] },
   { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。", keys: ["cloneRoot", "cloneByOwner"] },
   { id: "about", label: "關於", lead: "版本與回報問題時要附上的資訊。", keys: [] },
 ];
@@ -98,6 +100,13 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
       A: [TB, SIDE, DIM, ["h", 28, 26, 44, 50]],
       B: [TB, SIDE, ["b", 24, 20, 74, 6], ["h", 24, 28, 74, 26], ["b", 24, 56, 74, 6]],
       C: [TB, SIDE, ["h", 70, 12, 30, 88]],
+    }),
+  },
+  refEditView: {
+    title: "標籤與分支的編輯方式", hint: "建立標籤、改名、設定上游時用對話框還是就地編輯；刪除一律用確認窗。",
+    opts: withThumbs(REF_EDIT_VIEWS, {
+      A: [TB, SIDE, DIM, ["h", 30, 28, 40, 44]],
+      B: [TB, SIDE, ["h", 2, 30, 18, 5], ["h", 30, 40, 14, 5], ["b", 30, 47, 30, 14]],
     }),
   },
 };

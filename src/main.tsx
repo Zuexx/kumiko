@@ -12,6 +12,7 @@ import "./styles/pr.css";
 import "./styles/undo.css";
 import "./styles/settings.css";
 import "./styles/remote.css";
+import "./styles/refedit.css";
 import "./styles/linecomments.css";
 import App from "./App";
 import { migrateKeys } from "./storage";

@@ -550,6 +550,7 @@ mod route {
         assert!(!invalid());
     }
 
+    #[cfg(unix)]
     #[test]
     fn forge_api_does_not_call_gh() {
         let t = Tmp::new();
@@ -586,6 +587,7 @@ mod route {
         assert_eq!(http.count(), 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn forge_expired_is_gh_auth() {
         let t = Tmp::new();
@@ -603,6 +605,7 @@ mod route {
         assert!(!std::path::Path::new(&t.path("fakegh/args.txt")).exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn forge_token_missing_is_gh_auth() {
         let t = Tmp::new();

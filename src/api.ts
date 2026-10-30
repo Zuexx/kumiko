@@ -24,6 +24,8 @@ export interface Ref {
   ahead: number;
   behind: number;
   gone: boolean;
+  /** 遠端分支是該遠端的預設分支 */
+  remoteHead: boolean;
 }
 export interface Stash { name: string; hash: string; message: string; time: number }
 export interface Refs {
@@ -78,6 +80,9 @@ export interface ActionPreview {
   join: CommitLine[];
 }
 export type ActionOutcome = MergeOutcome;
+/** 遠端那一步的結果；error 為 null 表示成功 */
+export interface RemoteStep { remote: string; error: string | null }
+export interface RenameResult { remote: string | null; pushError: string | null; deleteError: string | null }
 export interface RemoteLine { sha: string; subject: string; author: string; when: number }
 export interface Rejection { branch: string; upstream: string; remoteOnly: RemoteLine[]; lease: string }
 export interface UndoDetail {
@@ -192,6 +197,15 @@ export const api = {
   createBranch: (repo: string, name: string, start: string | null, checkout: boolean) =>
     invoke<void>("create_branch", { repo, name, start, checkout }),
   deleteBranch: (repo: string, name: string, force: boolean) => invoke<void>("delete_branch", { repo, name, force }),
+  checkRefName: (repo: string, kind: "tag" | "branch", name: string) => invoke<string | null>("check_ref_name", { repo, kind, name }),
+  remoteTags: (repo: string) => invoke<string[] | null>("remote_tags", { repo }),
+  createTag: (repo: string, name: string, target: string, message: string | null, push: boolean) =>
+    invoke<RemoteStep | null>("create_tag", { repo, name, target, message, push }),
+  pushTag: (repo: string, name: string) => invoke<string>("push_tag", { repo, name }),
+  deleteTag: (repo: string, name: string, remote: boolean) => invoke<RemoteStep | null>("delete_tag", { repo, name, remote }),
+  renameBranch: (repo: string, old: string, newName: string, remote: boolean) =>
+    invoke<RenameResult>("rename_branch", { repo, old, new: newName, remote }),
+  setUpstream: (repo: string, branch: string, upstream: string | null) => invoke<void>("set_upstream", { repo, branch, upstream }),
   deleteRemoteBranch: (repo: string, remote: string, branch: string) =>
     invoke<void>("delete_remote_branch", { repo, remote, branch }),
   fetch: (repo: string) => invoke<void>("fetch", { repo }),

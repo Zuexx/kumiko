@@ -670,3 +670,30 @@ fn merge_conflict_switch_and_abort_are_not_external() {
     run(commands::abort_operation(r.clone())).unwrap();
     assert_eq!(history(&r).unwrap()[0].id, top);
 }
+
+#[test]
+fn undo_rename_restores_upstream() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let _ = crate::commands::tests::with_remote(&t, &r);
+    run(commands::rename_branch(r.clone(), "main".into(), "trunk".into(), false)).unwrap();
+    undo1(&r).unwrap();
+    let s = capture(&r).unwrap();
+    assert_eq!(s.head, Head::Branch("main".into()));
+    assert!(!s.branches.contains_key("trunk"));
+    assert_eq!(sh(&r, &["rev-parse", "--abbrev-ref", "main@{u}"]).trim(), "origin/main", "上游設定跟著回來");
+}
+
+#[test]
+fn redo_rename() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["branch", "side"]);
+    run(commands::rename_branch(r.clone(), "side".into(), "side2".into(), false)).unwrap();
+    undo1(&r).unwrap();
+    assert!(capture(&r).unwrap().branches.contains_key("side"));
+    redo1(&r).unwrap();
+    let s = capture(&r).unwrap();
+    assert!(s.branches.contains_key("side2"));
+    assert!(!s.branches.contains_key("side"));
+}

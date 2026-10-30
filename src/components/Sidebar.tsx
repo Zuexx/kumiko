@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { Ref, Refs, Stash } from "../api";
+import { cloudSlash } from "../refEdit";
+import { IcCloudOff } from "./icons";
 
 interface Props {
   refs: Refs;
@@ -15,9 +17,13 @@ interface Props {
   extra?: ReactNode;
   /** 畫在拉取要求區之後、標籤之前（最近操作） */
   undoSlot?: { count: number; body: ReactNode };
+  /** 遠端有哪些標籤；null＝還不知道 */
+  remoteTags: Set<string> | null;
+  /** 就地編輯中的本機分支：node 取代名稱（改名的輸入框），null 時只當小卡片的錨點 */
+  editing?: { name: string; node: ReactNode | null } | null;
 }
 
-export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop, top, extra, undoSlot }: Props) {
+export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop, top, extra, undoSlot, remoteTags, editing }: Props) {
   const [closed, setClosed] = useState<Set<string>>(new Set(["tags"]));
   const toggle = (k: string) => setClosed((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
@@ -30,14 +36,19 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
     byRemote.get(k)!.push(r);
   }
 
-  const item = (r: Ref, label: string, cls = "") => (
-    <div key={r.kind + r.name} className={`it ${cls}${focusTip === r.hash ? " on" : ""}`} title={r.name}
+  const item = (r: Ref, label: string, cls = "") => {
+    const ed = r.kind === "local" && editing?.name === r.name ? editing : null;
+    return (
+    <div key={r.kind + r.name} className={`it ${cls}${focusTip === r.hash || ed ? " on" : ""}`} title={r.name} data-inline-edit={ed ? "" : undefined}
       data-branch={r.kind === "tag" ? undefined : r.name} data-drop={r.kind === "local" ? r.name : undefined}
       onClick={() => onClickRef(r)}
       onDoubleClick={() => r.kind !== "tag" && onCheckout(r)}
       onContextMenu={(e) => { e.preventDefault(); onBranchMenu(r, e.clientX, e.clientY); }}>
       <span className="dot" style={{ background: colorOf(r.hash) }} />
-      <span className="nm">{label}</span>
+      {ed?.node ?? <span className="nm">{label}</span>}
+      {cloudSlash(r, refs.remotes, remoteTags) && (
+        <span className="loc" title={r.kind === "tag" ? "只在本機，還沒推送" : "沒有上游，推送時會建立"}><IcCloudOff /></span>
+      )}
       {r.kind === "local" && (r.ahead > 0 || r.behind > 0 || r.gone) && (
         <span className="ab">
           {r.gone ? <span title="上游分支已刪除">⊘</span> : null}
@@ -46,7 +57,8 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
         </span>
       )}
     </div>
-  );
+    );
+  };
 
   const head = (key: string, title: string, n: number) => (
     <h4 onClick={() => toggle(key)}><span>{closed.has(key) ? "▸" : "▾"} {title}</span><span>{n}</span></h4>

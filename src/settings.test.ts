@@ -6,6 +6,7 @@ import { loadMergeView } from "./merge";
 import { loadPrView } from "./pr";
 import { loadUndoView } from "./undo";
 import { loadTabView } from "./tabs";
+import { loadRefEditView } from "./refEdit";
 
 const empty = { getItem: () => null, setItem: () => {} };
 
@@ -18,6 +19,7 @@ describe("設定頁", () => {
       prView: loadPrView(empty),
       conflictView: loadConflictView(empty),
       mergeView: loadMergeView(empty),
+      refEditView: loadRefEditView(empty),
       cloneRoot: loadCloneRoot(empty),
       cloneByOwner: loadCloneByOwner(empty),
     });
@@ -44,6 +46,11 @@ describe("設定頁", () => {
       for (const o of s.opts) expect(o.rects.length).toBeGreaterThan(0);
       expect(s.opts.map((o) => o.id)).toContain(SETTING_DEFAULTS[key as keyof typeof SETTING_DEFAULTS]);
     }
+  });
+
+  it("標籤與分支的編輯方式放在「編輯與確認」", () => {
+    expect(SECTIONS.find((s) => s.id === "confirm")!.keys).toContain("refEditView");
+    expect(LAYOUT_SETTINGS.refEditView.opts.map((o) => o.id)).toEqual(["A", "B"]);
   });
 
   it("捲動時左邊亮起畫面頂端所在的分類", () => {

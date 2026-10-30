@@ -1,0 +1,51 @@
+/* 標籤與分支的編輯：對話框（A）、就地編輯與小卡片（B）、側欄雲朵斜線 */
+
+.side .it .loc { display: flex; align-items: center; color: var(--muted); flex: none; }
+.side .it .loc svg { width: 13px; height: 13px; }
+.side .it .re-side-input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--accent); border-radius: 5px; padding: 1px 6px; outline: none; height: 22px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+.row .refs .pill.re-newtag { border-style: dashed; border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); padding: 0 6px; max-width: none; cursor: text; }
+.row .refs .pill.re-newtag input { background: none; border: 0; outline: none; color: inherit; width: 110px; padding: 1px 0; font-size: 11px; }
+
+.re-modal { display: flex; flex-direction: column; gap: 10px; }
+.re-modal h3 { margin: 0; }
+.re-modal p { margin: 0; }
+.re-modal > input { margin-bottom: 0; }
+.re-modal .acts { margin-top: 6px; }
+.re-field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+.re-field input { margin-bottom: 0; }
+.re-sug { font-size: 11.5px; color: var(--muted); margin-top: 5px; }
+.re-sug b { color: var(--accent); font-weight: 500; cursor: pointer; margin-left: 6px; }
+.re-sug b:hover { text-decoration: underline; }
+.re-err { font-size: 11.5px; color: var(--del); margin-top: 5px; line-height: 1.5; word-break: break-word; }
+.re-note { font-size: 12px; color: var(--muted); }
+.re-msg { width: 100%; height: 64px; resize: none; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; outline: none; color: var(--text); font: inherit; }
+.re-msg:focus { border-color: var(--accent); }
+.opt.danger input { accent-color: var(--del); }
+
+.re-radio { display: flex; flex-direction: column; gap: 6px; }
+.re-op { display: flex; gap: 9px; align-items: flex-start; border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; background: var(--panel2); cursor: pointer; line-height: 1.5; }
+.re-op input { margin-top: 4px; accent-color: var(--accent); }
+.re-op.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--panel2)); }
+.re-op.off { cursor: default; opacity: .7; }
+.re-op small { display: block; color: var(--muted); font-size: 11.5px; }
+.re-op small.re-danger { color: var(--del); }
+
+.re-list { border: 1px solid var(--line); border-radius: 8px; max-height: 220px; overflow: auto; background: var(--bg); }
+.re-li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.re-li:last-child { border-bottom: 0; }
+.re-li:hover { background: var(--hover); }
+.re-li.on { background: var(--sel); color: var(--accent); }
+.re-li small { margin-left: auto; color: var(--muted); font-size: 11px; }
+.re-li.none { color: var(--muted); }
+
+.re-pop { position: fixed; z-index: 45; width: 300px; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow); padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 8px; }
+.re-pop.right { width: 260px; }
+.re-pop .re-list { border: 0; background: none; max-height: 280px; }
+.re-pop .re-li { border-bottom: 0; border-radius: 6px; }
+.re-pop .re-search { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; outline: none; color: var(--text); }
+.re-hint { color: var(--muted); font-size: 11.5px; }
+.re-hint kbd { font-family: var(--font); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+.re-modal input[type="checkbox"], .re-modal input[type="radio"] { width: auto; margin-bottom: 0; flex: none; padding: 0; }
