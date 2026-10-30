@@ -26,6 +26,19 @@ pub struct RepoInfo {
     name: String,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformInfo {
+    pub os: &'static str,
+    pub arch: &'static str,
+}
+
+/// 作業系統與架構（關於視窗的「複製版本資訊」用）
+#[tauri::command]
+pub fn platform_info() -> PlatformInfo {
+    PlatformInfo { os: std::env::consts::OS, arch: std::env::consts::ARCH }
+}
+
 /// 這台電腦能不能執行 git（沒裝 Git 時前端顯示提示）
 #[tauri::command]
 pub async fn git_check() -> bool {

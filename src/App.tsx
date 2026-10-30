@@ -18,6 +18,8 @@ import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 import { SettingsPage } from "./components/SettingsPage";
 import { GitMissing } from "./components/GitMissing";
+import { AboutDialog } from "./components/AboutDialog";
+import { listen } from "@tauri-apps/api/event";
 import { loadCloneByOwner, loadCloneRoot, saveCloneByOwner, saveCloneRoot, type SectionId, type SettingKey, type Settings } from "./settings";
 
 function store<T>(key: string, fallback: T): T {
@@ -136,6 +138,13 @@ export default function App() {
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SectionId | undefined>();
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const closeAbout = useCallback(() => setAboutOpen(false), []);
+  // Mac 選單的「關於 Kumiko」
+  useEffect(() => {
+    const un = listen("show-about", () => setAboutOpen(true));
+    return () => { un.then((f) => f()).catch(() => {}); };
+  }, []);
   const openSettings = useCallback((section?: SectionId) => { setSettingsSection(section); setSettingsOpen(true); }, []);
   const [settingsRev, setSettingsRev] = useState(0);
   const closeSettings = useCallback(() => { setSettingsOpen(false); setSettingsRev((n) => n + 1); }, []);
@@ -193,8 +202,9 @@ export default function App() {
             </div>
           );
         })}
-        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} section={settingsSection} gh={gh} reloadGh={reloadGh} onClose={closeSettings} /></div>}
+        {settingsOpen && <div className="page"><SettingsPage values={settings} onChange={changeSetting} section={settingsSection} gh={gh} reloadGh={reloadGh} onClose={closeSettings} onAbout={() => setAboutOpen(true)} /></div>}
       </div>
+      <AboutDialog open={aboutOpen} onClose={closeAbout} />
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
     </div>

@@ -6,7 +6,9 @@ import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
 import { LAYOUT_SETTINGS, SECTIONS, SETTING_DEFAULTS, currentSection, type LayoutKey, type Rect, type SectionId, type SettingKey, type Settings } from "../settings";
 import { defaultCloneRoot } from "../remoteRepos";
 import { AccountsSection } from "./AccountsSection";
-import { IcBack, IcLayout, IcPalette, IcShield, IcUser } from "./icons";
+import { IcBack, IcInfo, IcLayout, IcPalette, IcShield, IcUser } from "./icons";
+import { AppIcon, CopyVersion, useAboutInfo } from "./AboutDialog";
+import { osLabel } from "../about";
 
 interface Props {
   values: Settings;
@@ -16,12 +18,14 @@ interface Props {
   section?: SectionId;
   gh: GhState | null;
   reloadGh: () => void;
+  /** 開啟關於視窗 */
+  onAbout: () => void;
 }
 
-const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, acct: <IcUser /> };
+const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, acct: <IcUser />, about: <IcInfo /> };
 
 /** 設定整頁：佔滿分頁區域，左邊分類（點了捲到該段），右邊所有設定；改了立即生效 */
-export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh }: Props) {
+export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh, onAbout }: Props) {
   const [cur, setCur] = useState<SectionId>("look");
   const body = useRef<HTMLDivElement>(null);
   const secs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
@@ -68,7 +72,9 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh 
             <section key={s.id} className="settings-sec" ref={(el) => { secs.current[s.id] = el; }}>
               <h2>{s.label}</h2>
               <p className="lead">{s.lead}</p>
-              {s.id === "acct" ? (
+              {s.id === "about" ? (
+                <AboutSetting onAbout={onAbout} />
+              ) : s.id === "acct" ? (
                 <>
                   <AccountsSection gh={gh} reloadGh={reloadGh} />
                   <CloneSetting root={values.cloneRoot} byOwner={values.cloneByOwner}
@@ -89,6 +95,22 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh 
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 關於：版號、作業系統、複製版本資訊 */
+function AboutSetting({ onAbout }: { onAbout: () => void }) {
+  const info = useAboutInfo();
+  return (
+    <div className="settings-set about-set">
+      <AppIcon size={48} />
+      <div className="about-text">
+        <h3>Kumiko {info.version}</h3>
+        <div className="hint">{osLabel(info.os, info.arch)}</div>
+      </div>
+      <CopyVersion info={info} />
+      <button className="btn" onClick={onAbout}>開啟關於視窗</button>
     </div>
   );
 }

@@ -38,11 +38,12 @@ mod remote_repos_tests;
 /// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
 #[cfg(target_os = "macos")]
 fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
-    use tauri::menu::{Menu, PredefinedMenuItem as P, Submenu};
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem as P, Submenu};
     let name = app.package_info().name.clone();
     Menu::with_items(app, &[
         &Submenu::with_items(app, name, true, &[
-            &P::about(app, None, None)?,
+            // 自訂項目：送事件給前端開 Kumiko 自己的關於視窗，兩個平台長一樣
+            &MenuItem::with_id(app, "about", "關於 Kumiko", true, None::<&str>)?,
             &P::separator(app)?,
             &P::services(app, None)?,
             &P::separator(app)?,
@@ -71,7 +72,12 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init());
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(mac_menu);
+    let builder = builder.menu(mac_menu).on_menu_event(|app, e| {
+        use tauri::Emitter;
+        if e.id() == "about" {
+            let _ = app.emit("show-about", ());
+        }
+    });
     builder
         .setup(|app| {
             // 讓 Kumiko 的網路 git 指令用目前的 GitHub／Azure DevOps 帳號
@@ -81,6 +87,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::git_check,
+            commands::platform_info,
             accounts::accounts_list,
             accounts::account_connect,
             accounts::account_remove,
