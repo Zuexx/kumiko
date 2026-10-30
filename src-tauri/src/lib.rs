@@ -12,6 +12,7 @@ mod git;
 mod git_auth;
 mod github;
 mod github_http;
+mod history;
 mod pr;
 mod remote_repos;
 mod undo;
@@ -87,6 +88,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::git_check,
+            history::file_history,
+            history::blame,
+            history::commit_info,
             commands::platform_info,
             accounts::accounts_list,
             accounts::account_connect,

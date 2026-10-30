@@ -5,7 +5,7 @@ use md5::{Digest, Md5};
 use serde::Serialize;
 use std::path::Path;
 
-fn e2s(e: git2::Error) -> String {
+pub(crate) fn e2s(e: git2::Error) -> String {
     e.message().to_string()
 }
 
@@ -114,18 +114,18 @@ pub async fn repo_summary(root: String) -> Result<RepoSummary, String> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Commit {
-    hash: String,
-    parents: Vec<String>,
-    author: String,
-    email: String,
-    avatar: String,
-    time: i64,
-    subject: String,
-    body: String,
+    pub(crate) hash: String,
+    pub(crate) parents: Vec<String>,
+    pub(crate) author: String,
+    pub(crate) email: String,
+    pub(crate) avatar: String,
+    pub(crate) time: i64,
+    pub(crate) subject: String,
+    pub(crate) body: String,
 }
 
 /// GitHub noreply 信箱可直接對應帳號頭像，其餘用 Gravatar（查不到時前端顯示縮寫）。
-fn avatar_url(email: &str) -> String {
+pub(crate) fn avatar_url(email: &str) -> String {
     let e = email.trim().to_lowercase();
     if let Some(local) = e.strip_suffix("@users.noreply.github.com") {
         if let Some((id, _)) = local.split_once('+') {
@@ -138,6 +138,27 @@ fn avatar_url(email: &str) -> String {
     let digest = Md5::digest(e.as_bytes());
     let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
     format!("https://www.gravatar.com/avatar/{hex}?s=64&d=404")
+}
+
+/// 把 git2 的提交轉成前端用的格式（提交圖、檔案歷史共用）。
+pub(crate) fn commit_of_git(c: &git2::Commit) -> Commit {
+    let author = c.author();
+    let email = author.email().unwrap_or("").to_string();
+    let msg = String::from_utf8_lossy(c.message_bytes()).into_owned();
+    let (subject, body) = match msg.split_once('\n') {
+        Some((s, b)) => (s.trim_end().to_string(), b.trim().to_string()),
+        None => (msg.trim_end().to_string(), String::new()),
+    };
+    Commit {
+        hash: c.id().to_string(),
+        parents: c.parent_ids().map(|p| p.to_string()).collect(),
+        author: String::from_utf8_lossy(author.name_bytes()).into_owned(),
+        avatar: avatar_url(&email),
+        email,
+        time: author.when().seconds(),
+        subject,
+        body,
+    }
 }
 
 #[tauri::command]
@@ -153,24 +174,7 @@ pub async fn log(repo: String, limit: u32) -> Result<Vec<Commit>, String> {
         let _ = walk.push_head(); // 還沒有提交或分離 HEAD 都可能失敗
         let mut out = Vec::new();
         for oid in walk.take(limit as usize) {
-            let c = r.find_commit(oid.map_err(e2s)?).map_err(e2s)?;
-            let author = c.author();
-            let email = author.email().unwrap_or("").to_string();
-            let msg = String::from_utf8_lossy(c.message_bytes()).into_owned();
-            let (subject, body) = match msg.split_once('\n') {
-                Some((s, b)) => (s.trim_end().to_string(), b.trim().to_string()),
-                None => (msg.trim_end().to_string(), String::new()),
-            };
-            out.push(Commit {
-                hash: c.id().to_string(),
-                parents: c.parent_ids().map(|p| p.to_string()).collect(),
-                author: String::from_utf8_lossy(author.name_bytes()).into_owned(),
-                avatar: avatar_url(&email),
-                email,
-                time: author.when().seconds(),
-                subject,
-                body,
-            });
+            out.push(commit_of_git(&r.find_commit(oid.map_err(e2s)?).map_err(e2s)?));
         }
         Ok(out)
     })
@@ -465,8 +469,16 @@ pub async fn diff(
     path: String,
     orig_path: Option<String>,
     hash: Option<String>,
+    ignore_ws: Option<bool>,
 ) -> Result<Diff, String> {
     blocking(move || {
+        // 忽略空白：只影響顯示，前端此時不允許逐行暫存
+        let ws = |mut a: Vec<String>| {
+            if ignore_ws.unwrap_or(false) {
+                a.insert(1, "-w".into());
+            }
+            a
+        };
         let mut paths = vec![path.clone()];
         if let Some(o) = orig_path {
             paths.push(o);
@@ -500,15 +512,15 @@ pub async fn diff(
                 }
                 return Ok(finish_diff(text));
             }
-            "staged" => with_paths(vec!["diff".into(), "--cached".into(), "-M".into(), "--no-ext-diff".into()]),
-            "unstaged" => with_paths(vec!["diff".into(), "--no-ext-diff".into()]),
+            "staged" => with_paths(ws(vec!["diff".into(), "--cached".into(), "-M".into(), "--no-ext-diff".into()])),
+            "unstaged" => with_paths(ws(vec!["diff".into(), "--no-ext-diff".into()])),
             "commit" => {
                 let h = hash.ok_or("缺少提交編號")?;
                 let parent = format!("{h}^1");
                 if git(&repo, &["rev-parse", "--verify", "-q", &parent]).is_ok() {
-                    with_paths(vec!["diff".into(), "-M".into(), "--no-ext-diff".into(), parent, h])
+                    with_paths(ws(vec!["diff".into(), "-M".into(), "--no-ext-diff".into(), parent, h]))
                 } else {
-                    with_paths(vec!["show".into(), "--format=".into(), "--no-ext-diff".into(), h])
+                    with_paths(ws(vec!["show".into(), "--format=".into(), "--no-ext-diff".into(), h]))
                 }
             }
             _ => return Err(format!("未知的差異模式：{mode}")),
