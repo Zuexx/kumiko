@@ -91,7 +91,8 @@ export function useRefEdit(c: Ctx) {
 
   // ---------- 建立標籤 ----------
   const sug = suggestTags(tagNames);
-  const tagErr = req?.kind === "tag" ? refNameError(name, tagNames, "標籤") : null;
+  // 送出中不重新檢查名稱：本機已經改好、還在推送時，名稱會被當成「已經有了」
+  const tagErr = req?.kind === "tag" && !busy ? refNameError(name, tagNames, "標籤") : null;
   const submitTag = () => {
     if (req?.kind !== "tag" || tagErr || busy) return;
     const n = name.trim(), wantPush = push && !!remoteName;
@@ -122,7 +123,7 @@ export function useRefEdit(c: Ctx) {
 
   // ---------- 改名 ----------
   const plan = req?.kind === "rename" ? renamePlan(req.ref, c.refs.refs, c.openPrs) : null;
-  const renameErr = req?.kind === "rename"
+  const renameErr = req?.kind === "rename" && !busy
     ? (name.trim() === req.ref.name ? "和原本的名稱一樣" : refNameError(name, localNames, "分支")) : null;
   const submitRename = () => {
     if (req?.kind !== "rename" || !plan || renameErr || busy) return;
@@ -195,7 +196,7 @@ export function useRefEdit(c: Ctx) {
         {failLine}
         <div className="acts">
           <button className="btn" onClick={close}>取消</button>
-          <button className="btn danger" disabled={busy} onClick={() => submitDelete()}>刪除</button>
+          <button className="btn danger" disabled={busy} onClick={() => submitDelete()}>{busy ? "刪除中…" : "刪除"}</button>
         </div>
       </Modal>
     );
@@ -224,7 +225,7 @@ export function useRefEdit(c: Ctx) {
         {failLine}
         <div className="acts">
           <button className="btn" onClick={close}>取消</button>
-          <button className="btn pri" disabled={!!tagErr || busy} onClick={submitTag}>建立標籤</button>
+          <button className="btn pri" disabled={!!tagErr || busy} onClick={submitTag}>{busy ? "建立中…" : "建立標籤"}</button>
         </div>
       </Modal>
     );
@@ -263,7 +264,7 @@ export function useRefEdit(c: Ctx) {
         {failLine}
         <div className="acts">
           <button className="btn" onClick={close}>取消</button>
-          <button className="btn pri" disabled={!!renameErr || busy} onClick={submitRename}>改名</button>
+          <button className="btn pri" disabled={!!renameErr || busy} onClick={submitRename}>{busy ? "改名中…" : "改名"}</button>
         </div>
       </Modal>
     );
@@ -301,7 +302,7 @@ export function useRefEdit(c: Ctx) {
         {failLine}
         <div className="acts">
           <button className="btn" onClick={close}>取消</button>
-          <button className="btn pri" disabled={busy || pick === b.upstream} onClick={() => setUp(b, pick)}>設定</button>
+          <button className="btn pri" disabled={busy || pick === b.upstream} onClick={() => setUp(b, pick)}>{busy ? "設定中…" : "設定"}</button>
         </div>
       </Modal>
     );
