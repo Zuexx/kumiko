@@ -4,7 +4,7 @@
 
 ## 現況
 - main 最新：23 打包安裝檔＋程式圖示（10/30 完成，發布 v0.1.0-beta.1）。
-- **12、13 標籤與分支已做完，在分支 `feat/tags-branches`（worktree `D:\Labsgent-projects\kumiko-tags`），等 user 實測**（步驟見計畫 Task 9 Step 4），確認後 `--no-ff` 合回 main。
+- **12、13 標籤與分支已做完，在分支 `feat/tags-branches`（worktree `D:\Labs\agent-projects\kumiko-tags`），等 user 實測**（步驟見計畫 Task 9 Step 4），確認後 `--no-ff` 合回 main。
 - 之後：14–16 查歷史（user 10/29 指定的順序）。
 - 待 user 決定：「建立新儲存庫」要不要做、排在哪（本機 `git init`＋可勾同時在 GitHub 建立，提議合成一個歡迎頁功能）。
 - 測試（Windows）：前端 vitest 281 項、後端 Rust 352 項全過。`pr_tests.rs` 用假 gh 的三個測試改成只在 Unix 跑（原本 Windows 編譯不過）。
