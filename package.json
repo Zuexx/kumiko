@@ -1,7 +1,7 @@
 {
   "name": "kumiko",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.0-beta.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
-    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml"
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "release": "node scripts/release.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans-tc": "^5.3.1",
