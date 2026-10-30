@@ -20,6 +20,11 @@ describe("說明文字", () => {
     expect(stepPlain(s("discard", { files: ["a", "b", "c"] }))).toBe("捨棄 3 個檔案的變更");
     expect(stepPlain(s("discard", { files: ["src/a.ts"] }))).toBe("捨棄 src/a.ts 的變更");
   });
+  it("分支改名", () => {
+    expect(stepPlain(s("renameBranch", { from: "feature/login", to: "feature/sign-in" }))).toBe("把分支 feature/login 改名成 feature/sign-in");
+    expect(stepEffect(s("renameBranch", { from: "a", to: "b" }), false)).toBe("復原後：改回 a");
+    expect(stepEffect(s("renameBranch", { from: "a", to: "b", remote: "origin" }), false)).toBe("復原後：改回 a（origin 上的名稱不會改回來）");
+  });
   it("已復原的步驟", () => {
     expect(stepEffect(s("commit"), true)).toBe("已復原，可重做");
   });

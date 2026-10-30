@@ -814,6 +814,12 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool) -> Re
             }
             return Ok(());
         }
+        // 用 branch -m 改回去，上游設定才會跟著搬
+        (Some(Kind::RenameBranch), Source::Entry(e)) => {
+            let (old, new) = (e.detail.from.clone().unwrap_or_default(), e.detail.to.clone().unwrap_or_default());
+            if want == &e.before { git(repo, &["branch", "-m", &new, &old])?; } else { git(repo, &["branch", "-m", &old, &new])?; }
+            return Ok(());
+        }
         (Some(Kind::StashPush), Source::Entry(e)) => {
             if want == &e.before { git(repo, &["stash", "pop", "-q"])?; }
             else {
