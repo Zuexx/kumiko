@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 查歷史小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--del:#f7768e;--mod:#e0af68;--ren:#7aa2f7;
+  --diff-add:rgba(158,206,106,.10);--diff-del:rgba(247,118,142,.10);
+  --diff-add-strong:rgba(158,206,106,.22);--diff-del-strong:rgba(247,118,142,.22);
+  --word-add:rgba(158,206,106,.38);--word-del:rgba(247,118,142,.40);
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch button.feat.on{background:#fff2;color:var(--text)}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:#c4c4cc;font-size:12px;background:#000d;border:1px solid var(--line);border-radius:8px;padding:8px 14px;max-width:min(900px,92vw);line-height:1.6}
+.note b{color:var(--accent)}
+
+.app{height:100%;display:grid;grid-template-rows:56px 1fr}
+.toolbar{display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line)}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.main{display:grid;grid-template-columns:220px minmax(0,1fr) 320px;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line)}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.it{display:flex;align-items:center;gap:8px;padding:0 10px;height:28px;border-radius:6px;margin:0 6px}
+.it.on{background:var(--sel)}
+.it .dot{width:8px;height:8px;border-radius:50%}
+.center{position:relative;min-width:0;overflow:hidden}
+.detail{background:var(--panel);border-left:1px solid var(--line);min-height:0;overflow:auto;position:relative}
+
+/* 提交圖 */
+.graph{padding:6px 0}
+.row{display:flex;align-items:center;height:30px;padding-left:20px;gap:10px;position:relative;cursor:pointer}
+.row:hover{background:var(--hover)}
+.row.on{background:var(--sel)}
+.row.dim{opacity:.28}
+.row i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c);flex:none;background:var(--bg)}
+.row .lane{width:54px;display:flex;align-items:center}
+.row .msg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .who{color:var(--muted);font-size:12px;width:70px}
+.row .sha{color:var(--muted);font-size:11.5px;width:64px}
+.row .st{font-size:11.5px;width:70px;text-align:right;padding-right:14px}
+.gap{display:flex;align-items:center;height:18px;padding-left:20px;gap:10px;color:var(--muted);font-size:11px}
+.gap .lane{width:54px;display:flex;justify-content:flex-start;padding-left:4px}
+.gap .lane span{width:2px;height:18px;background:repeating-linear-gradient(var(--muted) 0 3px,transparent 3px 6px);opacity:.6}
+.chipbar{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:999px;padding:2px 6px 2px 10px;font-size:12px}
+.chip .x{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.chip .x:hover{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+.seg{flex:none;white-space:nowrap;display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg span{padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer}
+.seg span.on{background:var(--panel2);color:var(--text);font-weight:700}
+.muted{color:var(--muted)}
+.sm{font-size:11.5px}
+
+/* 頭像 */
+.av{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:10.5px;font-weight:700;color:#14121c;flex:none}
+
+/* 差異外框（沿用現有 diffview） */
+.diffview{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:5}
+.diffhead{display:flex;align-items:center;gap:10px;padding:0 12px;height:40px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+.diffhead .path{min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.diffhead .path small{color:var(--muted);font-weight:500;margin-left:6px}
+.spacer{flex:1}
+.tabs{display:inline-flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px}
+.tabs span{padding:3px 10px;border-radius:6px;font-size:12px;color:var(--muted);cursor:pointer}
+.tabs span.on{background:var(--panel2);color:var(--text);font-weight:700;box-shadow:0 1px 0 #0004}
+.tgl{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer}
+.tgl .sw{width:26px;height:15px;border-radius:999px;background:var(--line);position:relative;transition:.15s}
+.tgl .sw::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--muted);transition:.15s}
+.tgl.on{color:var(--text)}
+.tgl.on .sw{background:var(--accent)}
+.tgl.on .sw::after{left:13px;background:var(--accent-fg)}
+.icobtn{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--muted);cursor:pointer}
+.icobtn:hover{background:var(--hover);color:var(--text)}
+.navbtn{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:7px;padding:3px 9px;font-size:12px;color:var(--muted);cursor:pointer}
+.navbtn:hover{color:var(--text);background:var(--hover)}
+.diffbody{flex:1;overflow:auto;font-size:12px;line-height:20px}
+.hunk{color:var(--muted);background:var(--panel2);padding:2px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.dl{display:grid;grid-template-columns:44px 44px 18px 1fr;white-space:pre}
+.dl .ln{color:var(--muted);text-align:right;padding-right:8px;opacity:.7}
+.dl .sg{text-align:center;color:var(--muted)}
+.dl.add{background:var(--diff-add)}.dl.add .sg{color:var(--add)}.dl.add .ln{background:var(--diff-add-strong)}
+.dl.del{background:var(--diff-del)}.dl.del .sg{color:var(--del)}.dl.del .ln{background:var(--diff-del-strong)}
+.dl.ws{opacity:.55}
+.dl.ws .tx{background:repeating-linear-gradient(90deg,transparent 0 6px,#ffffff08 6px 7px)}
+.wa{background:var(--word-add);border-radius:3px}
+.wd{background:var(--word-del);border-radius:3px}
+.wsnote{padding:4px 12px 4px 106px;color:var(--muted);font-size:11.5px;background:var(--panel2);border-bottom:1px solid var(--line)}
+/* 並排 */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.split .col{min-width:0;overflow:hidden}
+.split .col+.col{border-left:1px solid var(--line)}
+.sl{display:grid;grid-template-columns:44px 1fr;white-space:pre;height:20px}
+.sl .ln{color:var(--muted);text-align:right;padding-right:8px;opacity:.7}
+.sl.add{background:var(--diff-add)}.sl.add .ln{background:var(--diff-add-strong)}
+.sl.del{background:var(--diff-del)}.sl.del .ln{background:var(--diff-del-strong)}
+.sl.pad{background:repeating-linear-gradient(135deg,transparent 0 5px,#ffffff06 5px 10px)}
+.sl.ws{opacity:.55}
+.splithead{display:grid;grid-template-columns:1fr 1fr;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line);background:var(--panel)}
+.splithead div{padding:4px 12px}
+.splithead div+div{border-left:1px solid var(--line)}
+
+/* 檔案歷史 */
+.fh{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:5}
+.fh-body{flex:1;display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0}
+.fh-list{border-right:1px solid var(--line);overflow:auto;background:var(--panel)}
+.fh-diff{position:relative;min-width:0}
+.hrow{display:grid;grid-template-columns:22px 1fr auto;gap:2px 10px;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;align-items:center}
+.hrow:hover{background:var(--hover)}
+.hrow.on{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.hrow .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow .s{grid-column:2/4;color:var(--muted);font-size:11.5px;display:flex;gap:8px}
+.ren{color:var(--ren);font-size:11px;border:1px solid color-mix(in srgb,var(--ren) 50%,transparent);border-radius:4px;padding:0 5px}
+.add-c{color:var(--add)}.del-c{color:var(--del)}
+/* 時間軸（C） */
+.tl{padding:6px 0 80px}
+.tl-h{padding:12px 16px 8px;border-bottom:1px solid var(--line)}
+.tl-h b{display:block;font-size:14px}
+.tli{display:grid;grid-template-columns:34px 1fr;padding:0 14px 0 6px;cursor:pointer;position:relative}
+.tli:hover{background:var(--hover)}
+.tli.on{background:var(--sel)}
+.tli .rail{position:relative;display:flex;justify-content:center}
+.tli .rail::before{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--line)}
+.tli:first-of-type .rail::before{top:18px}
+.tli:last-child .rail::before{bottom:calc(100% - 18px)}
+.tli .rail i{position:relative;margin-top:12px;width:12px;height:12px;border-radius:50%;border:2px solid var(--accent);background:var(--panel)}
+.tli.on .rail i{background:var(--accent)}
+.tli .c{padding:8px 0}
+.tli .c .m{font-weight:700}
+.tli .c .s{color:var(--muted);font-size:11.5px;margin-top:2px;display:flex;gap:8px;align-items:center}
+.bar{display:inline-flex;height:6px;border-radius:3px;overflow:hidden;width:60px;background:var(--line)}
+.bar .a{background:var(--add)}.bar .d{background:var(--del)}
+
+/* 提交詳情（右欄） */
+.cd{padding:14px 16px}
+.cd .t{font-weight:700;font-size:14px;line-height:1.5}
+.cd .meta{display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--muted);font-size:12px}
+.cd .sha{font-size:11.5px;color:var(--muted)}
+.cd h5{margin:16px 0 6px;font-size:11px;letter-spacing:.06em;color:var(--muted)}
+.fl{display:flex;align-items:center;gap:8px;height:26px;padding:0 8px;border-radius:6px;font-size:12.5px}
+.fl.on{background:var(--sel)}
+.fl .k{width:14px;font-size:11px;font-weight:700;text-align:center}
+.fl .p{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{margin-top:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:11.5px;line-height:18px}
+.mini .dl{grid-template-columns:30px 30px 14px 1fr}
+.btnrow{display:flex;gap:6px;margin-top:10px}
+.btn{white-space:nowrap;border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer}
+.btn:hover{background:var(--hover)}
+
+/* 逐行追溯 */
+.bl{display:grid;white-space:pre}
+.blA{grid-template-columns:4px 250px 40px 1fr}
+.blB{grid-template-columns:10px 40px 1fr}
+.blC{grid-template-columns:40px 1fr}
+.bl .ln{color:var(--muted);text-align:right;padding-right:10px;opacity:.7}
+.bl .tx{padding-left:8px;overflow:hidden}
+.bl.first{border-top:1px solid var(--line)}
+.bl .ann{display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--muted);font-size:11.5px;overflow:hidden;border-right:1px solid var(--line);background:var(--panel)}
+.bl .ann .am{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.bl .ann .av{width:16px;height:16px;font-size:9px}
+.bl.hov,.bl.hov .ann{background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
+.bl.hov .tx{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.heat{height:100%}
+.bl.cur{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.ghost{color:var(--muted);opacity:.75;margin-left:28px;font-style:normal}
+.ghost .av{width:14px;height:14px;font-size:8px;vertical-align:-2px;margin-right:4px}
+.legend{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.legend .g{width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#ff9e64,#e0af68,#7aa2f7,#3b4261)}
+.pop{position:absolute;z-index:20;width:330px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;font-size:12.5px;user-select:none}
+.pop .ph{display:flex;align-items:center;gap:8px}
+.pop .ph b{flex:1}
+.pop .pm{margin:8px 0 2px;line-height:1.5}
+.pop .ps{color:var(--muted);font-size:11.5px}
+.pop .btnrow{margin-top:10px}
+
+</style>
+</head>
+<body>
+<div class="switch" id="sw"></div>
+<div class="app">
+  <div class="toolbar">
+    <div class="tb-group"><small>儲存庫</small><span>kumiko</span></div>
+    <div class="tb-group"><small>分支</small><span>main</span></div>
+  </div>
+  <div class="main">
+    <div class="side">
+      <h4>本機分支</h4>
+      <div class="it on"><span class="dot" style="background:var(--l0)"></span>main</div>
+      <div class="it"><span class="dot" style="background:var(--l1)"></span>feat/history</div>
+      <div class="it"><span class="dot" style="background:var(--l2)"></span>feat/tags-branches</div>
+      <h4>遠端</h4>
+      <div class="it"><span class="dot" style="background:var(--muted)"></span>origin</div>
+      <h4>標籤</h4>
+      <div class="it"><span class="dot" style="background:var(--l2)"></span>v0.1.0-beta.1</div>
+    </div>
+    <div class="center" id="center"></div>
+    <div class="detail" id="detail"></div>
+  </div>
+</div>
+<div class="note" id="note"></div>
+
+<script>
+const AUTH = {
+  Z:{n:"Zuexx",c:"#a78bfa"}, K:{n:"小林",c:"#7aa2f7"}, M:{n:"Mira",c:"#e0af68"}, T:{n:"阿哲",c:"#9ece6a"},
+};
+const av = (k) => `<span class="av" style="background:${AUTH[k].c}">${AUTH[k].n[0]}</span>`;
+
+// 這個檔案的歷史（新到舊）
+const HIST = [
+  {sha:"af6aaa5",msg:"車道配置改用第一個空位",a:"Z",when:"今天 14:20",ago:"2 小時前",add:9,del:4,age:0},
+  {sha:"d1d2bac",msg:"提交圖：車道最多 12 條",a:"K",when:"10/29 18:02",ago:"昨天",add:6,del:2,age:1},
+  {sha:"09c5435",msg:"整理型別，Lane 改成 interface",a:"M",when:"10/28 11:40",ago:"3 天前",add:5,del:5,age:2},
+  {sha:"77833ed",msg:"合併提交的第二個父節點也要佔車道",a:"Z",when:"10/27 22:15",ago:"4 天前",add:4,del:0,age:3},
+  {sha:"5c01e9a",msg:"從 lanes.ts 改名為 graph.ts",a:"T",when:"10/26 16:30",ago:"5 天前",add:0,del:0,age:4,ren:"src/lanes.ts"},
+  {sha:"3b8e2f1",msg:"提交圖車道配置初版",a:"Z",when:"10/26 10:05",ago:"5 天前",add:24,del:0,age:5},
+];
+
+// 程式碼＋每行屬於哪個提交（HIST 索引）
+const CODE = [
+  [`import type { Commit } from "./api";`,5],
+  [``,5],
+  [`export interface Lane { color: number; from: number; to: number }`,2],
+  [``,5],
+  [`/** 依提交順序配置車道 */`,5],
+  [`export function layout(commits: Commit[], maxLanes = 12) {`,1],
+  [`  const lanes: (string | null)[] = [];`,0],
+  [`  const rows = commits.map((c) => {`,5],
+  [`    let col = lanes.indexOf(c.hash);`,5],
+  [`    if (col < 0) col = firstFree(lanes);`,0],
+  [`    lanes[col] = c.parents[0] ?? null;`,5],
+  [`    for (const p of c.parents.slice(1)) {`,3],
+  [`      if (!lanes.includes(p)) lanes[firstFree(lanes)] = p;`,3],
+  [`    }`,3],
+  [`    return { col, lanes: [...lanes] };`,5],
+  [`  });`,5],
+  [`  return { rows, maxLanes: Math.min(maxLanes, widest(rows)) };`,1],
+  [`}`,5],
+  [``,5],
+  [`function firstFree(lanes: (string | null)[]) {`,0],
+  [`  const i = lanes.indexOf(null);`,0],
+  [`  return i < 0 ? lanes.length : i;`,0],
+  [`}`,0],
+  [``,0],
+  [`function widest(rows: { lanes: unknown[] }[]) {`,1],
+  [`  return rows.reduce((m, r) => Math.max(m, r.lanes.length), 0);`,1],
+  [`}`,1],
+];
+
+// 差異（af6aaa5 對 graph.ts）：[種類, 舊行號, 新行號, 文字, 配對]
+const DIFF_OLD = [
+  `export function layout(commits: Commit[], maxLanes = 12) {`,
+  `  const lanes: string[] = [];`,
+  `  const rows = commits.map((c) => {`,
+  `    let col = lanes.indexOf(c.hash);`,
+  `    if (col === -1) col = lanes.length;`,
+  `    lanes[col] = c.parents[0] ?? null;`,
+  `    for (const p of c.parents.slice(1)) {`,
+  `      if (!lanes.includes(p)) lanes.push(p);`,
+  `    }`,
+  `      return { col, lanes: [...lanes] };`,
+  `  });`,
+];
+const DIFF = [
+  {k:"ctx",o:6,n:6,t:DIFF_OLD[0]},
+  {k:"del",o:7,t:DIFF_OLD[1],pair:0},
+  {k:"add",n:7,t:`  const lanes: (string | null)[] = [];`,pair:0},
+  {k:"ctx",o:8,n:8,t:DIFF_OLD[2]},
+  {k:"ctx",o:9,n:9,t:DIFF_OLD[3]},
+  {k:"del",o:10,t:DIFF_OLD[4],pair:1},
+  {k:"add",n:10,t:`    if (col < 0) col = firstFree(lanes);`,pair:1},
+  {k:"ctx",o:11,n:11,t:DIFF_OLD[5]},
+  {k:"ctx",o:12,n:12,t:DIFF_OLD[6]},
+  {k:"del",o:13,t:DIFF_OLD[7],pair:2},
+  {k:"add",n:13,t:`      if (!lanes.includes(p)) lanes[firstFree(lanes)] = p;`,pair:2},
+  {k:"ctx",o:14,n:14,t:DIFF_OLD[8]},
+  {k:"del",o:15,t:DIFF_OLD[9],pair:3,ws:1},
+  {k:"add",n:15,t:`    return { col, lanes: [...lanes] };`,pair:3,ws:1},
+  {k:"ctx",o:16,n:16,t:DIFF_OLD[10]},
+];
+const DIFF2 = [
+  {k:"hunk",t:"@@ -18,3 +18,9 @@"},
+  {k:"ctx",o:18,n:18,t:`}`},
+  {k:"ctx",o:19,n:19,t:``},
+  {k:"add",n:20,t:`function firstFree(lanes: (string | null)[]) {`},
+  {k:"add",n:21,t:`  const i = lanes.indexOf(null);`},
+  {k:"add",n:22,t:`  return i < 0 ? lanes.length : i;`},
+  {k:"add",n:23,t:`}`},
+  {k:"add",n:24,t:``},
+  {k:"ctx",o:20,n:25,t:`function widest(rows: { lanes: unknown[] }[]) {`},
+];
+
+const esc = (s) => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+// 字詞差異：切成詞與符號後做最長共同子序列
+function words(a, b){
+  const tok = (s) => s.match(/\w+|\s+|[^\w\s]/g) || [];
+  const A = tok(a), B = tok(b);
+  const L = Array.from({length:A.length+1},()=>new Array(B.length+1).fill(0));
+  for(let i=A.length-1;i>=0;i--)for(let j=B.length-1;j>=0;j--)L[i][j]=A[i]===B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  let i=0,j=0,oa="",ob="";
+  while(i<A.length&&j<B.length){
+    if(A[i]===B[j]){oa+=esc(A[i]);ob+=esc(B[j]);i++;j++}
+    else if(L[i+1][j]>=L[i][j+1]){oa+=`<span class="wd">${esc(A[i++])}</span>`}
+    else{ob+=`<span class="wa">${esc(B[j++])}</span>`}
+  }
+  while(i<A.length)oa+=`<span class="wd">${esc(A[i++])}</span>`;
+  while(j<B.length)ob+=`<span class="wa">${esc(B[j++])}</span>`;
+  return [oa,ob];
+}
+function wordMarked(list, wordOn){
+  const out = list.map(l=>({...l,h:esc(l.t)}));
+  if(!wordOn) return out;
+  const pairs = {};
+  out.forEach(l=>{ if(l.pair!==undefined){ (pairs[l.pair] ||= {})[l.k]=l; } });
+  Object.values(pairs).forEach(p=>{ if(p.del&&p.add&&!p.del.ws){ const [a,b]=words(p.del.t,p.add.t); p.del.h=a; p.add.h=b; } });
+  return out;
+}
+
+const S = { feat:"hist", hist:"A", blame:"A", diff:"A", ws:false, word:true, sel:0, hov:8, cur:9, ctx:false };
+
+function diffUnified(list, ignoreWs){
+  let rows = "", hidden = 0;
+  for(const l of wordMarked(list, S.word)){
+    if(l.k==="hunk"){ rows += `<div class="hunk">${l.t}</div>`; continue; }
+    if(l.ws && ignoreWs){ if(l.k==="add"){ hidden++; rows += `<div class="dl"><span class="ln">${15}</span><span class="ln">15</span><span class="sg"></span><span class="tx">${esc(l.t)}</span></div><div class="wsnote">已略過 1 行只改了空白（縮排）</div>`; } continue; }
+    const sg = l.k==="add"?"+":l.k==="del"?"−":"";
+    rows += `<div class="dl ${l.k}${l.ws?" ws":""}"><span class="ln">${l.o??""}</span><span class="ln">${l.n??""}</span><span class="sg">${sg}</span><span class="tx">${l.h||" "}</span></div>`;
+  }
+  return rows;
+}
+function diffSplit(list, ignoreWs){
+  const marked = wordMarked(list, S.word);
+  const L = [], R = [];
+  let i = 0;
+  while(i<marked.length){
+    const l = marked[i];
+    if(l.k==="hunk"){ L.push(`<div class="hunk">${l.t}</div>`); R.push(`<div class="hunk">&nbsp;</div>`); i++; continue; }
+    if(l.k==="ctx"){ const row = (n)=>`<div class="sl"><span class="ln">${n}</span><span>${l.h||" "}</span></div>`; L.push(row(l.o)); R.push(row(l.n)); i++; continue; }
+    // 一段連續的刪除＋新增，左右對齊
+    const dels=[], adds=[];
+    while(i<marked.length&&marked[i].k==="del")dels.push(marked[i++]);
+    while(i<marked.length&&marked[i].k==="add")adds.push(marked[i++]);
+    const n = Math.max(dels.length, adds.length);
+    for(let j=0;j<n;j++){
+      const d=dels[j], a=adds[j];
+      if(ignoreWs && d && d.ws && a && a.ws){ const r=`<div class="sl"><span class="ln">${d.o}</span><span>${esc(a.t)}</span></div>`; L.push(r.replace(`>${d.o}<`,`>${d.o}<`)); R.push(`<div class="sl"><span class="ln">${a.n}</span><span>${esc(a.t)}</span></div>`); continue; }
+      L.push(d?`<div class="sl del${d.ws?" ws":""}"><span class="ln">${d.o}</span><span>${d.h}</span></div>`:`<div class="sl pad"><span class="ln"></span><span></span></div>`);
+      R.push(a?`<div class="sl add${a.ws?" ws":""}"><span class="ln">${a.n}</span><span>${a.h||" "}</span></div>`:`<div class="sl pad"><span class="ln"></span><span></span></div>`);
+    }
+  }
+  return `<div class="splithead"><div>d1d2bac（前一版）</div><div>af6aaa5（新）</div></div><div class="split"><div class="col">${L.join("")}</div><div class="col">${R.join("")}</div></div>`;
+}
+
+const ICX = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>`;
+
+function diffControls(){
+  return `<div class="seg"><span class="${S.diff==="B"?"on":""}" data-act="diff:B">單欄</span><span class="${S.diff==="A"?"on":""}" data-act="diff:A">並排</span></div>
+    <span class="tgl ${S.ws?"on":""}" data-act="ws"><span class="sw"></span>忽略空白</span>
+    <span class="tgl ${S.word?"on":""}" data-act="word"><span class="sw"></span>字詞標示</span>`;
+}
+function fileTabs(on){
+  return `<span class="tabs"><span class="${on==="diff"?"on":""}" data-act="feat:diff">差異</span><span class="${on==="blame"?"on":""}" data-act="feat:blame">逐行追溯</span><span class="${on==="hist"?"on":""}" data-act="feat:hist">檔案歷史</span></span>`;
+}
+function diffBody(){
+  const both = DIFF.concat(DIFF2);
+  return S.diff==="A" ? diffSplit([{k:"hunk",t:"@@ -6,11 +6,11 @@ export function layout"}].concat(both), S.ws) : diffUnified([{k:"hunk",t:"@@ -6,11 +6,11 @@ export function layout"}].concat(both), S.ws);
+}
+
+/* ---------- 提交圖（背景） ---------- */
+const GRAPH = [
+  ["af6aaa5","車道配置改用第一個空位","Z","l0",true],
+  ["e91c0b2","設定頁：版面縮圖","K","l0",false],
+  ["d1d2bac","提交圖：車道最多 12 條","K","l1",true],
+  ["b77a310","PR 清單：草稿標記","M","l1",false],
+  ["8820aa1","修正分頁拖曳","T","l0",false],
+  ["09c5435","整理型別，Lane 改成 interface","M","l0",true],
+  ["4f1e6d0","衝突編輯器：三欄捲動同步","Z","l2",false],
+  ["c03a9be","設定頁：帳號分類","K","l2",false],
+  ["77833ed","合併提交的第二個父節點也要佔車道","Z","l0",true],
+  ["a21f0c4","歡迎頁美化","M","l0",false],
+  ["5c01e9a","從 lanes.ts 改名為 graph.ts","T","l3",true],
+  ["2d9b11e","逐行暫存","Z","l0",false],
+  ["3b8e2f1","提交圖車道配置初版","Z","l0",true],
+];
+function graphRows(filter){
+  let out = "", skipped = 0;
+  const flush = () => { if(skipped){ out += `<div class="gap"><div class="lane"><span></span></div>${skipped} 個提交沒有改這個檔案</div>`; skipped = 0; } };
+  GRAPH.forEach(([sha,msg,a,l,hit])=>{
+    if(filter && !hit){ skipped++; return; }
+    flush();
+    const hi = HIST.findIndex(h=>h.sha===sha);
+    const on = filter && hi===S.sel;
+    const st = filter && hi>=0 ? (HIST[hi].ren?`<span class="ren">改名</span>`:`<span class="add-c">+${HIST[hi].add}</span> <span class="del-c">−${HIST[hi].del}</span>`) : "";
+    out += `<div class="row${on?" on":""}" ${hi>=0&&filter?`data-act="sel:${hi}"`:""}><div class="lane"><i style="--c:var(--${l})"></i></div><span class="sha">${sha}</span><span class="msg">${msg}</span>${filter?`<span class="st">${st}</span>`:""}<span class="who">${AUTH[a].n}</span></div>`;
+  });
+  flush();
+  return out;
+}
+
+function commitDetail(h, opts={}){
+  const files = [["M","src/graph.ts",true],["M","src/graph.test.ts"],["M","src/components/CommitGraph.tsx"]];
+  return `<div class="cd">
+    <div class="t">${h.msg}</div>
+    <div class="meta">${av(h.a)}<span>${AUTH[h.a].n}</span><span>·</span><span>${h.when}</span></div>
+    <div class="sha">${h.sha}</div>
+    <h5>變更的檔案</h5>
+    ${files.map(([k,p,on])=>`<div class="fl${on?" on":""}"><span class="k" style="color:var(--mod)">${k}</span><span class="p">${p}</span></div>`).join("")}
+    ${opts.extra||""}
+  </div>`;
+}
+
+/* ---------- 檔案歷史 ---------- */
+function histList(){
+  return HIST.map((h,i)=>`<div class="hrow${i===S.sel?" on":""}" data-act="sel:${i}">
+    ${av(h.a)}<span class="m">${h.msg}</span><span class="sm">${h.ren?`<span class="ren">改名</span>`:`<span class="add-c">+${h.add}</span> <span class="del-c">−${h.del}</span>`}</span>
+    <span class="s"><span>${AUTH[h.a].n}</span><span>${h.ago}</span><span>${h.sha}</span></span>
+  </div>`).join("") + `<div class="hrow" style="cursor:default"><span></span><span class="muted sm">── 以上 6 個提交改過這個檔案，含改名前的 src/lanes.ts</span></div>`;
+}
+function renHist(){
+  const h = HIST[S.sel];
+  if(S.hist==="A"){
+    center.innerHTML = `<div class="fh">
+      <div class="diffhead"><div class="path">src/graph.ts<small>檔案歷史 · 6 個提交</small></div>${fileTabs("hist")}<div class="spacer"></div><span class="navbtn">回到提交圖</span><span class="icobtn">${ICX}</span></div>
+      <div class="fh-body">
+        <div class="fh-list">${histList()}</div>
+        <div class="fh-diff"><div class="diffview">
+          <div class="diffhead"><div class="path">${h.msg}<small>${h.sha} · ${AUTH[h.a].n} · ${h.when}</small></div><div class="spacer"></div>${diffControls()}</div>
+          <div class="diffbody">${diffBody()}</div>
+        </div></div>
+      </div></div>`;
+    detail.innerHTML = commitDetail(h);
+    note(`<b>A 中央整頁</b>：右鍵檔案 →「檔案歷史」後，中央換成這個檔案的提交清單＋差異，右欄照常顯示提交詳情。按「回到提交圖」或 Esc 回去。改名前的歷史也接著列出。`);
+  } else if(S.hist==="B"){
+    center.innerHTML = `<div class="chipbar"><span class="chip">只看改過 src/graph.ts 的提交 · 6 筆<span class="x">${ICX}</span></span><span class="muted sm">其他提交收成虛線，提交圖結構不變</span></div><div class="graph">${graphRows(true)}</div>`;
+    const mini = `<div class="mini">${diffUnified(DIFF.slice(0,7), S.ws)}</div><div class="btnrow"><span class="btn">開啟完整差異</span><span class="btn">逐行追溯這一版</span></div>`;
+    detail.innerHTML = commitDetail(h, {extra:`<h5>src/graph.ts 在這個提交的變更</h5>${mini}`});
+    note(`<b>B 提交圖篩選</b>：留在提交圖，只亮出改過這個檔案的提交，中間沒改的收成「N 個提交沒有改這個檔案」。右欄提交詳情直接附上這個檔案的差異。上方膠囊 ✕ 取消篩選。`);
+  } else {
+    center.innerHTML = `<div class="diffview">
+      <div class="diffhead"><div class="path">src/graph.ts<small>${h.sha} · ${h.msg}</small></div>${fileTabs("hist")}<div class="spacer"></div>
+        <span class="navbtn" data-act="sel:${Math.min(S.sel+1,HIST.length-1)}">‹ 前一版</span><span class="navbtn" data-act="sel:${Math.max(S.sel-1,0)}">後一版 ›</span><span class="icobtn">${ICX}</span></div>
+      <div class="diffbody">${diffBody()}</div></div>`;
+    detail.innerHTML = `<div class="tl-h"><b>檔案歷史</b><span class="muted sm">src/graph.ts · 6 個提交</span></div><div class="tl">${HIST.map((x,i)=>`<div class="tli${i===S.sel?" on":""}" data-act="sel:${i}"><div class="rail"><i></i></div><div class="c"><div class="m">${x.msg}</div><div class="s">${av(x.a).replace('class="av"','class="av" style="width:16px;height:16px;font-size:9px;background:'+AUTH[x.a].c+'"')}<span>${AUTH[x.a].n}</span><span>${x.ago}</span>${x.ren?`<span class="ren">從 ${x.ren} 改名</span>`:`<span class="bar"><span class="a" style="width:${x.add*2}px"></span><span class="d" style="width:${x.del*2}px"></span></span>`}</div></div></div>`).join("")}</div>`;
+    note(`<b>C 右欄時間軸</b>：右欄變成這個檔案的時間軸，中央是選到那一版的差異，標題列「前一版／後一版」一步步往回翻。提交圖被差異蓋住（和現在點檔案看差異一樣）。`);
+  }
+}
+
+/* ---------- 逐行追溯 ---------- */
+const AGE = ["#ff9e64","#f0b36a","#e0af68","#9aa5ce","#7aa2f7","#3b4261"];
+function renBlame(){
+  const head = `<div class="diffhead"><div class="path">src/graph.ts<small>逐行追溯 · 目前版本</small></div>${fileTabs("blame")}<div class="spacer"></div>${S.blame==="B"?`<span class="legend">新<span class="g"></span>舊</span>`:""}<span class="icobtn">${ICX}</span></div>`;
+  let rows = "", prev = -1;
+  const hovC = CODE[S.hov][1];
+  CODE.forEach(([t,c],i)=>{
+    const h = HIST[c], first = c!==prev; prev = c;
+    const hov = S.blame!=="C" && c===hovC;
+    if(S.blame==="A"){
+      const ann = first ? `${av(h.a)}<span class="am">${h.msg}</span><span>${h.ago}</span>` : "";
+      rows += `<div class="bl blA${first?" first":""}${hov?" hov":""}" data-act="hov:${i}"><span class="heat" style="background:${AGE[h.age]}"></span><span class="ann">${ann}</span><span class="ln">${i+1}</span><span class="tx">${esc(t)||" "}</span></div>`;
+    } else if(S.blame==="B"){
+      rows += `<div class="bl blB${hov?" hov":""}" data-act="hov:${i}"><span class="heat" style="background:${AGE[h.age]};${first?"border-top:1px solid var(--bg)":""}"></span><span class="ln">${i+1}</span><span class="tx">${esc(t)||" "}</span></div>`;
+    } else {
+      const cur = i===S.cur;
+      rows += `<div class="bl blC${cur?" cur":""}" data-act="cur:${i}"><span class="ln">${i+1}</span><span class="tx">${esc(t)||" "}${cur?`<span class="ghost">${av(h.a)}${AUTH[h.a].n} · ${h.ago} · ${h.msg}</span>`:""}</span></div>`;
+    }
+  });
+  const ph = HIST[hovC];
+  const pop = S.blame==="B" ? `<div class="pop" style="top:${56+40+S.hov*20+22}px;left:${60}px;position:absolute">
+      <div class="ph">${av(ph.a)}<b>${AUTH[ph.a].n}</b><span class="muted sm">${ph.when}</span></div>
+      <div class="pm">${ph.msg}</div><div class="ps">${ph.sha} · 這段共 ${CODE.filter(x=>x[1]===hovC).length} 行</div>
+      <div class="btnrow"><span class="btn">在提交圖中顯示</span><span class="btn">看這個提交的差異</span><span class="btn">這一行之前的樣子</span></div></div>` : "";
+  center.innerHTML = `<div class="diffview">${head}<div class="diffbody" style="position:relative">${rows}${pop.replace("top:"+(56+40+S.hov*20+22),"top:"+(S.hov*20+24))}</div></div>`;
+  detail.innerHTML = commitDetail(HIST[S.blame==="C"?CODE[S.cur][1]:hovC], {extra:`<div class="btnrow"><span class="btn">在提交圖中顯示</span><span class="btn">追溯這個提交之前的版本</span></div>`});
+  const notes = {
+    A:`<b>A 左側註記欄</b>：每段同一個提交的程式碼，第一行左邊寫頭像、提交訊息、多久以前；最左邊細色條越暖越新。滑過一段會整段亮起，右欄同步顯示那個提交。點註記可「追溯這個提交之前的版本」一路往回查。`,
+    B:`<b>B 年代色條</b>：程式碼不被擠開，左邊只留一條色條（橘＝新、藍灰＝舊）。滑過某行跳出小卡片：誰、何時、訊息，和三個去處。適合想看程式碼本身、偶爾查一下是誰改的。`,
+    C:`<b>C 行尾淡字</b>：看起來就是普通的檔案內容；點到哪一行，那一行行尾用淡字寫「誰 · 多久以前 · 訊息」（類似 VS Code 的 GitLens）。最安靜，但一次只看得到一行。`,
+  };
+  note(notes[S.blame]);
+}
+
+/* ---------- 差異檢視 ---------- */
+function renDiff(){
+  center.innerHTML = `<div class="diffview">
+    <div class="diffhead"><div class="path">src/graph.ts<small>af6aaa5</small></div>${fileTabs("diff")}<div class="spacer"></div>${diffControls()}<span class="icobtn">${ICX}</span></div>
+    <div class="diffbody">${diffBody()}</div></div>`;
+  detail.innerHTML = commitDetail(HIST[0]);
+  const ctx = S.ctx ? `` : "";
+  note(`${S.diff==="A"?"<b>並排</b>：左舊右新，改過的行左右對齊，沒有對應的一邊用斜紋補空。":"<b>單欄</b>：和現在一樣，刪除在上、新增在下。"}
+    <b>字詞標示</b>：改過的行只把真正變動的字詞加深（例如 <code>=== -1</code> → <code>&lt; 0</code>）。<b>忽略空白</b>：打開後只改縮排的第 15 行不再算差異。
+    三個控制都在差異標題列，會記住上次的選擇；預設要「並排」還是「單欄」由你決定（也可以「視窗夠寬才並排」）。`);
+}
+
+/* ---------- 切換 ---------- */
+const center = document.getElementById("center"), detail = document.getElementById("detail");
+const note = (h) => document.getElementById("note").innerHTML = h;
+function renSwitch(){
+  const f = S.feat;
+  const vs = f==="hist" ? [["A","A 中央整頁"],["B","B 提交圖篩選"],["C","C 右欄時間軸"]]
+    : f==="blame" ? [["A","A 左側註記"],["B","B 年代色條"],["C","C 行尾淡字"]]
+    : [["A","並排"],["B","單欄"]];
+  document.getElementById("sw").innerHTML =
+    [["hist","14 檔案歷史"],["blame","15 逐行追溯"],["diff","16 差異檢視"]].map(([k,t])=>`<button class="feat ${f===k?"on":""}" data-act="feat:${k}">${t}</button>`).join("")
+    + `<span class="sep"></span>` + vs.map(([k,t])=>`<button class="${S[f]===k?"on":""}" data-act="v:${k}">${t}</button>`).join("");
+}
+function render(){
+  renSwitch();
+  ({hist:renHist, blame:renBlame, diff:renDiff})[S.feat]();
+  location.hash = `${S.feat}=${S[S.feat]}`;
+}
+document.addEventListener("click",(e)=>{
+  const el = e.target.closest("[data-act]"); if(!el) return;
+  const [k,v] = el.dataset.act.split(":");
+  if(k==="feat") S.feat = v;
+  else if(k==="v") S[S.feat] = v;
+  else if(k==="diff") S.diff = v;
+  else if(k==="ws") S.ws = !S.ws;
+  else if(k==="word") S.word = !S.word;
+  else if(k==="sel") S.sel = +v;
+  else if(k==="cur") S.cur = +v;
+  else if(k==="hov") return;
+  render();
+});
+document.addEventListener("mouseover",(e)=>{
+  const el = e.target.closest('[data-act^="hov:"]'); if(!el) return;
+  const i = +el.dataset.act.split(":")[1];
+  if(CODE[i][1]!==CODE[S.hov][1] || S.blame==="B" && i!==S.hov){ S.hov = i; renBlame(); }
+});
+const m = location.hash.match(/#(hist|blame|diff)=(\w)/);
+if(m){ S.feat = m[1]; S[m[1]] = m[2]; }
+render();
+</script>
+</body>
+</html>
