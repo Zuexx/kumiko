@@ -3,10 +3,22 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：PR 不靠 gh（10/30 完成，分支 `feat/pr-without-gh`，user 確認後 `--no-ff` 合回 main）。
-- **下一件事：23 打包安裝檔＋程式圖示（Windows 與 macOS）**：設計 `docs/superpowers/specs/2026-10-30-installers-design.md`、計畫 `docs/superpowers/plans/2026-10-30-installers.md` 都已經 user 確認。執行方式 user 選「我自己一路做完（superpowers:executing-plans），最後請一位審閱者看整個分支」。在 worktree 開支線 `feat/installers` 從 Task 1 開始；Task 7（推送、發布）前要先問 user。
-- 之後順序（user 10/29 指定）：23 打包安裝檔＋圖示 → 12、13 標籤與分支改名 → 14–16 查歷史。
-- 測試：前端 vitest 241 項、後端 Rust 333 項全過。
+- main 最新：23 打包安裝檔＋程式圖示（10/30 完成，`feat/installers` `--no-ff` 合回 main，發布 v0.1.0-beta.1）。
+- **下一件事：12、13 標籤與分支改名**，之後 14–16 查歷史（user 10/29 指定的順序）。
+- 測試：前端 vitest 258 項、後端 Rust 341 項全過。
+
+## 打包安裝檔＋程式圖示（10/30 完成）
+- 設計 `docs/superpowers/specs/2026-10-30-installers-design.md`，計畫 `docs/superpowers/plans/2026-10-30-installers.md`。
+- **出新版**：在 main（乾淨、和 origin 同步）執行 `pnpm release [minor|patch|major|X.Y.Z-beta.N]`，預設 beta 加一。腳本 `scripts/release.ts`（純函式在 `scripts/version.ts`，測試 `scripts/version.test.ts`）：檢查 → 跑全部測試 → 改 `package.json` 與 `src-tauri/Cargo.toml` 版號 → 提交「版本 X」→ 打 tag → `git push --atomic origin main <tag>`；中途失敗會印出補救指令。
+- 版號唯一來源 `package.json`；`tauri.conf.json` 的 `version` 是 `"../package.json"`；前端用 `getVersion()`。
+- 雲端打包：`.github/workflows/release.yml`，推 `v*` tag 觸發；Mac universal dmg、Windows x64 NSIS（`currentUser`，不需管理員，語言 TradChinese）；Releases 標 pre-release，說明開頭是 `docs/release-notes-header.md`＋上一個 tag 以來的提交標題。私有 repo 的 Mac 分鐘數算 10 倍。
+- 圖示：母檔 `design/app-icon.svg`（小樣 A），`pnpm tauri icon design/app-icon.svg` 產生 `src-tauri/icons/`（刪掉 android／ios 資料夾）。
+- 關於：`src/about.ts`（`osLabel`、`copyText`、`ABOUT_URL`）、`src/components/AboutDialog.tsx`（`useAboutInfo`、`AppIcon`、`CopyVersion`）；Mac 選單「關於 Kumiko」是自訂項目 id `about` → 事件 `show-about`；設定頁最後一個分類「關於」。後端 `platform_info`。
+- 沒裝 Git：`git.rs` 的 `git_program()`（PATH＋`/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`；Windows 加 Program Files 與 `%LOCALAPPDATA%\Programs\Git\cmd`；找到才記住）、`spawn_error_text`（NotFound → `GIT_MISSING`）、`check_with`（Mac 沒裝命令列工具的佔位 git 也算沒裝）；指令 `git_check`；前端頂端橫幅 `src/components/GitMissing.tsx`。
+- 沒實際看過：沒裝 Git 的橫幅、關於視窗排版（我不能截圖）。
+- Releases 多一個 `Kumiko_universal.app.tar.gz`（`app` 打包目標順帶上傳，不影響）；Actions 有 Node 20 停用的警告，之後可把 action 升到新主版本。
+- 已知小問題（先不修）：從 Finder 打開時優先用 `/usr/bin/git` 而不是 Homebrew 的；手動指定比目前舊的版號也接受；第一版變更清單列出全部提交；雲端兩個打包工作同時建立 Release 偶爾可能衝突；`pnpm/action-setup` 版本沒鎖死；`scripts/` 不在 tsc 檢查範圍；關於圖示漸層 id 重複。
+- 之後：開公開 repo（例如只放安裝檔的 `kumiko-releases`）後再做程式內檢查更新；付費簽章先不做。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁、Azure DevOps、GitHub 帳號（登入、下載私有庫、拉取）。
 
 ## PR 不靠 gh（10/30 完成）
