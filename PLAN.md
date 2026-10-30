@@ -43,6 +43,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - 10/29 Azure DevOps：小樣 design/accounts.html（A）、design/line-comments.html（A）；設定頁「帳號」用 PAT 連組織（存鑰匙圈），PR 清單／詳情／開新 PR／審查投票／合併／逐行留言都支援 Azure DevOps；檔案差異在本機用 git 算；user 在測試組織實測逐行留言正常
 - 10/29 GitHub 帳號整合：小樣 design/github.html（B1）；設定頁可用 Kumiko 自己登入（device flow）或沿用 gh 的帳號，多個帳號可切換；歡迎頁右欄列出 GitHub／Azure DevOps 的遠端儲存庫，點了下載並開啟；Kumiko 的推送、拉取、擷取用目前帳號的權杖；兩個以上帳號時工具列顯示目前帳號、推送訊息寫出帳號；user 實測登入、下載私有庫、拉取正常
 - 10/30 PR 不靠 gh：有 Kumiko GitHub 帳號時 PR 全部功能（清單、詳情、開新、審查、留言、合併、取出、重跑檢查）直接呼叫 GitHub API，不需要 gh；帳號失效時請 user 重新登入、不改用 gh；沒帳號照舊用 gh
+- 10/30 標籤與分支（12、13）小樣 design/tags-branches.html：A 中央對話框、B 就地編輯，user 決定兩種都留，設定頁可切換（預設 A，我的決定）；尚未實作
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段

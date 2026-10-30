@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 標籤與分支小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --danger:#f87171;--ok:#9ece6a;
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input,textarea{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:var(--muted);font-size:12px;background:#000a;border:1px solid var(--line);border-radius:8px;padding:6px 12px;max-width:90vw;text-align:center}
+
+.app{height:100%;display:grid;grid-template-rows:56px 1fr}
+.toolbar{display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line)}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.main{display:grid;grid-template-columns:240px 1fr;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);padding-bottom:12px;position:relative}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700;display:flex;justify-content:space-between}
+.it{display:flex;align-items:center;gap:8px;padding:0 10px;height:28px;border-radius:6px;margin:0 6px;position:relative}
+.it.on{background:var(--sel)}
+.it.head .nm{font-weight:700}
+.it .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.it .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .ab{color:var(--muted);font-size:11px;display:flex;gap:4px}
+.it .loc{color:var(--muted);display:flex;align-items:center}
+.it .loc svg{width:14px;height:14px}
+.it input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--accent);border-radius:5px;padding:2px 6px;outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.graph{position:relative;padding:8px 0;overflow:hidden}
+.row{display:flex;align-items:center;height:30px;padding-left:24px;gap:10px;position:relative}
+.row.on{background:var(--sel)}
+.row i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c);flex:none;background:var(--bg)}
+.row .lane{width:60px;display:flex;align-items:center}
+.row .who{margin-left:auto;margin-right:16px;color:var(--muted);font-size:12px}
+.row .sha{color:var(--muted);font-family:var(--mono);font-size:11.5px;width:60px}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:5px;padding:1px 7px;font-size:11.5px;border:1px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.pill.tag{--c:var(--l2)}
+.pill.tag svg{width:11px;height:11px}
+.pill.new{border-style:dashed;padding:0 4px 0 7px}
+.pill.new input{background:none;border:0;outline:none;color:var(--text);width:110px;padding:1px 0}
+
+.ctx{position:absolute;background:var(--panel2);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;min-width:220px;z-index:5}
+.ctx div{padding:6px 10px;border-radius:5px}
+.ctx div.hl{background:var(--accent);color:var(--accent-fg)}
+.ctx div.dg{color:var(--danger)}
+.ctx hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.ctx .new{font-size:10px;margin-left:6px;color:var(--accent)}
+.ctx div.hl .new{color:var(--accent-fg)}
+
+.overlay{position:fixed;inset:56px 0 0 0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:10}
+.modal{width:420px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px 20px}
+.modal h3{margin:0 0 4px;font-size:15px}
+.modal p{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.6}
+.field{margin:10px 0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.field input,.field textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;outline:none}
+.field input:focus{border-color:var(--accent)}
+.field textarea{height:64px;resize:none}
+.field .sug{font-size:11.5px;color:var(--muted);margin-top:5px}
+.field .sug b{color:var(--accent);font-weight:500;cursor:pointer}
+.chk{display:flex;align-items:flex-start;gap:8px;margin:10px 0;line-height:1.5}
+.chk .bx{width:15px;height:15px;border-radius:4px;border:2px solid var(--muted);flex:none;margin-top:2px}
+.chk .bx.on{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 2px var(--panel)}
+.chk.dg .bx.on{border-color:var(--danger);background:var(--danger)}
+.chk small{display:block;color:var(--muted);font-size:11.5px}
+.radio{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.radio .op{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--panel2)}
+.radio .op.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--panel2))}
+.radio .rd{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);flex:none;margin-top:2px}
+.radio .op.on .rd{border-color:var(--accent);background:radial-gradient(var(--accent) 40%,transparent 46%)}
+.radio small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:6px 14px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.dg{background:var(--danger);border-color:var(--danger);color:#1a0f0f;font-weight:700}
+.list{border:1px solid var(--line);border-radius:8px;max-height:200px;overflow:hidden;background:var(--bg)}
+.list .li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.list .li:last-child{border-bottom:0}
+.list .li.on{background:var(--sel);color:var(--accent)}
+.list .li small{margin-left:auto;color:var(--muted);font-size:11px}
+.list .li.off{color:var(--muted)}
+
+.pop{position:absolute;background:var(--panel);border:1px solid var(--accent);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;width:300px;z-index:6}
+.pop::before{content:"";position:absolute;top:-6px;left:24px;width:10px;height:10px;background:var(--panel);border-left:1px solid var(--accent);border-top:1px solid var(--accent);transform:rotate(45deg)}
+.pop .hint{color:var(--muted);font-size:11.5px;margin-top:8px}
+.pop kbd{font-family:var(--font);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+.toast{position:fixed;right:20px;bottom:56px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 14px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:center}
+.toast b{color:var(--ok)}
+</style>
+</head>
+<body>
+<div class="switch" id="sw"></div>
+<div class="note" id="note"></div>
+<div class="app">
+  <div class="toolbar"><div class="tb-group"><small>儲存庫</small><span>kumiko</span></div><div class="tb-group"><small>分支</small><span>main</span></div></div>
+  <div class="main">
+    <div class="side" id="side"></div>
+    <div class="graph" id="graph"></div>
+  </div>
+</div>
+<div id="layer"></div>
+<script>
+const I = {
+  tag:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 2h6l6 6-6 6-6-6z"/><circle cx="5.5" cy="5.5" r="1.2" fill="currentColor"/></svg>',
+  local:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 12.5h7a3 3 0 0 0 .4-6 4 4 0 0 0-7.7 1 2.5 2.5 0 0 0 .3 5z"/><path d="M2 2l12 12"/></svg>',
+};
+const scenes = {
+  tag:"建立標籤", deltag:"刪除標籤", rename:"分支改名", up:"設定上游",
+};
+let S = { scene:"tag", v:"A", menu:false };
+const notes = {
+  tag:{ A:"提交圖右鍵「在這裡加標籤…」→ 中央對話框。名稱預先填好下一個版號；有說明就建附註標籤；可勾「建立後推送」（記住上次選擇）。",
+        B:"提交圖右鍵「在這裡加標籤…」→ 那一列直接長出虛線標籤，打名字按 Enter 完成；下方小卡片放說明與推送選項。" },
+  deltag:{ A:"刪除一律用確認窗（A、B 相同）。標籤已在遠端時多一個勾選「也從 origin 刪除」，預設不勾。側欄的雲朵斜線＝只在本機、還沒推送。",
+           B:"刪除一律用確認窗（A、B 相同）。標籤已在遠端時多一個勾選「也從 origin 刪除」，預設不勾。側欄的雲朵斜線＝只在本機、還沒推送。" },
+  rename:{ A:"側欄分支右鍵「改名…」→ 中央對話框，名稱預先選取。分支已推送時問：遠端也一起改，或只改本機。",
+           B:"側欄分支右鍵「改名…」（或選取後按 F2）→ 名字變成輸入框直接改；已推送的分支下方跳出小卡片問遠端要不要一起改。" },
+  up:{ A:"側欄分支右鍵「設定上游…」→ 中央對話框，列出遠端分支（同名的排第一、可搜尋），最下面可「不追蹤」。沒有上游的分支在側欄顯示雲朵斜線。",
+       B:"側欄分支右鍵「設定上游…」→ 側欄旁邊跳出小清單，點一下就設定好。沒有上游的分支在側欄顯示雲朵斜線。" },
+};
+
+function renderSwitch(){
+  const sw = document.getElementById("sw");
+  sw.innerHTML = Object.entries(scenes).map(([k,t])=>`<button class="${S.scene===k?"on":""}" onclick="S.scene='${k}';S.menu=false;draw()">${t}</button>`).join("")
+    + '<span class="sep"></span>'
+    + ["A","B"].map(v=>`<button class="${S.v===v?"on":""}" onclick="S.v='${v}';S.menu=false;draw()">${v} ${v==="A"?"對話框":"就地"}</button>`).join("")
+    + '<span class="sep"></span>'
+    + `<button class="${S.menu?"on":""}" onclick="S.menu=!S.menu;draw()">看右鍵選單</button>`;
+}
+
+function side(){
+  const editing = S.scene==="rename" && S.v==="B" && !S.menu;
+  const sel = S.scene==="rename"||S.scene==="up" ? "feature/login" : null;
+  const br = (n,c,extra="",cls="") => {
+    const on = n===sel ? " on":"";
+    const nm = editing && n==="feature/login" ? `<input value="feature/sign-in" autofocus>` : `<span class="nm">${n}</span>`;
+    return `<div class="it ${cls}${on}" id="b-${n.replace("/","-")}"><span class="dot" style="background:var(${c})"></span>${nm}${extra}</div>`;
+  };
+  const tg = (n,local,on) => `<div class="it${on?" on":""}"><span class="dot" style="background:var(--l2)"></span><span class="nm">${n}</span>${local?`<span class="loc" title="只在本機，還沒推送">${I.local}</span>`:""}</div>`;
+  const delSel = S.scene==="deltag";
+  return `<h4><span>▾ 本機</span><span>4</span></h4>`
+    + br("main","--l0",'<span class="ab">↑1</span>',"head")
+    + br("feature/login","--l1",'<span class="ab">↑2 ↓1</span>')
+    + br("fix/typo","--l3",`<span class="loc" title="沒有上游">${I.local}</span>`)
+    + br("release/0.2","--l2")
+    + `<h4><span>▾ 遠端 · origin</span><span>3</span></h4>`
+    + br("main","--l0").replace('id="b-main"','') .replace(">main<",">main<")
+    + br("feature/login","--l1").replace(/id="[^"]+"/,'').replace(" on","")
+    + br("release/0.2","--l2")
+    + `<h4><span>▾ 標籤</span><span>4</span></h4>`
+    + tg("v0.2.0-beta.1",true,delSel) + tg("v0.1.0",false) + tg("v0.1.0-beta.2",false) + tg("v0.1.0-beta.1",false)
+    + `<h4><span>▸ 暫存</span><span>1</span></h4>`;
+}
+
+const commits = [
+  ["a41f2c9","main","--l0","加上關於視窗","zuexx",["main","origin/main"]],
+  ["7be03d1","main","--l0","出版腳本：推送失敗時說明","zuexx",[]],
+  ["c9d8e12","login","--l1","登入頁：記住帳號","zuexx",["feature/login"]],
+  ["31aa0f4","main","--l0","版本 0.1.0","zuexx",["v0.1.0"]],
+  ["e02b7c6","login","--l1","登入頁雛形","Mei",["origin/feature/login"]],
+  ["5f61aa8","main","--l0","打包安裝檔","zuexx",["v0.1.0-beta.2"]],
+  ["d4c3b21","main","--l0","程式圖示","zuexx",[]],
+  ["98ef01a","main","--l0","版本 0.1.0-beta.1","zuexx",["v0.1.0-beta.1"]],
+];
+function graph(){
+  const tagRow = S.scene==="tag" ? 1 : -1;
+  return commits.map(([sha,lane,c,msg,who,pills],i)=>{
+    const ps = pills.map(p=>p.startsWith("v")?`<span class="pill tag">${I.tag}${p}</span>`:`<span class="pill" style="--c:var(${c})">${p}</span>`).join(" ");
+    const newPill = i===tagRow && S.v==="B" && !S.menu ? `<span class="pill tag new" id="np">${I.tag}<input value="v0.1.1" autofocus></span>` : "";
+    return `<div class="row${i===tagRow?" on":""}" id="r${i}"><span class="lane" style="padding-left:${lane==="login"?22:0}px"><i style="--c:var(${c})"></i></span><span class="sha">${sha}</span>${newPill}${ps}<span>${msg}</span><span class="who">${who}</span></div>`;
+  }).join("");
+}
+
+const bx = (on,cls="") => `<span class="bx ${on?"on":""}"></span>`;
+function modal(){
+  if (S.scene==="tag") return `<div class="overlay"><div class="modal">
+    <h3>在 7be03d1 加標籤</h3>
+    <p>出版腳本：推送失敗時說明</p>
+    <div class="field"><label>名稱</label><input value="v0.1.1"><div class="sug">最近的標籤是 v0.1.0 · 也可以用 <b>v0.2.0</b>　<b>v1.0.0</b></div></div>
+    <div class="field"><label>說明（選填，填了會建立附註標籤）</label><textarea placeholder="例如：修正登入問題"></textarea></div>
+    <div class="chk">${bx(true)}<div>建立後推送到 origin<small>別人拉取時才看得到這個標籤</small></div></div>
+    <div class="btns"><button class="btn">取消</button><button class="btn pri">建立標籤</button></div></div></div>`;
+  if (S.scene==="deltag") return `<div class="overlay"><div class="modal">
+    <h3>刪除標籤 v0.1.0？</h3>
+    <p>標籤只是指向 31aa0f4 的名字，刪掉不會影響任何提交。</p>
+    <div class="chk dg">${bx(false)}<div>也從 origin 刪除<small>其他人拉取後還是可能保留他們那份</small></div></div>
+    <div class="btns"><button class="btn">取消</button><button class="btn dg">刪除</button></div></div></div>`;
+  if (S.scene==="rename") return `<div class="overlay"><div class="modal">
+    <h3>幫 feature/login 改名</h3>
+    <div class="field"><label>新名稱</label><input value="feature/sign-in"></div>
+    <p style="margin-top:12px">這個分支已推送到 origin/feature/login。</p>
+    <div class="radio">
+      <div class="op on"><span class="rd"></span><div>遠端也一起改名<small>推送新名稱、刪掉 origin 上的舊名稱，並改追蹤新名稱</small></div></div>
+      <div class="op"><span class="rd"></span><div>只改本機<small>遠端維持 feature/login，繼續追蹤它</small></div></div>
+    </div>
+    <div class="btns"><button class="btn">取消</button><button class="btn pri">改名</button></div></div></div>`;
+  return `<div class="overlay"><div class="modal">
+    <h3>feature/login 要追蹤哪個遠端分支？</h3>
+    <p>設定後，拉取與推送都會對著它，側欄也會顯示領先／落後幾個提交。</p>
+    <div class="field"><input placeholder="搜尋遠端分支"></div>
+    <div class="list">
+      <div class="li on">origin/feature/login<small>同名 · 目前</small></div>
+      <div class="li">origin/main</div>
+      <div class="li">origin/release/0.2</div>
+      <div class="li off">不追蹤任何遠端分支</div>
+    </div>
+    <div class="btns"><button class="btn">取消</button><button class="btn pri">設定</button></div></div></div>`;
+}
+
+function inline(){
+  if (S.scene==="tag"){
+    const r = document.getElementById("np").getBoundingClientRect();
+    return `<div class="pop" style="left:${r.left-16}px;top:${r.bottom+10}px">
+      <div class="field" style="margin:0"><textarea placeholder="說明（選填，填了會建立附註標籤）" style="height:52px"></textarea></div>
+      <div class="chk">${bx(true)}<div>建立後推送到 origin</div></div>
+      <div class="hint">按 <kbd>Enter</kbd> 建立、<kbd>Esc</kbd> 取消 · 最近的標籤 v0.1.0</div></div>`;
+  }
+  if (S.scene==="rename"){
+    const r = document.getElementById("b-feature-login").getBoundingClientRect();
+    return `<div class="pop" style="left:${r.left+4}px;top:${r.bottom+10}px">
+      <div style="font-size:12px;color:var(--muted)">已推送到 origin/feature/login</div>
+      <div class="radio" style="margin-bottom:0">
+        <div class="op on"><span class="rd"></span><div>遠端也一起改名</div></div>
+        <div class="op"><span class="rd"></span><div>只改本機</div></div>
+      </div>
+      <div class="hint">按 <kbd>Enter</kbd> 改名、<kbd>Esc</kbd> 取消</div></div>`;
+  }
+  if (S.scene==="up"){
+    const r = document.getElementById("b-feature-login").getBoundingClientRect();
+    return `<div class="pop" style="left:${r.right+12}px;top:${r.top-8}px;width:260px">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">feature/login 追蹤：</div>
+      <div class="list" style="border:0;background:none">
+        <div class="li on">origin/feature/login<small>同名</small></div>
+        <div class="li">origin/main</div>
+        <div class="li">origin/release/0.2</div>
+        <div class="li off">不追蹤</div>
+      </div></div>`;
+  }
+  return modal();
+}
+
+function menu(){
+  if (S.scene==="tag"){
+    const r = document.getElementById("r1").getBoundingClientRect();
+    return `<div class="ctx" style="left:${r.left+260}px;top:${r.top+20}px">
+      <div>在這裡建立分支…</div><div class="hl">在這裡加標籤…<span class="new">新</span></div><div>切換到這個提交（分離 HEAD）</div><hr>
+      <div>複製這個提交到 main</div><div>新增一個提交來抵消它</div><div>把 main 退回到這裡…</div><hr><div>複製提交編號</div><div>複製摘要</div></div>`;
+  }
+  if (S.scene==="deltag"){
+    return `<div class="ctx" style="left:180px;top:420px">
+      <div>切換到這個標籤（分離 HEAD）</div><div>從這裡建立分支…</div><hr>
+      <div>推送到 origin<span class="new">新</span></div><div>複製名稱</div><hr><div class="dg hl" style="background:var(--danger);color:#1a0f0f">刪除標籤…<span class="new" style="color:#1a0f0f">新</span></div></div>`;
+  }
+  const r = document.getElementById("b-feature-login").getBoundingClientRect();
+  return `<div class="ctx" style="left:${r.left+120}px;top:${r.top+20}px">
+    <div>切換到這個分支</div><div>從這裡建立分支…</div><div>在這裡加標籤…<span class="new">新</span></div><div>為這個分支開 PR…</div><hr>
+    <div class="${S.scene==="rename"?"hl":""}">改名…<span class="new">新</span></div><div class="${S.scene==="up"?"hl":""}">設定上游…<span class="new">新</span></div><div>複製名稱</div><hr><div class="dg">刪除分支…</div></div>`;
+}
+
+function draw(){
+  renderSwitch();
+  document.getElementById("side").innerHTML = side();
+  document.getElementById("graph").innerHTML = graph();
+  document.getElementById("note").textContent = S.menu ? "右鍵選單：標「新」的是這次加的項目。" : notes[S.scene][S.v];
+  const L = document.getElementById("layer");
+  L.innerHTML = S.menu ? menu() : (S.v==="A" ? modal() : inline());
+}
+draw();
+addEventListener("resize", draw);
+</script>
+</body>
+</html>
