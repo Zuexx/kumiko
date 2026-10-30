@@ -1,13 +1,21 @@
-# Kumiko 交接（2026-10-29）
+# Kumiko 交接（2026-10-30）
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 現況
-- main 最新：GitHub 帳號整合（10/29 完成，分支 `feat/github-accounts`，user 確認後 `--no-ff` 合回 main）。
-- **下一件事：PR 不靠 gh**，設計 `docs/superpowers/specs/2026-10-30-pr-without-gh-design.md`、計畫 `docs/superpowers/plans/2026-10-30-pr-without-gh.md`（10/30 user 已核准設計），照計畫從 Task 1 開始實作。
-- 之後順序（user 10/29 指定）：PR 不靠 gh → 23 打包安裝檔＋圖示 → 12、13 標籤與分支改名 → 14–16 查歷史。
-- 測試：前端 vitest 235 項、後端 Rust 293 項全過。
+- main 最新：PR 不靠 gh（10/30 完成，分支 `feat/pr-without-gh`，user 確認後 `--no-ff` 合回 main）。
+- **下一件事：23 打包安裝檔＋程式圖示（Windows 與 macOS）**，需先開設計。
+- 之後順序（user 10/29 指定）：23 打包安裝檔＋圖示 → 12、13 標籤與分支改名 → 14–16 查歷史。
+- 測試：前端 vitest 241 項、後端 Rust 333 項全過。
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁、Azure DevOps、GitHub 帳號（登入、下載私有庫、拉取）。
+
+## PR 不靠 gh（10/30 完成）
+- 設計 `docs/superpowers/specs/2026-10-30-pr-without-gh-design.md`，計畫 `docs/superpowers/plans/2026-10-30-pr-without-gh.md`。
+- 路線（`pr.rs` 的 `gh_route`／`route`，每次呼叫重新判斷、不快取）：主機是 github.com 且 Kumiko 有目前帳號 → API；有帳號但拿不到權杖或 401 → 請重新登入（`ghAuth`），**絕不改用 gh**；沒有帳號或 Enterprise → gh，和以前一樣。ssh 遠端的 github.com 也走 API。
+- API 這條路：`src-tauri/src/gh_pr.rs`（`*_with(http, token, …)`，讀取沿用原本的 GraphQL 查詢與解析；寫入用 REST／GraphQL）；HTTP 在 `github_http.rs` 的 `call_json`／`graphql`／`status_error`。
+- 錯誤碼：401 → `GH_AUTH_EXPIRED`；網路 → `GH_NET`；403／404 → `GH_NO_ACCESS`（流量限制的 403 改顯示 GitHub 原文）；409 → `GH_STALE`；拿不到權杖 → `GH_TOKEN_UNAVAILABLE:<login>`。白話在 `src/accounts.ts` 的 `adoErrText`，PR 清單提示在 `src/pr.ts` 的 `forgeHint`。
+- 取出到本機（API）：先檢查分岔再切換；同 repo 追蹤 `refs/remotes/<remote>/<branch>`；fork 的 PR 建本機分支 `pr-<n>`、不設上游，前端提示推送不支援（`checkoutToast`）。
+- 已知限制（先不修）：路線判斷失敗一律顯示「帳號失效」（含帳號設定檔壞掉，帳號名會是空的）；GraphQL 找不到也顯示「沒有權限」；GitHub 合併沒帶 `expectHead`，「PR 已更新」提示目前不會出現（gh 也一樣）；切換帳號後「我」的判斷要重新整理才更新。
 
 ## GitHub 帳號整合（10/29 完成）
 - 設計 `docs/superpowers/specs/2026-10-29-github-accounts-design.md`，計畫 `docs/superpowers/plans/2026-10-29-github-accounts.md`，小樣 `design/github.html`（B1）。OAuth App Client ID `Ov23li173heSl5vuodER`（不是祕密，寫在 `github_http.rs` 的 `CLIENT_ID`），device flow，不需要 client secret，scope `repo read:org workflow`。
