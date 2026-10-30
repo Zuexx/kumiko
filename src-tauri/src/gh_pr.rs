@@ -32,7 +32,7 @@ pub fn files_with(http: &dyn GhHttp, token: &str, id: &RepoId, number: u64) -> R
     let mut url = Some(format!("{API}/repos/{}/{}/pulls/{number}/files?per_page=100", id.owner, id.name));
     let mut files = vec![];
     while let Some(u) = url {
-        if !u.starts_with(API) {
+        if !u.starts_with(&format!("{API}/")) {
             return Err("GitHub 回傳的分頁網址不正確".into());
         }
         let (page, next) = call_json(http, "GET", &u, token, None)?;

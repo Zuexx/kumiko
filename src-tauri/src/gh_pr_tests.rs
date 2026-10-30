@@ -110,10 +110,16 @@ fn files_401() {
 
 #[test]
 fn files_refuse_foreign_next_url() {
-    let http = Seq::new(vec![res(200, &page("a.rs"), Some("https://evil.example/files?page=2"))]);
-    let e = files_with(&http, "t", &id(), 7).unwrap_err();
-    assert_eq!(e, "GitHub 回傳的分頁網址不正確");
-    assert_eq!(http.count(), 1);
+    for bad in [
+        "https://evil.example/files?page=2",
+        "https://api.github.com.evil.example/files?page=2",
+        "https://api.github.com@evil.example/files?page=2",
+    ] {
+        let http = Seq::new(vec![res(200, &page("a.rs"), Some(bad))]);
+        let e = files_with(&http, "t", &id(), 7).unwrap_err();
+        assert_eq!(e, "GitHub 回傳的分頁網址不正確", "{bad}");
+        assert_eq!(http.count(), 1, "{bad}");
+    }
 }
 
 #[test]
