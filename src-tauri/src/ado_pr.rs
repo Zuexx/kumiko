@@ -347,11 +347,11 @@ pub fn avatar_with(http: &dyn Http, url: &str) -> Result<String, String> {
     Ok(format!("data:{ct};base64,{}", base64::engine::general_purpose::STANDARD.encode(data)))
 }
 
-fn valid_ref(r: &str) -> bool {
+pub(crate) fn valid_ref(r: &str) -> bool {
     r.starts_with("refs/") && !r.contains("..") && !r.contains([' ', ':', '\\', '*', '?', '[', '^', '~']) && !r.chars().any(|c| c.is_control())
 }
 
-fn valid_sha(x: &str) -> bool {
+pub(crate) fn valid_sha(x: &str) -> bool {
     x.len() == 40 && x.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
