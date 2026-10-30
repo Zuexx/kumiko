@@ -102,7 +102,7 @@ pub fn parse_next(link: &str) -> Option<String> {
     })
 }
 
-fn server_message(body: &str) -> Option<String> {
+pub(crate) fn server_message(body: &str) -> Option<String> {
     serde_json::from_str::<Value>(body)
         .ok()?
         .get("message")?
@@ -124,7 +124,7 @@ pub fn get_json(http: &dyn GhHttp, url: &str, token: &str) -> Result<(Value, Opt
 }
 
 /// 把非 2xx 狀態對應成固定錯誤碼；2xx 回 None
-fn status_error(res: &Res) -> Option<String> {
+pub(crate) fn status_error(res: &Res) -> Option<String> {
     match res.status {
         200..=299 => None,
         401 => Some("GH_AUTH_EXPIRED".into()),

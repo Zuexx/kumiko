@@ -7,6 +7,7 @@ import { loadPrView } from "./pr";
 import { loadUndoView } from "./undo";
 import { loadTabView } from "./tabs";
 import { loadRefEditView } from "./refEdit";
+import { loadNewRepoView } from "./newRepo";
 import { loadBlameView, loadDiffLayout, loadHistoryView } from "./history";
 
 const empty = { getItem: () => null, setItem: () => {} };
@@ -24,6 +25,7 @@ describe("設定頁", () => {
       historyView: loadHistoryView(empty),
       blameView: loadBlameView(empty),
       diffLayout: loadDiffLayout(empty),
+      newRepoView: loadNewRepoView(empty),
       cloneRoot: loadCloneRoot(empty),
       cloneByOwner: loadCloneByOwner(empty),
     });

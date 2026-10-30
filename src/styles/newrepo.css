@@ -1,0 +1,37 @@
+/* 建立新儲存庫：表單沿用下載對話框（.clone-dlg）的欄位樣式 */
+.welcome .nr-right, .welcome .nr-dim { min-width: 0; }
+.welcome .nr-dim { opacity: .35; pointer-events: none; transition: opacity .15s; }
+.modal.nr { width: 540px; max-height: calc(100vh - 48px); overflow: auto; gap: 12px; }
+.nr-inline { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--accent);
+  border-radius: var(--radius); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
+.nr h3 { margin: 0; }
+.nr .nr-lead { margin: -6px 0 0; color: var(--muted); font-size: 12.5px; }
+.nr .fld input, .nr .fld select { width: 100%; margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none; font-size: 12.5px; color: var(--text); }
+.nr .fld input:focus, .nr .fld select:focus { border-color: var(--accent); }
+.nr .fld input.bad { border-color: var(--del); }
+.nr .sub.err { color: var(--del); }
+.nr .sub.warn { color: var(--mod); line-height: 1.5; }
+.nr .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.nr .lnk { border: 0; background: none; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; font-size: inherit; }
+.nr-chk { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; cursor: pointer; }
+.nr-chk input { margin: 3px 0 0; accent-color: var(--accent); width: auto; }
+.nr-chk small { display: block; color: var(--muted); font-size: 11.5px; }
+.nr-sub { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-left: 22px; background: var(--panel2); }
+.nr .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.nr .seg span { padding: 6px 14px; cursor: pointer; color: var(--muted); }
+.nr .seg span.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
+.nr-noacct { color: var(--muted); font-size: 12px; border: 1px dashed var(--line); border-radius: 8px; padding: 8px 12px; }
+.nr-plan { margin: 0; padding: 10px 12px 10px 30px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; line-height: 1.8; word-break: break-all; }
+.nr-steps { display: flex; gap: 6px; }
+.nr-steps span { flex: 1; font-size: 11.5px; color: var(--muted); border-top: 3px solid var(--line); padding-top: 6px; }
+.nr-steps span.on { color: var(--text); border-color: var(--accent); }
+.nr-steps span.done { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.nr-prog { list-style: none; margin: 0; padding: 0; }
+.nr-prog li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.nr-prog i { font-style: normal; width: 16px; text-align: center; }
+.nr-prog .ok i { color: var(--add); }
+.nr-prog .run i { color: var(--accent); }
+.nr-prog .err i { color: var(--del); }
+.nr-prog .wait { color: var(--muted); }
+.nr-err { border: 1px solid color-mix(in srgb, var(--del) 50%, transparent); background: color-mix(in srgb, var(--del) 8%, transparent); border-radius: 8px; padding: 9px 12px; font-size: 12.5px; line-height: 1.6; }
+.welcome .acts .btn.hl { border-color: var(--accent); color: var(--accent); }

@@ -6,6 +6,7 @@ import { PR_VIEWS, type PrView } from "./pr";
 import { UNDO_VIEWS, type UndoView } from "./undo";
 import { TAB_VIEWS, type TabView } from "./tabs";
 import { REF_EDIT_VIEWS, type RefEditView } from "./refEdit";
+import { NEW_REPO_VIEWS, type NewRepoView } from "./newRepo";
 import { BLAME_VIEWS, DIFF_LAYOUTS, HISTORY_VIEWS, type BlameView, type DiffLayout, type HistoryView } from "./history";
 
 export interface Settings {
@@ -19,6 +20,7 @@ export interface Settings {
   historyView: HistoryView;
   blameView: BlameView;
   diffLayout: DiffLayout;
+  newRepoView: NewRepoView;
   /** 下載位置；空字串＝預設（家目錄/Documents/GitHub） */
   cloneRoot: string;
   /** 下載時依擁有者分資料夾 */
@@ -29,7 +31,7 @@ export type LayoutKey = Exclude<SettingKey, "theme" | "cloneRoot" | "cloneByOwne
 
 export const SETTING_DEFAULTS: Settings = {
   theme: "B", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A", refEditView: "A",
-  historyView: "A", blameView: "A", diffLayout: "auto",
+  historyView: "A", blameView: "A", diffLayout: "auto", newRepoView: "A",
   cloneRoot: "", cloneByOwner: true,
 };
 
@@ -52,7 +54,7 @@ export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
 export type SectionId = "look" | "layout" | "confirm" | "acct" | "about";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
   { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
-  { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout"] },
+  { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout", "newRepoView"] },
   { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView", "refEditView"] },
   { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。", keys: ["cloneRoot", "cloneByOwner"] },
   { id: "about", label: "關於", lead: "版本與回報問題時要附上的資訊。", keys: [] },
@@ -129,6 +131,14 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
       auto: [TB, SIDE, ["h", 24, 16, 36, 80], ["h", 62, 16, 36, 80], ["s", 62, 16, 36, 80]],
       split: [TB, SIDE, ["h", 24, 16, 36, 80], ["h", 62, 16, 36, 80]],
       unified: [TB, SIDE, ["h", 24, 16, 74, 80]],
+    }),
+  },
+  newRepoView: {
+    title: "建立新儲存庫的版面", hint: "歡迎頁按「建立新儲存庫」時，表單要怎麼出現。",
+    opts: withThumbs(NEW_REPO_VIEWS, {
+      A: [TB, DIM, ["h", 30, 20, 40, 64]],
+      B: [TB, ["h", 6, 24, 40, 70], ["b", 52, 24, 42, 70], ["s", 52, 24, 42, 70]],
+      C: [TB, DIM, ["h", 30, 26, 12, 3], ["h", 44, 26, 12, 3], ["b", 58, 26, 12, 3], ["h", 30, 32, 40, 44]],
     }),
   },
   refEditView: {

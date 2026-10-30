@@ -13,6 +13,7 @@ mod git_auth;
 mod github;
 mod github_http;
 mod history;
+mod new_repo;
 mod pr;
 mod remote_repos;
 mod undo;
@@ -98,6 +99,13 @@ pub fn run() {
             remote_repos::remote_repos,
             clone::clone_repo,
             clone::clone_cancel,
+            new_repo::new_repo_dir,
+            new_repo::gitignore_templates,
+            new_repo::new_repo_init,
+            new_repo::new_repo_publish,
+            new_repo::gh_new_repo_owners,
+            new_repo::gh_repo_name_free,
+            new_repo::gh_create_repo,
             gh_accounts::gh_accounts,
             gh_accounts::gh_login_start,
             gh_accounts::gh_login_wait,

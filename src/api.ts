@@ -114,6 +114,8 @@ export interface RemoteRepo {
   pushedAt: string | null; cloneUrl: string; localPath: string | null;
 }
 export interface RemoteList { repos: RemoteRepo[]; errors: { org: string; code: string }[]; login: string | null }
+export interface DirInfo { exists: boolean; isRepo: boolean; files: number }
+export interface InitOpts { path: string; name: string; branch: string; gitignore: string | null; readme: boolean; commitExisting: boolean }
 export interface CloneProgress { job: string; phase: "receiving" | "resolving"; percent: number }
 export interface LoginCode { flow: string; userCode: string; verificationUri: string; expiresIn: number }
 
@@ -281,6 +283,14 @@ export const api = {
     invoke<RemoteList>("remote_repos", { service, candidates, cloneRoot }),
   cloneRepo: (job: string, url: string, dest: string) => invoke<string>("clone_repo", { job, url, dest }),
   cloneCancel: (job: string) => invoke<void>("clone_cancel", { job }),
+  newRepoDir: (path: string) => invoke<DirInfo>("new_repo_dir", { path }),
+  gitignoreTemplates: () => invoke<string[]>("gitignore_templates"),
+  newRepoInit: (opts: InitOpts) => invoke<{ path: string; committed: boolean }>("new_repo_init", { opts }),
+  newRepoPublish: (repo: string, url: string, branch: string) => invoke<void>("new_repo_publish", { repo, url, branch }),
+  ghNewRepoOwners: () => invoke<{ login: string; owners: string[] }>("gh_new_repo_owners"),
+  ghRepoNameFree: (owner: string, name: string) => invoke<boolean>("gh_repo_name_free", { owner, name }),
+  ghCreateRepo: (owner: string, name: string, priv: boolean, description: string) =>
+    invoke<string>("gh_create_repo", { owner, name, private: priv, description }),
   prCheckout: (repo: string, number: number) => invoke<void>("pr_checkout", { repo, number }),
   undoHistory: (repo: string) => invoke<UndoStep[]>("undo_history", { repo }),
   undoCheck: (repo: string) => invoke<UndoCheck>("undo_check", { repo }),

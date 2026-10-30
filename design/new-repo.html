@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 建立新儲存庫小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --danger:#f87171;--ok:#9ece6a;--warn:#e0af68;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input,textarea,select{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:var(--muted);font-size:12px;background:#000a;border:1px solid var(--line);border-radius:8px;padding:6px 12px;max-width:90vw;text-align:center}
+
+.welcome{height:100%;display:grid;place-items:center;overflow:auto;background:radial-gradient(900px 480px at 50% -10%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%)}
+.card{width:1060px;max-width:calc(100% - 32px);padding:40px 44px}
+.brand{display:flex;align-items:center;gap:16px}
+.brand .logo{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#7aa2f7)}
+.brand h1{font-size:30px;margin:0}
+.brand .sub{color:var(--muted);margin-top:2px}
+.acts{display:flex;align-items:center;gap:10px;margin-top:28px}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:6px 14px;cursor:pointer;white-space:nowrap}
+.acts .btn{padding:9px 14px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.hl{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.btn:disabled{opacity:.45}
+.hint{color:var(--muted);font-size:12px}
+.cols{display:grid;grid-template-columns:1fr 1.25fr;gap:28px;margin-top:30px}
+.cols h4{color:var(--muted);font-size:11px;letter-spacing:.06em;margin:0 0 8px;font-weight:700}
+.box{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);min-height:300px}
+.r{padding:11px 16px;border-bottom:1px solid var(--line)}
+.r b{display:block}.r small{color:var(--muted)}
+.dim{opacity:.35;pointer-events:none}
+
+.overlay{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:10}
+.modal{width:480px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px 20px}
+.modal h3,.form h3{margin:0 0 4px;font-size:15px}
+.modal p.lead,.form p.lead{margin:0 0 10px;color:var(--muted);font-size:12.5px;line-height:1.6}
+.field{margin:11px 0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;outline:none}
+.field input.on{border-color:var(--accent)}
+.field input.bad{border-color:var(--danger)}
+.field .msg{font-size:11.5px;margin-top:5px;color:var(--muted);line-height:1.5}
+.field .msg.bad{color:var(--danger)}.field .msg.warn{color:var(--warn)}
+.path{display:flex;gap:6px}.path input{font-family:var(--mono);font-size:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;align-items:flex-start;gap:8px;margin:9px 0;line-height:1.5;cursor:pointer}
+.chk .bx{width:15px;height:15px;border-radius:4px;border:2px solid var(--muted);flex:none;margin-top:2px}
+.chk .bx.on{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 2px var(--panel)}
+.chk small{display:block;color:var(--muted);font-size:11.5px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg span{padding:5px 12px;cursor:pointer;color:var(--muted)}
+.seg span.on{background:var(--sel);color:var(--text)}
+.sub-box{border:1px solid var(--line);border-radius:9px;padding:4px 12px;margin:4px 0 0 23px;background:var(--panel2)}
+.plan{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.8;color:var(--muted);margin-top:12px}
+.plan b{color:var(--text);font-weight:500}
+.plan ol{margin:0;padding-left:18px}
+.btns{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:16px}
+.btns .left{margin-right:auto;color:var(--muted);font-size:12px}
+.prog li{list-style:none;display:flex;gap:8px;align-items:center;padding:3px 0}
+.prog{padding:0;margin:8px 0}
+.prog .s{width:16px;text-align:center}
+.prog .ok{color:var(--ok)}.prog .run{color:var(--accent)}.prog .err{color:var(--danger)}.prog .wait{color:var(--muted)}
+.errbox{border:1px solid color-mix(in srgb,var(--danger) 50%,transparent);background:color-mix(in srgb,var(--danger) 8%,transparent);border-radius:8px;padding:9px 12px;font-size:12.5px;line-height:1.6;margin-top:8px}
+
+/* B 就地展開 */
+.form{border:1px solid var(--accent);border-radius:var(--radius);background:var(--panel);padding:16px 18px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 12%,transparent)}
+
+/* C 步驟 */
+.steps{display:flex;gap:6px;margin:6px 0 14px}
+.steps span{flex:1;font-size:11.5px;color:var(--muted);border-top:3px solid var(--line);padding-top:6px}
+.steps span.on{color:var(--text);border-color:var(--accent)}
+.steps span.done{color:var(--muted);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+</style>
+</head>
+<body>
+<div class="switch" id="sw"></div>
+<div id="root"></div>
+<div class="note" id="note"></div>
+<script>
+const S = { view: "A", state: "form", gh: true, files: false };
+const VIEWS = { A: "A 中央對話框", B: "B 歡迎頁就地展開", C: "C 分步驟" };
+const STATES = { form: "填寫", exists: "資料夾已有東西", taken: "GitHub 名稱已用", run: "建立中", fail: "推送失敗" };
+const NOTES = {
+  A: "歡迎頁多一顆「建立新儲存庫…」，按了跳出對話框，一頁填完。和下載（複製遠端）對話框同一種樣子。",
+  B: "左欄「最近開過」換成表單，右欄遠端清單淡掉；不跳視窗，取消就回原樣。",
+  C: "分三步：本機 → 雲端（可略過）→ 確認，最後一步用白話列出會做哪些事。步驟多一點但每頁很少欄位。",
+};
+const chk = (on, t, s, act) => `<div class="chk" ${act ? `onclick="${act}"` : ""}><span class="bx ${on ? "on" : ""}"></span><div>${t}${s ? `<small>${s}</small>` : ""}</div></div>`;
+
+function local() {
+  const ex = S.state === "exists";
+  return `
+  <div class="field"><label>名稱</label><input class="on" value="${ex ? "photo-tools" : "my-notes"}"></div>
+  <div class="field"><label>位置</label>
+    <div class="path"><input value="D:\\Code\\${ex ? "photo-tools" : "my-notes"}"><button class="btn">選擇…</button></div>
+    ${ex ? `<div class="msg warn">這個資料夾已經有 12 個檔案，但還不是 git 儲存庫。會直接在這裡建立，原本的檔案不會動。</div>`
+         : `<div class="msg">會建立新資料夾。預設放在「下載」設定的資料夾（設定 → 帳號）。</div>`}
+  </div>
+  ${ex ? chk(true, "把現有檔案做成第一筆提交", "不勾的話只建立空的儲存庫，檔案都留在「變更」等你自己挑") : ""}
+  <div class="row2">
+    <div class="field"><label>主要分支名稱</label><input value="main"></div>
+    <div class="field"><label>忽略清單（.gitignore）</label><select><option>不要</option><option selected>Node</option><option>Python</option><option>Rust</option><option>Unity</option><option>更多…</option></select></div>
+  </div>
+  ${ex ? "" : chk(true, "加一份 README.md", "只有標題一行，第一筆提交才有東西")}`;
+}
+function cloud(inline) {
+  const taken = S.state === "taken";
+  const body = `
+    <div class="row2">
+      <div class="field"><label>擁有者</label><select><option>Zuexx（個人）</option><option>kumiko-lab（組織）</option></select></div>
+      <div class="field"><label>能見度</label><div class="seg"><span class="on">私有</span><span>公開</span></div></div>
+    </div>
+    <div class="field"><label>GitHub 上的名稱</label><input class="${taken ? "bad" : ""}" value="my-notes">
+      ${taken ? `<div class="msg bad">Zuexx 底下已經有 my-notes 了。建議：<b style="color:var(--accent);cursor:pointer">my-notes-2</b></div>`
+              : `<div class="msg">預設和本機名稱一樣</div>`}</div>
+    <div class="field"><label>說明（可不填）</label><input placeholder="一句話說明這個專案"></div>
+    <div class="msg" style="font-size:11.5px;color:var(--muted)">只在 GitHub 建立空的儲存庫，README、忽略清單都由本機推上去。</div>`;
+  if (inline) return body;
+  return chk(S.gh, "同時在 GitHub 建立並推送", "用目前帳號 Zuexx。Azure DevOps 也可以，選擇在下拉選單裡（這裡先只畫 GitHub）", "S.gh=!S.gh;draw()")
+    + (S.gh ? `<div class="sub-box">${body}</div>` : "");
+}
+function plan() {
+  const ex = S.state === "exists";
+  return `<div class="plan"><ol>
+    <li>${ex ? "在 <b>D:\\Code\\photo-tools</b> 建立 git 儲存庫" : "建立資料夾 <b>D:\\Code\\my-notes</b>，在裡面建立 git 儲存庫"}，主要分支 <b>main</b></li>
+    <li>${ex ? "加入 Node 的忽略清單，把現有 12 個檔案做成第一筆提交「第一筆提交」" : "加入 README.md 和 Node 的忽略清單，做成第一筆提交「第一筆提交」"}</li>
+    ${S.gh ? `<li>在 GitHub 建立 <b>私有</b> 儲存庫 <b>Zuexx/my-notes</b>，設成 origin，推送 main</li>` : ""}
+    <li>開啟這個儲存庫（新分頁）</li></ol></div>`;
+}
+function running() {
+  const fail = S.state === "fail";
+  const it = (c, t) => `<li><span class="s ${c}">${{ ok: "✓", run: "●", err: "✕", wait: "○" }[c]}</span>${t}</li>`;
+  return `<h3>${fail ? "大部分建立好了" : "建立中…"}</h3>
+  <ul class="prog">
+    ${it("ok", "建立資料夾與儲存庫")}${it("ok", "第一筆提交")}
+    ${it(fail ? "ok" : "run", "在 GitHub 建立 Zuexx/my-notes")}
+    ${it(fail ? "err" : "wait", "推送 main")}
+  </ul>
+  ${fail ? `<div class="errbox">推送失敗：連不上 github.com。<br>本機儲存庫和 GitHub 上的空儲存庫都已經建立，之後在工具列按「推送」就好，不用重來。</div>
+    <div class="btns"><button class="btn">開啟儲存庫</button><button class="btn pri">再推一次</button></div>`
+  : `<div class="btns"><span class="left">建立中不能取消，最多幾秒</span></div>`}`;
+}
+function formBody() { return local() + `<div style="height:6px"></div>` + cloud(false); }
+function primary() { return `<button class="btn">取消</button><button class="btn pri" ${S.state === "taken" ? "disabled" : ""}>建立${S.gh ? "並推送" : ""}</button>`; }
+
+function welcome(left, dimRight, hlNew) {
+  return `<div class="welcome"><div class="card">
+    <div class="brand"><div class="logo"></div><div><h1>Kumiko</h1><div class="sub">開啟一個 git 儲存庫開始</div></div></div>
+    <div class="acts"><button class="btn pri">開啟儲存庫…</button><button class="btn ${hlNew ? "hl" : ""}">＋ 建立新儲存庫…</button><span class="hint">或把資料夾拖進視窗</span></div>
+    <div class="cols"><div>${left}</div>
+      <div class="${dimRight ? "dim" : ""}"><h4>GITHUB · Zuexx</h4><div class="box">
+        <div class="r"><b>Zuexx/kumiko</b><small>私有 · 今天更新</small></div>
+        <div class="r"><b>Zuexx/kumiko-pr-test</b><small>私有 · 今天更新</small></div>
+        <div class="r"><b>Zuexx/dotfiles</b><small>公開 · 3 週前</small></div></div></div></div>
+  </div></div>`;
+}
+const recent = `<h4>最近開過</h4><div class="box">
+  <div class="r"><b>kumiko</b><small>D:\\Labs\\agent-projects\\kumiko</small></div>
+  <div class="r"><b>lost-take</b><small>D:\\Labs\\lost-take</small></div></div>`;
+
+function viewA() {
+  const inner = S.state === "run" || S.state === "fail" ? running()
+    : `<h3>建立新儲存庫</h3><p class="lead">在電腦上建立一個新的 git 儲存庫，可以順便放到 GitHub。</p>${formBody()}${plan()}<div class="btns">${primary()}</div>`;
+  return welcome(recent, false, true) + `<div class="overlay"><div class="modal" style="max-height:92vh;overflow:auto">${inner}</div></div>`;
+}
+function viewB() {
+  const inner = S.state === "run" || S.state === "fail" ? running()
+    : `<h3>建立新儲存庫</h3>${formBody()}<div class="btns">${primary()}</div>`;
+  return welcome(`<h4>建立新儲存庫</h4><div class="form" style="max-height:62vh;overflow:auto">${inner}</div>`, true, true);
+}
+let step = 0;
+function viewC() {
+  let inner;
+  if (S.state === "run" || S.state === "fail") inner = running();
+  else {
+    const names = ["本機", "雲端", "確認"];
+    const bar = `<div class="steps">${names.map((n, i) => `<span class="${i === step ? "on" : i < step ? "done" : ""}">${i + 1}. ${n}</span>`).join("")}</div>`;
+    const pages = [
+      local(),
+      chk(S.gh, "放到 GitHub", "不放也可以，之後在儲存庫裡隨時能加", "S.gh=!S.gh;draw()") + (S.gh ? `<div class="sub-box">${cloud(true)}</div>` : ""),
+      `<p class="lead" style="margin-top:4px">按下建立後會：</p>${plan()}`,
+    ];
+    const nav = `<div class="btns">${step ? `<button class="btn" onclick="step--;draw()">上一步</button>` : `<button class="btn">取消</button>`}${
+      step < 2 ? `<button class="btn pri" ${step === 1 && S.state === "taken" ? "disabled" : ""} onclick="step++;draw()">下一步</button>` : `<button class="btn pri">建立${S.gh ? "並推送" : ""}</button>`}</div>`;
+    inner = `<h3>建立新儲存庫</h3>${bar}${pages[step]}${nav}`;
+  }
+  return welcome(recent, false, true) + `<div class="overlay"><div class="modal">${inner}</div></div>`;
+}
+
+function draw() {
+  if (S.view === "C" && S.state === "taken") step = Math.max(step, 1);
+  document.getElementById("sw").innerHTML =
+    Object.entries(VIEWS).map(([k, v]) => `<button class="${S.view === k ? "on" : ""}" onclick="S.view='${k}';step=0;draw()">${v}</button>`).join("")
+    + `<span class="sep"></span>`
+    + Object.entries(STATES).map(([k, v]) => `<button class="${S.state === k ? "on" : ""}" onclick="S.state='${k}';if(S.state!=='form'&&S.state!=='exists')S.gh=true;draw()">${v}</button>`).join("");
+  document.getElementById("root").innerHTML = { A: viewA, B: viewB, C: viewC }[S.view]();
+  document.getElementById("note").textContent = NOTES[S.view];
+}
+draw();
+</script>
+</body>
+</html>
