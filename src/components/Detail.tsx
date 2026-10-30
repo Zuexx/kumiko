@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, errText, type Commit, type FileChange, type Status } from "../api";
 import { hue, initials } from "../themes";
 import { wipFiles, type WipFile } from "../wip";
@@ -18,11 +18,15 @@ function Seg({ mode, set }: { mode: TreeMode; set: (m: TreeMode) => void }) {
   );
 }
 
-function Avatar({ c }: { c: Commit }) {
+/** 提交者頭像；沒有網址或載入失敗時顯示姓名縮寫。size 不給就用 .av 的預設大小 */
+export function CommitAvatar({ name, avatar, size }: { name: string; avatar: string; size?: number }) {
   const [bad, setBad] = useState(false);
-  if (c.avatar && !bad) return <img className="av" src={c.avatar} onError={() => setBad(true)} alt="" />;
-  return <div className="av" style={{ background: `hsl(${hue(c.author)} 45% 42%)` }}>{initials(c.author)}</div>;
+  const dim = size ? { width: size, height: size, fontSize: Math.round(size * 0.45) } : undefined;
+  if (avatar && !bad) return <img className="av" src={avatar} onError={() => setBad(true)} alt="" style={dim} />;
+  return <div className="av" style={{ ...dim, background: `hsl(${hue(name)} 45% 42%)` }}>{initials(name)}</div>;
 }
+
+const Avatar = ({ c }: { c: Commit }) => <CommitAvatar name={c.author} avatar={c.avatar} />;
 
 // ---------- 提交詳情 ----------
 
@@ -35,9 +39,12 @@ interface CommitProps {
   onFile: (f: FileChange) => void;
   onJump: (hash: string) => void;
   onCopy: (text: string) => void;
+  onFileMenu?: (f: FileChange, x: number, y: number) => void;
+  /** 檔案清單下方的額外內容（例如檔案歷史附的小差異） */
+  extra?: ReactNode;
 }
 
-export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedKey, onFile, onJump, onCopy }: CommitProps) {
+export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedKey, onFile, onJump, onCopy, onFileMenu, extra }: CommitProps) {
   const [files, setFiles] = useState<FileChange[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -76,9 +83,11 @@ export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedK
               <Seg mode={treeMode} set={setTreeMode} />
             </div>
             <FileTree items={items} mode={treeMode} selectedKey={selectedKey}
-              onSelect={(f) => onFile(files.find((x) => x.path === f.path)!)} />
+              onSelect={(f) => onFile(files.find((x) => x.path === f.path)!)}
+              onContext={onFileMenu && ((f, x, y) => onFileMenu(files.find((g) => g.path === f.path)!, x, y))} />
           </>
         )}
+      {extra}
     </>
   );
 }
@@ -108,6 +117,7 @@ interface WipProps {
   onContinue: () => void;
   /** 橫幅下方的補充提醒（例如合併前自動存入的暫存） */
   note?: string;
+  onFileMenu?: (f: WipFile, x: number, y: number) => void;
 }
 
 export function WipDetail(p: WipProps) {
@@ -148,7 +158,7 @@ export function WipDetail(p: WipProps) {
         </span>
       </div>
       {unstaged.length ? (
-        <FileTree items={unstaged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)}
+        <FileTree items={unstaged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)} onContext={p.onFileMenu && ((f, x, y) => p.onFileMenu!(f as WipFile, x, y))}
           actions={(f) => (
             <>
               {(f as WipFile).resolved && <button className="icobtn unres" title="取消解決（回到衝突）" onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}
@@ -162,7 +172,7 @@ export function WipDetail(p: WipProps) {
         <span className="acts"><button className="btn" disabled={!staged.length || p.busy} onClick={() => p.onUnstage([])}>全部取消</button></span>
       </div>
       {staged.length ? (
-        <FileTree items={staged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)}
+        <FileTree items={staged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)} onContext={p.onFileMenu && ((f, x, y) => p.onFileMenu!(f as WipFile, x, y))}
           actions={(f) => (
             <>
               {(f as WipFile).resolved && <button className="icobtn unres" title="取消解決（回到衝突）" onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}

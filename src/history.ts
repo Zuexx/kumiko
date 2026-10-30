@@ -38,7 +38,12 @@ export const saveHistoryView = (v: HistoryView, s: KV | undefined = ls()) => sav
 export const loadBlameView = (s: KV | undefined = ls()) => loadOne<BlameView>("kumiko.blameView", ["A", "B", "C"], "A", s);
 export const saveBlameView = (v: BlameView, s: KV | undefined = ls()) => saveOne("kumiko.blameView", v, s);
 export const loadDiffLayout = (s: KV | undefined = ls()) => loadOne<DiffLayout>("kumiko.diffLayout", ["auto", "split", "unified"], "auto", s);
-export const saveDiffLayout = (v: DiffLayout, s: KV | undefined = ls()) => saveOne("kumiko.diffLayout", v, s);
+/** 設定頁或差異標題列改了版面時通知其他開著的差異 */
+export const DIFF_LAYOUT_EVENT = "kumiko:diffLayout";
+export function saveDiffLayout(v: DiffLayout, s: KV | undefined = ls()) {
+  saveOne("kumiko.diffLayout", v, s);
+  if (typeof globalThis.dispatchEvent === "function") globalThis.dispatchEvent(new CustomEvent(DIFF_LAYOUT_EVENT, { detail: v }));
+}
 export const loadDiffIgnoreWs = (s: KV | undefined = ls()) => loadOne("kumiko.diffIgnoreWs", ["true", "false"], "false", s) === "true";
 export const saveDiffIgnoreWs = (v: boolean, s: KV | undefined = ls()) => saveOne("kumiko.diffIgnoreWs", String(v), s);
 export const loadDiffWords = (s: KV | undefined = ls()) => loadOne("kumiko.diffWords", ["true", "false"], "true", s) === "true";

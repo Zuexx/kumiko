@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, errText, MARKERS_ERR, type GhState, type Commit, type DiffMode, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type PrSummary, type UndoStep } from "./api";
+import { api, errText, MARKERS_ERR, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type PrSummary, type UndoStep } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import type { GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
 import { CommitDetail, WipDetail, type TreeMode, type WipFile } from "./components/Detail";
-import { DiffView, type LineOp } from "./components/DiffView";
+import { DiffView, type FileTab, type FileTabsProps, type LineOp } from "./components/DiffView";
+import { useFileHistory } from "./components/FileHistory";
+import { useBlame } from "./components/Blame";
+import type { BlameView, HistoryView } from "./history";
 import { ConflictEditor } from "./components/ConflictEditor";
 import type { ConflictView } from "./conflict";
 import { wipFiles } from "./wip";
@@ -40,7 +43,34 @@ import type { RefEditView } from "./refEdit";
 const LIMIT = 5000;
 const WIP = "WIP";
 
-interface DiffTarget { key: string; mode: DiffMode; path: string; origPath: string | null; hash?: string; label: string; ops?: "unstaged" | "staged" | "untracked" }
+/** status：檔案在提交或暫存區的狀態字母（A 新增、D 刪除…），決定能不能看歷史與追溯 */
+interface DiffTarget { key: string; mode: DiffMode; path: string; origPath: string | null; hash?: string; label: string; ops?: "unstaged" | "staged" | "untracked"; status?: string }
+
+/** 檔案歷史或逐行追溯；rev 是起點（null＝HEAD／工作目錄） */
+interface FileView { kind: "history" | "blame"; path: string; rev: string | null }
+
+const commitTarget = (f: { path: string; origPath: string | null; status?: string }, hash: string): DiffTarget =>
+  ({ key: f.path, path: f.path, origPath: f.origPath, mode: "commit", hash, label: hash.slice(0, 7), status: f.status });
+const wipTarget = (f: WipFile): DiffTarget => ({
+  key: f.key, path: f.path, origPath: f.origPath ?? null,
+  mode: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
+  label: f.kind === "staged" ? "已暫存" : f.untracked ? "新檔案" : "未暫存",
+  ops: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
+  status: f.untracked ? "A" : f.status,
+});
+/** 這個檔案能不能看歷史／追溯，不能的話原因 */
+function fileLimits(t: DiffTarget): Partial<Record<FileTab, string>> {
+  const wip = t.mode !== "commit";
+  return {
+    history: wip && t.status === "A" ? "這個檔案還沒有提交過" : undefined,
+    blame: !wip && t.status === "D" ? "這個提交把檔案刪掉了" : undefined,
+  };
+}
+/** 從這個差異切到歷史或追溯時的起點：提交裡刪掉的檔案從父提交往回找 */
+function fileViewOf(t: DiffTarget, kind: FileView["kind"]): FileView {
+  if (t.mode !== "commit") return { kind, path: t.path, rev: null };
+  return { kind, path: t.path, rev: kind === "history" && t.status === "D" ? `${t.hash}^` : t.hash! };
+}
 
 export type Panes = { side: number; detail: number };
 
@@ -53,6 +83,7 @@ export interface RepoViewProps {
   panes: Panes; setPanes: (p: Panes) => void;
   cols: GraphCols; setCols: (c: GraphCols) => void;
   conflictView: ConflictView; mergeView: MergeView; refEditView: RefEditView; prView: PrView; undoView: UndoView;
+  historyView: HistoryView; blameView: BlameView;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
@@ -75,7 +106,7 @@ export interface RepoViewProps {
 const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -84,6 +115,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [focusTip, setFocusTip] = useState<string | null>(null);
   const [diffTarget, setDiffTarget] = useState<DiffTarget | null>(null);
   const [diffVer, setDiffVer] = useState(0);
+  const [fileView, setFileView] = useState<FileView | null>(null);
   const [merging, setMerging] = useState<{ source: string; target: string; preview: MergePreview; anchor: DOMRect } | null>(null);
   const [acting, setActing] = useState<{ kind: ActionKind; sha: string; preview: ActionPreview; mode: ResetMode; anchor: DOMRect } | null>(null);
   const [rejected, setRejected] = useState<Rejection | null>(null);
@@ -684,6 +716,56 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   if (!repo) return <TabFrame view={tabView} tabs={tabs} side={panes.side}><div className="loading">讀取中…</div></TabFrame>;
 
   const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
+
+  // ---------- 檔案歷史、逐行追溯 ----------
+  // 換了別的檔案的差異（或關掉）就離開歷史／追溯
+  useEffect(() => {
+    setFileView((v) => (v && diffTarget?.path === v.path ? v : null));
+  }, [diffTarget?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeFile = useCallback(() => { setFileView(null); setDiffTarget(null); }, []);
+  const graphHashes = useMemo(() => commits.map((c) => c.hash), [commits]);
+  const fileTabs: FileTabsProps | undefined = diffTarget && !diffTarget.key.startsWith("c:") ? {
+    on: fileView?.kind ?? "diff",
+    disabled: fileLimits(diffTarget),
+    onTab: (t) => setFileView(t === "diff" ? null : fileViewOf(diffTarget, t)),
+  } : undefined;
+  const openCommitFile = (f: { path: string; origPath: string | null }, hash: string) => {
+    setFileView(null);
+    setDiffTarget(commitTarget(f, hash));
+    if (byHash.has(hash)) jump(hash);
+  };
+  const showInGraph = (hash: string) => {
+    closeFile();
+    if (byHash.has(hash)) jump(hash);
+    else toast("這個提交不在目前載入的範圍內", true);
+  };
+  const renderCommit = (c: Commit, path: string, extra?: ReactNode) => (
+    <CommitDetail repo={repo!.root} commit={c} treeMode={treeMode} setTreeMode={setTreeMode} selectedKey={path}
+      onFile={(f) => openCommitFile(f, c.hash)} onJump={jump} onCopy={copy} extra={extra} />
+  );
+  const history = useFileHistory(fileView?.kind === "history" && repo && fileTabs ? {
+    repo: repo.root, view: historyView, path: fileView.path, rev: fileView.rev, active, graph: graphHashes, tabs: fileTabs,
+    onClose: closeFile, onOpenDiff: (e) => openCommitFile(e, e.commit.hash),
+    onBlame: (rev, path) => setFileView({ kind: "blame", path, rev }),
+    renderCommit,
+  } : null);
+  const blame = useBlame(fileView?.kind === "blame" && repo && fileTabs ? {
+    repo: repo.root, view: blameView, path: fileView.path, rev: fileView.rev, active, tabs: fileTabs,
+    onClose: closeFile, onShow: showInGraph, onDiff: (hash, path) => openCommitFile({ path, origPath: null }, hash),
+    renderCommit,
+  } : null);
+  const fileOverlay = history ?? blame;
+  // 檔案右鍵：先打開這個檔案的差異，再切到歷史或追溯
+  const fileMenu = (t: DiffTarget, x: number, y: number) => {
+    const lim = fileLimits(t);
+    const go = (kind: FileView["kind"]) => { setDiffTarget(t); setFileView(fileViewOf(t, kind)); };
+    setMenu({ x, y, items: [
+      { label: "檔案歷史", onClick: () => go("history"), disabled: lim.history },
+      { label: "逐行追溯", onClick: () => go("blame"), disabled: lim.blame },
+      { sep: true },
+      { label: "複製路徑", onClick: () => copy(t.path) },
+    ] });
+  };
   const headRef = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch);
   const undoKey = isMac() ? "⌘" : "Ctrl+";
   const undoHist = (compact: boolean, detail?: boolean) => (
@@ -815,8 +897,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               defaultView={conflictView} busy={!!busy} onClose={() => setDiffTarget(null)}
               onSave={(text) => resolved(() => api.resolveConflict(repo.root, diffTarget.path, text))}
               onSide={(side) => resolved(() => api.resolveSide(repo.root, diffTarget.path, side))} />
-          ) : diffTarget && (
-            <DiffView active={active} path={diffTarget.path} label={diffTarget.label} load={diffLoad} canIgnoreWs ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} />
+          ) : fileOverlay ? fileOverlay.center : diffTarget && (
+            <DiffView active={active} path={diffTarget.path} label={diffTarget.label} load={diffLoad} canIgnoreWs ops={diffTarget.ops} busy={!!busy} onApply={applyLines} onClose={() => setDiffTarget(null)} tabs={fileTabs} />
           )}
           {acting && mergeView === "C" && (
             <ActionConfirm active={active} view={mergeView} kind={acting.kind} preview={acting.preview} sha={acting.sha} mode={acting.mode}
@@ -838,18 +920,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         <div className="detail">
           {prView === "A" && prPane ? <PrFrame view="A" active={active} onClose={closePr}>{prPane}</PrFrame> : (
             <>
-          {selected === WIP && status ? (
+          {fileOverlay?.detail ? fileOverlay.detail : selected === WIP && status ? (
             <WipDetail status={status} headBranch={refs?.headBranch ?? null} treeMode={treeMode} setTreeMode={setTreeMode}
               selectedKey={diffTarget?.key ?? null} busy={!!busy}
               summary={summary} setSummary={setSummary} description={description} setDescription={setDescription} amend={amend} setAmend={setAmend}
               onAbort={abortOp} onContinue={continueOp}
               note={status.operation && autoStash ? (autoStash.message.includes(ACTION_STASH_MSG) ? "操作前的變更存在暫存區，完成或中止後會問你要不要取出" : "合併前的變更存在暫存區，完成或中止合併後會問你要不要取出") : undefined}
-              onFile={(f) => f.kind === "conflict" ? openConflict(f.path) : setDiffTarget({
-                key: f.key, path: f.path, origPath: f.origPath ?? null,
-                mode: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
-                label: f.kind === "staged" ? "已暫存" : f.untracked ? "新檔案" : "未暫存",
-                ops: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
-              })}
+              onFile={(f) => f.kind === "conflict" ? openConflict(f.path) : setDiffTarget(wipTarget(f))}
+              onFileMenu={(f, x, y) => f.kind !== "conflict" && fileMenu(wipTarget(f), x, y)}
               onStage={(p) => run("stage", () => api.stage(repo.root, p))}
               onUnstage={(p) => run("unstage", () => api.unstage(repo.root, p))}
               onUnresolve={(p) => run("unresolve", () => api.unresolve(repo.root, [p]), `${p} 已回到衝突，點它重新解決`)}
@@ -857,7 +935,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           ) : selCommit ? (
             <CommitDetail repo={repo.root} commit={selCommit} treeMode={treeMode} setTreeMode={setTreeMode}
               selectedKey={diffTarget?.key ?? null}
-              onFile={(f) => setDiffTarget({ key: f.path, path: f.path, origPath: f.origPath, mode: "commit", hash: selCommit.hash, label: selCommit.hash.slice(0, 7) })}
+              onFile={(f) => setDiffTarget(commitTarget(f, selCommit.hash))}
+              onFileMenu={(f: FileChange, x, y) => fileMenu(commitTarget(f, selCommit.hash), x, y)}
               onJump={jump} onCopy={copy} />
           ) : (
             <div className="empty" style={{ padding: 24 }}>選一個提交查看內容{wipCount > 0 ? "，或點最上面的「進行中的變更」" : ""}</div>

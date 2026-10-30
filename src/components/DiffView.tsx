@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { errText, type Diff } from "../api";
 import { parseDiff, type DiffLine } from "../diff";
 import {
-  effectiveLayout, loadDiffIgnoreWs, loadDiffLayout, loadDiffWords, saveDiffIgnoreWs, saveDiffLayout, saveDiffWords,
+  DIFF_LAYOUT_EVENT, effectiveLayout, loadDiffIgnoreWs, loadDiffLayout, loadDiffWords, saveDiffIgnoreWs, saveDiffLayout, saveDiffWords,
   type DiffLayout,
 } from "../history";
 import { anchorOf } from "../lineComments";
@@ -100,6 +100,13 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     return () => { window.removeEventListener("keydown", esc); window.removeEventListener("mouseup", up); };
   }, [onClose, sel, active]);
 
+  // 別處（設定頁、另一個差異）改了版面就跟著換
+  useEffect(() => {
+    const on = (e: Event) => setLayout_((e as CustomEvent<DiffLayout>).detail);
+    window.addEventListener(DIFF_LAYOUT_EVENT, on);
+    return () => window.removeEventListener(DIFF_LAYOUT_EVENT, on);
+  }, []);
+
   // 自動版面看差異區的寬度
   useLayoutEffect(() => {
     const el = bodyRef.current;
@@ -159,7 +166,7 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     setSel(n);
   };
 
-  const setLayout = (v: DiffLayout) => { setLayout_(v); saveDiffLayout(v); };
+  const setLayout = (v: DiffLayout) => saveDiffLayout(v);
   const toggleWs = () => { setWsPref(!wsPref); saveDiffIgnoreWs(!wsPref); };
   const toggleWords = () => { setWords(!words); saveDiffWords(!words); };
 
