@@ -1,0 +1,68 @@
+// 出新版：node scripts/release.ts [beta|patch|minor|major|X.Y.Z-beta.N]
+// 檢查 → 跑測試 → 改版號 → 提交、打 tag → 推送（推 tag 會觸發雲端打包）。
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { checkClean, nextVersion, type RepoState } from "./version.ts";
+
+const win = process.platform === "win32";
+
+function out(cmd: string, args: string[]): string {
+  return execFileSync(cmd, args, { encoding: "utf8" }).trim();
+}
+
+function run(cmd: string, args: string[]) {
+  execFileSync(cmd, args, { stdio: "inherit", shell: win });
+}
+
+function stop(msg: string): never {
+  console.error(`停止出版：${msg}`);
+  process.exit(1);
+}
+
+function repoState(): RepoState {
+  run("git", ["fetch", "origin", "main"]);
+  const branch = out("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
+  const dirty = out("git", ["status", "--porcelain"]) !== "";
+  const [behind, ahead] = out("git", ["rev-list", "--left-right", "--count", "origin/main...HEAD"])
+    .split(/\s+/)
+    .map(Number);
+  return { branch, dirty, behind, ahead };
+}
+
+const reason = repoState();
+const why = checkClean(reason);
+if (why) stop(why);
+
+const pkgPath = "package.json";
+const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+let version: string;
+try {
+  version = nextVersion(pkg.version, process.argv[2]);
+} catch (e) {
+  stop((e as Error).message);
+}
+const tag = `v${version}`;
+if (out("git", ["tag", "--list", tag]) !== "") stop(`tag ${tag} 已經存在，請指定別的版號。`);
+
+console.log(`準備出版 ${tag}，先跑測試…`);
+try {
+  run("pnpm", ["test"]);
+  run("pnpm", ["test:rust"]);
+} catch {
+  stop("測試沒有全過，沒有改任何檔案。");
+}
+
+pkg.version = version;
+writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+const cargoPath = "src-tauri/Cargo.toml";
+const cargo = readFileSync(cargoPath, "utf8");
+// 只改 [package] 段落裡的第一個 version。
+const updated = cargo.replace(/(\[package\][^[]*?\nversion\s*=\s*)"[^"]*"/, `$1"${version}"`);
+if (updated === cargo) stop("在 Cargo.toml 找不到 [package] 的 version。");
+writeFileSync(cargoPath, updated);
+run("cargo", ["update", "-p", "kumiko", "--manifest-path", cargoPath]);
+
+run("git", ["commit", "-am", `版本 ${version}`]);
+run("git", ["tag", tag]);
+run("git", ["push", "origin", "main", tag]);
+console.log(`已推送 ${tag}，雲端打包中：https://github.com/Zuexx/kumiko/actions`);
