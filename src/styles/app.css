@@ -167,7 +167,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* ---------- 歡迎頁 ---------- */
 .welcome { height: 100%; display: grid; place-items: center; overflow: auto; position: relative;
   background: radial-gradient(900px 480px at 50% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
-.welcome .card { width: 600px; max-width: calc(100% - 32px); padding: 48px 0; }
+.welcome .card { width: 600px; max-width: calc(100% - 32px); padding: 40px 44px 44px; }
 .welcome .brand { display: flex; align-items: center; gap: 16px; }
 .welcome .logo { width: 52px; height: 52px; flex: none; }
 .welcome h1 { font-size: 30px; margin: 0; letter-spacing: .02em; line-height: 1.15; }

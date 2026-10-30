@@ -1,6 +1,6 @@
 /* ---------- 歡迎頁：兩欄＋遠端儲存庫（小樣 B1） ---------- */
 .welcome { container-type: inline-size; grid-template-columns: minmax(0, 1fr); }
-.welcome .card.wide { width: 1060px; }
+.welcome .card.wide { width: 1148px; }
 .welcome .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; }
 .welcome .cols .recent { max-height: min(56vh, 470px); }
 @container (max-width: 880px) {
