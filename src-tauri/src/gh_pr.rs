@@ -189,7 +189,7 @@ pub fn checkout_with(
             git(repo, &["merge", "--ff-only", "--quiet", &tracking])?;
         }
     } else if same_repo {
-        git(repo, &["checkout", "--quiet", "-b", &branch, "--track", &format!("{remote}/{branch}")])?;
+        git(repo, &["checkout", "--quiet", "-b", &branch, "--track", &tracking])?;
     } else {
         let start = format!("{remote}/pr/{n}");
         git(repo, &["checkout", "--quiet", "--no-track", "-b", &branch, &start])?;

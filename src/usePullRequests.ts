@@ -12,6 +12,13 @@ export type Connected = Extract<ForgeResult, { kind: "ok" | "ado" }>;
 export const connected = (f: ForgeResult | null): Connected | null => (f?.kind === "ok" || f?.kind === "ado" ? f : null);
 const adoKind = (f: ForgeResult | null) => f?.kind === "ado" || f?.kind === "adoNoAccount" || f?.kind === "adoAuth";
 
+/** 從設定頁回來要馬上重查的狀態：使用者可能剛連好帳號 */
+export const needsRecheck = (f: ForgeResult | null) => !connected(f) && (adoKind(f) || f?.kind === "ghNoAccount" || f?.kind === "ghAuth");
+
+/** 這個錯誤代表帳號狀態變了：要丟掉快取的服務資訊，下次重查才會顯示對的提示 */
+export const dropsForge = (code: string) =>
+  code === "ADO_AUTH" || code === "GH_AUTH_EXPIRED" || code === "GH_MISSING" || code.startsWith("GH_TOKEN_UNAVAILABLE:");
+
 export interface PullRequests {
   forge: ForgeResult | null;
   prs: PrSummary[];
@@ -51,10 +58,11 @@ export function usePullRequests(root: string | null, active: boolean): PullReque
       setError(null);
     } catch (e) {
       if (mine !== seq.current) return;
-      // forge 還不知道（查詢本身失敗）時也轉；adoErrText 遇到不是錯誤碼的文字原樣傳回
-      setError(!g || adoKind(g) ? adoErrText(errText(e)) : errText(e));
-      // 權杖中途失效：下次重查服務，側欄改顯示「到設定連接」
-      if (g?.kind === "ado" && errText(e) === "ADO_AUTH") forgeRef.current = null;
+      // adoErrText 遇到不是錯誤碼的文字原樣傳回
+      const code = errText(e);
+      setError(adoErrText(code));
+      // 帳號中途失效或登出：下次重查服務，側欄改顯示對的提示
+      if (dropsForge(code)) forgeRef.current = null;
     }
   }, [root]);
 
@@ -67,9 +75,8 @@ export function usePullRequests(root: string | null, active: boolean): PullReque
 
   useEffect(() => {
     if (!active) return;
-    // 從設定頁回來：剛連好 Azure DevOps 帳號就馬上重查，不等 60 秒
-    const f = forgeRef.current;
-    if (f && adoKind(f) && !connected(f)) refresh();
+    // 從設定頁回來：剛連好帳號就馬上重查，不等 60 秒
+    if (needsRecheck(forgeRef.current)) refresh();
     const tick = () => { if (document.visibilityState === "visible") refresh(false); };
     const t = setInterval(tick, 15_000);
     window.addEventListener("focus", tick);

@@ -172,7 +172,11 @@ export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
       const code = [mac ? "brew install gh" : "winget install GitHub.cli", "gh auth login"];
       return { text: `需要 GitHub CLI：先執行 ${code[0]}，再執行 ${code[1]}`, code };
     }
-    case "auth": return { text: `gh 還沒登入 ${f.host}：在終端機執行 gh auth login，或在 Kumiko 登入 GitHub`, code: ["gh auth login"], settings: "到設定登入" };
+    case "auth":
+      // Kumiko 的帳號只對 github.com 有用；Enterprise 只能靠 gh
+      return f.host === "github.com"
+        ? { text: `gh 還沒登入 ${f.host}：在終端機執行 gh auth login，或在 Kumiko 登入 GitHub`, code: ["gh auth login"], settings: "到設定登入" }
+        : { text: `gh 還沒登入 ${f.host}：在終端機執行 gh auth login`, code: ["gh auth login"] };
     case "adoNoAccount":
     case "adoAuth":
       return { text: `${adoErrText(f.kind === "adoNoAccount" ? "ADO_NO_ACCOUNT" : "ADO_AUTH")}（${f.org}）`, settings: "到設定連接" };

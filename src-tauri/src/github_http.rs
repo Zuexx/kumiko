@@ -128,6 +128,8 @@ fn status_error(res: &Res) -> Option<String> {
     match res.status {
         200..=299 => None,
         401 => Some("GH_AUTH_EXPIRED".into()),
+        // 403 也可能是次數上限：照 GitHub 的說法顯示，不要誤導成沒權限
+        403 if server_message(&res.body).is_some_and(|m| m.to_lowercase().contains("rate limit")) => server_message(&res.body),
         403 | 404 => Some("GH_NO_ACCESS".into()),
         409 => Some("GH_STALE".into()),
         s => Some(server_message(&res.body).unwrap_or_else(|| format!("GitHub 回應 {s}"))),

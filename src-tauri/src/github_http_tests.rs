@@ -246,6 +246,7 @@ fn call_json_maps_status() {
     assert_eq!(call(401, "").unwrap_err(), "GH_AUTH_EXPIRED");
     assert_eq!(call(403, "").unwrap_err(), "GH_NO_ACCESS");
     assert_eq!(call(404, "").unwrap_err(), "GH_NO_ACCESS");
+    assert_eq!(call(403, r#"{"message":"Resource not accessible"}"#).unwrap_err(), "GH_NO_ACCESS");
     assert_eq!(call(409, "").unwrap_err(), "GH_STALE");
     assert_eq!(call(422, r#"{"message":"Validation Failed"}"#).unwrap_err(), "Validation Failed");
     assert_eq!(call(204, "").unwrap(), (Value::Null, None));
@@ -299,4 +300,12 @@ fn graphql_forbidden_is_no_access() {
 fn graphql_401_is_expired() {
     let rec = Rec::new(401, r#"{"message":"Bad credentials"}"#);
     assert_eq!(graphql(&rec, "t", "q", json!({})).unwrap_err(), "GH_AUTH_EXPIRED");
+}
+
+#[test]
+fn call_json_403_rate_limit_keeps_github_message() {
+    let m = "API rate limit exceeded for user ID 1.";
+    assert_eq!(call(403, &json!({ "message": m }).to_string()).unwrap_err(), m);
+    let m2 = "You have exceeded a secondary Rate Limit.";
+    assert_eq!(call(403, &json!({ "message": m2 }).to_string()).unwrap_err(), m2);
 }

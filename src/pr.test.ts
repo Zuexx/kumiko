@@ -164,6 +164,9 @@ describe("forgeHint", () => {
     expect(forgeHint({ kind: "ghNoAccount" }, true)).toEqual({ text: "登入 GitHub 才能看 PR", settings: "到設定登入" });
     expect(forgeHint({ kind: "ghAuth", login: "Zuexx" }, true)).toEqual({ text: "GitHub 帳號 Zuexx 已失效，請重新登入", settings: "到設定" });
     expect(forgeHint({ kind: "auth", host: "github.com" }, true)?.settings).toBe("到設定登入");
+    const ent = forgeHint({ kind: "auth", host: "ghe.corp.com" }, true)!;
+    expect(ent.settings).toBeUndefined();
+    expect(ent.text).not.toContain("Kumiko");
     expect(forgeHint({ kind: "missing" }, true)?.code).toEqual(["brew install gh", "gh auth login"]);
     expect(forgeHint({ kind: "missing" }, false)?.code?.[0]).toBe("winget install GitHub.cli");
     expect(forgeHint({ kind: "adoAuth", org: "contoso" }, true)).toEqual({ text: "權杖錯誤或已過期，請換一組新的（contoso）", settings: "到設定連接" });
