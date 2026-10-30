@@ -10,7 +10,7 @@
 - 測試（Windows，feat/history）：前端 vitest 301 項、後端 Rust 364 項全過。`pr_tests.rs` 用假 gh 的三個測試改成只在 Unix 跑（原本 Windows 編譯不過）。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
 
-## 查歷史（14–16，10/30 完成，待 user 實測）
+## 查歷史（14–16，10/30 完成，user 實測正常）
 - 小樣 `design/history.html`；設計 `docs/superpowers/specs/2026-10-30-history-design.md`；計畫 `docs/superpowers/plans/2026-10-30-history.md`。
 - 後端 `src-tauri/src/history.rs`（測試在 `history_tests.rs`）：`file_history`（`git log --follow -M --numstat -z`，上限 1000 筆，多抓一筆判斷 `more`）、`blame`（`git blame --porcelain`；二進位回 `BLAME_BINARY`、超過 20000 行回 `BLAME_TOO_BIG`；工作目錄裡還沒提交過的檔案整份當「尚未提交」）、`commit_info`。`commands::diff` 多 `ignore_ws`（`-w`）。
 - 前端純邏輯：`src/history.ts`（版面設定存讀、`effectiveLayout`、`blameBlocks`、`ageLevels` 依名次分 6 級、`historyNote`、`gapsBetween`）、`src/wordDiff.ts`（字詞 LCS；行太長、組合太多或共同字詞不到 30% 就不標）、`src/splitDiff.ts`（並排的列配對）。
