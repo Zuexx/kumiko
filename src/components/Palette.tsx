@@ -1,7 +1,8 @@
 import type { PalGroup, PalHit } from "../palette";
 import { keyParts, SHORTCUTS } from "../shortcuts";
+import { tr } from "../i18n";
 
-const GROUP: Record<PalGroup, string> = { recent: "最近用過", act: "動作", branch: "分支", commit: "提交", file: "檔案" };
+const GROUP: Record<PalGroup, string> = { recent: tr("最近用過"), act: tr("動作"), branch: tr("分支"), commit: tr("提交"), file: tr("檔案") };
 const ICON: Record<PalHit["item"]["group"], string> = { act: "▶", branch: "⎇", commit: "#", file: "F" };
 
 export const Keys = ({ spec, mac }: { spec: string; mac: boolean }) => (
@@ -37,11 +38,11 @@ export function PaletteList({ groups, sel, mac, empty, onPick, onHover }: {
     // 按下時不讓輸入框失去焦點，點擊才收得到
     <div className="palette" onMouseDown={(e) => e.preventDefault()}>
       {empty && (
-        <div className="pal-hint"><span><b>&gt;</b> 動作</span><span><b>@</b> 分支</span><span><b>#</b> 提交</span><span><b>/</b> 檔案</span>
-          <span className="r">直接打字＝搜尋提交</span></div>
+        <div className="pal-hint"><span><b>&gt;</b> {tr("動作")}</span><span><b>@</b> {tr("分支")}</span><span><b>#</b> {tr("提交")}</span><span><b>/</b> {tr("檔案")}</span>
+          <span className="r">{tr("直接打字＝搜尋提交")}</span></div>
       )}
       <div className="pal-list">
-        {groups.length === 0 && <div className="pal-none">找不到符合的項目</div>}
+        {groups.length === 0 && <div className="pal-none">{tr("找不到符合的項目")}</div>}
         {groups.map((g) => (
           <div key={g.group}>
             <div className="pal-grp">{GROUP[g.group]}</div>
@@ -59,20 +60,20 @@ export function PaletteList({ groups, sel, mac, empty, onPick, onHover }: {
           </div>
         ))}
       </div>
-      <div className="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd>選擇</span><span><kbd>Enter</kbd>執行</span><span><kbd>Esc</kbd>關閉</span>
-        <span className="r"><Keys spec={SHORTCUTS.shortcuts} mac={mac} />快捷鍵一覽</span></div>
+      <div className="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd>{tr("選擇")}</span><span><kbd>Enter</kbd>{tr("執行")}</span><span><kbd>Esc</kbd>{tr("關閉")}</span>
+        <span className="r"><Keys spec={SHORTCUTS.shortcuts} mac={mac} />{tr("快捷鍵一覽")}</span></div>
     </div>
   );
 }
 
 const GLOBAL: [string, string][] = [
-  ["指令面板", SHORTCUTS.palette], ["快捷鍵一覽", SHORTCUTS.shortcuts], ["開啟設定", SHORTCUTS.settings], ["開啟儲存庫", "Ctrl+O"],
-  ["新分頁／關閉分頁", "Ctrl+T／W"], ["切換分頁", "Ctrl+1–9"], ["下一個分頁", "Ctrl+Tab"],
+  [tr("指令面板"), SHORTCUTS.palette], [tr("快捷鍵一覽"), SHORTCUTS.shortcuts], [tr("開啟設定"), SHORTCUTS.settings], [tr("開啟儲存庫"), "Ctrl+O"],
+  [tr("新分頁／關閉分頁"), tr("Ctrl+T／W")], [tr("切換分頁"), "Ctrl+1–9"], [tr("下一個分頁"), "Ctrl+Tab"],
 ];
 const REPO: [string, string][] = [
-  ["擷取", SHORTCUTS.fetch], ["拉取", SHORTCUTS.pull], ["推送", SHORTCUTS.push], ["建立分支", SHORTCUTS.branch],
-  ["暫存目前的變更", SHORTCUTS.stash], ["提交（在訊息框裡）", "Ctrl+Enter"], ["搜尋提交", SHORTCUTS.search],
-  ["復原", "Ctrl+Z"], ["重做", "Ctrl+Shift+Z"],
+  [tr("擷取"), SHORTCUTS.fetch], [tr("拉取"), SHORTCUTS.pull], [tr("推送"), SHORTCUTS.push], [tr("建立分支"), SHORTCUTS.branch],
+  [tr("暫存目前的變更"), SHORTCUTS.stash], [tr("提交（在訊息框裡）"), "Ctrl+Enter"], [tr("搜尋提交"), SHORTCUTS.search],
+  [tr("復原"), "Ctrl+Z"], [tr("重做"), "Ctrl+Shift+Z"],
 ];
 
 export function ShortcutSheet({ mac, onClose }: { mac: boolean; onClose: () => void }) {
@@ -82,10 +83,10 @@ export function ShortcutSheet({ mac, onClose }: { mac: boolean; onClose: () => v
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal sheet" tabIndex={-1} ref={(el) => el?.focus()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <h3>快捷鍵</h3>
-        <p>{mac ? "" : "Mac 上 Ctrl 換成 ⌘。"}指令面板裡的動作也會顯示快捷鍵。</p>
-        <div className="cols">{col("全域", GLOBAL)}{col("儲存庫", REPO)}</div>
-        <div className="acts"><button className="btn" onClick={onClose}>關閉</button></div>
+        <h3>{tr("快捷鍵")}</h3>
+        <p>{mac ? "" : tr("Mac 上 Ctrl 換成 ⌘。")}{tr("指令面板裡的動作也會顯示快捷鍵。")}</p>
+        <div className="cols">{col(tr("全域"), GLOBAL)}{col(tr("儲存庫"), REPO)}</div>
+        <div className="acts"><button className="btn" onClick={onClose}>{tr("關閉")}</button></div>
       </div>
     </div>
   );

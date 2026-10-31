@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import type { MergePreview } from "../api";
 import { mergeCopy, type MergeView, type Rich } from "../merge";
 import { MergeDiagram } from "./MergeDiagram";
+import { tr, trn } from "../i18n";
 
 export interface MergeConfirmProps {
   view: MergeView;
@@ -44,35 +45,35 @@ export function MergeConfirm(props: MergeConfirmProps) {
   const dia = (after: boolean) => <MergeDiagram p={p} s={s} t={t} sColor={sColor} tColor={tColor} after={after} noff={noff} />;
   const body = (
     <>
-      <div className="mtitle">把 {chip(s, sColor)} 合併進 {chip(t, tColor)}</div>
-      {view !== "B" && <div className="mmode"><span className="on">合併</span><span className="off" title="之後加入">重定基底（之後加入）</span></div>}
+      <div className="mtitle">{trn("把 {s} 合併進 {t}", { s: chip(s, sColor), t: chip(t, tColor) })}</div>
+      {view !== "B" && <div className="mmode"><span className="on">{tr("合併")}</span><span className="off" title={tr("之後加入")}>{tr("重定基底（之後加入）")}</span></div>}
       <div className="mlead">{rich(c.lead)}</div>
-      {view === "C" && <h5>會發生什麼</h5>}
+      {view === "C" && <h5>{tr("會發生什麼")}</h5>}
       <div className="mdia">
-        <figure><figcaption>現在</figcaption>{dia(false)}</figure>
+        <figure><figcaption>{tr("現在")}</figcaption>{dia(false)}</figure>
         {p.kind !== "included" && <>
           <span className="arrow">→</span>
           <figure><figcaption>{c.afterLabel}</figcaption>{dia(true)}</figure>
         </>}
       </div>
       {c.steps.length > 0 && <>
-        {view === "C" && <h5>步驟</h5>}
+        {view === "C" && <h5>{tr("步驟")}</h5>}
         <ol className="msteps">
           {c.steps.map((st, i) => <li key={i}><i>{i + 1}</i><span>{rich(st)}</span></li>)}
-          {c.note && <li className="note"><i>!</i><span>如果兩邊改到同一段，會開啟衝突編輯器讓你決定</span></li>}
+          {c.note && <li className="note"><i>!</i><span>{tr("如果兩邊改到同一段，會開啟衝突編輯器讓你決定")}</span></li>}
         </ol>
       </>}
       {p.kind === "ff" && (
         <label className="mopt"><input type="checkbox" checked={noff} onChange={(e) => setNoff(e.target.checked)} />
-          <span>仍產生一筆合併提交<small>保留「這裡曾是分支」的痕跡，歷史比較好讀</small></span></label>
+          <span>{tr("仍產生一筆合併提交")}<small>{tr("保留「這裡曾是分支」的痕跡，歷史比較好讀")}</small></span></label>
       )}
-      {c.stash && <div className="mwarn">已追蹤的檔案有還沒提交的變更，要切換到 <b>{t}</b> 之前得先處理。<br />會先存入暫存區，合併完再自動取出。</div>}
+      {c.stash && <div className="mwarn">{trn("已追蹤的檔案有還沒提交的變更，要切換到 {t} 之前得先處理。", { t: <b>{t}</b> })}<br />{tr("會先存入暫存區，合併完再自動取出。")}</div>}
       <div className="macts">
-        {view !== "B" && <span className="kbd">Enter 確定　Esc 取消</span>}
+        {view !== "B" && <span className="kbd">{tr("Enter 確定　Esc 取消")}</span>}
         {c.ok ? <>
-          <button className="btn" onClick={props.onClose}>取消</button>
+          <button className="btn" onClick={props.onClose}>{tr("取消")}</button>
           <button className="btn pri" disabled={props.busy} onClick={ok}>{c.ok}</button>
-        </> : <button className="btn pri" onClick={props.onClose}>知道了</button>}
+        </> : <button className="btn pri" onClick={props.onClose}>{tr("知道了")}</button>}
       </div>
     </>
   );

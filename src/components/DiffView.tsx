@@ -10,6 +10,7 @@ import { buildPatch, changeIndices, rangeIndices } from "../patch";
 import { pairs, splitRows } from "../splitDiff";
 import { wordDiff, type Seg } from "../wordDiff";
 import { IcClose } from "./icons";
+import { tr } from "../i18n";
 
 export type LineOp = "stage" | "unstage" | "discard";
 export type FileTab = "diff" | "blame" | "history";
@@ -40,7 +41,7 @@ interface Props {
 export interface FileTabsProps { on: FileTab; onTab: (t: FileTab) => void; disabled?: Partial<Record<FileTab, string>> }
 
 export function FileTabs({ on, onTab, disabled }: FileTabsProps) {
-  const items: [FileTab, string][] = [["diff", "差異"], ["blame", "逐行追溯"], ["history", "檔案歷史"]];
+  const items: [FileTab, string][] = [["diff", tr("差異")], ["blame", tr("逐行追溯")], ["history", tr("檔案歷史")]];
   return (
     <span className="ftabs">
       {items.map(([k, t]) => (
@@ -175,10 +176,10 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
       <span className="ht">{lines[i].text}</span>
       {lineOps && (
         <span className="hacts">
-          {ops === "unstaged" && <button className="btn danger" disabled={busy} onClick={() => apply("discard", changeIndices(lines, h))}>捨棄區塊</button>}
+          {ops === "unstaged" && <button className="btn danger" disabled={busy} onClick={() => apply("discard", changeIndices(lines, h))}>{tr("捨棄區塊")}</button>}
           {ops !== "staged"
-            ? <button className="btn" disabled={busy} onClick={() => apply("stage", changeIndices(lines, h))}>暫存區塊</button>
-            : <button className="btn" disabled={busy} onClick={() => apply("unstage", changeIndices(lines, h))}>取消暫存區塊</button>}
+            ? <button className="btn" disabled={busy} onClick={() => apply("stage", changeIndices(lines, h))}>{tr("暫存區塊")}</button>
+            : <button className="btn" disabled={busy} onClick={() => apply("unstage", changeIndices(lines, h))}>{tr("取消暫存區塊")}</button>}
         </span>
       )}
     </div>
@@ -196,9 +197,9 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
         <Fragment key={i}>
           <div className={`dl ${l.kind}${sel.has(i) ? " sel" : ""}${inline && pickable ? " pk" : ""}`} onMouseEnter={pickable ? () => extend(i) : undefined}>
             {inline && pickable && (
-              <span className="lc-plus" title="在這一行留言"
+              <span className="lc-plus" title={tr("在這一行留言")}
                 onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => inline.onPlus(sel.has(i) ? [...sel].sort((a, b) => a - b) : [i])}>＋</span>
+                onClick={() => inline.onPlus(sel.has(i) ? [...sel].sort((a, b) => a - b) : [i])}>{tr("＋")}</span>
             )}
             <span className="ln" {...gut}>{l.o ?? ""}</span><span className="ln" {...gut}>{l.n ?? ""}</span>
             <span className="sg" {...gut}>{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span>
@@ -232,10 +233,10 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     });
   };
 
-  const empty = ignoreWs ? "只有空白的變更（已忽略）"
-    : ops ? `這個檔案已經沒有${ops === "staged" ? "已暫存" : "未暫存"}的變更` : "沒有內容差異（可能只改了檔案權限）";
-  const hint = lineOps && lines.length > 0 ? `點行號選取要${ops === "staged" ? "取消暫存" : "暫存"}的行，可拖曳或按住 Shift`
-    : ops && ignoreWs ? "關掉忽略空白才能逐行暫存" : null;
+  const empty = ignoreWs ? tr("只有空白的變更（已忽略）")
+    : ops ? tr("這個檔案已經沒有{v}的變更", { v: ops === "staged" ? tr("已暫存") : tr("未暫存") }) : tr("沒有內容差異（可能只改了檔案權限）");
+  const hint = lineOps && lines.length > 0 ? tr("點行號選取要{v}的行，可拖曳或按住 Shift", { v: ops === "staged" ? tr("取消暫存") : tr("暫存") })
+    : ops && ignoreWs ? tr("關掉忽略空白才能逐行暫存") : null;
 
   return (
     <div className="diffview">
@@ -246,30 +247,30 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
         <div className="spacer" />
         {hint && <span className="diffhint">{hint}</span>}
         {extra}
-        <span className="dseg" title={inline ? "有留言時只能用單欄" : undefined}>
-          <button className={mode === "unified" ? "on" : ""} onClick={() => setLayout("unified")} disabled={!!inline}>單欄</button>
-          <button className={mode === "split" ? "on" : ""} onClick={() => setLayout("split")} disabled={!!inline}>並排</button>
+        <span className="dseg" title={inline ? tr("有留言時只能用單欄") : undefined}>
+          <button className={mode === "unified" ? "on" : ""} onClick={() => setLayout("unified")} disabled={!!inline}>{tr("單欄")}</button>
+          <button className={mode === "split" ? "on" : ""} onClick={() => setLayout("split")} disabled={!!inline}>{tr("並排")}</button>
         </span>
-        {canIgnoreWs && ops !== "untracked" && <Toggle on={wsPref} onClick={toggleWs}>忽略空白</Toggle>}
-        <Toggle on={words} onClick={toggleWords}>字詞標示</Toggle>
-        {onClose && <button className="icobtn" onClick={onClose} title="關閉（Esc）"><IcClose /></button>}
+        {canIgnoreWs && ops !== "untracked" && <Toggle on={wsPref} onClick={toggleWs}>{tr("忽略空白")}</Toggle>}
+        <Toggle on={words} onClick={toggleWords}>{tr("字詞標示")}</Toggle>
+        {onClose && <button className="icobtn" onClick={onClose} title={tr("關閉（Esc）")}><IcClose /></button>}
       </div>
       <div ref={bodyRef} className={`diffbody${lineOps ? " ops" : ""}${inline ? " lc" : ""}${mode === "split" ? " split" : ""}`}>
         {err ? <div className="diffnote">{err}</div>
-          : !diff ? <div className="diffnote">載入中…</div>
-          : diff.binary ? <div className="diffnote">二進位檔案，無法顯示差異</div>
+          : !diff ? <div className="diffnote">{tr("載入中…")}</div>
+          : diff.binary ? <div className="diffnote">{tr("二進位檔案，無法顯示差異")}</div>
           : !lines.length ? <div className="diffnote">{empty}</div>
           : mode === "split" ? split() : unified()}
-        {diff?.truncated && <div className="diffnote">差異過大，只顯示前 2MB</div>}
+        {diff?.truncated && <div className="diffnote">{tr("差異過大，只顯示前 2MB")}</div>}
       </div>
       {lineOps && sel.size > 0 && (
         <div className="selbar">
-          <span>已選 {sel.size} 行</span>
-          {ops === "unstaged" && <button className="btn danger" disabled={busy} onClick={() => apply("discard", sel)}>捨棄</button>}
+          <span>{tr("已選 {size} 行", { size: sel.size })}</span>
+          {ops === "unstaged" && <button className="btn danger" disabled={busy} onClick={() => apply("discard", sel)}>{tr("捨棄")}</button>}
           {ops !== "staged"
-            ? <button className="btn pri" disabled={busy} onClick={() => apply("stage", sel)}>暫存所選行</button>
-            : <button className="btn pri" disabled={busy} onClick={() => apply("unstage", sel)}>取消暫存所選行</button>}
-          <button className="btn" onClick={() => setSel(new Set())}>取消選取<kbd>Esc</kbd></button>
+            ? <button className="btn pri" disabled={busy} onClick={() => apply("stage", sel)}>{tr("暫存所選行")}</button>
+            : <button className="btn pri" disabled={busy} onClick={() => apply("unstage", sel)}>{tr("取消暫存所選行")}</button>}
+          <button className="btn" onClick={() => setSel(new Set())}>{tr("取消選取")}<kbd>Esc</kbd></button>
         </div>
       )}
     </div>

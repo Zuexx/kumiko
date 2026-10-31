@@ -6,6 +6,7 @@ import { hue, relTime } from "../themes";
 import { AccountChip } from "./AccountChip";
 import { CloneDialog, SvcLogo } from "./CloneDialog";
 import { IcSearch } from "./icons";
+import { tr } from "../i18n";
 
 interface Props {
   gh: GhState | null;
@@ -79,7 +80,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
       cache.set(key, list);
       setLoad({ state: "ok", list });
     }
-    if (await onOpen(dest)) toast(`已下載並開啟 ${repo.name}`);
+    if (await onOpen(dest)) toast(tr("已下載並開啟 {name}", { name: repo.name }));
   };
 
   const ready = gh !== null && ado !== null;
@@ -88,8 +89,8 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   else if (!svc) {
     body = (
       <div className="rmsg">
-        <span>連接 GitHub 或 Azure DevOps，就能在這裡直接開啟你的儲存庫</span>
-        <button className="btn" onClick={onSettings}>到設定</button>
+        <span>{tr("連接 GitHub 或 Azure DevOps，就能在這裡直接開啟你的儲存庫")}</span>
+        <button className="btn" onClick={onSettings}>{tr("到設定")}</button>
       </div>
     );
   } else if (load.state === "loading") body = <Skeleton />;
@@ -99,8 +100,8 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
       <div className="rmsg">
         <span>{e.text}</span>
         <div className="row2">
-          <button className="btn" onClick={fetchList}>重試</button>
-          {e.settings && <button className="btn" onClick={onSettings}>到設定</button>}
+          <button className="btn" onClick={fetchList}>{tr("重試")}</button>
+          {e.settings && <button className="btn" onClick={onSettings}>{tr("到設定")}</button>}
         </div>
       </div>
     );
@@ -116,7 +117,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
               {g.title}<span className="n">{g.repos.length}</span>
             </div>
             {g.repos.map((r) => (
-              <Row key={r.key} r={r} onClick={() => (r.localPath ? void onOpen(r.localPath) : root ? setClone(r) : toast("還在找下載資料夾，請稍後再試", true))} />
+              <Row key={r.key} r={r} onClick={() => (r.localPath ? void onOpen(r.localPath) : root ? setClone(r) : toast(tr("還在找下載資料夾，請稍後再試"), true))} />
             ))}
           </div>
         ))}
@@ -127,13 +128,13 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
               <div className="grp"><SvcLogo service="ado" size={16} />{e.org}</div>
               <div className="rerr">
                 <span>{t.text}</span>
-                <button className="btn ghost" onClick={fetchList}>重試</button>
-                {t.settings && <button className="btn ghost" onClick={onSettings}>到設定</button>}
+                <button className="btn ghost" onClick={fetchList}>{tr("重試")}</button>
+                {t.settings && <button className="btn ghost" onClick={onSettings}>{tr("到設定")}</button>}
               </div>
             </div>
           );
         })}
-        {groups.length === 0 && errs.length === 0 && <div className="empty">{q.trim() ? "沒有符合的儲存庫" : "還沒有儲存庫"}</div>}
+        {groups.length === 0 && errs.length === 0 && <div className="empty">{q.trim() ? tr("沒有符合的儲存庫") : tr("還沒有儲存庫")}</div>}
       </>
     );
   }
@@ -146,11 +147,11 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
           <div className="rseg">
             {services.map((s) => <button key={s} className={s === svc ? "on" : ""} onClick={() => choose(s)}>{NAMES[s]}</button>)}
           </div>
-        ) : <h4>{svc ? NAMES[svc] : "遠端儲存庫"}</h4>}
+        ) : <h4>{svc ? NAMES[svc] : tr("遠端儲存庫")}</h4>}
         {chip && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
         {svc && (
           <label className="rfilter"><IcSearch />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="篩選" spellCheck={false} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("篩選")} spellCheck={false} />
           </label>
         )}
       </div>
@@ -165,26 +166,26 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
 
 function Row({ r, onClick }: { r: RemoteRepo; onClick: () => void }) {
   const t = r.pushedAt ? Date.parse(r.pushedAt) : NaN;
-  const sub = [r.service === "ado" ? `專案 ${r.project ?? ""}` : r.description, Number.isNaN(t) ? null : `${relTime(t / 1000)}更新`].filter(Boolean).join(" · ");
+  const sub = [r.service === "ado" ? tr("專案 {project}", { project: r.project }) : r.description, Number.isNaN(t) ? null : tr("{time}更新", { time: relTime(t / 1000) })].filter(Boolean).join(" · ");
   return (
     <div className="r" onClick={onClick}>
       <div className="m">
         <div className="l1">
           <b>{r.name}</b>
-          {r.private && <span className="lock">私有</span>}
+          {r.private && <span className="lock">{tr("私有")}</span>}
           {r.language && <span className="lang"><i style={{ background: LANG[r.language] ?? `hsl(${hue(r.language)} 50% 55%)` }} />{r.language}</span>}
         </div>
         {sub && <div className="l2">{sub}</div>}
         {r.localPath && <div className="l3" title={r.localPath}>{r.localPath}</div>}
       </div>
-      <div className="rend">{r.localPath ? <span className="rtag">已在電腦上</span> : <span className="btn act">下載並開啟</span>}</div>
+      <div className="rend">{r.localPath ? <span className="rtag">{tr("已在電腦上")}</span> : <span className="btn act">{tr("下載並開啟")}</span>}</div>
     </div>
   );
 }
 
 function Skeleton() {
   return (
-    <div className="skel" aria-label="載入中">
+    <div className="skel" aria-label={tr("載入中")}>
       {[62, 44, 70, 50, 58].map((w, i) => (
         <div key={i} className="r"><div className="m"><i style={{ width: `${w * 0.5}%` }} /><i className="s" style={{ width: `${w}%` }} /></div></div>
       ))}

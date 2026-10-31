@@ -3,6 +3,7 @@ import type { Rejection } from "../api";
 import type { MergeView } from "../merge";
 import { relTime } from "../themes";
 import { Frame } from "./ActionConfirm";
+import { tr, trParts, trn } from "../i18n";
 
 export interface PushRejectedProps {
   view: MergeView;
@@ -27,23 +28,23 @@ export function PushRejected({ view, rejection: r, busy, active, onForce, onPull
   });
   return (
     <Frame view={view} danger anchor={null} active={active !== false} onClose={onClose}>
-      <div className="mtitle danger"><span className="ic">⚠</span>推送被拒絕：遠端有你本機沒有的提交</div>
-      <div className="mlead">{remote} 上的 <b>{r.branch}</b> 有下面{n > 1 ? ` ${n} 個` : "這個"}提交，你本機的 {r.branch} 沒有（可能是你剛剛退回過，或是別人推送了新的）。</div>
+      <div className="mtitle danger"><span className="ic">⚠</span>{tr("推送被拒絕：遠端有你本機沒有的提交")}</div>
+      <div className="mlead">{trn("{remote} 上的 {branch} 有下面 {n} 個提交，你本機的 {local} 沒有（可能是你剛剛退回過，或是別人推送了新的）。", { remote, branch: <b>{r.branch}</b>, n, local: r.branch })}</div>
       <div className="alist red">
-        <h6>強制推送會蓋掉遠端的這些提交</h6>
+        <h6>{tr("強制推送會蓋掉遠端的這些提交")}</h6>
         {r.remoteOnly.slice(0, 5).map((c) => (
           <div key={c.sha}><code>{c.sha.slice(0, 7)}</code><span className="subj">{c.subject}</span><span className="who">{c.author}・{relTime(c.when)}</span></div>
         ))}
-        {n > 5 && <div className="more">還有 {n - 5} 筆</div>}
+        {n > 5 && <div className="more">{tr("還有 {n} 筆", { n: n - 5 })}</div>}
       </div>
-      <div className="mwarn">強制推送後，遠端會變成和你本機一樣。<b>已經拉取過的人</b>下次拉取會出問題，需要額外處理。這一步<b>沒辦法用復原上一步退回</b>。</div>
-      <div className="asafe">不想蓋掉的話，選「先拉取合併」：把遠端的提交合併進來，再正常推送。</div>
-      <label className="aack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>我了解上面紅字列出的會被蓋掉</span></label>
+      <div className="mwarn">{trParts("強制推送後，遠端會變成和你本機一樣。**已經拉取過的人**下次拉取會出問題，需要額外處理。這一步**沒辦法用復原上一步退回**。", {}, (s) => <b key={s}>{s}</b>)}</div>
+      <div className="asafe">{tr("不想蓋掉的話，選「先拉取合併」：把遠端的提交合併進來，再正常推送。")}</div>
+      <label className="aack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>{tr("我了解上面紅字列出的會被蓋掉")}</span></label>
       <div className="macts">
-        {view !== "B" && <span className="kbd">Esc 取消</span>}
-        <button className="btn" onClick={onClose}>取消</button>
-        <button className="btn" disabled={busy} onClick={onPull}>先拉取合併</button>
-        <button className="btn red" disabled={busy || !ack} onClick={onForce}>強制推送</button>
+        {view !== "B" && <span className="kbd">{tr("Esc 取消")}</span>}
+        <button className="btn" onClick={onClose}>{tr("取消")}</button>
+        <button className="btn" disabled={busy} onClick={onPull}>{tr("先拉取合併")}</button>
+        <button className="btn red" disabled={busy || !ack} onClick={onForce}>{tr("強制推送")}</button>
       </div>
     </Frame>
   );

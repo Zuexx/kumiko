@@ -1,15 +1,16 @@
 // 暫存區管理的純邏輯：版面設定、訊息顯示、把暫存畫進提交圖。
 
 import type { Stash } from "./api";
+import { tr } from "./i18n";
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 
 export type StashView = "A" | "B" | "C";
 export const STASH_VIEWS: { id: StashView; label: string }[] = [
-  { id: "A", label: "右側詳情" },
-  { id: "B", label: "圖上節點" },
-  { id: "C", label: "側欄展開" },
+  { id: "A", label: tr("右側詳情") },
+  { id: "B", label: tr("圖上節點") },
+  { id: "C", label: tr("側欄展開") },
 ];
 
 export function loadStashView(s: KV | undefined = ls()): StashView {
@@ -23,11 +24,18 @@ export function saveStashView(v: StashView, s: KV | undefined = ls()) {
   try { s?.setItem("kumiko.stashView", v); } catch { /* 忽略 */ }
 }
 
+/** Kumiko 自動存入的暫存訊息寫進 git 時固定是中文（前端靠它認），顯示時才翻 */
+function autoText(t: string): string {
+  if (t === "Kumiko：拖放合併前自動存入") return tr("Kumiko：拖放合併前自動存入"); // i18n-ok
+  if (t === "Kumiko：操作前自動存入") return tr("Kumiko：操作前自動存入"); // i18n-ok
+  return t;
+}
+
 /** "On main: 訊息" → 分支與訊息；沒寫訊息的 "WIP on main: abc 摘要" 時 named 為 false */
 export function stashLabel(message: string): { branch: string | null; text: string; named: boolean } {
   const m = /^(WIP on|On) ([^:]+): ([\s\S]*)$/.exec(message);
   if (!m) return { branch: null, text: message, named: true };
-  return { branch: m[2], text: m[3], named: m[1] === "On" };
+  return { branch: m[2], text: autoText(m[3]), named: m[1] === "On" };
 }
 
 export interface StashRow { hash: string; parents: string[]; stash?: Stash }

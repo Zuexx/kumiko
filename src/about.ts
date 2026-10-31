@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 // 「關於」的純邏輯：作業系統名稱、要複製的版本資訊。
 
 export const ABOUT_URL = "https://github.com/Zuexx/kumiko";
@@ -13,5 +14,5 @@ export function osLabel(os: string, arch: string): string {
 /** 回報問題時貼的文字，例如「Kumiko 0.1.0-beta.2（macOS arm64）」 */
 export function copyText(version: string, os: string, arch: string): string {
   const label = osLabel(os, arch);
-  return label ? `Kumiko ${version}（${label}）` : `Kumiko ${version}`;
+  return label ? tr("Kumiko {version}（{label}）", { version, label }) : `Kumiko ${version}`;
 }

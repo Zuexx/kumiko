@@ -1,6 +1,7 @@
 // 多儲存庫分頁的純邏輯：開啟、關閉、排序、切換、快捷鍵、存檔與讀回。
 
 import { sameRoot } from "./recent";
+import { tr } from "./i18n";
 
 /** root 為 null 是空白分頁（顯示歡迎頁） */
 export interface Tab { id: string; root: string | null }
@@ -8,9 +9,9 @@ export interface TabState { list: Tab[]; active: string }
 
 export type TabView = "A" | "B" | "C";
 export const TAB_VIEWS: { id: TabView; label: string }[] = [
-  { id: "A", label: "頂端分頁列" },
-  { id: "B", label: "工具列內切換" },
-  { id: "C", label: "側欄儲存庫清單" },
+  { id: "A", label: tr("頂端分頁列") },
+  { id: "B", label: tr("工具列內切換") },
+  { id: "C", label: tr("側欄儲存庫清單") },
 ];
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };

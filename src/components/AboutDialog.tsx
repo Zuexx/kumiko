@@ -3,6 +3,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../api";
 import { ABOUT_URL, copyText, osLabel } from "../about";
+import { tr } from "../i18n";
 
 export interface AboutInfo { version: string; os: string; arch: string }
 
@@ -45,7 +46,7 @@ export function CopyVersion({ info }: { info: AboutInfo }) {
       .then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })
       .catch(() => {});
   };
-  return <button className="btn" disabled={!info.version} onClick={copy}>{copied ? "已複製" : "複製版本資訊"}</button>;
+  return <button className="btn" disabled={!info.version} onClick={copy}>{copied ? tr("已複製") : tr("複製版本資訊")}</button>;
 }
 
 export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -59,14 +60,14 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
   if (!open) return null;
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="mconfirm a about" role="dialog" aria-label="關於 Kumiko">
+      <div className="mconfirm a about" role="dialog" aria-label={tr("關於 Kumiko")}>
         <AppIcon />
         <div className="about-name">Kumiko</div>
-        <div className="about-ver">{info.version || "…"}{info.os && <span>　{osLabel(info.os, info.arch)}</span>}</div>
-        <div className="about-lead">看得懂的 Git 圖形介面</div>
+        <div className="about-ver">{info.version || "…"}{info.os && <span>{"\u3000"}{osLabel(info.os, info.arch)}</span>}</div>
+        <div className="about-lead">{tr("看得懂的 Git 圖形介面")}</div>
         <div className="about-acts">
           <CopyVersion info={info} />
-          <button className="btn" onClick={() => void openUrl(ABOUT_URL).catch(() => {})}>GitHub 頁面 ↗</button>
+          <button className="btn" onClick={() => void openUrl(ABOUT_URL).catch(() => {})}>{tr("GitHub 頁面 ↗")}</button>
         </div>
       </div>
     </div>

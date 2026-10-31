@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../api";
 import { adoErrText } from "../accounts";
+import { tr } from "../i18n";
 
 export const GIT_DOWNLOAD_URL = "https://git-scm.com/downloads";
 
@@ -23,9 +24,9 @@ export function GitMissing() {
   if (!missing) return null;
   return (
     <div className="gitmissing" role="alert">
-      <span className="msg">{adoErrText("GIT_MISSING")}。裝好後按「重新檢查」。</span>
-      <button className="btn" onClick={() => void openUrl(GIT_DOWNLOAD_URL).catch(() => {})}>下載 Git ↗</button>
-      <button className="btn" disabled={checking} onClick={() => void check()}>{checking ? "檢查中…" : "重新檢查"}</button>
+      <span className="msg">{adoErrText("GIT_MISSING")}{tr("。裝好後按「重新檢查」。")}</span>
+      <button className="btn" onClick={() => void openUrl(GIT_DOWNLOAD_URL).catch(() => {})}>{tr("下載 Git ↗")}</button>
+      <button className="btn" disabled={checking} onClick={() => void check()}>{checking ? tr("檢查中…") : tr("重新檢查")}</button>
     </div>
   );
 }

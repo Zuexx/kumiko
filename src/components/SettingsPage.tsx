@@ -10,6 +10,7 @@ import { IcBack, IcFetch, IcInfo, IcLayout, IcPalette, IcShield, IcUser } from "
 import { FETCH_INTERVALS, type FetchInterval } from "../autoFetch";
 import { AppIcon, CopyVersion, useAboutInfo } from "./AboutDialog";
 import { osLabel } from "../about";
+import { tr } from "../i18n";
 
 interface Props {
   values: Settings;
@@ -57,8 +58,8 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh,
   return (
     <div className="settings">
       <div className="settings-left">
-        <button className="settings-back" onClick={onClose}><IcBack />回到儲存庫</button>
-        <div className="settings-title">設定</div>
+        <button className="settings-back" onClick={onClose}><IcBack />{tr("回到儲存庫")}</button>
+        <div className="settings-title">{tr("設定")}</div>
         <nav className="settings-nav">
           {SECTIONS.map((s) => (
             <a key={s.id} className={cur === s.id ? "on" : ""} onClick={() => jump(s.id)}>
@@ -93,8 +94,8 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh,
             </section>
           ))}
           <div className="settings-foot">
-            <span>設定立即生效，所有分頁共用。</span>
-            <button className="btn" onClick={reset}>全部恢復預設</button>
+            <span>{tr("設定立即生效，所有分頁共用。")}</span>
+            <button className="btn" onClick={reset}>{tr("全部恢復預設")}</button>
           </div>
         </div>
       </div>
@@ -113,7 +114,7 @@ function AboutSetting({ onAbout }: { onAbout: () => void }) {
         <div className="hint">{osLabel(info.os, info.arch)}</div>
       </div>
       <CopyVersion info={info} />
-      <button className="btn" onClick={onAbout}>開啟關於視窗</button>
+      <button className="btn" onClick={onAbout}>{tr("開啟關於視窗")}</button>
     </div>
   );
 }
@@ -122,8 +123,8 @@ function AboutSetting({ onAbout }: { onAbout: () => void }) {
 function FetchSetting({ value, onChange }: { value: FetchInterval; onChange: (v: FetchInterval) => void }) {
   return (
     <div className="settings-set">
-      <h3>自動擷取</h3>
-      <div className="hint">每隔一段時間在背景擷取所有遠端，看得到別人推上去的新提交；不會改動你的分支或檔案。需要輸入密碼的遠端會跳過，不會彈出登入視窗。只擷取目前看著的分頁，程式在背景時暫停。</div>
+      <h3>{tr("自動擷取")}</h3>
+      <div className="hint">{tr("每隔一段時間在背景擷取所有遠端，看得到別人推上去的新提交；不會改動你的分支或檔案。需要輸入密碼的遠端會跳過，不會彈出登入視窗。只擷取目前看著的分頁，程式在背景時暫停。")}</div>
       <div className="seg fetch-seg">
         {FETCH_INTERVALS.map((o) => <button key={o.id} className={value === o.id ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}
       </div>
@@ -137,21 +138,21 @@ function CloneSetting({ root, byOwner, onRoot, onByOwner }: { root: string; byOw
   const def = defaultCloneRoot(home, home.includes("\\"));
   const shown = root || (home ? def : "~/Documents/GitHub");
   const change = async () => {
-    const dir = await open({ directory: true, title: "選擇下載位置", defaultPath: shown });
+    const dir = await open({ directory: true, title: tr("選擇下載位置"), defaultPath: shown });
     if (typeof dir === "string") onRoot(dir);
   };
   return (
     <div className="settings-set clone-set">
-      <h3>下載位置</h3>
-      <div className="hint">從遠端儲存庫下載時，預設放在這個資料夾。</div>
+      <h3>{tr("下載位置")}</h3>
+      <div className="hint">{tr("從遠端儲存庫下載時，預設放在這個資料夾。")}</div>
       <div className="clone-row">
         <input className="clone-path" readOnly value={shown} title={shown} />
-        <button className="btn" onClick={() => void change()}>變更…</button>
-        {root && <button className="btn ghost" onClick={() => onRoot("")}>用預設</button>}
+        <button className="btn" onClick={() => void change()}>{tr("變更…")}</button>
+        {root && <button className="btn ghost" onClick={() => onRoot("")}>{tr("用預設")}</button>}
       </div>
       <label className="clone-chk">
         <input type="checkbox" checked={byOwner} onChange={(e) => onByOwner(e.target.checked)} />
-        依擁有者分資料夾（例如 ~/Documents/GitHub/zuexxstudio/api）
+        {tr("依擁有者分資料夾（例如 ~/Documents/GitHub/zuexxstudio/api）")}
       </label>
     </div>
   );
@@ -161,7 +162,7 @@ function Option({ on, label, isDefault, onClick, children }: { on: boolean; labe
   return (
     <button className={`settings-opt${on ? " on" : ""}`} onClick={onClick} aria-pressed={on}>
       {children}
-      <span className="lb"><span className="rd" />{label}{isDefault && <span className="def">預設</span>}</span>
+      <span className="lb"><span className="rd" />{label}{isDefault && <span className="def">{tr("預設")}</span>}</span>
     </button>
   );
 }
@@ -169,8 +170,8 @@ function Option({ on, label, isDefault, onClick, children }: { on: boolean; labe
 function ThemeSetting({ value, onChange }: { value: ThemeId; onChange: (v: ThemeId) => void }) {
   return (
     <div className="settings-set">
-      <h3>主題</h3>
-      <div className="hint">整個介面的配色。</div>
+      <h3>{tr("主題")}</h3>
+      <div className="hint">{tr("整個介面的配色。")}</div>
       <div className="settings-opts four">
         {THEME_ORDER.map((id) => (
           <Option key={id} on={value === id} label={THEMES[id].label} isDefault={id === SETTING_DEFAULTS.theme} onClick={() => onChange(id)}>

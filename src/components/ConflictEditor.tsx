@@ -5,6 +5,7 @@ import {
   type BlockMode, type ConflictSeg, type ConflictView, type ParsedConflicts, type Pick, type ResultLine,
 } from "../conflict";
 import { IcClose } from "./icons";
+import { tr } from "../i18n";
 
 interface Props {
   path: string;
@@ -24,7 +25,7 @@ interface Props {
 /** 共同段落超過這麼多行就折起來，只留衝突前後各 CTX 行 */
 const FOLD = 10, CTX = 3;
 
-const BLOCK_MODES: [BlockMode, string][] = [["o", "用目前的"], ["t", "用合併進來的"], ["ot", "兩邊都要（目前在前）"], ["to", "兩邊都要（合併在前）"]];
+const BLOCK_MODES: [BlockMode, string][] = [["o", tr("用目前的")], ["t", tr("用合併進來的")], ["ot", tr("兩邊都要（目前在前）")], ["to", tr("兩邊都要（合併在前）")]];
 
 export function ConflictEditor({ path, load, operation, headBranch, defaultView, busy, onSave, onSide, onClose, active = true }: Props) {
   const [file, setFile] = useState<ConflictFile | null>(null);
@@ -53,9 +54,10 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
   const output = parsed && confs.length ? buildText(parsed, picks) : null;
 
   const rebase = operation === "rebase";
-  const oursName = rebase ? "基底" : `目前${headBranch ? " " + headBranch : ""}`;
+  const oursName = rebase ? tr("基底") : tr("目前{v}", { v: headBranch ? " " + headBranch : "" });
   const theirsLabel = parsed?.theirsLabel?.replace(/^[0-9a-f]{7,40}\s*/, "") || null;
-  const theirsName = rebase ? `要套用的提交${theirsLabel ? " " + theirsLabel : ""}` : `合併進來${theirsLabel ? " " + theirsLabel : ""}`;
+  const tl = theirsLabel ? " " + theirsLabel : "";
+  const theirsName = rebase ? tr("要套用的提交{tl}", { tl }) : tr("合併進來{tl}", { tl });
 
   const setPick = (n: number, p: Pick) => setPicks((l) => l.map((x, i) => (i === n ? p : x)));
   const goto = (n: number) => {
@@ -90,7 +92,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     return [...Array.from({ length: head }, (_, k) => k), null, ...Array.from({ length: tail }, (_, k) => lines.length - tail + k)];
   };
   const fold = (si: number, n: number, cls = "fold") => (
-    <div className={cls} onClick={() => setOpen((s) => new Set(s).add(si))}>⋯ {n} 行相同，點開顯示 ⋯</div>
+    <div className={cls} onClick={() => setOpen((s) => new Set(s).add(si))}>{tr("⋯ {n} 行相同，點開顯示 ⋯", { n })}</div>
   );
 
   const editBox = (n: number) => editing && editing.n === n && (
@@ -102,9 +104,9 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
           if (e.key === "Enter" && e.ctrlKey) finishEdit();
         }} />
       <div className="ceacts">
-        <span className="diffhint">Ctrl+Enter 完成、Esc 取消</span>
-        <button className="btn" onClick={() => setEditing(null)}>取消</button>
-        <button className="btn pri" onClick={finishEdit}>完成</button>
+        <span className="diffhint">{tr("Ctrl+Enter 完成、Esc 取消")}</span>
+        <button className="btn" onClick={() => setEditing(null)}>{tr("取消")}</button>
+        <button className="btn pri" onClick={finishEdit}>{tr("完成")}</button>
       </div>
     </div>
   );
@@ -126,7 +128,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     let on = 0, tn = 0, rn = 0, n = -1;
     return (
       <div className="cc">
-        <div className="cc-head"><div>{tag("o")}</div><div /><div><b>結果</b><span className="diffhint">可按「編輯」直接改</span></div><div /><div>{tag("t")}</div></div>
+        <div className="cc-head"><div>{tag("o")}</div><div /><div><b>{tr("結果")}</b><span className="diffhint">{tr("可按「編輯」直接改")}</span></div><div /><div>{tag("t")}</div></div>
         {p.segs.map((s, si) => {
           if (s.kind === "ctx") {
             return ctxRows(si, s.lines, si === 0, si === p.segs.length - 1).map((k, j) => {
@@ -147,21 +149,21 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
           };
           return (
             <div key={si} className={`cc-row conf${i === cur ? " cur" : ""}`} data-c={i} onClick={() => setCur(i)}>
-              <div className={`side o${used("o") ? " used" : ""}`}>{c.ours.length ? c.ours.map((l, k) => <div key={k} className="cl"><span className="ln">{++on}</span>{code(l)}</div>) : <div className="none">（這邊沒有內容）</div>}</div>
-              <div className="cg"><button className={`arw o${used("o") ? " x" : ""}`} title={used("o") ? "撤回" : "推入結果"} onClick={() => push("o")}>{used("o") ? "✕" : "»"}</button></div>
+              <div className={`side o${used("o") ? " used" : ""}`}>{c.ours.length ? c.ours.map((l, k) => <div key={k} className="cl"><span className="ln">{++on}</span>{code(l)}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
+              <div className="cg"><button className={`arw o${used("o") ? " x" : ""}`} title={used("o") ? tr("撤回") : tr("推入結果")} onClick={() => push("o")}>{used("o") ? "✕" : "»"}</button></div>
               <div className={`mid${rl ? " done" : ""}`}>
                 {editing?.n === i ? editBox(i) : rl ? (
                   <>
                     {resLines(rl, () => ++rn)}
-                    {!rl.length && <div className="none">（這塊刪除）</div>}
-                    <div className="mid-acts"><button className="btn sm" onClick={() => startEdit(i)}>編輯</button><button className="btn sm" onClick={() => setPick(i, emptyPick())}>復原</button></div>
+                    {!rl.length && <div className="none">{tr("（這塊刪除）")}</div>}
+                    <div className="mid-acts"><button className="btn sm" onClick={() => startEdit(i)}>{tr("編輯")}</button><button className="btn sm" onClick={() => setPick(i, emptyPick())}>{tr("復原")}</button></div>
                   </>
                 ) : (
-                  <div className="hole">← 從左或右推入 →<button className="btn sm" onClick={() => startEdit(i)}>手動編輯</button></div>
+                  <div className="hole">{tr("← 從左或右推入 →")}<button className="btn sm" onClick={() => startEdit(i)}>{tr("手動編輯")}</button></div>
                 )}
               </div>
-              <div className="cg"><button className={`arw t${used("t") ? " x" : ""}`} title={used("t") ? "撤回" : "推入結果"} onClick={() => push("t")}>{used("t") ? "✕" : "«"}</button></div>
-              <div className={`side t${used("t") ? " used" : ""}`}>{c.theirs.length ? c.theirs.map((l, k) => <div key={k} className="cl"><span className="ln">{++tn}</span>{code(l)}</div>) : <div className="none">（這邊沒有內容）</div>}</div>
+              <div className="cg"><button className={`arw t${used("t") ? " x" : ""}`} title={used("t") ? tr("撤回") : tr("推入結果")} onClick={() => push("t")}>{used("t") ? "✕" : "«"}</button></div>
+              <div className={`side t${used("t") ? " used" : ""}`}>{c.theirs.length ? c.theirs.map((l, k) => <div key={k} className="cl"><span className="ln">{++tn}</span>{code(l)}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
             </div>
           );
         })}
@@ -183,12 +185,12 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
         const i = ++n, pk = picks[i] ?? emptyPick(), lines = side === "o" ? s.ours : s.theirs;
         return (
           <div key={si} className={`ablk${i === cur ? " cur" : ""}`} data-c={i}>
-            <div className="hk">衝突 {i + 1}{pk.edit != null && <span>（已手動編輯）</span>}</div>
+            <div className="hk">{tr("衝突 {n}", { n: i + 1 })}{pk.edit != null && <span>{tr("（已手動編輯）")}</span>}</div>
             {lines.length ? lines.map((l, k) => (
               <div key={k} className={`al c ${side}`} onClick={() => { setCur(i); setPick(i, toggleLine(pk.edit != null ? emptyPick() : pk, side, k)); }}>
                 <span className={`ck${pk.edit == null && pk[side].includes(k) ? " on" : ""}`} /><span className="ln">{++ln}</span>{code(l)}
               </div>
-            )) : <div className="none">（這邊沒有內容）</div>}
+            )) : <div className="none">{tr("（這邊沒有內容）")}</div>}
           </div>
         );
       });
@@ -198,11 +200,11 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     return (
       <div className="ca">
         <div className="ca-top">
-          <div className="ca-pane"><div className="ph">{tag("o")}<span className="diffhint">點行勾選要保留的</span><span className="spacer" /><button className="btn sm" onClick={() => allSide("o")}>全部用這邊</button></div><div className="pb">{pane("o")}</div></div>
-          <div className="ca-pane"><div className="ph">{tag("t")}<span className="spacer" /><button className="btn sm" onClick={() => allSide("t")}>全部用這邊</button></div><div className="pb">{pane("t")}</div></div>
+          <div className="ca-pane"><div className="ph">{tag("o")}<span className="diffhint">{tr("點行勾選要保留的")}</span><span className="spacer" /><button className="btn sm" onClick={() => allSide("o")}>{tr("全部用這邊")}</button></div><div className="pb">{pane("o")}</div></div>
+          <div className="ca-pane"><div className="ph">{tag("t")}<span className="spacer" /><button className="btn sm" onClick={() => allSide("t")}>{tr("全部用這邊")}</button></div><div className="pb">{pane("t")}</div></div>
         </div>
         <div className="ca-pane bottom">
-          <div className="ph"><b>結果</b><span className="diffhint">色條標出每行來自哪邊</span><span className="spacer" /><button className="btn sm" onClick={() => setPicks(confs.map(emptyPick))}>全部重設</button></div>
+          <div className="ph"><b>{tr("結果")}</b><span className="diffhint">{tr("色條標出每行來自哪邊")}</span><span className="spacer" /><button className="btn sm" onClick={() => setPicks(confs.map(emptyPick))}>{tr("全部重設")}</button></div>
           <div className="pb">
             {p.segs.map((s, si) => {
               if (s.kind === "ctx") {
@@ -216,8 +218,8 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
               return (
                 <div key={si} className={`rblk${i === cur ? " cur" : ""}`} data-c={i}>
                   {editing?.n === i ? editBox(i) : rl ? (
-                    <>{resLines(rl, () => ++rn)}{!rl.length && <div className="none">（衝突 {i + 1} 這塊刪除）</div>}<button className="btn sm redit" onClick={() => startEdit(i)}>編輯</button></>
-                  ) : <div className="hole">衝突 {i + 1}：在上方勾選要保留的行<button className="btn sm" onClick={() => startEdit(i)}>手動編輯</button></div>}
+                    <>{resLines(rl, () => ++rn)}{!rl.length && <div className="none">{tr("（衝突 {n} 這塊刪除）", { n: i + 1 })}</div>}<button className="btn sm redit" onClick={() => startEdit(i)}>{tr("編輯")}</button></>
+                  ) : <div className="hole">{tr("衝突 {n}：在上方勾選要保留的行", { n: i + 1 })}<button className="btn sm" onClick={() => startEdit(i)}>{tr("手動編輯")}</button></div>}
                 </div>
               );
             })}
@@ -241,19 +243,19 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
           }
           const i = ++n, pk = picks[i] ?? emptyPick(), md = modeOf(s, pk), rl = resultOf(s, pk);
           const side = (x: "o" | "t", lines: string[]) => (
-            <div className={`sd ${x}`}><div className="cap">{tag(x)}</div>{lines.length ? lines.map((l, k) => <div key={k} className="bl"><span className="ln" />{code(l)}</div>) : <div className="none">（這邊沒有內容）</div>}</div>
+            <div className={`sd ${x}`}><div className="cap">{tag(x)}</div>{lines.length ? lines.map((l, k) => <div key={k} className="bl"><span className="ln" />{code(l)}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
           );
           return (
             <div key={si} className={`blk${rl ? " done" : ""}${i === cur ? " cur" : ""}`} data-c={i} onClick={() => setCur(i)}>
               <div className="bh">
-                <span className="lbl">{rl ? `✓ 衝突 ${i + 1}` : `衝突 ${i + 1}`}</span>
+                <span className="lbl">{(rl ? "✓ " : "") + tr("衝突 {n}", { n: i + 1 })}</span>
                 {BLOCK_MODES.map(([m, t]) => <button key={m} className={`chip${md === m ? " on" : ""}`} onClick={() => setPick(i, md === m ? emptyPick() : pickMode(s, m))}>{t}</button>)}
                 <span className="spacer" />
-                <button className={`chip${md === "mix" ? " on" : ""}`} onClick={() => startEdit(i)}>手動編輯</button>
-                {rl && <button className="chip" onClick={() => setPick(i, emptyPick())}>復原</button>}
+                <button className={`chip${md === "mix" ? " on" : ""}`} onClick={() => startEdit(i)}>{tr("手動編輯")}</button>
+                {rl && <button className="chip" onClick={() => setPick(i, emptyPick())}>{tr("復原")}</button>}
               </div>
               {editing?.n === i ? editBox(i) : rl ? (
-                <div className="res">{resLines(rl, () => ++ln)}{!rl.length && <div className="none">（這塊刪除）</div>}</div>
+                <div className="res">{resLines(rl, () => ++ln)}{!rl.length && <div className="none">{tr("（這塊刪除）")}</div>}</div>
               ) : <div className="side2">{side("o", s.ours)}{side("t", s.theirs)}</div>}
             </div>
           );
@@ -265,18 +267,18 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
   // ---------- 外框 ----------
   let body: ReactNode;
   if (err) body = <div className="diffnote">{err}</div>;
-  else if (!file) body = <div className="diffnote">載入中…</div>;
+  else if (!file) body = <div className="diffnote">{tr("載入中…")}</div>;
   else if (!parsed || !confs.length) {
-    const why = file.binary ? "這是二進位檔案，無法逐行合併。"
-      : !file.ours || !file.theirs ? `${!file.ours ? oursName : theirsName}刪除了這個檔案，另一邊則有修改。`
-      : "檔案裡已經沒有衝突標記。";
+    const why = file.binary ? tr("這是二進位檔案，無法逐行合併。")
+      : !file.ours || !file.theirs ? tr("{v}刪除了這個檔案，另一邊則有修改。", { v: !file.ours ? oursName : theirsName })
+      : tr("檔案裡已經沒有衝突標記。");
     body = (
       <div className="cside">
-        <p>{why}選一邊整個採用：</p>
+        <p>{tr("{why}選一邊整個採用：", { why })}</p>
         <div className="acts">
-          <button className="btn" disabled={busy} onClick={() => onSide("ours")}>用{oursName}{!file.ours ? "（刪除檔案）" : ""}</button>
-          <button className="btn" disabled={busy} onClick={() => onSide("theirs")}>用{theirsName}{!file.theirs ? "（刪除檔案）" : ""}</button>
-          {file.text != null && file.ours && file.theirs && <button className="btn pri" disabled={busy} onClick={() => onSave(file.text!)}>保留目前內容並標記為已解決</button>}
+          <button className="btn" disabled={busy} onClick={() => onSide("ours")}>{tr("用{name}", { name: oursName })}{!file.ours ? tr("（刪除檔案）") : ""}</button>
+          <button className="btn" disabled={busy} onClick={() => onSide("theirs")}>{tr("用{name}", { name: theirsName })}{!file.theirs ? tr("（刪除檔案）") : ""}</button>
+          {file.text != null && file.ours && file.theirs && <button className="btn pri" disabled={busy} onClick={() => onSave(file.text!)}>{tr("保留目前內容並標記為已解決")}</button>}
         </div>
       </div>
     );
@@ -285,24 +287,24 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
   return (
     <div className="diffview conflictview" ref={root}>
       <div className="diffhead">
-        <div className="path">{path}<small>衝突</small></div>
+        <div className="path">{path}<small>{tr("衝突")}</small></div>
         {parsed && confs.length > 0 && (
           <>
-            <span className="ccount">{left ? `還有 ${left} 處衝突` : "衝突都處理完了"}</span>
-            <button className="btn sm" title="上一處（Alt+↑）" onClick={() => goto(cur - 1)}>↑</button>
-            <button className="btn sm" title="下一處（Alt+↓）" onClick={() => goto(left ? Math.max(0, nextOpen(cur)) : cur + 1)}>↓</button>
+            <span className="ccount">{left ? tr("還有 {left} 處衝突", { left }) : tr("衝突都處理完了")}</span>
+            <button className="btn sm" title={tr("上一處（Alt+↑）")} onClick={() => goto(cur - 1)}>↑</button>
+            <button className="btn sm" title={tr("下一處（Alt+↓）")} onClick={() => goto(left ? Math.max(0, nextOpen(cur)) : cur + 1)}>↓</button>
           </>
         )}
         <div className="spacer" />
         {parsed && confs.length > 0 && (
           <>
             <div className="seg">{CONFLICT_VIEWS.map((v) => <span key={v.id} className={view === v.id ? "on" : ""} onClick={() => setView(v.id)}>{v.label}</span>)}</div>
-            <button className="btn" disabled={busy} title="不看內容，整個檔案採用目前這邊" onClick={() => onSide("ours")}>全用目前的</button>
-            <button className="btn" disabled={busy} title="不看內容，整個檔案採用合併進來的" onClick={() => onSide("theirs")}>全用合併進來的</button>
-            <button className="btn pri" disabled={busy || output === null} onClick={() => output !== null && onSave(output)}>儲存並標記為已解決</button>
+            <button className="btn" disabled={busy} title={tr("不看內容，整個檔案採用目前這邊")} onClick={() => onSide("ours")}>{tr("全用目前的")}</button>
+            <button className="btn" disabled={busy} title={tr("不看內容，整個檔案採用合併進來的")} onClick={() => onSide("theirs")}>{tr("全用合併進來的")}</button>
+            <button className="btn pri" disabled={busy || output === null} onClick={() => output !== null && onSave(output)}>{tr("儲存並標記為已解決")}</button>
           </>
         )}
-        <button className="icobtn" onClick={onClose} title="關閉（Esc）"><IcClose /></button>
+        <button className="icobtn" onClick={onClose} title={tr("關閉（Esc）")}><IcClose /></button>
       </div>
       <div className="cbody">{body}</div>
     </div>

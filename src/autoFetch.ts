@@ -1,15 +1,17 @@
 // 定時自動擷取的純邏輯：間隔設定、該不該擷取、失敗原因、擷取按鈕下方的字。
 
+import { tr } from "./i18n";
+
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 
 /** 分鐘；0＝關閉 */
 export type FetchInterval = 0 | 5 | 10 | 30;
 export const FETCH_INTERVALS: { id: FetchInterval; label: string }[] = [
-  { id: 0, label: "關閉" },
-  { id: 5, label: "5 分鐘" },
-  { id: 10, label: "10 分鐘" },
-  { id: 30, label: "30 分鐘" },
+  { id: 0, label: tr("關閉") },
+  { id: 5, label: tr("5 分鐘") },
+  { id: 10, label: tr("10 分鐘") },
+  { id: 30, label: tr("30 分鐘") },
 ];
 
 export function loadFetchInterval(s: KV | undefined = ls()): FetchInterval {
@@ -41,13 +43,13 @@ export interface FetchState { busy: boolean; last: number | null; problem: Fetch
 
 const ago = (ms: number) => {
   const d = Math.max(0, ms / 1000);
-  if (d < 60) return "剛剛";
-  if (d < 3600) return `${Math.round(d / 60)} 分鐘前`;
-  return `${Math.round(d / 3600)} 小時前`;
+  if (d < 60) return tr("剛剛");
+  if (d < 3600) return tr("{v} 分鐘前", { v: Math.round(d / 60) });
+  return tr("{v} 小時前", { v: Math.round(d / 3600) });
 };
 
 export function fetchSub(s: FetchState, now: number): string {
-  if (s.busy) return "擷取中…";
-  if (s.problem) return { auth: "需要登入", offline: "連不上", other: "擷取失敗" }[s.problem];
+  if (s.busy) return tr("擷取中…");
+  if (s.problem) return { auth: tr("需要登入"), offline: tr("連不上"), other: tr("擷取失敗") }[s.problem];
   return s.last === null ? "" : ago(now - s.last);
 }

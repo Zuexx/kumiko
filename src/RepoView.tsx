@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, errText, MARKERS_ERR, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type Stash, type PrSummary, type UndoStep } from "./api";
+import { api, errText, isMarkersErr, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type Stash, type PrSummary, type UndoStep } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import { relTime, type GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -48,6 +48,7 @@ import { countText, hasMore, nextLimit, PAGE, searchHint, wantMore } from "./loa
 import { loadRecent, paletteResults, parseQuery, pushRecent, saveRecent, type PalHit, type PalItem } from "./palette";
 import { matchShortcut, SHORTCUTS } from "./shortcuts";
 import { PaletteList, ShortcutSheet } from "./components/Palette";
+import { tr } from "./i18n";
 
 const WIP = "WIP";
 
@@ -62,7 +63,7 @@ const commitTarget = (f: { path: string; origPath: string | null; status?: strin
 const wipTarget = (f: WipFile): DiffTarget => ({
   key: f.key, path: f.path, origPath: f.origPath ?? null,
   mode: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
-  label: f.kind === "staged" ? "已暫存" : f.untracked ? "新檔案" : "未暫存",
+  label: f.kind === "staged" ? tr("已暫存") : f.untracked ? tr("新檔案") : tr("未暫存"),
   ops: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
   status: f.untracked ? "A" : f.status,
 });
@@ -70,8 +71,8 @@ const wipTarget = (f: WipFile): DiffTarget => ({
 function fileLimits(t: DiffTarget): Partial<Record<FileTab, string>> {
   const wip = t.mode !== "commit";
   return {
-    history: wip && t.status === "A" ? "這個檔案還沒有提交過" : undefined,
-    blame: !wip && t.status === "D" ? "這個提交把檔案刪掉了" : undefined,
+    history: wip && t.status === "A" ? tr("這個檔案還沒有提交過") : undefined,
+    blame: !wip && t.status === "D" ? tr("這個提交把檔案刪掉了") : undefined,
   };
 }
 /** 從這個差異切到歷史或追溯時的起點：提交裡刪掉的檔案從父提交往回找 */
@@ -285,10 +286,10 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     }
   }, [repo, total, toast]);
   const loadNote = useMemo(() => (total !== null || more ? (
-    <span className="load-count">{countText(commits.length, total)}{more && !loadingMore && <a onClick={() => loadMore(true)}>全部載入</a>}</span>
+    <span className="load-count">{countText(commits.length, total)}{more && !loadingMore && <a onClick={() => loadMore(true)}>{tr("全部載入")}</a>}</span>
   ) : null), [commits.length, total, more, loadingMore, loadMore]);
-  const loadTail = useMemo(() => (loadingMore ? <div className="load-tail"><span className="spin" />載入更早的提交…</div>
-    : !more && commits.length >= PAGE ? <div className="load-tail">● 這是最早的提交 · 共 {commits.length.toLocaleString("en-US")} 筆</div> : null), [loadingMore, more, commits.length]);
+  const loadTail = useMemo(() => (loadingMore ? <div className="load-tail"><span className="spin" />{tr("載入更早的提交…")}</div>
+    : !more && commits.length >= PAGE ? <div className="load-tail">{tr("● 這是最早的提交 · 共 {n} 筆", { n: commits.length.toLocaleString("en-US") })}</div> : null), [loadingMore, more, commits.length]);
   const onNearEnd = useCallback((rowsLeft: number) => {
     if (wantMore({ rowsLeft, loaded: commits.length, limit, total, loading: loadingRef.current })) loadMore(false);
   }, [commits.length, limit, total, loadMore]);
@@ -327,49 +328,49 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
 
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
-    if (r.kind === "local") return run("checkout", () => api.checkout(repo.root, r.name), `已切換到 ${r.name}`);
+    if (r.kind === "local") return run("checkout", () => api.checkout(repo.root, r.name), tr("已切換到 {name}", { name: r.name }));
     if (r.kind === "remote") {
       const short = r.remote ? r.name.slice(r.remote.length + 1) : r.name;
       const local = refs.refs.find((x) => x.kind === "local" && x.name === short);
       return local
-        ? run("checkout", () => api.checkout(repo.root, short), `已切換到 ${short}`)
-        : run("checkout", () => api.checkoutRemote(repo.root, r.name), `已建立並切換到 ${short}`);
+        ? run("checkout", () => api.checkout(repo.root, short), tr("已切換到 {short}", { short }))
+        : run("checkout", () => api.checkoutRemote(repo.root, r.name), tr("已建立並切換到 {short}", { short }));
     }
   };
 
   const newBranch = (start: string | null) => setDialog({
-    kind: "prompt", title: "建立分支", text: start ? `從 ${start.slice(0, 7)} 建立並切換過去` : "從目前位置建立並切換過去",
-    placeholder: "分支名稱", ok: "建立",
-    onOk: (name) => repo && run("branch", () => api.createBranch(repo.root, name, start, true), `已建立 ${name}`),
+    kind: "prompt", title: tr("建立分支"), text: start ? tr("從 {v} 建立並切換過去", { v: start.slice(0, 7) }) : tr("從目前位置建立並切換過去"),
+    placeholder: tr("分支名稱"), ok: tr("建立"),
+    onOk: (name) => repo && run("branch", () => api.createBranch(repo.root, name, start, true), tr("已建立 {name}", { name })),
   });
 
   const deleteRef = (r: Ref) => {
     if (!repo || !refs) return;
     if (r.kind === "local") {
       setDialog({
-        kind: "confirm", danger: true, ok: "刪除",
-        title: `刪除分支 ${r.name}？`, text: "只刪本機分支，遠端不受影響。",
+        kind: "confirm", danger: true, ok: tr("刪除"),
+        title: tr("刪除分支 {name}？", { name: r.name }), text: tr("只刪本機分支，遠端不受影響。"),
         onOk: () => run("delete", async () => {
           try {
             await api.deleteBranch(repo.root, r.name, false);
           } catch (e) {
             if (!errText(e).includes("not fully merged")) throw e;
             setDialog({
-              kind: "confirm", danger: true, ok: "強制刪除",
-              title: `${r.name} 還沒合併`, text: "這個分支有別的分支沒有的提交，強制刪除後只能從 reflog 找回。",
-              onOk: () => run("delete", () => api.deleteBranch(repo.root, r.name, true), `已刪除 ${r.name}`),
+              kind: "confirm", danger: true, ok: tr("強制刪除"),
+              title: tr("{name} 還沒合併", { name: r.name }), text: tr("這個分支有別的分支沒有的提交，強制刪除後只能從 reflog 找回。"),
+              onOk: () => run("delete", () => api.deleteBranch(repo.root, r.name, true), tr("已刪除 {name}", { name: r.name })),
             });
             return;
           }
-          toast(`已刪除 ${r.name}`);
+          toast(tr("已刪除 {name}", { name: r.name }));
         }),
       });
     } else if (r.kind === "remote") {
       const branch = r.remote ? r.name.slice(r.remote.length + 1) : r.name;
       setDialog({
-        kind: "confirm", danger: true, ok: "刪除遠端分支",
-        title: `從 ${r.remote} 刪除 ${branch}？`, text: "會直接刪掉遠端上的分支，其他人也會看不到。",
-        onOk: () => run("delete", () => api.deleteRemoteBranch(repo.root, r.remote!, branch), `已從 ${r.remote} 刪除 ${branch}`),
+        kind: "confirm", danger: true, ok: tr("刪除遠端分支"),
+        title: tr("從 {remote} 刪除 {branch}？", { remote: r.remote, branch }), text: tr("會直接刪掉遠端上的分支，其他人也會看不到。"),
+        onOk: () => run("delete", () => api.deleteRemoteBranch(repo.root, r.remote!, branch), tr("已從 {remote} 刪除 {branch}", { remote: r.remote, branch })),
       });
     }
   };
@@ -405,40 +406,40 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       const m = p && menuState(p);
       const act = (kind: ActionKind) => () => p && setActing({ kind, sha: hash, preview: p, mode: p.inHead ? "soft" : "hard", anchor });
       setMenu({ x, y, items: [
-        { label: "在這裡建立分支…", onClick: () => newBranch(hash) },
-        { label: "在這裡加標籤…", onClick: () => refEdit.start({ kind: "tag", target: hash, title: hash.slice(0, 7), subject: c?.subject }) },
-        { label: "切換到這個提交（分離 HEAD）", onClick: () => run("checkout", () => api.checkout(repo.root, hash), `已切換到 ${hash.slice(0, 7)}`) },
+        { label: tr("在這裡建立分支…"), onClick: () => newBranch(hash) },
+        { label: tr("在這裡加標籤…"), onClick: () => refEdit.start({ kind: "tag", target: hash, title: hash.slice(0, 7), subject: c?.subject }) },
+        { label: tr("切換到這個提交（分離 HEAD）"), onClick: () => run("checkout", () => api.checkout(repo.root, hash), tr("已切換到 {v}", { v: hash.slice(0, 7) })) },
         ...(p && m ? [
           { sep: true as const },
-          { label: `複製這個提交到 ${p.branch ?? "目前的 HEAD"}`, onClick: act("pick"), disabled: m.pick ?? undefined },
-          { label: "新增一個提交來抵消它", onClick: act("revert"), disabled: m.revert ?? undefined },
+          { label: tr("複製這個提交到 {v}", { v: p.branch ?? tr("目前的 HEAD") }), onClick: act("pick"), disabled: m.pick ?? undefined },
+          { label: tr("新增一個提交來抵消它"), onClick: act("revert"), disabled: m.revert ?? undefined },
           { label: m.resetLabel, onClick: act("reset"), disabled: m.reset ?? undefined, danger: m.resetDanger },
         ] : []),
         { sep: true },
-        { label: "複製提交編號", onClick: () => copy(hash) },
-        ...(c ? [{ label: "複製摘要", onClick: () => copy(c.subject) }] : []),
+        { label: tr("複製提交編號"), onClick: () => copy(hash) },
+        ...(c ? [{ label: tr("複製摘要"), onClick: () => copy(c.subject) }] : []),
       ] });
     };
     api.actionPreview(repo.root, hash).then(open).catch(() => open(null));
   }, [byHash, repo, refs]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast("已複製")).catch(() => {});
+  const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast(tr("已複製"))).catch(() => {});
 
   const doCommit = () => {
     if (!repo || !status) return;
     const msg = description.trim() ? `${summary.trim()}\n\n${description.trim()}` : summary.trim();
     const stagedCount = status.entries.filter((e) => !e.conflicted && e.index !== ".").length;
-    const done = () => { setSummary(""); setDescription(""); setAmend(false); toast("已提交"); };
+    const done = () => { setSummary(""); setDescription(""); setAmend(false); toast(tr("已提交")); };
     run("commit", async () => {
       if (stagedCount === 0 && !amend) await api.stage(repo.root, []);
       try {
         await api.commit(repo.root, msg, amend);
       } catch (e) {
-        if (!errText(e).startsWith(MARKERS_ERR)) throw e;
+        if (!isMarkersErr(errText(e))) throw e;
         // 衝突標記多半是沒解決完，但也可能是檔案本來就該有，讓使用者決定
         setDialog({
-          kind: "confirm", danger: true, ok: "仍要提交",
-          title: "檔案裡還有衝突標記", text: `${errText(e)}\n\n通常代表衝突還沒解決完。確定要照樣提交嗎？`,
+          kind: "confirm", danger: true, ok: tr("仍要提交"),
+          title: tr("檔案裡還有衝突標記"), text: tr("{v}\n\n通常代表衝突還沒解決完。確定要照樣提交嗎？", { v: errText(e) }),
           onOk: () => run("commit", () => api.commit(repo.root, msg, amend, true).then(done)),
         });
         return;
@@ -448,10 +449,10 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   };
 
   const discard = (files: WipFile[]) => setDialog({
-    kind: "confirm", danger: true, ok: "捨棄",
-    title: files.length === 1 ? "捨棄這個檔案的變更？" : `捨棄 ${files.length} 個檔案的變更？`,
-    text: (files.length <= 6 ? files.map((f) => f.path).join("\n") + "\n\n" : "") + "這個動作無法復原。新增的檔案會被刪除。",
-    onOk: () => repo && run("discard", () => api.discard(repo.root, files.filter((f) => !f.untracked).map((f) => f.path), files.filter((f) => f.untracked).map((f) => f.path)), "已捨棄變更"),
+    kind: "confirm", danger: true, ok: tr("捨棄"),
+    title: files.length === 1 ? tr("捨棄這個檔案的變更？") : tr("捨棄 {length} 個檔案的變更？", { length: files.length }),
+    text: (files.length <= 6 ? files.map((f) => f.path).join("\n") + "\n\n" : "") + tr("這個動作無法復原。新增的檔案會被刪除。"),
+    onOk: () => repo && run("discard", () => api.discard(repo.root, files.filter((f) => !f.untracked).map((f) => f.path), files.filter((f) => f.untracked).map((f) => f.path)), tr("已捨棄變更")),
   });
 
   const diffLoad = useCallback((ignoreWs: boolean) => {
@@ -468,33 +469,33 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     const go = () => run(op, async () => {
       if (fresh) await api.intentToAdd(repo.root, [t!.path]);
       await api.applyPatch(repo.root, patch, op !== "discard", op !== "stage");
-      if (fresh) setDiffTarget((d) => (d?.key === t!.key ? { ...d, mode: "unstaged", label: "未暫存", ops: "unstaged" } : d));
-    }, op === "discard" ? "已捨棄所選的變更" : undefined).then(() => setDiffVer((v) => v + 1));
+      if (fresh) setDiffTarget((d) => (d?.key === t!.key ? { ...d, mode: "unstaged", label: tr("未暫存"), ops: "unstaged" } : d));
+    }, op === "discard" ? tr("已捨棄所選的變更") : undefined).then(() => setDiffVer((v) => v + 1));
     if (op !== "discard") return go();
     setDialog({
-      kind: "confirm", danger: true, ok: "捨棄",
-      title: n === 1 ? "捨棄這一行的變更？" : `捨棄 ${n} 行的變更？`,
-      text: "會直接從工作目錄的檔案移除，這個動作無法復原。",
+      kind: "confirm", danger: true, ok: tr("捨棄"),
+      title: n === 1 ? tr("捨棄這一行的變更？") : tr("捨棄 {n} 行的變更？", { n }),
+      text: tr("會直接從工作目錄的檔案移除，這個動作無法復原。"),
       onOk: go,
     });
   };
 
   // ---------- 衝突 ----------
   const conflictLoad = useCallback(() => api.conflictFile(repo!.root, diffTarget!.path), [diffTarget, repo]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openConflict = (path: string) => setDiffTarget({ key: "c:" + path, path, origPath: null, mode: "unstaged", label: "衝突" });
+  const openConflict = (path: string) => setDiffTarget({ key: "c:" + path, path, origPath: null, mode: "unstaged", label: tr("衝突") });
   // 解決一個檔案後直接打開下一個衝突檔；都解決了就關掉編輯器
   const resolved = (fn: () => Promise<unknown>) => {
     if (!repo || !diffTarget || !status) return;
     const path = diffTarget.path;
     const next = wipFiles(status).conflicts.find((f) => f.path !== path);
-    run("resolve", fn, next ? `已解決 ${path}` : "衝突都解決了").then(() => (next ? openConflict(next.path) : setDiffTarget(null)));
+    run("resolve", fn, next ? tr("已解決 {path}", { path }) : tr("衝突都解決了")).then(() => (next ? openConflict(next.path) : setDiffTarget(null)));
   };
   const abortOp = () => repo && status?.operation && setDialog({
-    kind: "confirm", danger: true, ok: "中止",
-    title: "中止這次操作？", text: "會回到開始之前的狀態，已經解決的衝突也會一起丟掉。",
-    onOk: () => run("abort", () => api.abortOperation(repo.root), "已中止").then(() => { setDiffTarget(null); offerPop(); }),
+    kind: "confirm", danger: true, ok: tr("中止"),
+    title: tr("中止這次操作？"), text: tr("會回到開始之前的狀態，已經解決的衝突也會一起丟掉。"),
+    onOk: () => run("abort", () => api.abortOperation(repo.root), tr("已中止")).then(() => { setDiffTarget(null); offerPop(); }),
   });
-  const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? "合併完成" : "已繼續").then(offerPop);
+  const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? tr("合併完成") : tr("已繼續")).then(offerPop);
 
   // ---------- 拖放合併 ----------
   const autoStash = refs ? autoStashOf(refs.stashes) : null;
@@ -517,15 +518,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     run("merge", async () => {
       const o = await api.merge(repo.root, source, target, noff, stash);
       if (o.conflict) {
-        toast(`合併 ${source} 時有衝突，解決後按「完成合併」${o.stashed ? "\n合併前的變更已存入暫存區，完成或中止後會問你要不要取出" : ""}`);
+        toast(tr("合併 {source} 時有衝突，解決後按「完成合併」{v}", { source, v: o.stashed ? tr("\n合併前的變更已存入暫存區，完成或中止後會問你要不要取出") : "" }));
         const s = await api.status(repo.root);
         const first = s.entries.find((e) => e.conflicted);
         setSelected(WIP);
         if (first) openConflict(first.path);
       } else if (o.popFailed) {
-        toast(`已${ff ? "快轉" : "合併"}，但取出暫存時有衝突，暫存還留在清單裡`, true);
+        toast(tr("已{v}，但取出暫存時有衝突，暫存還留在清單裡", { v: ff ? tr("快轉") : tr("合併") }), true);
       } else {
-        toast(`已把 ${source} ${ff ? "快轉進" : "合併進"} ${target}`);
+        toast(tr("已把 {source} {v} {target}", { source, v: ff ? tr("快轉進") : tr("合併進"), target }));
       }
     });
   };
@@ -535,22 +536,22 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     const { kind, sha, preview: p, mode } = acting;
     setActing(null);
     const stash = p.dirtyFiles.length > 0;
-    const name = kind === "pick" ? "揀選" : "反轉";
-    const branch = p.branch ?? "目前的 HEAD";
+    const name = kind === "pick" ? tr("揀選") : tr("反轉");
+    const branch = p.branch ?? tr("目前的 HEAD");
     run(kind, async () => {
       const o = kind === "pick" ? await api.cherryPick(repo.root, sha, stash)
         : kind === "revert" ? await api.revertCommit(repo.root, sha, stash)
         : await api.resetTo(repo.root, sha, mode === "hard");
-      const ok = kind === "pick" ? `已複製到 ${branch}` : kind === "revert" ? "已新增抵消提交"
-        : mode === "soft" ? "已退回，內容在已暫存區" : `已${p.inHead ? "退回" : "移動"} ${branch}`;
+      const ok = kind === "pick" ? tr("已複製到 {branch}", { branch }) : kind === "revert" ? tr("已新增抵消提交")
+        : mode === "soft" ? tr("已退回，內容在已暫存區") : tr("已{v} {branch}", { v: p.inHead ? tr("退回") : tr("移動"), branch });
       if (o.conflict) {
-        toast(`${name}時有衝突，解決後按「完成」${o.stashed ? "\n操作前的變更已存入暫存區，完成或中止後會問你要不要取出" : ""}`);
+        toast(tr("{name}時有衝突，解決後按「完成」{v}", { name, v: o.stashed ? tr("\n操作前的變更已存入暫存區，完成或中止後會問你要不要取出") : "" }));
         const s = await api.status(repo.root);
         const first = s.entries.find((e) => e.conflicted);
         setSelected(WIP);
         if (first) openConflict(first.path);
       } else if (o.popFailed) {
-        toast(`${ok}，但取出暫存時有衝突，暫存還留在清單裡`, true);
+        toast(tr("{ok}，但取出暫存時有衝突，暫存還留在清單裡", { ok }), true);
       } else {
         toast(ok);
       }
@@ -594,8 +595,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     api.refs(repo.root).then((r) => {
       const s = autoStashOf(r.stashes);
       if (s) setDialog({
-        kind: "confirm", title: s.message.includes(ACTION_STASH_MSG) ? "取出操作前存入的變更？" : "取出合併前存入的變更？", text: `${s.name}\n${s.message}`, ok: "取出",
-        onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
+        kind: "confirm", title: s.message.includes(ACTION_STASH_MSG) ? tr("取出操作前存入的變更？") : tr("取出合併前存入的變更？"), text: `${s.name}\n${s.message}`, ok: tr("取出"),
+        onOk: () => run("pop", () => api.stashPop(repo.root, s.name), tr("已取出")),
       });
     }).catch(() => {});
   }
@@ -606,24 +607,24 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const stashPending = useRef<{ sha: string; text: string; seen: boolean } | null>(null);
   function applyStash(s: Stash, keep: boolean) {
     if (!repo) return;
-    const verb = keep ? "套用" : "取出";
+    const verb = keep ? tr("套用") : tr("取出");
     run(keep ? "apply" : "pop", async () => {
       const o = await api.stashApply(repo.root, s.hash, keep);
       if (!o.conflict) {
-        toast(keep ? `已套用「${stashText(s)}」，暫存保留著` : `已取出「${stashText(s)}」`);
+        toast(keep ? tr("已套用「{s}」，暫存保留著", { s: stashText(s) }) : tr("已取出「{s}」", { s: stashText(s) }));
         return;
       }
       stashPending.current = keep ? null : { sha: s.hash, text: stashText(s), seen: false };
       setDialog({
-        kind: "confirm", title: `${verb}時有衝突`, ok: "解決衝突", cancel: `先不${verb}`,
-        text: `「${stashText(s)}」裡的變更和目前的檔案改到同一段。\n暫存還留著，沒有遺失。`,
+        kind: "confirm", title: keep ? tr("套用時有衝突") : tr("取出時有衝突"), ok: tr("解決衝突"), cancel: keep ? tr("先不套用") : tr("先不取出"),
+        text: tr("「{v}」裡的變更和目前的檔案改到同一段。\n暫存還留著，沒有遺失。", { v: stashText(s) }),
         onOk: () => {
           setSelected(WIP);
           api.status(repo.root).then((st) => { const f = wipFiles(st).conflicts[0]; if (f) openConflict(f.path); }).catch(() => {});
         },
         onCancel: () => {
           stashPending.current = null;
-          if (o.backup) run("abandon", () => api.stashAbandon(repo.root, o.backup!), `已還原成${verb}前的樣子`);
+          if (o.backup) run("abandon", () => api.stashAbandon(repo.root, o.backup!), tr("已還原成{verb}前的樣子", { verb }));
         },
       });
     });
@@ -636,36 +637,36 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!p.seen) return;
     stashPending.current = null;
     if (refs?.stashes.some((s) => s.hash === p.sha)) setDialog({
-      kind: "confirm", title: "衝突都解決了，刪掉這筆暫存？", text: `「${p.text}」的變更已經在工作目錄裡。\n刪錯了可以按工具列的「復原」找回。`, ok: "刪除",
-      onOk: () => run("drop", () => api.stashDrop(repo.root, p.sha), "已刪除暫存"),
+      kind: "confirm", title: tr("衝突都解決了，刪掉這筆暫存？"), text: tr("「{text}」的變更已經在工作目錄裡。\n刪錯了可以按工具列的「復原」找回。", { text: p.text }), ok: tr("刪除"),
+      onOk: () => run("drop", () => api.stashDrop(repo.root, p.sha), tr("已刪除暫存")),
     });
   }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   const dropStash = (s: Stash) => repo && setDialog({
-    kind: "confirm", danger: true, ok: "刪除",
-    title: `刪除暫存「${stashText(s)}」？`, text: "這筆暫存的變更會從暫存區移除，工作目錄不受影響。\n刪錯了可以按工具列的「復原」找回。",
-    onOk: () => run("drop", () => api.stashDrop(repo.root, s.hash), "已刪除暫存"),
+    kind: "confirm", danger: true, ok: tr("刪除"),
+    title: tr("刪除暫存「{v}」？", { v: stashText(s) }), text: tr("這筆暫存的變更會從暫存區移除，工作目錄不受影響。\n刪錯了可以按工具列的「復原」找回。"),
+    onOk: () => run("drop", () => api.stashDrop(repo.root, s.hash), tr("已刪除暫存")),
   });
   const stashActs = { onPop: (s: Stash) => applyStash(s, false), onApply: (s: Stash) => applyStash(s, true), onDrop: dropStash };
-  const stashTarget = (f: StashFile): DiffTarget => ({ key: f.key, path: f.path, origPath: f.origPath, mode: "commit", hash: f.hash, label: "暫存", status: f.status });
+  const stashTarget = (f: StashFile): DiffTarget => ({ key: f.key, path: f.path, origPath: f.origPath, mode: "commit", hash: f.hash, label: tr("暫存"), status: f.status });
   function stashMenu(s: Stash, x: number, y: number) {
     if (!repo) return;
     setMenu({ x, y, items: [
-      { label: "取出", onClick: () => applyStash(s, false) },
-      { label: "套用但保留", onClick: () => applyStash(s, true) },
-      { label: "看內容", onClick: () => selectRow(s.hash) },
+      { label: tr("取出"), onClick: () => applyStash(s, false) },
+      { label: tr("套用但保留"), onClick: () => applyStash(s, true) },
+      { label: tr("看內容"), onClick: () => selectRow(s.hash) },
       { sep: true },
-      { label: "從這筆建立分支…", onClick: () => setDialog({
-        kind: "prompt", title: "從暫存建立分支", placeholder: "分支名稱", ok: "建立",
-        text: `從存入時的提交${s.base ? ` ${s.base.slice(0, 7)}` : ""}建立新分支、切過去並套用這筆暫存；成功後暫存會刪掉。`,
-        onOk: (name) => run("branch", () => api.stashBranch(repo.root, s.hash, name), `已建立 ${name} 並套用暫存`),
+      { label: tr("從這筆建立分支…"), onClick: () => setDialog({
+        kind: "prompt", title: tr("從暫存建立分支"), placeholder: tr("分支名稱"), ok: tr("建立"),
+        text: tr("從存入時的提交{base}建立新分支、切過去並套用這筆暫存；成功後暫存會刪掉。", { base: s.base ? " " + s.base.slice(0, 7) : "" }),
+        onOk: (name) => run("branch", () => api.stashBranch(repo.root, s.hash, name), tr("已建立 {name} 並套用暫存", { name })),
       }) },
-      { label: "改訊息…", onClick: () => setDialog({
-        kind: "prompt", title: "改暫存的訊息", initial: stashLabel(s.message).named ? stashText(s) : "", placeholder: "訊息", ok: "儲存",
-        onOk: (m) => run("rename", () => api.stashRename(repo.root, s.hash, m), "已改訊息"),
+      { label: tr("改訊息…"), onClick: () => setDialog({
+        kind: "prompt", title: tr("改暫存的訊息"), initial: stashLabel(s.message).named ? stashText(s) : "", placeholder: tr("訊息"), ok: tr("儲存"),
+        onOk: (m) => run("rename", () => api.stashRename(repo.root, s.hash, m), tr("已改訊息")),
       }) },
-      { label: "複製訊息", onClick: () => copy(stashText(s)) },
+      { label: tr("複製訊息"), onClick: () => copy(stashText(s)) },
       { sep: true },
-      { label: "刪除…", onClick: () => dropStash(s), danger: true },
+      { label: tr("刪除…"), onClick: () => dropStash(s), danger: true },
     ] });
   }
 
@@ -708,9 +709,9 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       if (!(await run("undo", async () => { last = await api.undo(repo.root, "local", s?.id); }))) break;
       done++;
     }
-    const redo = { label: "重做", onClick: () => redoN(done) };
-    if (done === 1 && last) toast(`已復原：${stepPlain(last)}`, false, redo);
-    else if (done > 1) toast(`已退回 ${done} 步`, false, redo);
+    const redo = { label: tr("重做"), onClick: () => redoN(done) };
+    if (done === 1 && last) toast(tr("已復原：{v}", { v: stepPlain(last) }), false, redo);
+    else if (done > 1) toast(tr("已退回 {done} 步", { done }), false, redo);
   });
   const redoN = (n: number) => exclusive(async () => {
     if (!repo) return;
@@ -724,8 +725,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       if (!(await run("redo", async () => { last = await api.redo(repo.root, s.id); }))) break;
       done++;
     }
-    if (done === 1 && last) toast(`已重做：${stepPlain(last)}`);
-    else if (done > 1) toast(`已重做 ${done} 步`);
+    if (done === 1 && last) toast(tr("已重做：{v}", { v: stepPlain(last) }));
+    else if (done > 1) toast(tr("已重做 {done} 步", { done }));
   });
   const onBack = (i: number) => {
     const steps = backRange(undoSteps, i);
@@ -739,7 +740,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     const { rest, step } = undoAsk;
     setUndoAsk(null);
     const more = afterPick(way, rest);
-    run("undo", () => api.undo(repo.root, way, step.id), way === "revert" ? "已新增反轉提交" : "已在本機退回，要讓 GitHub 一致請強制推送")
+    run("undo", () => api.undo(repo.root, way, step.id), way === "revert" ? tr("已新增反轉提交") : tr("已在本機退回，要讓 GitHub 一致請強制推送"))
       .then((ok) => { if (ok && more > 0) undoSteps_(more); });
   };
 
@@ -772,26 +773,26 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     const go = () => run("pr-checkout", () => api.prCheckout(repo.root, p.number), checkoutToast(p)).then((ok) => { if (ok) then?.(); });
     if (!wipCount) return go();
     setDialog({
-      kind: "confirm", title: "有未提交的變更", ok: "存入暫存區後繼續",
-      text: "取出 PR 會切換分支。先把目前的變更存入暫存區，之後可以從側欄的「暫存」取回。",
-      onOk: () => run("stash", () => api.stashPush(repo.root, `Kumiko：取出 ${prNum(p.number, !!p.ado)} 前自動存入`)).then((ok) => { if (ok) go(); }),
+      kind: "confirm", title: tr("有未提交的變更"), ok: tr("存入暫存區後繼續"),
+      text: tr("取出 PR 會切換分支。先把目前的變更存入暫存區，之後可以從側欄的「暫存」取回。"),
+      onOk: () => run("stash", () => api.stashPush(repo.root, tr("Kumiko：取出 {v} 前自動存入", { v: prNum(p.number, !!p.ado) }))).then((ok) => { if (ok) go(); }),
     });
   };
   const prResolve = (p: PrSummary) => prCheckout(p, () => repo && run("merge", async () => {
     await api.fetch(repo.root);
     const r = await api.refs(repo.root);
-    if (!r.headBranch) throw "取出後不在任何分支上";
+    if (!r.headBranch) throw tr("取出後不在任何分支上");
     const remote = r.remotes.includes("origin") ? "origin" : r.remotes[0];
     const o = await api.merge(repo.root, `${remote}/${p.base}`, r.headBranch, false, false);
     if (o.conflict) {
-      toast(`和 ${p.base} 有衝突。解決後按「完成合併」，再推送，PR 就會更新`);
+      toast(tr("和 {base} 有衝突。解決後按「完成合併」，再推送，PR 就會更新", { base: p.base }));
       const s = await api.status(repo.root);
       const first = s.entries.find((e) => e.conflicted);
       setPrOpen(null);
       setSelected(WIP);
       if (first) openConflict(first.path);
     } else {
-      toast(`已把 ${p.base} 合併進來，推送後 PR 就會更新`);
+      toast(tr("已把 {base} 合併進來，推送後 PR 就會更新", { base: p.base }));
     }
   }));
   const prMerged = (p: PrSummary) => {
@@ -800,16 +801,16 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     run("fetch", () => api.fetch(repo.root));
     if (p.crossRepo || !remote) return;
     setDialog({
-      kind: "confirm", danger: true, ok: "刪除遠端分支",
-      title: `要刪除遠端分支 ${p.head} 嗎？`, text: `PR 已經合併。只刪 ${p.ado ? "Azure DevOps" : "GitHub"} 上的分支，本機分支不受影響。`,
-      onOk: () => run("delete", () => api.deleteRemoteBranch(repo.root, remote, p.head), `已刪除 ${remote}/${p.head}`),
+      kind: "confirm", danger: true, ok: tr("刪除遠端分支"),
+      title: tr("要刪除遠端分支 {head} 嗎？", { head: p.head }), text: tr("PR 已經合併。只刪 {host} 上的分支，本機分支不受影響。", { host: p.ado ? "Azure DevOps" : "GitHub" }),
+      onOk: () => run("delete", () => api.deleteRemoteBranch(repo.root, remote, p.head), tr("已刪除 {remote}/{head}", { remote, head: p.head })),
     });
   };
   const prPane = !forge || !repo ? null
     : prOpen?.kind === "create" && refs ? (
       <PrCreate root={repo.root} forge={forge} refs={refs} initialHead={prOpen.head} existing={(h) => prMap.get(h)}
         busy={!!busy} run={run} onCancel={closePr}
-        onCreated={(n) => { toast(`已建立 ${prNum(n, forge.kind === "ado")}`); justCreated.current = n; setPrOpen({ kind: "detail", number: n }); }} />
+        onCreated={(n) => { toast(tr("已建立 {v}", { v: prNum(n, forge.kind === "ado") })); justCreated.current = n; setPrOpen({ kind: "detail", number: n }); }} />
     ) : openedPr ? (
       <PrDetail root={repo.root} forge={forge} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
         onChanged={() => prs.refresh()} onCheckout={() => prCheckout(openedPr)} onResolve={() => prResolve(openedPr)}
@@ -837,7 +838,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const showInGraph = (hash: string) => {
     closeFile();
     if (byHash.has(hash)) jump(hash);
-    else toast("這個提交不在目前載入的範圍內", true);
+    else toast(tr("這個提交不在目前載入的範圍內"), true);
   };
   const renderCommit = (c: Commit, path: string, extra?: ReactNode) => (
     <CommitDetail repo={repo!.root} commit={c} treeMode={treeMode} setTreeMode={setTreeMode} selectedKey={path}
@@ -870,7 +871,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       fetched(fetchProblem(errText(e)));
       throw e;
     }
-  }, "已擷取所有遠端");
+  }, tr("已擷取所有遠端"));
   const autoFetch = useRef(() => {});
   autoFetch.current = () => {
     if (!repo || !active || busy || fetchSt.busy || !refs?.remotes.length || document.visibilityState !== "visible") return;
@@ -900,15 +901,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const closeIgnore = useCallback(() => setIgnoreUI(null), []);
   const addIgnore = (pattern: string, untrack: boolean) => repo && run("ignore", async () => {
     await api.ignoreAdd(repo.root, pattern, untrack);
-    toast(`已把 ${pattern} 加入 .gitignore`, false, { label: "復原", onClick: () => undoSteps_(1) });
+    toast(tr("已把 {pattern} 加入 .gitignore", { pattern }), false, { label: tr("復原"), onClick: () => undoSteps_(1) });
   });
   // A 版沒有預覽：規則符合已追蹤的檔案時再問要不要一併停止追蹤
   const addIgnoreAsk = (pattern: string) => repo && api.ignorePreview(repo.root, [pattern]).then(([h]) => {
     if (!h.tracked.length) return addIgnore(pattern, false);
     setDialog({
-      kind: "confirm", title: `${pattern} 符合已追蹤的檔案`, ok: "一併停止追蹤", cancel: "只加規則",
-      text: `其中 ${h.tracked.length} 個已在版本控制裡（${h.tracked.slice(0, 3).join("、")}${h.tracked.length > 3 ? "…" : ""}），只加規則不會讓它們消失。
-停止追蹤後檔案仍留在磁碟上。`,
+      kind: "confirm", title: tr("{pattern} 符合已追蹤的檔案", { pattern }), ok: tr("一併停止追蹤"), cancel: tr("只加規則"),
+      text: tr("其中 {n} 個已在版本控制裡（{files}），只加規則不會讓它們消失。\n停止追蹤後檔案仍留在磁碟上。", { n: h.tracked.length, files: h.tracked.slice(0, 3).join(tr("、")) + (h.tracked.length > 3 ? "…" : "") }),
       onOk: () => addIgnore(pattern, true), onCancel: () => addIgnore(pattern, false),
     });
   }).catch((e) => toast(errText(e), true));
@@ -917,21 +917,21 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!repo) return;
     const lim = fileLimits(t);
     const go = (kind: FileView["kind"]) => { setDiffTarget(t); setFileView(fileViewOf(t, kind)); };
-    const gone = t.status === "D" ? "檔案已刪除" : undefined;
+    const gone = t.status === "D" ? tr("檔案已刪除") : undefined;
     const fail = (e: unknown) => toast(errText(e), true);
     const rules = ignoreRules(t.path);
     setMenu({ x, y, items: [
-      { label: "用預設程式開啟", onClick: () => api.openFile(repo.root, t.path).catch(fail), disabled: gone },
-      { label: "在檔案總管中顯示", onClick: () => api.revealFile(repo.root, t.path).catch(fail), disabled: gone },
+      { label: tr("用預設程式開啟"), onClick: () => api.openFile(repo.root, t.path).catch(fail), disabled: gone },
+      { label: tr("在檔案總管中顯示"), onClick: () => api.revealFile(repo.root, t.path).catch(fail), disabled: gone },
       { sep: true },
       fileMenuView === "A"
-        ? { label: "加入忽略清單", sub: rules.map((r) => ({ label: <><code>{r.pattern}</code><span className="hint">{r.label}</span></>, onClick: () => addIgnoreAsk(r.pattern) })) }
-        : { label: "加入忽略清單…", onClick: () => setIgnoreUI({ path: t.path, x, y }) },
-      { label: "檔案歷史", onClick: () => go("history"), disabled: lim.history },
-      { label: "逐行追溯", onClick: () => go("blame"), disabled: lim.blame },
+        ? { label: tr("加入忽略清單"), sub: rules.map((r) => ({ label: <><code>{r.pattern}</code><span className="hint">{r.label}</span></>, onClick: () => addIgnoreAsk(r.pattern) })) }
+        : { label: tr("加入忽略清單…"), onClick: () => setIgnoreUI({ path: t.path, x, y }) },
+      { label: tr("檔案歷史"), onClick: () => go("history"), disabled: lim.history },
+      { label: tr("逐行追溯"), onClick: () => go("blame"), disabled: lim.blame },
       { sep: true },
-      { label: "複製路徑", onClick: () => copy(t.path) },
-      { label: "複製完整路徑", onClick: () => copy(fullPath(repo.root, t.path)) },
+      { label: tr("複製路徑"), onClick: () => copy(t.path) },
+      { label: tr("複製完整路徑"), onClick: () => copy(fullPath(repo.root, t.path)) },
     ] });
   };
 
@@ -944,8 +944,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const mac = isMac();
   const pullNow = () => repo && run("pull", () => api.pull(repo.root), netToast("pull", pushTarget, netLogin));
   const stashAsk = () => repo && setDialog({
-    kind: "prompt", title: "暫存目前的變更", text: "包含未追蹤的檔案。可以留空。", placeholder: "說明（選填）", ok: "暫存", optional: true,
-    onOk: (m) => run("stash", () => api.stashPush(repo.root, m.trim() || null), "已暫存"),
+    kind: "prompt", title: tr("暫存目前的變更"), text: tr("包含未追蹤的檔案。可以留空。"), placeholder: tr("說明（選填）"), ok: tr("暫存"), optional: true,
+    onOk: (m) => run("stash", () => api.stashPush(repo.root, m.trim() || null), tr("已暫存")),
   });
   const startCommit = () => {
     setSelected(WIP);
@@ -954,18 +954,18 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const headUp = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch)?.upstream;
   type Act = { id: string; label: string; keys?: string; run: () => void; off?: boolean };
   const acts: Act[] = [
-    { id: "fetch", label: "擷取", keys: SHORTCUTS.fetch, run: manualFetch, off: !refs?.remotes.length },
-    { id: "pull", label: "拉取", keys: SHORTCUTS.pull, run: pullNow, off: !headUp },
-    { id: "push", label: "推送", keys: SHORTCUTS.push, run: push, off: !refs?.headBranch || !refs.remotes.length },
-    { id: "commit", label: "提交…", run: startCommit, off: wipCount === 0 },
-    { id: "branch", label: "建立分支…", keys: SHORTCUTS.branch, run: () => newBranch(selected && selected !== WIP ? selected : null) },
-    { id: "stash", label: "暫存目前的變更…", keys: SHORTCUTS.stash, run: stashAsk, off: wipCount === 0 },
-    { id: "pop", label: "取出最新的暫存", run: () => refs?.stashes[0] && applyStash(refs.stashes[0], false), off: !refs?.stashes.length },
-    { id: "undo", label: "復原上一步", keys: "Ctrl+Z", run: () => undoSteps_(1), off: !nextUndo },
-    { id: "redo", label: "重做", keys: "Ctrl+Shift+Z", run: () => redoN(1), off: !nextRedo },
-    { id: "search", label: "搜尋提交", keys: SHORTCUTS.search, run: () => searchRef.current?.focus() },
-    { id: "settings", label: "開啟設定", keys: SHORTCUTS.settings, run: () => onSettings() },
-    { id: "shortcuts", label: "快捷鍵一覽", keys: SHORTCUTS.shortcuts, run: () => setSheet(true) },
+    { id: "fetch", label: tr("擷取"), keys: SHORTCUTS.fetch, run: manualFetch, off: !refs?.remotes.length },
+    { id: "pull", label: tr("拉取"), keys: SHORTCUTS.pull, run: pullNow, off: !headUp },
+    { id: "push", label: tr("推送"), keys: SHORTCUTS.push, run: push, off: !refs?.headBranch || !refs.remotes.length },
+    { id: "commit", label: tr("提交…"), run: startCommit, off: wipCount === 0 },
+    { id: "branch", label: tr("建立分支…"), keys: SHORTCUTS.branch, run: () => newBranch(selected && selected !== WIP ? selected : null) },
+    { id: "stash", label: tr("暫存目前的變更…"), keys: SHORTCUTS.stash, run: stashAsk, off: wipCount === 0 },
+    { id: "pop", label: tr("取出最新的暫存"), run: () => refs?.stashes[0] && applyStash(refs.stashes[0], false), off: !refs?.stashes.length },
+    { id: "undo", label: tr("復原上一步"), keys: "Ctrl+Z", run: () => undoSteps_(1), off: !nextUndo },
+    { id: "redo", label: tr("重做"), keys: "Ctrl+Shift+Z", run: () => redoN(1), off: !nextRedo },
+    { id: "search", label: tr("搜尋提交"), keys: SHORTCUTS.search, run: () => searchRef.current?.focus() },
+    { id: "settings", label: tr("開啟設定"), keys: SHORTCUTS.settings, run: () => onSettings() },
+    { id: "shortcuts", label: tr("快捷鍵一覽"), keys: SHORTCUTS.shortcuts, run: () => setSheet(true) },
   ];
   const commitItems = useMemo(() => commits.map((c): PalItem => (
     { id: "c:" + c.hash, group: "commit", label: c.subject, sub: `${c.hash.slice(0, 7)} · ${relTime(c.time)}`, hay: `${c.hash} ${c.author}` })), [commits]);
@@ -977,9 +977,9 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       if (r.kind === "remote" && r.remoteHead) continue;
       const id = `br:${r.kind}:${r.name}`;
       const cur = r.kind === "local" && r.name === refs?.headBranch;
-      const ab = [r.ahead ? `領先 ${r.ahead}` : "", r.behind ? `落後 ${r.behind}` : ""].filter(Boolean).join(" ");
+      const ab = [r.ahead ? tr("領先 {n}", { n: r.ahead }) : "", r.behind ? tr("落後 {n}", { n: r.behind }) : ""].filter(Boolean).join(" ");
       palItems.push({ id, group: "branch", label: r.name,
-        sub: r.kind === "tag" ? "標籤" : r.kind === "remote" ? "遠端" : cur ? "目前分支" : ["本機", ab].filter(Boolean).join(" · ") });
+        sub: r.kind === "tag" ? tr("標籤") : r.kind === "remote" ? tr("遠端") : cur ? tr("目前分支") : [tr("本機"), ab].filter(Boolean).join(" · ") });
       palRuns.set(id, r.kind === "tag" || cur ? () => jump(r.hash) : () => checkoutRef(r));
     }
     palItems.push(...commitItems);
@@ -987,7 +987,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       const w = wipFiles(status);
       for (const f of [...w.conflicts, ...w.unstaged, ...w.staged]) {
         const id = "f:" + f.key;
-        palItems.push({ id, group: "file", label: f.path, sub: f.kind === "conflict" ? "衝突" : f.kind === "staged" ? "已暫存" : f.untracked ? "新檔案" : "已修改" });
+        palItems.push({ id, group: "file", label: f.path, sub: f.kind === "conflict" ? tr("衝突") : f.kind === "staged" ? tr("已暫存") : f.untracked ? tr("新檔案") : tr("已修改") });
         palRuns.set(id, () => { setSelected(WIP); if (f.kind === "conflict") openConflict(f.path); else setDiffTarget(wipTarget(f)); });
       }
     }
@@ -1036,17 +1036,17 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   if (missing !== null) return (
     <TabFrame view={tabView} tabs={tabs} side={panes.side}>
       <div className="missing-repo">
-        <h3>找不到這個儲存庫</h3>
+        <h3>{tr("找不到這個儲存庫")}</h3>
         <div className="path">{root}</div>
         <div className="why">{missing}</div>
         <div className="acts">
-          <button className="btn" onClick={onClose}>移除分頁</button>
-          <button className="btn pri" onClick={() => setAttempt((n) => n + 1)}>重試</button>
+          <button className="btn" onClick={onClose}>{tr("移除分頁")}</button>
+          <button className="btn pri" onClick={() => setAttempt((n) => n + 1)}>{tr("重試")}</button>
         </div>
       </div>
     </TabFrame>
   );
-  if (!repo) return <TabFrame view={tabView} tabs={tabs} side={panes.side}><div className="loading">讀取中…</div></TabFrame>;
+  if (!repo) return <TabFrame view={tabView} tabs={tabs} side={panes.side}><div className="loading">{tr("讀取中…")}</div></TabFrame>;
 
   const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
   const selStash = selected ? refs?.stashes.find((s) => s.hash === selected) : undefined;
@@ -1070,46 +1070,46 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       <div className="toolbar">
         {tabView === "B" ? tabs : (
           <div className="tb-group" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY + 12, items: repoMenu })}>
-            <small>儲存庫</small><span>{repo.name}</span>
+            <small>{tr("儲存庫")}</small><span>{repo.name}</span>
           </div>
         )}
         <div className="tb-group" onClick={(e) => refs && setMenu({ x: e.clientX, y: e.clientY + 12, items: [
-          { title: "切換分支" },
+          { title: tr("切換分支") },
           ...refs.refs.filter((r) => r.kind === "local").map((r) => ({ label: r.name, on: r.name === refs.headBranch, onClick: () => r.name !== refs.headBranch && checkoutRef(r) })),
           { sep: true },
-          { label: "建立分支…", onClick: () => newBranch(null) },
+          { label: tr("建立分支…"), onClick: () => newBranch(null) },
         ] })}>
-          <small>分支</small><span>{refs?.headBranch ?? (refs?.headHash ? `分離於 ${refs.headHash.slice(0, 7)}` : "—")}</span>
+          <small>{tr("分支")}</small><span>{refs?.headBranch ?? (refs?.headHash ? tr("分離於 {v}", { v: refs.headHash.slice(0, 7) }) : "—")}</span>
         </div>
         <div className="undo-split" ref={undoRef}>
-          <button className={`tb${busy === "undo" ? " busy" : ""}`} disabled={!nextUndo || !!busy} title={nextUndo ? `復原：${stepPlain(nextUndo)}（${undoKey}Z）` : "沒有可以復原的步驟"}
-            onClick={() => undoSteps_(1)}><IcUndo />復原</button>
-          {undoView === "A" && <span className={`dd${undoOpen ? " on" : ""}`} title="操作歷史" onClick={() => setUndoOpen(!undoOpen)}>▾</span>}
+          <button className={`tb${busy === "undo" ? " busy" : ""}`} disabled={!nextUndo || !!busy} title={nextUndo ? tr("復原：{step}（{key}Z）", { step: stepPlain(nextUndo), key: undoKey }) : tr("沒有可以復原的步驟")}
+            onClick={() => undoSteps_(1)}><IcUndo />{tr("復原")}</button>
+          {undoView === "A" && <span className={`dd${undoOpen ? " on" : ""}`} title={tr("操作歷史")} onClick={() => setUndoOpen(!undoOpen)}>▾</span>}
           {undoView === "A" && undoOpen && (
             <div className="undo-drop">
-              <div className="hd">操作歷史<span className="r">滑過一步可以退回到它之前</span></div>
+              <div className="hd">{tr("操作歷史")}<span className="r">{tr("滑過一步可以退回到它之前")}</span></div>
               {undoHist(false)}
             </div>
           )}
         </div>
-        <button className={`tb${busy === "redo" ? " busy" : ""}`} disabled={!nextRedo || !!busy} title={nextRedo ? `重做：${stepPlain(nextRedo)}（⇧${undoKey}Z）` : "沒有可以重做的步驟"}
-          onClick={() => redoN(1)}><IcRedo />重做</button>
-        {undoView === "C" && <button className={`tb${undoOpen ? " on" : ""}`} onClick={() => setUndoOpen(!undoOpen)}><IcHistory />歷史</button>}
+        <button className={`tb${busy === "redo" ? " busy" : ""}`} disabled={!nextRedo || !!busy} title={nextRedo ? tr("重做：{step}（⇧{key}Z）", { step: stepPlain(nextRedo), key: undoKey }) : tr("沒有可以重做的步驟")}
+          onClick={() => redoN(1)}><IcRedo />{tr("重做")}</button>
+        {undoView === "C" && <button className={`tb${undoOpen ? " on" : ""}`} onClick={() => setUndoOpen(!undoOpen)}><IcHistory />{tr("歷史")}</button>}
         <span className="vsep" />
-        {tbBtn("fetch", "擷取", IcFetch, manualFetch, fetchSt.problem ? "!" : undefined, false, {
+        {tbBtn("fetch", tr("擷取"), IcFetch, manualFetch, fetchSt.problem ? "!" : undefined, false, {
           sub: fetchSub(fetchSt, Date.now()), warn: !!fetchSt.problem, spin: fetchSt.busy,
-          title: fetchSt.problem === "auth" ? "自動擷取需要登入，已暫停；按一下手動擷取" : fetchSt.problem ? "上次擷取失敗；按一下再試" : fetchInterval ? `每 ${fetchInterval} 分鐘自動擷取` : "自動擷取已關閉（可在設定 → 同步開啟）",
+          title: fetchSt.problem === "auth" ? tr("自動擷取需要登入，已暫停；按一下手動擷取") : fetchSt.problem ? tr("上次擷取失敗；按一下再試") : fetchInterval ? tr("每 {fetchInterval} 分鐘自動擷取", { fetchInterval }) : tr("自動擷取已關閉（可在設定 → 同步開啟）"),
         })}
-        {tbBtn("pull", "拉取", IcPull, pullNow, status?.behind || headRef?.behind, !headRef?.upstream)}
-        {tbBtn("push", "推送", IcPush, push, status?.ahead || headRef?.ahead, !refs?.headBranch)}
+        {tbBtn("pull", tr("拉取"), IcPull, pullNow, status?.behind || headRef?.behind, !headRef?.upstream)}
+        {tbBtn("push", tr("推送"), IcPush, push, status?.ahead || headRef?.ahead, !refs?.headBranch)}
         {ghOrigin && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
-        {tbBtn("branch", "分支", IcBranch, () => newBranch(selCommit ? selCommit.hash : null))}
-        {tbBtn("stash", "暫存", IcStash, stashAsk, undefined, wipCount === 0)}
-        {tbBtn("pop", "取出", IcPop, () => refs?.stashes[0] && applyStash(refs.stashes[0], false), undefined, !refs?.stashes.length)}
+        {tbBtn("branch", tr("分支"), IcBranch, () => newBranch(selCommit ? selCommit.hash : null))}
+        {tbBtn("stash", tr("暫存"), IcStash, stashAsk, undefined, wipCount === 0)}
+        {tbBtn("pop", tr("取出"), IcPop, () => refs?.stashes[0] && applyStash(refs.stashes[0], false), undefined, !refs?.stashes.length)}
         <div className="spacer" />
         <div className={`search${palOpen ? " open" : ""}`}>
           <IcSearch width={14} height={14} />
-          <input ref={searchRef} placeholder={palOpen ? "搜尋提交，或打 > 執行動作、@ 找分支" : "搜尋提交訊息、作者、編號"} value={query} spellCheck={false}
+          <input ref={searchRef} placeholder={palOpen ? tr("搜尋提交，或打 > 執行動作、@ 找分支") : tr("搜尋提交訊息、作者、編號")} value={query} spellCheck={false}
             onChange={(e) => { setQuery(e.target.value); setPalOpen(true); }}
             onFocus={() => setPalOpen(true)} onBlur={() => setPalOpen(false)}
             onKeyDown={(e) => {
@@ -1129,11 +1129,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
                 if (next) jump(next.hash);
               }
             }} />
-          {matches && <span className="count">{matches.size} 筆</span>}
+          {matches && <span className="count">{tr("{size} 筆", { size: matches.size })}</span>}
           {!palOpen && !query && <span className="key-hint"><kbd>{mac ? "⌘" : "Ctrl"}</kbd><kbd>P</kbd></span>}
           {palOpen && <PaletteList groups={palGroups} sel={palSel} mac={mac} empty={!query.trim()} onPick={palPick} onHover={setPalSel} />}
         </div>
-        <button className="tb" title="設定" onClick={() => onSettings()}><IcPalette />設定</button>
+        <button className="tb" title={tr("設定")} onClick={() => onSettings()}><IcPalette />{tr("設定")}</button>
       </div>
 
       <div className="main" style={{ gridTemplateColumns: `${panes.side}px minmax(0, 1fr) ${panes.detail}px${undoPanel ? " 380px" : ""}` }}>
@@ -1146,36 +1146,36 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             onClickRef={(r) => { setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
             onCheckout={checkoutRef} remoteTags={remoteTags} editing={refEdit.sideSlot}
             onBranchMenu={(r, x, y) => setMenu({ x, y, items: r.kind === "tag" ? [
-              { label: "切換到這個標籤（分離 HEAD）", onClick: () => run("checkout", () => api.checkout(repo!.root, r.hash), `已切換到 ${r.name}`) },
-              { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
+              { label: tr("切換到這個標籤（分離 HEAD）"), onClick: () => run("checkout", () => api.checkout(repo!.root, r.hash), tr("已切換到 {name}", { name: r.name })) },
+              { label: tr("從這裡建立分支…"), onClick: () => newBranch(r.hash) },
               { sep: true },
               ...(refs.remotes.length && !remoteTags?.has(r.name)
-                ? [{ label: `推送到 ${refs.remotes.includes("origin") ? "origin" : refs.remotes[0]}`, onClick: () => run("tag", async () => {
+                ? [{ label: tr("推送到 {v}", { v: refs.remotes.includes("origin") ? "origin" : refs.remotes[0] }), onClick: () => run("tag", async () => {
                     const rm = await api.pushTag(repo!.root, r.name);
-                    toast(`已把 ${r.name} 推送到 ${rm}`);
+                    toast(tr("已把 {name} 推送到 {rm}", { name: r.name, rm }));
                   }) }] : []),
-              { label: "複製名稱", onClick: () => copy(r.name) },
+              { label: tr("複製名稱"), onClick: () => copy(r.name) },
               { sep: true },
-              { label: "刪除標籤…", onClick: () => refEdit.start({ kind: "deleteTag", ref: r }), danger: true },
+              { label: tr("刪除標籤…"), onClick: () => refEdit.start({ kind: "deleteTag", ref: r }), danger: true },
             ] : [
-              { label: "切換到這個分支", onClick: () => checkoutRef(r) },
-              { label: "從這裡建立分支…", onClick: () => newBranch(r.hash) },
-              { label: "在這裡加標籤…", onClick: () => refEdit.start({ kind: "tag", target: r.hash, title: r.name, subject: byHash.get(r.hash)?.subject }) },
-              ...(r.kind === "local" && connected(prs.forge) ? [{ label: "為這個分支開 PR…", onClick: () => setPrOpen({ kind: "create", head: r.name }) }] : []),
+              { label: tr("切換到這個分支"), onClick: () => checkoutRef(r) },
+              { label: tr("從這裡建立分支…"), onClick: () => newBranch(r.hash) },
+              { label: tr("在這裡加標籤…"), onClick: () => refEdit.start({ kind: "tag", target: r.hash, title: r.name, subject: byHash.get(r.hash)?.subject }) },
+              ...(r.kind === "local" && connected(prs.forge) ? [{ label: tr("為這個分支開 PR…"), onClick: () => setPrOpen({ kind: "create", head: r.name }) }] : []),
               { sep: true },
               ...(r.kind === "local" ? [
-                { label: "改名…", onClick: () => refEdit.start({ kind: "rename", ref: r }) },
+                { label: tr("改名…"), onClick: () => refEdit.start({ kind: "rename", ref: r }) },
                 refs.refs.some((x) => x.kind === "remote")
-                  ? { label: "設定上游…", onClick: () => refEdit.start({ kind: "upstream", ref: r }) }
-                  : { label: "設定上游…", onClick: () => {}, disabled: "還沒有遠端分支，先推送一次" },
+                  ? { label: tr("設定上游…"), onClick: () => refEdit.start({ kind: "upstream", ref: r }) }
+                  : { label: tr("設定上游…"), onClick: () => {}, disabled: tr("還沒有遠端分支，先推送一次") },
               ] : []),
-              { label: "複製名稱", onClick: () => copy(r.name) },
+              { label: tr("複製名稱"), onClick: () => copy(r.name) },
               ...(r.kind === "remote" || (r.kind === "local" && r.name !== refs.headBranch)
-                ? [{ sep: true } as MenuItem, { label: "刪除分支…", onClick: () => deleteRef(r) }] : []),
+                ? [{ sep: true } as MenuItem, { label: tr("刪除分支…"), onClick: () => deleteRef(r) }] : []),
             ] })}
             undoSlot={undoView === "B" ? { count: undoSteps.length, body: <>
               {undoHist(true)}
-              {undoSteps.length > 8 && <div className="undo-more" onClick={() => setUndoAll(!undoAll)}>{undoAll ? "收起" : "顯示全部（最多 50 步）"}</div>}
+              {undoSteps.length > 8 && <div className="undo-more" onClick={() => setUndoAll(!undoAll)}>{undoAll ? tr("收起") : tr("顯示全部（最多 50 步）")}</div>}
             </> } : undefined}
             extra={<PrList state={prs} selected={prOpen?.kind === "detail" ? prOpen.number : null} onOpen={openPr} onNew={() => setPrOpen({ kind: "create", head: null })} onSettings={() => onSettings("acct")} />}
             stash={{
@@ -1194,14 +1194,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         <div className="center">
           {refs && status ? (
             <CommitGraph rows={rows} layout={graph.rows} maxLanes={graph.maxLanes} theme={T} pills={pills}
-              selected={selected} focus={focus} matches={matches} wipText={`${wipCount} 個檔案已變更`} scrollTo={scrollTo}
+              selected={selected} focus={focus} matches={matches} wipText={tr("{wipCount} 個檔案已變更", { wipCount })} scrollTo={scrollTo}
               onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext} prOf={prOf} onPr={openPr}
               cols={cols} onCols={setCols} slot={refEdit.graphSlot} onNearEnd={onNearEnd}
               headNote={loadNote} tail={loadTail} />
-          ) : <div className="loading">讀取中…</div>}
+          ) : <div className="loading">{tr("讀取中…")}</div>}
           {matches && more && (
             <div className="load-hint"><span>{searchHint(matches.size, commits.length)}</span>
-              <button className="btn pri" disabled={loadingMore} onClick={() => loadMore(true)}>{loadingMore ? "載入中…" : "搜尋全部歷史"}</button></div>
+              <button className="btn pri" disabled={loadingMore} onClick={() => loadMore(true)}>{loadingMore ? tr("載入中…") : tr("搜尋全部歷史")}</button></div>
           )}
           {loadingMore && <div className="load-bar" />}
           {diffTarget?.key.startsWith("c:") ? (
@@ -1237,18 +1237,18 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               selectedKey={diffTarget?.key ?? null} busy={!!busy}
               summary={summary} setSummary={setSummary} description={description} setDescription={setDescription} amend={amend} setAmend={setAmend}
               onAbort={abortOp} onContinue={continueOp}
-              note={status.operation && autoStash ? (autoStash.message.includes(ACTION_STASH_MSG) ? "操作前的變更存在暫存區，完成或中止後會問你要不要取出" : "合併前的變更存在暫存區，完成或中止合併後會問你要不要取出") : undefined}
+              note={status.operation && autoStash ? (autoStash.message.includes(ACTION_STASH_MSG) ? tr("操作前的變更存在暫存區，完成或中止後會問你要不要取出") : tr("合併前的變更存在暫存區，完成或中止合併後會問你要不要取出")) : undefined}
               onFile={(f) => f.kind === "conflict" ? openConflict(f.path) : setDiffTarget(wipTarget(f))}
               onFileMenu={(f, x, y) => f.kind !== "conflict" && fileMenu(wipTarget(f), x, y)}
               onStage={(p) => run("stage", () => api.stage(repo.root, p))}
               onUnstage={(p) => run("unstage", () => api.unstage(repo.root, p))}
-              onUnresolve={(p) => run("unresolve", () => api.unresolve(repo.root, [p]), `${p} 已回到衝突，點它重新解決`)}
+              onUnresolve={(p) => run("unresolve", () => api.unresolve(repo.root, [p]), tr("{p} 已回到衝突，點它重新解決", { p }))}
               onDiscard={discard} onCommit={doCommit} />
           ) : selStash && stashView !== "C" ? (
             <StashDetail repo={repo.root} stash={selStash} treeMode={treeMode} selectedKey={diffTarget?.key ?? null} busy={!!busy} acts={stashActs}
               onFile={(f) => setDiffTarget(stashTarget(f))} onJump={jump} onCopy={copy} />
           ) : selStash ? (
-            <div className="empty" style={{ padding: 24 }}>暫存的內容在左側展開，點檔案看差異</div>
+            <div className="empty" style={{ padding: 24 }}>{tr("暫存的內容在左側展開，點檔案看差異")}</div>
           ) : selCommit ? (
             <CommitDetail repo={repo.root} commit={selCommit} treeMode={treeMode} setTreeMode={setTreeMode}
               selectedKey={diffTarget?.key ?? null}
@@ -1256,14 +1256,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               onFileMenu={(f: FileChange, x, y) => fileMenu(commitTarget(f, selCommit.hash), x, y)}
               onJump={jump} onCopy={copy} />
           ) : (
-            <div className="empty" style={{ padding: 24 }}>選一個提交查看內容{wipCount > 0 ? "，或點最上面的「進行中的變更」" : ""}</div>
+            <div className="empty" style={{ padding: 24 }}>{tr("選一個提交查看內容")}{wipCount > 0 ? tr("，或點最上面的「進行中的變更」") : ""}</div>
           )}
             </>
           )}
         </div>
         {undoPanel && (
           <div className="undo-panel">
-            <div className="ph"><IcHistory width={16} height={16} /><b>操作歷史</b><span className="x" onClick={() => setUndoOpen(false)}>✕</span></div>
+            <div className="ph"><IcHistory width={16} height={16} /><b>{tr("操作歷史")}</b><span className="x" onClick={() => setUndoOpen(false)}>✕</span></div>
             <div className="pb">{undoHist(false, true)}</div>
           </div>
         )}
