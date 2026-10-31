@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 指令面板小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.14);
+  --blue:#7aa2f7;--green:#9ece6a;--warn:#e0af68;--red:#f87171;
+  --shadow:0 18px 60px rgba(0,0,0,.6);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+.switch{position:fixed;bottom:16px;left:16px;z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:16px;right:16px;width:330px;z-index:99;color:var(--muted);font-size:12px;background:#000c;border:1px solid var(--line);border-radius:8px;padding:8px 12px;line-height:1.7}
+
+.app{height:100%;display:grid;grid-template-rows:52px 1fr;filter:none}
+.app.dim{filter:brightness(.55)}
+.toolbar{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line);margin-right:8px}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.tb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 10px 7px;color:var(--muted);font-size:11px}
+.tb i{width:18px;height:18px;border:2px solid currentColor;border-radius:5px;display:block;opacity:.7}
+.spacer{flex:1}
+.search{position:relative;display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 10px;height:30px;width:300px;color:var(--muted)}
+.search kbd{margin-left:auto}
+.main{display:grid;grid-template-columns:240px 1fr 340px;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line)}
+.side h4{margin:14px 14px 6px;font-size:11px;color:var(--muted);font-weight:700}
+.it{display:flex;align-items:center;gap:8px;padding:0 10px;height:28px;margin:0 6px;border-radius:6px}
+.it .dot{width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.graph{border-right:1px solid var(--line);padding-top:30px}
+.row{height:30px;display:flex;align-items:center;gap:14px;padding-left:40px;color:var(--muted)}
+.row i{width:10px;height:10px;border-radius:50%;border:2px solid var(--blue)}
+.det{background:var(--panel)}
+
+kbd{font-family:var(--font);font-size:11px;color:var(--muted);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;line-height:17px;background:var(--panel);white-space:nowrap}
+.keys{display:flex;gap:3px}
+
+/* 共用清單 */
+.grp{padding:8px 14px 4px;font-size:11px;color:var(--muted);font-weight:700;display:flex;justify-content:space-between}
+.grp em{font-style:normal;font-weight:500}
+.opt{display:flex;align-items:center;gap:10px;height:34px;padding:0 14px;margin:0 6px;border-radius:7px}
+.opt.on{background:var(--sel)}
+.opt .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+.opt .ic.br{color:var(--blue);border-color:#7aa2f755}
+.opt .ic.cm{color:var(--green);border-color:#9ece6a55;font-family:var(--mono)}
+.opt .ic.fl{color:var(--warn);border-color:#e0af6855}
+.opt .ic.act{color:var(--accent);border-color:#a78bfa55}
+.opt .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opt .t mark{background:none;color:var(--accent);font-weight:700}
+.opt .s{color:var(--muted);font-size:12px;white-space:nowrap}
+.opt .s.mono{font-family:var(--mono)}
+.foot{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
+.foot span{display:flex;align-items:center;gap:5px}
+
+/* A：上方中央 */
+.pA{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:620px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;z-index:20}
+.pA .in{display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;border-bottom:1px solid var(--line);font-size:15px}
+.pA .in .pre{color:var(--accent);font-weight:700}
+.pA .in .caret{width:1px;height:18px;background:var(--text);animation:blink 1s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.pA .list{padding:4px 0 8px}
+
+/* B：大面板＋分類＋預覽 */
+.pB{position:fixed;top:70px;left:50%;transform:translateX(-50%);width:900px;height:520px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);display:grid;grid-template-rows:52px 40px 1fr auto;overflow:hidden;z-index:20}
+.pB .in{display:flex;align-items:center;gap:10px;padding:0 18px;font-size:16px;border-bottom:1px solid var(--line)}
+.pB .cats{display:flex;gap:4px;padding:0 12px;align-items:center;border-bottom:1px solid var(--line)}
+.pB .cats span{padding:4px 12px;border-radius:999px;color:var(--muted);font-size:12px}
+.pB .cats span.on{background:var(--sel);color:var(--accent);font-weight:700}
+.pB .cats span b{font-weight:500;opacity:.7;margin-left:4px}
+.pB .body{display:grid;grid-template-columns:1fr 340px;min-height:0}
+.pB .list{overflow:hidden;padding:4px 0;border-right:1px solid var(--line)}
+.pB .pv{padding:16px 18px;color:var(--muted);line-height:1.7}
+.pB .pv h3{margin:0 0 4px;color:var(--text);font-size:15px}
+.pB .pv .mono{font-family:var(--mono);font-size:12px}
+.pB .pv .bx{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.pB .pv .bx div{display:flex;justify-content:space-between}
+
+/* C：從搜尋框展開 */
+.search.big{width:520px;border-color:var(--accent);color:var(--text);z-index:21}
+.pC{position:fixed;top:44px;right:12px;width:520px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;z-index:20}
+.pC .hint{padding:8px 14px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--line);display:flex;gap:12px}
+.pC .hint b{color:var(--accent);font-family:var(--mono)}
+
+/* 快捷鍵一覽 */
+.sheet{position:fixed;top:70px;left:50%;transform:translateX(-50%);width:760px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px 22px;z-index:20}
+.sheet h2{margin:0 0 4px;font-size:16px}
+.sheet p{margin:0 0 14px;color:var(--muted)}
+.sheet .cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 36px}
+.sheet h4{margin:10px 0 4px;font-size:11px;color:var(--muted)}
+.sheet .k{display:flex;justify-content:space-between;align-items:center;height:28px;border-bottom:1px solid #ffffff08}
+.sheet .k.new span:first-child:after{content:"新";margin-left:6px;font-size:10px;color:var(--accent);border:1px solid #a78bfa66;border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body>
+<div class="switch" id="sw"></div>
+<div class="note" id="note"></div>
+<div class="app" id="app">
+  <div class="toolbar">
+    <div class="tb-group"><small>儲存庫</small><span>kumiko</span></div>
+    <div class="tb-group"><small>分支</small><span>feat/palette</span></div>
+    <div class="tb"><i></i>擷取</div><div class="tb"><i></i>拉取</div><div class="tb"><i></i>推送</div><div class="tb"><i></i>分支</div>
+    <div class="spacer"></div>
+    <div class="search" id="search"></div>
+  </div>
+  <div class="main">
+    <div class="side"><h4>本機</h4><div class="it"><span class="dot"></span>main</div><div class="it"><span class="dot"></span>feat/palette</div><div class="it"><span class="dot"></span>fix/scroll</div></div>
+    <div class="graph" id="graph"></div>
+    <div class="det"></div>
+  </div>
+</div>
+<div id="layer"></div>
+<script>
+const V = { A: "A 上方小面板", B: "B 大面板＋預覽", C: "C 搜尋框展開", K: "快捷鍵一覽" };
+const Q = { empty: "剛打開", act: "打「推」", br: "打「fix」" };
+let v = "A", q = "empty";
+const NOTES = {
+  A: "Ctrl+P 在畫面上方中央開一個小面板（像 VS Code）。動作、分支、提交、檔案混在一起依符合程度排序，分組標示；開頭打 > 只找動作、@ 只找分支、# 只找提交。Enter 執行，Esc 關閉。",
+  B: "Ctrl+P 開一個大面板：上方分類標籤（Tab 切換），右邊預覽選到的東西（分支落後／領先、提交內容、檔案狀態），看清楚再按 Enter。",
+  C: "不另開視窗：Ctrl+P 讓工具列的搜尋框變寬，下面展開結果。不打字時就是原本的搜尋提交；打 > 才變成動作清單。和現在的搜尋合在一起，少一個東西要記。",
+  K: "Ctrl+/ 開快捷鍵一覽（指令面板裡也找得到）。標「新」的是這次要加的；動作在指令面板裡也會顯示它的快捷鍵。",
+};
+const G = (k) => `<div class="grp">${k}</div>`;
+const O = (ic, cls, t, s = "", on = false, mono = false) => `<div class="opt${on ? " on" : ""}"><span class="ic ${cls}">${ic}</span><span class="t">${t}</span>${s.startsWith("<") ? s : `<span class="s${mono ? " mono" : ""}">${s}</span>`}</div>`;
+const K = (...k) => `<span class="keys">${k.map((x) => `<kbd>${x}</kbd>`).join("")}</span>`;
+
+function results(compact) {
+  if (q === "empty") return G("最近用過") +
+    O("▶", "act", "推送", K("Ctrl", "Shift", "P"), true) +
+    O("⎇", "br", "切換到 main", "本機分支") +
+    O("▶", "act", "擷取", K("F5")) +
+    G("動作") +
+    O("▶", "act", "提交…", K("Ctrl", "Enter")) +
+    O("▶", "act", "建立分支…", K("Ctrl", "B")) +
+    O("▶", "act", "暫存目前的變更…", K("Ctrl", "Shift", "S")) +
+    (compact ? "" : O("▶", "act", "開啟設定", K("Ctrl", ",")));
+  if (q === "act") return G("動作") +
+    O("▶", "act", "<mark>推</mark>送", K("Ctrl", "Shift", "P"), true) +
+    O("▶", "act", "強制<mark>推</mark>送…", "") +
+    O("▶", "act", "<mark>推</mark>送標籤…", "") +
+    G("提交 <em>訊息符合</em>") +
+    O("#", "cm", "<mark>推</mark>送沒有上游時自動 -u", "a1b2c3d · 10/26", false) +
+    O("#", "cm", "PR 不靠 gh：<mark>推</mark>送與合併直接呼叫 API", "e4f5a6b · 10/30");
+  return G("分支") +
+    O("⎇", "br", "<mark>fix</mark>/scroll", "本機 · 領先 2", true) +
+    O("⎇", "br", "origin/<mark>fix</mark>/login-redirect", "遠端") +
+    G("提交") +
+    O("#", "cm", "<mark>fix</mark>: toolbar 小字被切掉", "9c8d7e6 · 今天") +
+    G("檔案") +
+    O("F", "fl", "src/<mark>fix</mark>tures/repo.ts", "已修改");
+}
+const foot = `<div class="foot"><span><kbd>↑</kbd><kbd>↓</kbd>選擇</span><span><kbd>Enter</kbd>執行</span><span><kbd>Esc</kbd>關閉</span><span style="margin-left:auto"><b style="color:var(--accent)">&gt;</b> 動作　<b style="color:var(--accent)">@</b> 分支　<b style="color:var(--accent)">#</b> 提交</span></div>`;
+const typed = () => ({ empty: "", act: "推", br: "fix" })[q];
+
+function preview() {
+  if (q === "br") return `<h3>fix/scroll</h3><div>本機分支 · 上游 origin/fix/scroll</div><div class="bx"><div><span>領先</span><b style="color:var(--green)">2 筆</b></div><div><span>落後</span><b>0</b></div><div><span>最後提交</span><span>今天 14:02</span></div></div><div class="bx">Enter 切換到這個分支<br>Ctrl+Enter 合併到目前分支</div>`;
+  if (q === "act") return `<h3>推送</h3><div>把 feat/palette 推到 origin/feat/palette</div><div class="bx"><div><span>要推送</span><b style="color:var(--green)">3 筆</b></div><div><span>帳號</span><span>Zuexx</span></div></div><div class="bx">快捷鍵 <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></div>`;
+  return `<h3>推送</h3><div>把 feat/palette 推到 origin/feat/palette</div><div class="bx"><div><span>要推送</span><b style="color:var(--green)">3 筆</b></div></div>`;
+}
+
+function render() {
+  sw.innerHTML = Object.entries(V).map(([k, t]) => `<button class="${k === v ? "on" : ""}" data-v="${k}">${t}</button>`).join("")
+    + (v === "K" ? "" : `<span class="sep"></span>` + Object.entries(Q).map(([k, t]) => `<button class="${k === q ? "on" : ""}" data-q="${k}">${t}</button>`).join(""));
+  note.textContent = NOTES[v];
+  graph.innerHTML = Array.from({ length: 16 }, (_, i) => `<div class="row"><i></i>提交 ${16 - i}</div>`).join("");
+  app.className = "app" + (v === "C" ? "" : " dim");
+  search.className = "search" + (v === "C" ? " big" : "");
+  search.innerHTML = v === "C"
+    ? `<span style="color:var(--accent);font-weight:700">⌕</span>${typed() || '<span style="color:var(--muted)">搜尋提交，或打 &gt; 執行動作、@ 找分支</span>'}<kbd>Esc</kbd>`
+    : `⌕ 搜尋提交訊息、作者、編號<kbd>Ctrl F</kbd>`;
+  const t = typed();
+  if (v === "A") layer.innerHTML = `<div class="pA"><div class="in"><span>${t}</span><span class="caret"></span>${t ? "" : '<span style="color:var(--muted)">輸入動作、分支、提交或檔案…</span>'}</div><div class="list">${results(false)}</div>${foot}</div>`;
+  if (v === "B") {
+    const n = { empty: [24, 24, 6, 5000, 312], act: [5, 3, 0, 2, 0], br: [3, 0, 2, 1, 1] }[q];
+    layer.innerHTML = `<div class="pB"><div class="in"><span>${t}</span><span class="caret" style="width:1px;height:20px;background:var(--text)"></span>${t ? "" : '<span style="color:var(--muted)">輸入動作、分支、提交或檔案…</span>'}</div>
+      <div class="cats">${["全部", "動作", "分支", "提交", "檔案"].map((c, i) => `<span class="${i === 0 ? "on" : ""}">${c}<b>${n[i]}</b></span>`).join("")}<span style="margin-left:auto;padding:0;color:var(--muted)"><kbd>Tab</kbd> 切換分類</span></div>
+      <div class="body"><div class="list">${results(false)}</div><div class="pv">${preview()}</div></div>${foot}</div>`;
+  }
+  if (v === "C") layer.innerHTML = `<div class="pC">${q === "empty" ? `<div class="hint"><span><b>&gt;</b> 動作</span><span><b>@</b> 分支</span><span><b>#</b> 提交</span><span><b>/</b> 檔案</span><span style="margin-left:auto">直接打字＝搜尋提交（同現在）</span></div>` : ""}${results(true)}${foot}</div>`;
+  if (v === "K") {
+    const k = (name, keys, isNew) => `<div class="k${isNew ? " new" : ""}"><span>${name}</span>${K(...keys)}</div>`;
+    layer.innerHTML = `<div class="sheet"><h2>快捷鍵</h2><p>Mac 上 Ctrl 換成 ⌘。</p><div class="cols"><div>
+      <h4>全域</h4>${k("指令面板", ["Ctrl", "P"], 1)}${k("快捷鍵一覽", ["Ctrl", "/"], 1)}${k("開啟設定", ["Ctrl", ","], 1)}${k("開啟儲存庫", ["Ctrl", "O"])}${k("新分頁／關閉分頁", ["Ctrl", "T／W"])}${k("切換分頁", ["Ctrl", "1–9"])}${k("下一個分頁", ["Ctrl", "Tab"])}
+      </div><div>
+      <h4>儲存庫</h4>${k("擷取", ["F5"], 1)}${k("拉取", ["Ctrl", "Shift", "L"], 1)}${k("推送", ["Ctrl", "Shift", "P"], 1)}${k("建立分支", ["Ctrl", "B"], 1)}${k("暫存目前的變更", ["Ctrl", "Shift", "S"], 1)}${k("提交（在訊息框裡）", ["Ctrl", "Enter"], 1)}${k("搜尋提交", ["Ctrl", "F"], 1)}${k("復原／重做", ["Ctrl", "Z／Y"])}
+      </div></div></div>`;
+  }
+}
+sw.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.v) v = b.dataset.v; if (b.dataset.q) q = b.dataset.q; render(); };
+const u = new URLSearchParams(location.search); if (u.get("v")) v = u.get("v"); if (u.get("q")) q = u.get("q");
+render();
+</script>
+</body>
+</html>

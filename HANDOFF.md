@@ -13,9 +13,9 @@
 - 20 定時自動擷取 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
 - 22 捲動載入更多 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
 - 10/31 user：17／19／20／22 先不逐項驗收，使用中有問題再回報（驗收清單在對話裡給過）。
-- 剩下：21 快捷鍵與指令面板、26 Bitbucket／GitLab。（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
+- 21 快捷鍵與指令面板 10/31 完成（e2e 通過），已合回 main。26 Bitbucket／GitLab user 決定不做。待辦清單已全部完成。（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
 - `kumiko-history` 裡的東西 10/30 已刪，只剩空資料夾（被別的程式佔用刪不掉，之後再刪）。
-- 測試（Windows，main）：前端 vitest 343 項、後端 Rust 412 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
+- 測試（Windows，main）：前端 vitest 356 項、後端 Rust 412 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
 
 ## 暫存區管理（17，10/31 完成，等批次驗收）
@@ -46,11 +46,18 @@
 - 後端：`log` 與新的 `commit_count` 共用 `all_commits`（分支、遠端、標籤、HEAD），總數不排序直接數；`log` 的筆數變多時前面已載入的列順序不變（有測試）。
 - 前端：純邏輯 `src/loadMore.ts`（`hasMore`、`wantMore`、`nextLimit`、`countText`、`searchHint`）；`RepoView` 的 `limit`／`limitRef`（載入前先改 ref，輪詢重讀用新筆數，不會蓋掉）；`CommitGraph` 多了 `headNote`、`tail`、`onNearEnd`。
 
+## 指令面板與快捷鍵（21，10/31 完成）
+- 小樣 `design/palette.html`。user 選 C：不另開視窗，Ctrl+P（或 Ctrl+F）讓工具列搜尋框變寬並在下方展開結果。直接打字照舊標示提交圖，同時列出動作／分支／提交／檔案；開頭 `>` 只找動作、`@` 分支與標籤、`#` 提交、`/` 進行中變更的檔案。沒打字時列「最近用過」（`kumiko.paletteRecent`，最多 8 筆）和全部動作。↑↓ 選、Enter 執行、Esc 先關面板再按一次清掉搜尋字；面板關著時 Enter 照舊跳下一個符合的提交。
+- 選提交會保留搜尋字（提交圖繼續標示），其他項目執行後清掉。選分支＝切換（遠端分支沒有本機的就建立）；選目前分支或標籤＝跳到那個提交；選檔案＝打開差異。
+- 新快捷鍵（`src/shortcuts.ts`，Mac 用 ⌘）：Ctrl+P 指令面板、Ctrl+/ 快捷鍵一覽、Ctrl+, 設定（App 處理，沒開儲存庫也能用）、F5 擷取（擋掉 WebView 重新載入）、Ctrl+Shift+L 拉取、Ctrl+Shift+P 推送、Ctrl+B 建立分支、Ctrl+Shift+S 暫存、Ctrl+F 搜尋。有對話框或操作進行中時不觸發。
+- 純邏輯 `src/palette.ts`（`parseQuery`、`fuzzy`：連續字串優先、跳著打也算；提交只比對連續字，避免上萬筆雜訊）；元件 `components/Palette.tsx`（`PaletteList`、`ShortcutSheet`）；接線在 `RepoView` 的「指令面板」區塊（`acts` 是動作清單，快捷鍵也從這裡執行）。
+- e2e 的 `wd.ts` 加了 F5 鍵碼；注意 WebDriver 的 clear 不會觸發 React onChange，要清搜尋框用 Ctrl+P 全選再打字。
+
 ## 自動化實測（10/31）
 - `pnpm e2e [流程…]`（`--no-build` 跳過編譯）：用 `tauri.e2e.conf.json` 另編一份 identifier `dev.zuexx.kumiko.e2e` 的測試版到 `src-tauri/target/e2e`（設定、WebView 資料和平常用的完全分開，`pnpm tauri dev` 也不會蓋掉它），經 tauri-driver＋Edge WebDriver 開真的 app 照流程點。
 - 需要：`cargo install tauri-driver --locked`；`e2e/.bin/msedgedriver.exe` 版本要和 WebView2 一樣（10/31 是 153.0.4234.48，WebView2 更新後到 `https://msedgedriver.microsoft.com/<版本>/edgedriver_win64.zip` 換）。`.bin`、`out` 不提交。
 - 結構：`e2e/wd.ts` 自寫的最小 WebDriver 用戶端（find／wait／click／type／keys／rightClick／screenshot，不裝套件）；`e2e/repo.ts` 在 `%TEMP%\kumiko-e2e\` 建練習倉庫（`Repo.basic`：main 三筆＋feature 兩筆）；`e2e/flows/*.ts` 每個檔一個流程，`open(dir)` 寫 `kumiko.tabs` 再重新載入來開儲存庫（避開系統的資料夾對話框）；截圖與 log 在 `e2e/out/<流程>/`，失敗會多存一張「失敗」截圖。
-- 目前流程：`auto-fetch`（本機 bare 遠端＋同事推兩筆，開啟後自動擷取看到落後 2、改成連不上的網址看提示、設定頁）、`load-more`（fast-import 建 12,345 筆：開啟顯示 5,000 / 12,345、捲到底載到 10,000、搜尋最早的提交 → 搜尋全部歷史、最底下標最早的提交）、`smoke`（歡迎頁、提交圖）、`commit`（改檔 → 全部暫存 → 提交，用 git 確認）、`file-menu`（選單、B／A／C 加入忽略清單、停止追蹤、復原、已刪除檔變灰）、`stash`（看內容、套用但保留、刪除確認窗、復原放回原位、取出、衝突時先不取出／解決後問要不要刪、B／C 版面、設定頁）。
+- 目前流程：`auto-fetch`（本機 bare 遠端＋同事推兩筆，開啟後自動擷取看到落後 2、改成連不上的網址看提示、設定頁）、`load-more`（fast-import 建 12,345 筆：開啟顯示 5,000 / 12,345、捲到底載到 10,000、搜尋最早的提交 → 搜尋全部歷史、最底下標最早的提交）、`palette`（Ctrl+P 展開、> 建立分支、@ 切換分支、找提交跳過去、檔案、最近用過、Ctrl+/、Ctrl+B）、`smoke`（歡迎頁、提交圖）、`commit`（改檔 → 全部暫存 → 提交，用 git 確認）、`file-menu`（選單、B／A／C 加入忽略清單、停止追蹤、復原、已刪除檔變灰）、`stash`（看內容、套用但保留、刪除確認窗、復原放回原位、取出、衝突時先不取出／解決後問要不要刪、B／C 版面、設定頁）。
 - `prefs({鍵: 值})` 改 localStorage 設定後重新載入（例如切版面）。練習倉庫設 `core.autocrlf false`。
 - 注意：Node 直接跑 .ts（只去型別），不能用建構子參數屬性等需要轉譯的語法。
 

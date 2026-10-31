@@ -22,6 +22,7 @@ import {
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
 import { Menu, Toasts, type MenuItem, type Toast, type ToastAction } from "./components/ui";
+import { matchShortcut } from "./shortcuts";
 import { activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
@@ -133,6 +134,7 @@ export default function App() {
   }, [openRepo]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (matchShortcut(e, MAC) === "settings") { e.preventDefault(); openSettings(); return; }
       const a = keyAction(e, MAC);
       if (!a) return;
       e.preventDefault();

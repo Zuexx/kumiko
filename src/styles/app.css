@@ -269,3 +269,32 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .load-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; background: var(--line); }
 .load-bar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--accent); animation: load-slide 1.1s ease-in-out infinite; }
 @keyframes load-slide { from { left: -30%; } to { left: 100%; } }
+/* 指令面板（C：搜尋框展開） */
+.search { position: relative; transition: width .15s; }
+.search.open { width: 480px; border-color: var(--accent); color: var(--text); }
+.search .key-hint { display: flex; gap: 2px; }
+kbd { font-family: inherit; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; line-height: 15px; background: var(--panel); white-space: nowrap; }
+.keys { display: flex; gap: 3px; }
+.palette { position: absolute; top: 34px; right: -1px; width: calc(100% + 2px); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); z-index: 40; overflow: hidden; color: var(--text); }
+.pal-hint { display: flex; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.pal-hint b { color: var(--accent); }
+.pal-hint .r, .pal-foot .r { margin-left: auto; }
+.pal-list { max-height: min(420px, 60vh); overflow-y: auto; padding-bottom: 6px; }
+.pal-none { padding: 14px; color: var(--muted); }
+.pal-grp { padding: 8px 14px 4px; font-size: 11px; color: var(--muted); font-weight: 700; }
+.pal-opt { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; margin: 0 6px; border-radius: 7px; cursor: pointer; }
+.pal-opt.on { background: var(--sel); }
+.pal-opt .ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+.pal-opt .ic.act { color: var(--accent); }
+.pal-opt .ic.branch { color: #7aa2f7; }
+.pal-opt .ic.commit { color: var(--add, #9ece6a); }
+.pal-opt .ic.file { color: var(--warn, #e0af68); }
+.pal-opt .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+.pal-opt .t mark { background: none; color: var(--accent); font-weight: 700; }
+.pal-opt .s { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.pal-foot { display: flex; align-items: center; gap: 14px; padding: 7px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.pal-foot span { display: flex; align-items: center; gap: 4px; }
+.modal.sheet { width: 720px; outline: none; }
+.sheet .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; margin-bottom: 14px; }
+.sheet h4 { margin: 8px 0 4px; font-size: 11px; color: var(--muted); }
+.sheet .k { display: flex; justify-content: space-between; align-items: center; height: 28px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
