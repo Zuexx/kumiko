@@ -1,7 +1,137 @@
-# Tauri + React + Typescript
+<div align="center">
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+# Kumiko
 
-## Recommended IDE Setup
+**看得懂的 Git 桌面工具**
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+提交圖、逐行暫存、衝突編輯、拖放合併、PR 審查，一個視窗就能做完。
+
+![版本](https://img.shields.io/badge/版本-0.1.0--beta.2-6f42c1)
+![平台](https://img.shields.io/badge/平台-macOS%20%7C%20Windows-444)
+![Tauri](https://img.shields.io/badge/Tauri-2-24c8db)
+![React](https://img.shields.io/badge/React-19-61dafb)
+
+[下載](../../releases/latest) · [安裝](#安裝) · [功能](#功能) · [開發](#開發)
+
+</div>
+
+![提交圖與提交詳情](docs/images/graph.png)
+
+## 功能
+
+### 看歷史
+- **提交圖**：每條分支一條車道，合併線一目了然。點分支可以只看它那條線（已合併的分支會找回合併點）。
+- **大型儲存庫**：一次先載入 5,000 筆，捲到底自動載入更多，也可以一次載入全部歷史。
+- **查歷史**：看單一檔案的修改歷程、逐行追溯（blame），在提交之間搜尋訊息、編號與作者。
+
+### 改程式碼
+- **逐行暫存**：差異檢視裡點行號或拖曳選取，暫存、取消暫存或捨棄單獨幾行，新檔案也可以。
+- **並排與逐字差異**：左右並排比對，改動的字會標出來。
+- **暫存區（stash）**：存起來、套用、刪除，看得到裡面每個檔案。
+- **檔案右鍵**：開啟檔案、在檔案總管中顯示、複製路徑、看檔案歷史、加入忽略清單、捨棄改動。
+
+### 分支與合併
+- **拖放合併**：把分支拖到另一條上，選合併、變基或快轉。
+- **衝突編輯器**：左右兩邊加結果三欄，一塊一塊選要哪一邊，也可以直接手改。
+- **分支與標籤**：建立、改名、刪除、推送；提交右鍵可以挑揀（cherry-pick）、還原、重設。
+- **復原上一步**：合併、重設、刪分支等動作都能按一下復原。
+
+### 跟遠端同步
+- **GitHub 與 Azure DevOps**：登入多個帳號、瀏覽遠端儲存庫、直接複製下來。
+- **Pull Request**：列表、檢查狀態、檔案差異、逐行留言、核准與合併，不需要另外裝 `gh`。
+- **定時自動擷取**：背景定時抓遠端更新，工具列會告訴你多久前擷取過。
+
+### 用起來順手
+- **多儲存庫分頁**：同時開好幾個儲存庫，分頁列有三種排法。
+- **指令面板**：`Ctrl+P` 搜尋框展開成指令面板。`>` 找動作、`@` 找分支、`#` 找提交、`/` 找檔案，還會記得最近用過的項目。
+- **快捷鍵**：擷取、拉取、推送、建分支、暫存都有快捷鍵，`Ctrl+/` 列出全部。
+- **主題與設定**：四款提交圖主題，各項介面版面可以自己挑，自動擷取間隔與下載位置也可以調。
+
+![指令面板](docs/images/palette.png)
+
+## 安裝
+
+到 [Releases](../../releases/latest) 下載對應的檔案：
+
+| 平台 | 檔案 |
+| --- | --- |
+| macOS（Apple 晶片／Intel 通用） | `Kumiko_<版本>_universal.dmg` |
+| Windows 10／11 | `Kumiko_<版本>_x64-setup.exe` |
+
+**事前準備：** 電腦要先裝 [Git](https://git-scm.com/downloads)。Mac 也可以用 `xcode-select --install` 安裝。
+
+**macOS**
+1. 打開 `.dmg`，把 Kumiko 拖到「應用程式」。
+2. 第一次打開被擋下時，到「系統設定 → 隱私權與安全性」，找到 Kumiko，按「仍要打開」。
+
+**Windows**
+1. 執行 `-setup.exe`（不需要系統管理員權限）。
+2. 出現「Windows 已保護您的電腦」時，按「其他資訊 → 仍要執行」。
+
+> 會出現警告是因為安裝檔還沒有付費簽章。
+
+### 快捷鍵
+
+| 動作 | Windows | macOS |
+| --- | --- | --- |
+| 指令面板 | `Ctrl+P` | `⌘P` |
+| 搜尋提交 | `Ctrl+F` | `⌘F` |
+| 擷取 | `F5` | `F5` |
+| 拉取 | `Ctrl+Shift+L` | `⇧⌘L` |
+| 推送 | `Ctrl+Shift+P` | `⇧⌘P` |
+| 建立分支 | `Ctrl+B` | `⌘B` |
+| 暫存改動（stash） | `Ctrl+Shift+S` | `⇧⌘S` |
+| 設定 | `Ctrl+,` | `⌘,` |
+| 快捷鍵一覽 | `Ctrl+/` | `⌘/` |
+
+## 開發
+
+### 需要
+- [Node.js](https://nodejs.org/) 22 以上與 [pnpm](https://pnpm.io/)
+- [Rust](https://rustup.rs/)（stable）
+- Git
+- macOS：Xcode 命令列工具；Windows：Microsoft C++ Build Tools 與 WebView2（Windows 11 已內建）
+
+### 啟動
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+### 常用指令
+
+| 指令 | 用途 |
+| --- | --- |
+| `pnpm tauri dev` | 開發模式啟動（前端熱更新） |
+| `pnpm tauri build` | 在本機打包安裝檔 |
+| `pnpm test` | 前端單元測試（vitest） |
+| `pnpm test:rust` | 後端測試（在暫存目錄建真的儲存庫來測） |
+| `pnpm e2e [流程] [--no-build]` | 在真的 app 裡跑自動化流程（Windows，tauri-driver ＋ Edge WebDriver） |
+| `pnpm release` | 發布新版（見下方） |
+
+### 架構
+
+```
+src/                 前端：React 19 + TypeScript
+  RepoView.tsx       單一儲存庫的畫面與狀態
+  components/        提交圖、差異檢視、衝突編輯器、PR、指令面板…
+  *.ts / *.test.ts   從元件抽出的純邏輯，各自有測試
+src-tauri/src/       後端：Rust
+  commands.rs        後端指令（讀取走 git2，寫入走 git CLI）
+  *_tests.rs         後端測試
+e2e/                 端對端測試：run.ts 執行器，flows/ 每個功能一個流程
+design/              介面小樣（HTML）
+scripts/release.ts   發布腳本
+```
+
+讀取（提交圖、差異、狀態）用 [git2](https://github.com/rust-lang/git2-rs) 直接讀，速度快；寫入（提交、合併、推送）交給系統的 `git`，行為跟命令列完全一樣，也沿用使用者自己的設定與認證。
+
+### 發布
+
+```bash
+git push origin main
+pnpm release
+```
+
+`pnpm release` 會先跑全部測試，再更新 `package.json` 與 `Cargo.toml` 的版本，最後提交、打標籤並推送。標籤推上去後，GitHub Actions（`.github/workflows/release.yml`）會打包 macOS 通用版 `.dmg` 與 Windows `-setup.exe`，附到同一個 Release 上。
