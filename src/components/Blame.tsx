@@ -6,6 +6,7 @@ import { relTime } from "../themes";
 import { CommitAvatar } from "./Detail";
 import { FileTabs, type FileTabsProps } from "./DiffView";
 import { IcClose } from "./icons";
+import { dateLocale, tr } from "../i18n";
 
 export interface BlameProps {
   repo: string;
@@ -24,10 +25,10 @@ export interface BlameProps {
 }
 
 const ERRS: Record<string, string> = {
-  BLAME_BINARY: "二進位檔案，無法逐行追溯",
-  BLAME_TOO_BIG: "檔案超過 20000 行，無法逐行追溯",
+  BLAME_BINARY: tr("二進位檔案，無法逐行追溯"),
+  BLAME_TOO_BIG: tr("檔案超過 20000 行，無法逐行追溯"),
 };
-const UNCOMMITTED = "尚未提交";
+const UNCOMMITTED = tr("尚未提交");
 const POP_DELAY = 300;
 
 const age = (lv: number) => (lv < 0 ? "var(--accent)" : `var(--age${lv})`);
@@ -134,33 +135,33 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
   const popCard = popC && (
     <div className="bpop" style={{ top: pop!.top + 22 }} onMouseEnter={() => window.clearTimeout(timer.current)} onMouseLeave={() => setPop(null)}>
       {popC.uncommitted ? <div className="ph"><b>{UNCOMMITTED}</b></div> : <>
-        <div className="ph"><CommitAvatar name={popC.author} avatar={popC.avatar} size={20} /><b>{popC.author}</b><span>{new Date(popC.time * 1000).toLocaleString("zh-TW")}</span></div>
+        <div className="ph"><CommitAvatar name={popC.author} avatar={popC.avatar} size={20} /><b>{popC.author}</b><span>{new Date(popC.time * 1000).toLocaleString(dateLocale())}</span></div>
         <div className="pm">{popC.summary}</div>
-        <div className="ps">{popC.hash.slice(0, 7)} · 這段共 {data!.lines.filter((x) => data!.commits[x.c] === popC).length} 行</div>
+        <div className="ps">{popC.hash.slice(0, 7)} · {tr("這段共 {n} 行", { n: data!.lines.filter((x) => data!.commits[x.c] === popC).length })}</div>
         <div className="fh-acts">
-          <button className="btn" onClick={() => p.onShow(popC.hash)}>在提交圖中顯示</button>
-          <button className="btn" onClick={() => p.onDiff(popC.hash, top.path)}>看這個提交的差異</button>
-          <button className="btn" disabled={!popC.prevHash} onClick={() => before(popC)}>這一行之前的樣子</button>
+          <button className="btn" onClick={() => p.onShow(popC.hash)}>{tr("在提交圖中顯示")}</button>
+          <button className="btn" onClick={() => p.onDiff(popC.hash, top.path)}>{tr("看這個提交的差異")}</button>
+          <button className="btn" disabled={!popC.prevHash} onClick={() => before(popC)}>{tr("這一行之前的樣子")}</button>
         </div>
       </>}
     </div>
   );
 
-  const label = top.label ? `於 ${top.label} 之前` : top.rev ? `${top.rev.slice(0, 7)} 的版本` : "目前版本";
+  const label = top.label ? tr("於 {label} 之前", { label: top.label }) : top.rev ? tr("{rev} 的版本", { rev: top.rev.slice(0, 7) }) : tr("目前版本");
   const center = (
     <div className="diffview">
       <div className="diffhead">
-        <div className="path">{top.path}<small>逐行追溯 · {label}</small></div>
+        <div className="path">{top.path}<small>{tr("逐行追溯 · {label}", { label })}</small></div>
         <FileTabs {...p.tabs} />
         <div className="spacer" />
-        {stack.length > 1 && <button className="btn" onClick={() => setStack(stack.slice(0, 1))}>回到原本的版本</button>}
-        {p.view === "B" && <span className="blegend">新<span className="g" />舊</span>}
-        <button className="icobtn" onClick={p.onClose} title="關閉（Esc）"><IcClose /></button>
+        {stack.length > 1 && <button className="btn" onClick={() => setStack(stack.slice(0, 1))}>{tr("回到原本的版本")}</button>}
+        {p.view === "B" && <span className="blegend">{tr("新")}<span className="g" />{tr("舊")}</span>}
+        <button className="icobtn" onClick={p.onClose} title={tr("關閉（Esc）")}><IcClose /></button>
       </div>
       <div className="diffbody blame" onMouseLeave={leaveBody}>
         {err ? <div className="diffnote">{err}</div>
-          : !data ? <div className="diffnote">載入中…</div>
-          : !data.lines.length ? <div className="diffnote">空檔案</div>
+          : !data ? <div className="diffnote">{tr("載入中…")}</div>
+          : !data.lines.length ? <div className="diffnote">{tr("空檔案")}</div>
           : <>{data.lines.map(row)}{popCard}</>}
       </div>
     </div>
@@ -169,14 +170,14 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
   const acts = cur && !cur.uncommitted && (
     <div className="fh-extra">
       <div className="fh-acts">
-        <button className="btn" onClick={() => p.onShow(cur.hash)}>在提交圖中顯示</button>
-        <button className="btn" disabled={!cur.prevHash} title={cur.prevHash ? undefined : "這是第一個提交，沒有更早的版本"} onClick={() => before(cur)}>追溯這個提交之前的版本</button>
+        <button className="btn" onClick={() => p.onShow(cur.hash)}>{tr("在提交圖中顯示")}</button>
+        <button className="btn" disabled={!cur.prevHash} title={cur.prevHash ? undefined : tr("這是第一個提交，沒有更早的版本")} onClick={() => before(cur)}>{tr("追溯這個提交之前的版本")}</button>
       </div>
     </div>
   );
   const detail = !cur ? null
-    : cur.uncommitted ? <div className="empty" style={{ padding: 24 }}>這一行{UNCOMMITTED}，還在進行中的變更裡</div>
+    : cur.uncommitted ? <div className="empty" style={{ padding: 24 }}>{tr("這一行尚未提交，還在進行中的變更裡")}</div>
     : info ? p.renderCommit(info, top.path, acts)
-    : <div className="empty" style={{ padding: 24 }}>載入中…</div>;
+    : <div className="empty" style={{ padding: 24 }}>{tr("載入中…")}</div>;
   return { center, detail };
 }

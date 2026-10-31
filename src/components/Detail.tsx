@@ -6,14 +6,15 @@ import { FileTree, type FileItem } from "./FileTree";
 
 export type { WipFile, WipKind } from "../wip";
 import { IcMinus, IcPlus, IcUndo, IcUnresolve } from "./icons";
+import { dateLocale, tr } from "../i18n";
 
 export type TreeMode = "tree" | "list";
 
 function Seg({ mode, set }: { mode: TreeMode; set: (m: TreeMode) => void }) {
   return (
     <div className="seg">
-      <span className={mode === "list" ? "on" : ""} onClick={() => set("list")}>路徑</span>
-      <span className={mode === "tree" ? "on" : ""} onClick={() => set("tree")}>樹狀</span>
+      <span className={mode === "list" ? "on" : ""} onClick={() => set("list")}>{tr("路徑")}</span>
+      <span className={mode === "tree" ? "on" : ""} onClick={() => set("tree")}>{tr("樹狀")}</span>
     </div>
   );
 }
@@ -64,22 +65,22 @@ export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedK
           <Avatar c={c} />
           <div>
             <div className="who">{c.author}</div>
-            {new Date(c.time * 1000).toLocaleString("zh-TW")}
+            {new Date(c.time * 1000).toLocaleString(dateLocale())}
           </div>
         </div>
         <div className="hash">
-          <span>提交 <code title="複製完整編號" onClick={() => onCopy(c.hash)}>{c.hash.slice(0, 7)}</code></span>
+          <span>{tr("提交")} <code title={tr("複製完整編號")} onClick={() => onCopy(c.hash)}>{c.hash.slice(0, 7)}</code></span>
           {c.parents.length > 0 && (
-            <span>父 {c.parents.map((p) => <code key={p} title="跳到這個提交" onClick={() => onJump(p)} style={{ marginRight: 4 }}>{p.slice(0, 7)}</code>)}</span>
+            <span>{tr("父")} {c.parents.map((p) => <code key={p} title={tr("跳到這個提交")} onClick={() => onJump(p)} style={{ marginRight: 4 }}>{p.slice(0, 7)}</code>)}</span>
           )}
         </div>
       </div>
       {err ? <div className="empty">{err}</div>
-        : !files ? <div className="empty">載入中…</div>
+        : !files ? <div className="empty">{tr("載入中…")}</div>
         : (
           <>
             <div className="ftool">
-              <span>{files.length} 個檔案變更{c.parents.length > 1 ? "（相對第一個父提交）" : ""}</span>
+              <span>{tr("{n} 個檔案變更", { n: files.length })}{c.parents.length > 1 ? tr("（相對第一個父提交）") : ""}</span>
               <Seg mode={treeMode} set={setTreeMode} />
             </div>
             <FileTree items={items} mode={treeMode} selectedKey={selectedKey}
@@ -124,73 +125,74 @@ export function WipDetail(p: WipProps) {
   const { unstaged, staged, conflicts } = useMemo(() => wipFiles(p.status), [p.status]);
   const total = new Set(p.status.entries.map((e) => e.path)).size;
   const canCommit = !p.busy && !!p.summary.trim() && conflicts.length === 0 && (staged.length > 0 || unstaged.length > 0 || p.amend);
-  const opName: Record<string, string> = { merge: "合併", rebase: "rebase", "cherry-pick": "cherry-pick", revert: "還原" };
+  const opName: Record<string, string> = { merge: tr("合併"), rebase: "rebase", "cherry-pick": "cherry-pick", revert: tr("還原") };
+  const op = opName[p.status.operation ?? ""] ?? p.status.operation ?? "";
 
   return (
     <>
       <div className="dsec">
-        <div className="title">進行中的變更</div>
-        <div className="meta">{p.headBranch ?? "分離的 HEAD"} · {total} 個檔案</div>
+        <div className="title">{tr("進行中的變更")}</div>
+        <div className="meta">{p.headBranch ?? tr("分離的 HEAD")} · {tr("{n} 個檔案", { n: total })}</div>
       </div>
       {p.status.operation && (
         <div className="opbanner">
-          正在進行{opName[p.status.operation] ?? p.status.operation}{conflicts.length ? `，還有 ${conflicts.length} 個衝突要解決，點檔案開啟衝突編輯器` : "，衝突都解決了"}
+          {tr("正在進行{op}", { op })}{conflicts.length ? tr("，還有 {length} 個衝突要解決，點檔案開啟衝突編輯器", { length: conflicts.length }) : tr("，衝突都解決了")}
           {p.note && <div className="opnote">{p.note}</div>}
           <div className="acts">
-            <button className="btn danger" disabled={p.busy} onClick={p.onAbort}>中止{opName[p.status.operation] ?? ""}</button>
-            {!conflicts.length && <button className="btn pri" disabled={p.busy} onClick={p.onContinue}>{p.status.operation === "merge" ? "完成合併" : `繼續${opName[p.status.operation] ?? ""}`}</button>}
+            <button className="btn danger" disabled={p.busy} onClick={p.onAbort}>{tr("中止{op}", { op })}</button>
+            {!conflicts.length && <button className="btn pri" disabled={p.busy} onClick={p.onContinue}>{p.status.operation === "merge" ? tr("完成合併") : tr("繼續{op}", { op })}</button>}
           </div>
         </div>
       )}
       {conflicts.length > 0 && (
         <>
-          <div className="grp">衝突 ({conflicts.length})</div>
+          <div className="grp">{tr("衝突 ({length})", { length: conflicts.length })}</div>
           <FileTree items={conflicts} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)}
-            actions={(f) => <button className="icobtn" title="標記為已解決（暫存）" onClick={() => p.onStage([f.path])}><IcPlus /></button>} />
+            actions={(f) => <button className="icobtn" title={tr("標記為已解決（暫存）")} onClick={() => p.onStage([f.path])}><IcPlus /></button>} />
         </>
       )}
       <div className="grp">
-        未暫存 ({unstaged.length})
+        {tr("未暫存 ({length})", { length: unstaged.length })}
         <span className="acts">
           <Seg mode={p.treeMode} set={p.setTreeMode} />
-          <button className="btn danger" disabled={!unstaged.length || p.busy} onClick={() => p.onDiscard(unstaged)}>全部捨棄</button>
-          <button className="btn" disabled={!unstaged.length || p.busy} onClick={() => p.onStage([])}>全部暫存</button>
+          <button className="btn danger" disabled={!unstaged.length || p.busy} onClick={() => p.onDiscard(unstaged)}>{tr("全部捨棄")}</button>
+          <button className="btn" disabled={!unstaged.length || p.busy} onClick={() => p.onStage([])}>{tr("全部暫存")}</button>
         </span>
       </div>
       {unstaged.length ? (
         <FileTree items={unstaged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)} onContext={p.onFileMenu && ((f, x, y) => p.onFileMenu!(f as WipFile, x, y))}
           actions={(f) => (
             <>
-              {(f as WipFile).resolved && <button className="icobtn unres" title="取消解決（回到衝突）" onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}
-              <button className="icobtn" title="捨棄變更" onClick={() => p.onDiscard([f as WipFile])}><IcUndo /></button>
-              <button className="icobtn" title="暫存" onClick={() => p.onStage([f.path])}><IcPlus /></button>
+              {(f as WipFile).resolved && <button className="icobtn unres" title={tr("取消解決（回到衝突）")} onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}
+              <button className="icobtn" title={tr("捨棄變更")} onClick={() => p.onDiscard([f as WipFile])}><IcUndo /></button>
+              <button className="icobtn" title={tr("暫存@@stage")} onClick={() => p.onStage([f.path])}><IcPlus /></button>
             </>
           )} />
-      ) : <div className="empty">沒有未暫存的變更</div>}
+      ) : <div className="empty">{tr("沒有未暫存的變更")}</div>}
       <div className="grp">
-        已暫存 ({staged.length})
-        <span className="acts"><button className="btn" disabled={!staged.length || p.busy} onClick={() => p.onUnstage([])}>全部取消</button></span>
+        {tr("已暫存 ({length})", { length: staged.length })}
+        <span className="acts"><button className="btn" disabled={!staged.length || p.busy} onClick={() => p.onUnstage([])}>{tr("全部取消")}</button></span>
       </div>
       {staged.length ? (
         <FileTree items={staged} mode={p.treeMode} selectedKey={p.selectedKey} onSelect={(f) => p.onFile(f as WipFile)} onContext={p.onFileMenu && ((f, x, y) => p.onFileMenu!(f as WipFile, x, y))}
           actions={(f) => (
             <>
-              {(f as WipFile).resolved && <button className="icobtn unres" title="取消解決（回到衝突）" onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}
-              <button className="icobtn" title="取消暫存" onClick={() => p.onUnstage([f.path])}><IcMinus /></button>
+              {(f as WipFile).resolved && <button className="icobtn unres" title={tr("取消解決（回到衝突）")} onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}
+              <button className="icobtn" title={tr("取消暫存")} onClick={() => p.onUnstage([f.path])}><IcMinus /></button>
             </>
           )} />
-      ) : <div className="empty">把檔案暫存後才會納入提交</div>}
+      ) : <div className="empty">{tr("把檔案暫存後才會納入提交")}</div>}
 
       <div className="commitbox">
-        <input placeholder="摘要（必填）" value={p.summary} onChange={(e) => p.setSummary(e.target.value)} spellCheck={false}
+        <input placeholder={tr("摘要（必填）")} value={p.summary} onChange={(e) => p.setSummary(e.target.value)} spellCheck={false}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canCommit) p.onCommit(); }} />
         <div className={`len${p.summary.length > 72 ? " over" : ""}`}>{p.summary.length || ""}</div>
-        <textarea placeholder="描述" value={p.description} onChange={(e) => p.setDescription(e.target.value)} spellCheck={false}
+        <textarea placeholder={tr("描述")} value={p.description} onChange={(e) => p.setDescription(e.target.value)} spellCheck={false}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canCommit) p.onCommit(); }} />
         <div className="foot">
-          <label><input type="checkbox" checked={p.amend} onChange={(e) => p.setAmend(e.target.checked)} />修改上一個提交</label>
+          <label><input type="checkbox" checked={p.amend} onChange={(e) => p.setAmend(e.target.checked)} />{tr("修改上一個提交")}</label>
           <button className="btn pri" disabled={!canCommit} onClick={p.onCommit} title="Ctrl+Enter">
-            {staged.length === 0 && unstaged.length > 0 && !p.amend ? "全部暫存並提交" : p.amend ? "修改提交" : `提交到 ${p.headBranch ?? "HEAD"}`}
+            {staged.length === 0 && unstaged.length > 0 && !p.amend ? tr("全部暫存並提交") : p.amend ? tr("修改提交") : tr("提交到 {v}", { v: p.headBranch ?? "HEAD" })}
           </button>
         </div>
       </div>

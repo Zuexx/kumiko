@@ -42,12 +42,12 @@ describe("建議版號", () => {
 
 describe("名稱檢查", () => {
   it("空白、格式、重複", () => {
-    expect(refNameError("  ", [], "標籤")).toBe("請輸入名稱");
+    expect(refNameError("  ", [], "tag")).toBe("請輸入名稱");
     for (const bad of ["a b", "a..b", "a~1", "a^", "a:b", "a?", "a*", "a[", "a\\b", "/a", "a/", "a.lock", "a@{1}", "a//b", ".a", "@"]) {
-      expect(refNameError(bad, [], "分支"), bad).toBe(BAD_REF_NAME);
+      expect(refNameError(bad, [], "branch"), bad).toBe(BAD_REF_NAME);
     }
-    expect(refNameError("v1", ["v1"], "標籤")).toBe("已經有叫 v1 的標籤");
-    expect(refNameError("feature/新功能", ["main"], "分支")).toBeNull();
+    expect(refNameError("v1", ["v1"], "tag")).toBe("已經有叫 v1 的標籤");
+    expect(refNameError("feature/新功能", ["main"], "branch")).toBeNull();
   });
 });
 

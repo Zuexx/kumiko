@@ -57,7 +57,7 @@ impl Gh {
         let out = match cmd.output() {
             Ok(o) => o,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(GH_MISSING.into()),
-            Err(e) => return Err(format!("無法執行 gh：{e}")),
+            Err(e) => return Err(trf!("無法執行 gh：{e}", "Can't run gh: {e}")),
         };
         Ok(combine_output(&String::from_utf8_lossy(&out.stdout), &String::from_utf8_lossy(&out.stderr)))
     }
@@ -84,7 +84,7 @@ impl Gh {
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(GH_MISSING.into()),
-            Err(e) => return Err(format!("無法執行 gh：{e}")),
+            Err(e) => return Err(trf!("無法執行 gh：{e}", "Can't run gh: {e}")),
         };
         if let Some(input) = stdin {
             if let Some(mut pipe) = child.stdin.take() {
@@ -100,7 +100,7 @@ impl Gh {
             return Err(GH_AUTH.into());
         }
         Err(if err.is_empty() {
-            format!("gh {} 失敗（結束碼 {}）", args.first().map(String::as_str).unwrap_or(""), out.status.code().unwrap_or(-1))
+            trf!("gh {} 失敗（結束碼 {}）", "gh {} failed (exit code {})", args.first().map(String::as_str).unwrap_or(""), out.status.code().unwrap_or(-1))
         } else {
             err
         })

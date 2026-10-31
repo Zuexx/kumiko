@@ -1,5 +1,7 @@
 // 提交圖分批載入：一次 5000 筆，捲到接近底部再載下一批。
 
+import { tr } from "./i18n";
+
 export const PAGE = 5000;
 /** 離底部剩幾列時開始載下一批 */
 const NEAR = 200;
@@ -23,11 +25,11 @@ export function nextLimit(limit: number, total: number | null, all: boolean): nu
 }
 
 export function countText(loaded: number, total: number | null): string {
-  if (total === null) return `已載入 ${fmt(loaded)} 筆`;
-  if (loaded >= total) return `共 ${fmt(total)} 筆`;
-  return `已載入 ${fmt(loaded)} / ${fmt(total)} 筆`;
+  if (total === null) return tr("已載入 {v} 筆", { v: fmt(loaded) });
+  if (loaded >= total) return tr("共 {v} 筆", { v: fmt(total) });
+  return tr("已載入 {v} / {v2} 筆", { v: fmt(loaded), v2: fmt(total) });
 }
 
 export function searchHint(found: number, loaded: number): string {
-  return `已載入的 ${fmt(loaded)} 筆裡找到 ${fmt(found)} 筆；更早的還沒找。`;
+  return tr("已載入的 {v} 筆裡找到 {v2} 筆；更早的還沒找。", { v: fmt(loaded), v2: fmt(found) });
 }

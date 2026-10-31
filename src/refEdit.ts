@@ -1,10 +1,11 @@
 // 標籤與分支編輯的純邏輯：建議版號、名稱檢查、上游清單、改名時要不要動遠端、側欄雲朵斜線、設定。
 import type { Ref } from "./api";
+import { tr } from "./i18n";
 
 export type RefEditView = "A" | "B";
 export const REF_EDIT_VIEWS: { id: RefEditView; label: string }[] = [
-  { id: "A", label: "對話框" },
-  { id: "B", label: "就地" },
+  { id: "A", label: tr("對話框") },
+  { id: "B", label: tr("就地") },
 ];
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
@@ -73,14 +74,14 @@ export function suggestTags(names: string[]): { fill: string; latest: string | n
 
 // ---------- 名稱檢查 ----------
 
-export const BAD_REF_NAME = "名稱不能有空格、~ ^ : ? * [ \\ 或 ..";
+export const BAD_REF_NAME = tr("名稱不能有空格、~ ^ : ? * [ \\ 或 ..");
 
 /** 前端即時檢查（規則同 git check-ref-format，後端還會再檢查一次）；沒問題回 null */
-export function refNameError(name: string, existing: string[], label: "標籤" | "分支"): string | null {
-  if (!name.trim()) return "請輸入名稱";
+export function refNameError(name: string, existing: string[], kind: "tag" | "branch"): string | null {
+  if (!name.trim()) return tr("請輸入名稱");
   const bad = /[\s~^:?*[\\\x00-\x1f\x7f]|\.\.|@\{|\/\/|^[./]|\/\.|[/.]$|\.lock$|\.lock\/|^@$/;
   if (bad.test(name)) return BAD_REF_NAME;
-  if (existing.includes(name)) return `已經有叫 ${name} 的${label}`;
+  if (existing.includes(name)) return kind === "tag" ? tr("已經有叫 {name} 的標籤", { name }) : tr("已經有叫 {name} 的分支", { name });
   return null;
 }
 
@@ -117,7 +118,7 @@ export function renamePlan(branch: Ref, refs: Ref[], openPrs: { number: number; 
   const up = branch.upstream ? refs.find((r) => r.kind === "remote" && r.name === branch.upstream) : undefined;
   if (!up || !up.remote) return none;
   if (branchPart(up) !== branch.name) return { ...none, untouched: up.name };
-  const disabled = up.remoteHead ? `這是 ${up.remote} 的預設分支，要先到網站上改預設分支` : null;
+  const disabled = up.remoteHead ? tr("這是 {remote} 的預設分支，要先到網站上改預設分支", { remote: up.remote }) : null;
   const closes = openPrs.filter((p) => !p.crossRepo && p.head === branch.name).map((p) => p.number);
   return { ask: true, remote: up.remote, disabled, closes, defaultRemote: !disabled && closes.length === 0, untouched: null };
 }

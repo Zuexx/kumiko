@@ -11,6 +11,7 @@ import { STASH_VIEWS, type StashView } from "./stash";
 import { FILE_MENU_VIEWS, type FileMenuView } from "./fileMenu";
 import type { FetchInterval } from "./autoFetch";
 import { BLAME_VIEWS, DIFF_LAYOUTS, HISTORY_VIEWS, type BlameView, type DiffLayout, type HistoryView } from "./history";
+import { tr } from "./i18n";
 
 export interface Settings {
   theme: ThemeId;
@@ -60,12 +61,12 @@ export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
 
 export type SectionId = "look" | "layout" | "confirm" | "sync" | "acct" | "about";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
-  { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
-  { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout", "newRepoView", "stashView", "fileMenuView"] },
-  { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView", "refEditView"] },
-  { id: "sync", label: "同步", lead: "和遠端保持同步的方式。", keys: ["fetchInterval"] },
-  { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。", keys: ["cloneRoot", "cloneByOwner"] },
-  { id: "about", label: "關於", lead: "版本與回報問題時要附上的資訊。", keys: [] },
+  { id: "look", label: tr("外觀"), lead: tr("整個介面的配色與提交圖的線條樣式。"), keys: ["theme"] },
+  { id: "layout", label: tr("版面"), lead: tr("各個面板出現的位置。"), keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout", "newRepoView", "stashView", "fileMenuView"] },
+  { id: "confirm", label: tr("編輯與確認"), lead: tr("衝突編輯器與操作前確認窗的樣式。"), keys: ["conflictView", "mergeView", "refEditView"] },
+  { id: "sync", label: tr("同步"), lead: tr("和遠端保持同步的方式。"), keys: ["fetchInterval"] },
+  { id: "acct", label: tr("帳號"), lead: tr("連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。"), keys: ["cloneRoot", "cloneByOwner"] },
+  { id: "about", label: tr("關於"), lead: tr("版本與回報問題時要附上的資訊。"), keys: [] },
 ];
 
 /** 縮圖裡的一塊：b＝底（工具列、側欄），h＝這個選項強調的位置，s＝背景變暗；座標是百分比 */
@@ -78,7 +79,7 @@ const withThumbs = (views: { id: string; label: string }[], thumbs: Record<strin
 
 export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
   tabView: {
-    title: "儲存庫分頁的位置", hint: "同時開好幾個儲存庫時，分頁要放哪裡。",
+    title: tr("儲存庫分頁的位置"), hint: tr("同時開好幾個儲存庫時，分頁要放哪裡。"),
     opts: withThumbs(TAB_VIEWS, {
       A: [["b", 0, 10, 100, 10], ["b", 0, 20, 22, 80], ["h", 2, 1.5, 18, 7], ["h", 22, 1.5, 18, 7], ["h", 42, 1.5, 14, 7]],
       B: [TB, SIDE, ["h", 3, 3, 26, 6]],
@@ -86,7 +87,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   undoView: {
-    title: "操作歷史的位置", hint: "工具列「復原」旁的歷史清單會出現在哪裡。",
+    title: tr("操作歷史的位置"), hint: tr("工具列「復原」旁的歷史清單會出現在哪裡。"),
     opts: withThumbs(UNDO_VIEWS, {
       A: [TB, SIDE, ["h", 30, 13, 30, 46]],
       B: [TB, SIDE, ["h", 2, 58, 18, 38]],
@@ -94,7 +95,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   prView: {
-    title: "PR 詳情的位置", hint: "點開一個 PR 時，詳情要怎麼顯示。",
+    title: tr("PR 詳情的位置"), hint: tr("點開一個 PR 時，詳情要怎麼顯示。"),
     opts: withThumbs(PR_VIEWS, {
       A: [TB, SIDE, ["h", 64, 12, 36, 88]],
       B: [TB, SIDE, ["h", 22, 12, 78, 88]],
@@ -102,7 +103,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   conflictView: {
-    title: "衝突編輯器預設版面", hint: "打開衝突檔案時先用哪一種；編輯器裡隨時可以再換。",
+    title: tr("衝突編輯器預設版面"), hint: tr("打開衝突檔案時先用哪一種；編輯器裡隨時可以再換。"),
     opts: withThumbs(CONFLICT_VIEWS, {
       C: [TB, ["h", 2, 16, 30, 80], ["h", 35, 16, 30, 80], ["h", 68, 16, 30, 80]],
       A: [TB, ["h", 2, 16, 47, 38], ["h", 51, 16, 47, 38], ["h", 2, 58, 96, 38]],
@@ -110,7 +111,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   mergeView: {
-    title: "合併與提交操作的確認方式", hint: "拖放合併、揀選、反轉、重設前的確認窗長怎樣；危險操作一律用紅色警告窗。",
+    title: tr("合併與提交操作的確認方式"), hint: tr("拖放合併、揀選、反轉、重設前的確認窗長怎樣；危險操作一律用紅色警告窗。"),
     opts: withThumbs(MERGE_VIEWS, {
       A: [TB, SIDE, DIM, ["h", 28, 26, 44, 50]],
       B: [TB, SIDE, ["b", 24, 20, 74, 6], ["h", 24, 28, 74, 26], ["b", 24, 56, 74, 6]],
@@ -118,7 +119,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   historyView: {
-    title: "檔案歷史的版面", hint: "在檔案上按右鍵「檔案歷史」，或差異上方切到「檔案歷史」時的樣子。",
+    title: tr("檔案歷史的版面"), hint: tr("在檔案上按右鍵「檔案歷史」，或差異上方切到「檔案歷史」時的樣子。"),
     opts: withThumbs(HISTORY_VIEWS, {
       A: [TB, SIDE, ["h", 22, 12, 20, 88], ["b", 43, 12, 35, 88]],
       B: [TB, SIDE, ["h", 24, 16, 46, 5], ["h", 24, 28, 46, 5], ["h", 24, 40, 46, 5], ["b", 78, 12, 22, 88]],
@@ -126,7 +127,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   blameView: {
-    title: "逐行追溯的樣式", hint: "每一行是誰、什麼時候改的要怎麼標。",
+    title: tr("逐行追溯的樣式"), hint: tr("每一行是誰、什麼時候改的要怎麼標。"),
     opts: withThumbs(BLAME_VIEWS, {
       A: [TB, SIDE, ["h", 22, 12, 22, 88], ["b", 46, 16, 40, 4], ["b", 46, 24, 32, 4], ["b", 46, 32, 44, 4]],
       B: [TB, SIDE, ["h", 22, 12, 2.5, 88], ["b", 28, 16, 40, 4], ["b", 28, 24, 32, 4], ["h", 30, 30, 26, 18]],
@@ -134,7 +135,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   diffLayout: {
-    title: "差異的版面", hint: "自動：差異區夠寬時並排，否則單欄。差異上方也能隨時切換。",
+    title: tr("差異的版面"), hint: tr("自動：差異區夠寬時並排，否則單欄。差異上方也能隨時切換。"),
     opts: withThumbs(DIFF_LAYOUTS, {
       auto: [TB, SIDE, ["h", 24, 16, 36, 80], ["h", 62, 16, 36, 80], ["s", 62, 16, 36, 80]],
       split: [TB, SIDE, ["h", 24, 16, 36, 80], ["h", 62, 16, 36, 80]],
@@ -142,7 +143,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   newRepoView: {
-    title: "建立新儲存庫的版面", hint: "歡迎頁按「建立新儲存庫」時，表單要怎麼出現。",
+    title: tr("建立新儲存庫的版面"), hint: tr("歡迎頁按「建立新儲存庫」時，表單要怎麼出現。"),
     opts: withThumbs(NEW_REPO_VIEWS, {
       A: [TB, DIM, ["h", 30, 20, 40, 64]],
       B: [TB, ["h", 6, 24, 40, 70], ["b", 52, 24, 42, 70], ["s", 52, 24, 42, 70]],
@@ -150,7 +151,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   stashView: {
-    title: "暫存區的版面", hint: "點側欄的暫存時，內容與「取出／套用但保留／刪除」出現在哪裡。",
+    title: tr("暫存區的版面"), hint: tr("點側欄的暫存時，內容與「取出／套用但保留／刪除」出現在哪裡。"),
     opts: withThumbs(STASH_VIEWS, {
       A: [TB, SIDE, ["h", 78, 12, 22, 88]],
       B: [TB, SIDE, ["h", 30, 24, 10, 5], ["b", 42, 24, 30, 5], ["h", 78, 12, 22, 88]],
@@ -158,7 +159,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   fileMenuView: {
-    title: "加入忽略清單的方式", hint: "在檔案上按右鍵「加入忽略清單」時，用子選單直接挑、對話框看符合的檔案，還是檔案旁的小卡片。",
+    title: tr("加入忽略清單的方式"), hint: tr("在檔案上按右鍵「加入忽略清單」時，用子選單直接挑、對話框看符合的檔案，還是檔案旁的小卡片。"),
     opts: withThumbs(FILE_MENU_VIEWS, {
       A: [TB, SIDE, ["b", 56, 30, 20, 30], ["h", 34, 40, 20, 18]],
       B: [TB, SIDE, DIM, ["h", 30, 26, 40, 50]],
@@ -166,7 +167,7 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
     }),
   },
   refEditView: {
-    title: "標籤與分支的編輯方式", hint: "建立標籤、改名、設定上游時用對話框還是就地編輯；刪除一律用確認窗。",
+    title: tr("標籤與分支的編輯方式"), hint: tr("建立標籤、改名、設定上游時用對話框還是就地編輯；刪除一律用確認窗。"),
     opts: withThumbs(REF_EDIT_VIEWS, {
       A: [TB, SIDE, DIM, ["h", 30, 28, 40, 44]],
       B: [TB, SIDE, ["h", 2, 30, 18, 5], ["h", 30, 40, 14, 5], ["b", 30, 47, 30, 14]],

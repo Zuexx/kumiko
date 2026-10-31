@@ -2,6 +2,7 @@
 
 import type { PrThread } from "./api";
 import type { DiffLine } from "./diff";
+import { tr } from "./i18n";
 
 export type Side = "new" | "old";
 
@@ -46,7 +47,7 @@ export function threadCounts(threads: PrThread[]): Map<string, number> {
 
 /** 「第 12 行」或「第 12–15 行」 */
 export function lineLabel(start: number, end: number): string {
-  return start === end ? `第 ${end} 行` : `第 ${start}–${end} 行`;
+  return start === end ? tr("第 {end} 行", { end }) : tr("第 {start}–{end} 行", { start, end });
 }
 
 /**

@@ -49,7 +49,7 @@ pub async fn git_check() -> bool {
 pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
     blocking(move || {
         let root = git(&path, &["rev-parse", "--show-toplevel"])
-            .map_err(|_| "這個資料夾不是 git 儲存庫".to_string())?
+            .map_err(|_| tr!("這個資料夾不是 git 儲存庫", "This folder isn't a git repository").to_string())?
             .trim()
             .to_string();
         let name = Path::new(&root)
@@ -540,7 +540,7 @@ pub async fn diff(
             "staged" => with_paths(ws(vec!["diff".into(), "--cached".into(), "-M".into(), "--no-ext-diff".into()])),
             "unstaged" => with_paths(ws(vec!["diff".into(), "--no-ext-diff".into()])),
             "commit" => {
-                let h = hash.ok_or("缺少提交編號")?;
+                let h = hash.ok_or(tr!("缺少提交編號", "Missing commit hash"))?;
                 let parent = format!("{h}^1");
                 if git(&repo, &["rev-parse", "--verify", "-q", &parent]).is_ok() {
                     with_paths(ws(vec!["diff".into(), "-M".into(), "--no-ext-diff".into(), parent, h]))
@@ -548,7 +548,7 @@ pub async fn diff(
                     with_paths(ws(vec!["show".into(), "--format=".into(), "--no-ext-diff".into(), h]))
                 }
             }
-            _ => return Err(format!("未知的差異模式：{mode}")),
+            _ => return Err(trf!("未知的差異模式：{mode}", "Unknown diff mode: {mode}")),
         };
         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
         Ok(finish_diff(git(&repo, &refs)?))
@@ -679,7 +679,9 @@ pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: boo
 }
 
 /// 提交被擋下時錯誤訊息的開頭，前端靠它判斷要不要問使用者「仍要提交」。
-pub const MARKERS_ERR: &str = "暫存的檔案裡還有衝突標記";
+pub fn markers_err() -> &'static str {
+    tr!("暫存的檔案裡還有衝突標記", "Staged files still contain conflict markers")
+}
 
 #[tauri::command]
 pub async fn commit(repo: String, message: String, amend: bool, allow_markers: bool) -> Result<(), String> {
@@ -694,7 +696,7 @@ pub async fn commit(repo: String, message: String, amend: bool, allow_markers: b
                 .collect();
             files.dedup();
             if !files.is_empty() {
-                return Err(format!("{MARKERS_ERR}：{}", files.join("、")));
+                return Err(trf!("{}：{}", "{}: {}", markers_err(), files.join(tr!("、", ", "))));
             }
         }
         let kind = if amend {
@@ -811,25 +813,31 @@ pub(crate) fn pick_remote(repo: &str, branch: Option<&str>) -> Option<String> {
     remotes.iter().find(|r| *r == "origin").or(remotes.first()).cloned()
 }
 
-pub(crate) const BAD_REF_NAME: &str = "名稱不能有空格、~ ^ : ? * [ \\ 或 ..";
+pub(crate) fn bad_ref_name() -> &'static str {
+    tr!("名稱不能有空格、~ ^ : ? * [ \\ 或 ..", "Names can't contain spaces, ~ ^ : ? * [ \\ or ..")
+}
 
 fn ref_name_error(repo: &str, kind: &str, name: &str) -> Option<String> {
     if name.trim().is_empty() {
-        return Some("請輸入名稱".into());
+        return Some(tr!("請輸入名稱", "Enter a name").into());
     }
-    let (full, label, ok) = if kind == "tag" {
+    let (full, tag, ok) = if kind == "tag" {
         let full = format!("refs/tags/{name}");
         let ok = git(repo, &["check-ref-format", &full]).is_ok();
-        (full, "標籤", ok)
+        (full, true, ok)
     } else {
         let ok = git(repo, &["check-ref-format", "--branch", name]).is_ok();
-        (format!("refs/heads/{name}"), "分支", ok)
+        (format!("refs/heads/{name}"), false, ok)
     };
     if !ok {
-        return Some(BAD_REF_NAME.into());
+        return Some(bad_ref_name().into());
     }
     if git(repo, &["show-ref", "--verify", "--quiet", &full]).is_ok() {
-        return Some(format!("已經有叫 {name} 的{label}"));
+        return Some(if tag {
+            trf!("已經有叫 {name} 的標籤", "A tag named {name} already exists")
+        } else {
+            trf!("已經有叫 {name} 的分支", "A branch named {name} already exists")
+        });
     }
     None
 }
@@ -904,7 +912,7 @@ pub async fn create_tag(
 #[tauri::command]
 pub async fn push_tag(repo: String, name: String) -> Result<String, String> {
     blocking(move || {
-        let remote = pick_remote(&repo, None).ok_or("這個儲存庫沒有設定遠端")?;
+        let remote = pick_remote(&repo, None).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
         git(&repo, &["push", &remote, &format!("refs/tags/{name}")])?;
         Ok(remote)
     })
@@ -942,7 +950,7 @@ pub async fn rename_branch(repo: String, old: String, new: String, remote: bool)
             let cfg = |k: &str| git(&repo, &["config", "--get", &format!("branch.{old}.{k}")]).ok().map(|s| s.trim().to_string());
             match (cfg("remote"), cfg("merge")) {
                 (Some(rm), Some(m)) if m == format!("refs/heads/{old}") && rm != "." => Some(rm),
-                _ => return Err("上游名稱和分支不同，只能改本機".into()),
+                _ => return Err(tr!("上游名稱和分支不同，只能改本機", "The upstream name differs from the branch, so only the local branch can be renamed").into()),
             }
         } else {
             None
@@ -1016,14 +1024,14 @@ pub async fn pull(repo: String) -> Result<(), String> {
 pub async fn push(repo: String) -> Result<String, String> {
     blocking(move || {
         let branch = git(&repo, &["symbolic-ref", "-q", "--short", "HEAD"])
-            .map_err(|_| "目前不在任何分支上，無法推送".to_string())?
+            .map_err(|_| tr!("目前不在任何分支上，無法推送", "Not on a branch, so can't push").to_string())?
             .trim()
             .to_string();
         let has_upstream = git(&repo, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).is_ok();
         let out = if has_upstream {
             run(&repo, &["push"], None)?
         } else {
-            let remote = pick_remote(&repo, None).ok_or("這個儲存庫沒有設定遠端")?;
+            let remote = pick_remote(&repo, None).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
             run(&repo, &["push", "-u", &remote, &branch], None)?
         };
         if out.code != 0 {
@@ -1117,7 +1125,7 @@ pub async fn resolve_side(repo: String, path: String, side: String) -> Result<()
         let stage = match side.as_str() {
             "ours" => "2",
             "theirs" => "3",
-            _ => return Err(format!("不明的一邊：{side}")),
+            _ => return Err(trf!("不明的一邊：{side}", "Unknown side: {side}")),
         };
         let stages = git(&repo, &["ls-files", "-u", "-z", "--", &path])?;
         if stages.split('\0').any(|e| e.split_whitespace().nth(2) == Some(stage)) {
@@ -1159,7 +1167,7 @@ pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         let known = resolve_undo(&repo)?;
         if let Some(p) = paths.iter().find(|p| !known.contains(p)) {
-            return Err(format!("{p} 沒有可以還原的衝突"));
+            return Err(trf!("{p} 沒有可以還原的衝突", "{p} has no conflict to restore"));
         }
         for p in &paths {
             git(&repo, &["update-index", "--unresolve", "--", p])?;
@@ -1182,7 +1190,7 @@ pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
 #[tauri::command]
 pub async fn abort_operation(repo: String) -> Result<(), String> {
     blocking(move || {
-        let op = operation_of(&repo)?.ok_or("目前沒有進行中的合併或 rebase")?;
+        let op = operation_of(&repo)?.ok_or(tr!("目前沒有進行中的合併或 rebase", "No merge or rebase in progress"))?;
         crate::undo::untracked(&repo, || git(&repo, &[op, "--abort"]))?;
         Ok(())
     })
@@ -1193,7 +1201,7 @@ pub async fn abort_operation(repo: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn continue_operation(repo: String) -> Result<(), String> {
     blocking(move || {
-        let op = operation_of(&repo)?.ok_or("目前沒有進行中的合併或 rebase")?;
+        let op = operation_of(&repo)?.ok_or(tr!("目前沒有進行中的合併或 rebase", "No merge or rebase in progress"))?;
         if op == "merge" {
             let subject = std::fs::read_to_string(std::path::Path::new(&crate::undo::git_dir(&repo)?).join("MERGE_MSG"))
                 .ok()
@@ -1204,7 +1212,7 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
             // 解決後和目前分支一模一樣：git 會停在「空的提交」要人下指令，這裡直接跳過
             if git(&repo, &["diff", "--cached", "--quiet", "HEAD"]).is_ok() && git(&repo, &["ls-files", "-u"])?.trim().is_empty() {
                 git(&repo, &[op, "--skip"])?;
-                return Err("解決後的結果和目前分支一樣，沒有新增提交".into());
+                return Err(tr!("解決後的結果和目前分支一樣，沒有新增提交", "The resolved result is the same as the current branch; no commit was added").into());
             }
             let kind = if op == "revert" { Kind::Revert } else { Kind::CherryPick };
             let subject = std::fs::read_to_string(std::path::Path::new(&crate::undo::git_dir(&repo)?).join("MERGE_MSG"))
@@ -1223,7 +1231,7 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
 // ---------- 拖放合併 ----------
 
 /// 前端靠這段訊息找出合併前自動存入的暫存。
-pub const AUTO_STASH_MSG: &str = "Kumiko：拖放合併前自動存入";
+pub const AUTO_STASH_MSG: &str = "Kumiko：拖放合併前自動存入"; // i18n-ok 寫進 git 的暫存訊息，前端靠它認出來
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -1243,17 +1251,17 @@ fn commit_of(r: &Repository, name: &str) -> Result<Oid, String> {
     r.revparse_single(name)
         .and_then(|o| o.peel_to_commit())
         .map(|c| c.id())
-        .map_err(|_| format!("找不到分支 {name}"))
+        .map_err(|_| trf!("找不到分支 {name}", "Branch {name} not found"))
 }
 
 /// 進行中的操作的中文名稱（合併、重定基底…）；沒有就 None
 pub(crate) fn operation_name(repo: &str) -> Result<Option<&'static str>, String> {
     Ok(operation_of(repo)?.map(|op| match op {
-        "merge" => "合併",
-        "rebase" => "重定基底",
-        "cherry-pick" => "揀選",
-        "revert" => "反轉",
-        _ => "進行其他操作",
+        "merge" => tr!("合併", "merge"),
+        "rebase" => tr!("重定基底", "rebase"),
+        "cherry-pick" => tr!("揀選", "cherry-pick"),
+        "revert" => tr!("反轉", "revert"),
+        _ => tr!("進行其他操作", "other operation"),
     }))
 }
 
@@ -1273,7 +1281,7 @@ pub(crate) fn tracked_dirty(repo: &str) -> Result<bool, String> {
 pub async fn merge_preview(repo: String, source: String, target: String) -> Result<MergePreview, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
-        r.find_branch(&target, BranchType::Local).map_err(|_| format!("只能合併進本機分支，{target} 不是本機分支"))?;
+        r.find_branch(&target, BranchType::Local).map_err(|_| trf!("只能合併進本機分支，{target} 不是本機分支", "Can only merge into a local branch; {target} isn't one"))?;
         let (s, t) = (commit_of(&r, &source)?, commit_of(&r, &target)?);
         let (so, to) = r.graph_ahead_behind(s, t).map_err(e2s)?;
         let kind = if so == 0 { "included" } else if to == 0 { "ff" } else { "merge" };

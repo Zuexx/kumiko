@@ -474,7 +474,7 @@ pub fn snapshot(repo: &str) -> Result<Wip, String> {
     let env = [("GIT_INDEX_FILE", idx.as_str())];
     git_env(repo, &["add", "-A"], &env)?;
     let work = git_env(repo, &["write-tree"], &env)?.trim().to_string();
-    let index = git(repo, &["write-tree"]).map_err(|_| "有衝突中的檔案，無法建立備份".to_string())?.trim().to_string();
+    let index = git(repo, &["write-tree"]).map_err(|_| tr!("有衝突中的檔案，無法建立備份", "Some files are in conflict, so a backup can't be made").to_string())?.trim().to_string();
     Ok(Wip { work, index })
 }
 
@@ -485,7 +485,7 @@ pub fn objects_exist(repo: &str, w: &Wip) -> bool {
 /// 把工作目錄與暫存區放回快照的樣子
 pub fn restore(repo: &str, want: &Wip) -> Result<(), String> {
     if !objects_exist(repo, want) {
-        return Err("備份已過期（超過兩週被 git 清掉），無法放回".into());
+        return Err(tr!("備份已過期（超過兩週被 git 清掉），無法放回", "The backup has expired (git cleans it up after two weeks) and can't be restored").into());
     }
     let cur = snapshot(repo)?;
     let names = |filter: &str| -> Result<Vec<String>, String> {
@@ -780,16 +780,16 @@ fn kind_of(src: &Source) -> Option<Kind> {
 /// back＝復原（從 after 走回 before）；暫存區的操作前後狀態可能一模一樣，只能靠它分辨方向
 fn check_move(repo: &str, src: &Source, from: &State, want: &State, back: bool) -> Result<Option<String>, String> {
     if let Some(op) = crate::commands::operation_name(repo)? {
-        return Ok(Some(format!("正在{op}，請先完成或中止")));
+        return Ok(Some(trf!("正在{op}，請先完成或中止", "A {op} is in progress; finish or abort it first")));
     }
     let cur = capture(repo)?;
     let (b, h) = touched(from, want);
     if !matches(&cur, from, &b, h) {
-        return Ok(Some("這之後狀態又變了，無法安全復原".into()));
+        return Ok(Some(tr!("這之後狀態又變了，無法安全復原", "Things changed since then, so it can't be undone safely").into()));
     }
     match src {
         Source::Entry(e) if e.kind == Kind::StashPush && cur.stash != from.stash => {
-            return Ok(Some("暫存區最上面那筆已經不是當時的，無法安全復原".into()))
+            return Ok(Some(tr!("暫存區最上面那筆已經不是當時的，無法安全復原", "The top stash isn't the one from then, so it can't be undone safely").into()))
         }
         Source::Entry(e) if e.kind == Kind::StashPop => {
             // 重做要再取出同一筆；復原則要暫存區沒被動過
@@ -797,29 +797,29 @@ fn check_move(repo: &str, src: &Source, from: &State, want: &State, back: bool) 
                 (Some(sha), true) => stash_index(repo, sha)?.is_some(),
                 _ => cur.stash == from.stash,
             };
-            if !ok { return Ok(Some("暫存區已經變了，無法安全復原".into())); }
+            if !ok { return Ok(Some(tr!("暫存區已經變了，無法安全復原", "The stash list has changed, so it can't be undone safely").into())); }
         }
         Source::Entry(e) if matches!(e.kind, Kind::StashApply | Kind::StashDrop | Kind::StashRename) => {
             let sha = e.detail.sha.as_deref().unwrap_or_default();
             let there = crate::stash::index_of(repo, sha)?.is_some();
             // 刪除的復原要那筆還不在清單裡；其餘都要那筆還在
             let ok = if e.kind == Kind::StashDrop && back { !there } else { there };
-            if !ok { return Ok(Some("暫存區已經變了，無法安全復原".into())); }
+            if !ok { return Ok(Some(tr!("暫存區已經變了，無法安全復原", "The stash list has changed, so it can't be undone safely").into())); }
         }
         Source::Entry(e) if e.kind == Kind::Ignore => {
             let want_now = if back { &e.detail.to } else { &e.detail.from };
             if &crate::files::read_gitignore(repo) != want_now {
-                return Ok(Some("之後 .gitignore 又改過，無法安全復原".into()));
+                return Ok(Some(tr!("之後 .gitignore 又改過，無法安全復原", ".gitignore changed since then, so it can't be undone safely").into()));
             }
         }
         Source::Entry(e) if e.kind == Kind::StashBranch => {
-            return Ok(Some("從暫存建立分支無法自動復原；可以切回原本的分支，再刪掉新分支".into()))
+            return Ok(Some(tr!("從暫存建立分支無法自動復原；可以切回原本的分支，再刪掉新分支", "Creating a branch from a stash can't be undone automatically; switch back to the original branch and delete the new one").into()))
         }
         _ => {}
     }
     if let (Some(fw), Some(ww)) = (&from.wip, &want.wip) {
-        if !objects_exist(repo, ww) { return Ok(Some("備份已過期（超過兩週被 git 清掉），無法放回".into())); }
-        if &snapshot(repo)? != fw { return Ok(Some("這之後檔案狀態又變了，無法安全復原".into())); }
+        if !objects_exist(repo, ww) { return Ok(Some(tr!("備份已過期（超過兩週被 git 清掉），無法放回", "The backup has expired (git cleans it up after two weeks) and can't be restored").into())); }
+        if &snapshot(repo)? != fw { return Ok(Some(tr!("這之後檔案狀態又變了，無法安全復原", "Files changed since then, so it can't be undone safely").into())); }
     }
     Ok(None)
 }
@@ -831,7 +831,7 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool, back:
         (Some(Kind::DeleteRemote), Source::Entry(e)) => {
             let (remote, branch) = (e.detail.remote.clone().unwrap_or_default(), e.detail.branch.clone().unwrap_or_default());
             if back {
-                let sha = e.detail.sha.clone().ok_or("沒有記到原本的位置，無法推回去")?;
+                let sha = e.detail.sha.clone().ok_or(tr!("沒有記到原本的位置，無法推回去", "The original position wasn't recorded, so it can't be pushed back"))?;
                 git(repo, &["push", &remote, &format!("{sha}:refs/heads/{branch}")])?;
             } else {
                 git(repo, &["push", &remote, "--delete", &branch])?;
@@ -857,17 +857,17 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool, back:
         (Some(Kind::StashPop), Source::Entry(e)) => {
             // detail.sha 是取出的那一筆（可能不是最上面那筆）；舊紀錄沒有就用最上面那筆
             if back {
-                let sha = e.detail.sha.clone().or_else(|| e.before.stash.clone()).ok_or("沒有記到暫存的內容")?;
+                let sha = e.detail.sha.clone().or_else(|| e.before.stash.clone()).ok_or(tr!("沒有記到暫存的內容", "The stash contents weren't recorded"))?;
                 restore(repo, want.wip.as_ref().unwrap())?;
                 // 新紀錄記著原本的訊息與位置；舊紀錄沒有就用提交訊息、放最上面
                 let msg = e.detail.subject.clone().filter(|_| e.detail.index.is_some())
                     .or_else(|| git(repo, &["log", "-1", "--format=%s", &sha]).ok().map(|m| m.trim().to_string()))
                     .filter(|m| !m.is_empty())
-                    .unwrap_or_else(|| "Kumiko：復原取出".to_string());
+                    .unwrap_or_else(|| tr!("Kumiko：復原取出", "Kumiko: undo pop").to_string());
                 crate::stash::insert_at(repo, e.detail.index.unwrap_or(0), &sha, &msg)?;
             } else {
                 let name = match &e.detail.sha {
-                    Some(sha) => format!("stash@{{{}}}", stash_index(repo, sha)?.ok_or("暫存區裡找不到那一筆")?),
+                    Some(sha) => format!("stash@{{{}}}", stash_index(repo, sha)?.ok_or(tr!("暫存區裡找不到那一筆", "That stash wasn't found"))?),
                     None => "stash@{0}".into(),
                 };
                 git(repo, &["stash", "pop", "-q", &name])?;
@@ -876,18 +876,18 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool, back:
         }
         (Some(Kind::StashApply), Source::Entry(e)) => {
             if back {
-                restore(repo, want.wip.as_ref().ok_or("沒有記到套用前的檔案")?)?;
+                restore(repo, want.wip.as_ref().ok_or(tr!("沒有記到套用前的檔案", "The files from before applying weren't recorded"))?)?;
             } else {
-                let sha = e.detail.sha.clone().ok_or("沒有記到暫存的內容")?;
-                let i = crate::stash::index_of(repo, &sha)?.ok_or("暫存區裡找不到那一筆")?;
+                let sha = e.detail.sha.clone().ok_or(tr!("沒有記到暫存的內容", "The stash contents weren't recorded"))?;
+                let i = crate::stash::index_of(repo, &sha)?.ok_or(tr!("暫存區裡找不到那一筆", "That stash wasn't found"))?;
                 git(repo, &["stash", "apply", "-q", &format!("stash@{{{i}}}")])?;
             }
             return Ok(());
         }
         (Some(Kind::StashDrop), Source::Entry(e)) => {
-            let sha = e.detail.sha.clone().ok_or("沒有記到暫存的內容")?;
+            let sha = e.detail.sha.clone().ok_or(tr!("沒有記到暫存的內容", "The stash contents weren't recorded"))?;
             if back {
-                crate::stash::insert_at(repo, e.detail.index.unwrap_or(0), &sha, e.detail.subject.as_deref().unwrap_or("Kumiko：復原刪除"))?;
+                crate::stash::insert_at(repo, e.detail.index.unwrap_or(0), &sha, e.detail.subject.as_deref().unwrap_or(tr!("Kumiko：復原刪除", "Kumiko: undo delete")))?;
             } else {
                 crate::stash::drop_sha(repo, &sha)?;
             }
@@ -901,7 +901,7 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool, back:
             return Ok(());
         }
         (Some(Kind::StashRename), Source::Entry(e)) => {
-            let sha = e.detail.sha.clone().ok_or("沒有記到暫存的內容")?;
+            let sha = e.detail.sha.clone().ok_or(tr!("沒有記到暫存的內容", "The stash contents weren't recorded"))?;
             let subject = if back { &e.detail.from } else { &e.detail.to };
             crate::stash::set_subject(repo, &sha, subject.as_deref().unwrap_or_default())?;
             return Ok(());
@@ -977,9 +977,9 @@ pub struct UndoCheck { pub blocked: Option<String>, pub pushed: bool, pub can_re
 
 pub fn check(repo: &str) -> Result<UndoCheck, String> {
     let (list, _) = items(repo)?;
-    let Some(it) = next_done(&list) else { return Ok(UndoCheck { blocked: Some("沒有可以復原的步驟".into()), pushed: false, can_revert: false, step: None }) };
+    let Some(it) = next_done(&list) else { return Ok(UndoCheck { blocked: Some(tr!("沒有可以復原的步驟", "Nothing to undo").into()), pushed: false, can_revert: false, step: None }) };
     let Some((before, after, _, _)) = states(&it.src) else {
-        return Ok(UndoCheck { blocked: Some("這是儲存庫的第一筆提交，無法復原".into()), pushed: false, can_revert: false, step: Some(it.step.clone()) });
+        return Ok(UndoCheck { blocked: Some(tr!("這是儲存庫的第一筆提交，無法復原", "This is the repository's first commit and can't be undone").into()), pushed: false, can_revert: false, step: Some(it.step.clone()) });
     };
     let blocked = check_move(repo, &it.src, &after, &before, true)?;
     Ok(UndoCheck { blocked, pushed: pushed(repo, &it.src), can_revert: can_revert(repo, &it.src), step: Some(it.step.clone()) })
@@ -994,7 +994,7 @@ fn covering(repo: &str, j: &mut Journal, f: impl FnOnce() -> Result<(), String>)
     r
 }
 
-const STALE: &str = "清單已經變了，請再試一次";
+fn stale() -> &'static str { tr!("清單已經變了，請再試一次", "The list has changed; please try again") }
 
 /// expect 是前端以為的下一步；對不上就不做（例如連按兩次、或中間又有新操作）
 pub fn undo_one(repo: &str, way: &str, expect: Option<&str>) -> Result<Step, String> {
@@ -1002,11 +1002,11 @@ pub fn undo_one(repo: &str, way: &str, expect: Option<&str>) -> Result<Step, Str
     let c = check(repo)?;
     if let Some(b) = c.blocked { return Err(b); }
     let (list, mut j) = items(repo)?;
-    let it = next_done(&list).cloned().ok_or("沒有可以復原的步驟")?;
-    if expect.is_some_and(|id| id != it.step.id) { return Err(STALE.into()); }
+    let it = next_done(&list).cloned().ok_or(tr!("沒有可以復原的步驟", "Nothing to undo"))?;
+    if expect.is_some_and(|id| id != it.step.id) { return Err(stale().into()); }
     if way == "revert" {
-        let (_, after, _, _) = states(&it.src).ok_or("無法反轉")?;
-        let sha = match &after.head { Head::Branch(b) => after.branches.get(b).cloned(), Head::Detached(s) => Some(s.clone()) }.ok_or("找不到要反轉的提交")?;
+        let (_, after, _, _) = states(&it.src).ok_or(tr!("無法反轉", "Can't revert"))?;
+        let sha = match &after.head { Head::Branch(b) => after.branches.get(b).cloned(), Head::Detached(s) => Some(s.clone()) }.ok_or(tr!("找不到要反轉的提交", "Can't find the commit to revert"))?;
         let subject = git(repo, &["log", "-1", "--format=%s", &sha])?.trim().to_string();
         let detail = Detail { branch: crate::commands::current_branch_name(repo), subject: Some(subject), sha: Some(sha.clone()), ..Default::default() };
         let before = capture(repo)?;
@@ -1015,11 +1015,11 @@ pub fn undo_one(repo: &str, way: &str, expect: Option<&str>) -> Result<Step, Str
         git(repo, &args.iter().map(String::as_str).collect::<Vec<_>>())?;
         record(repo, &mut j, Kind::Revert, detail, before, capture(repo)?, m0);
         save(repo, &j)?;
-        let mut s = items(repo)?.0.into_iter().next().map(|i| i.step).ok_or("反轉後找不到紀錄")?;
+        let mut s = items(repo)?.0.into_iter().next().map(|i| i.step).ok_or(tr!("反轉後找不到紀錄", "Can't find the record after reverting"))?;
         s.undone = false;
         return Ok(s);
     }
-    let (before, after, soft, _) = states(&it.src).ok_or("無法復原")?;
+    let (before, after, soft, _) = states(&it.src).ok_or(tr!("無法復原", "Can't undo"))?;
     covering(repo, &mut j, || apply(repo, &it.src, &after, &before, soft, true))?;
     j.redo.push(it.step.id.clone());
     save(repo, &j)?;
@@ -1029,17 +1029,17 @@ pub fn undo_one(repo: &str, way: &str, expect: Option<&str>) -> Result<Step, Str
 pub fn redo_one(repo: &str, expect: Option<&str>) -> Result<Step, String> {
     let _g = lock();
     let (list, mut j) = items(repo)?;
-    let id = j.redo.last().cloned().ok_or("沒有可以重做的步驟")?;
-    if expect.is_some_and(|e| e != id) { return Err(STALE.into()); }
-    let it = list.iter().find(|i| i.step.id == id).cloned().ok_or("沒有可以重做的步驟")?;
-    let (before, after, soft, _) = states(&it.src).ok_or("無法重做")?;
+    let id = j.redo.last().cloned().ok_or(tr!("沒有可以重做的步驟", "Nothing to redo"))?;
+    if expect.is_some_and(|e| e != id) { return Err(stale().into()); }
+    let it = list.iter().find(|i| i.step.id == id).cloned().ok_or(tr!("沒有可以重做的步驟", "Nothing to redo"))?;
+    let (before, after, soft, _) = states(&it.src).ok_or(tr!("無法重做", "Can't redo"))?;
     if let Some(b) = check_move(repo, &it.src, &before, &after, false)? { return Err(b); }
     // 重做提交用 reset --soft：暫存區必須還是那筆提交的內容，否則下次提交會悄悄帶進差異
     if soft {
-        let (_, tip) = tips(&it.src).ok_or("無法重做")?;
-        let index = git(repo, &["write-tree"]).map_err(|_| "有衝突中的檔案，無法重做".to_string())?;
+        let (_, tip) = tips(&it.src).ok_or(tr!("無法重做", "Can't redo"))?;
+        let index = git(repo, &["write-tree"]).map_err(|_| tr!("有衝突中的檔案，無法重做", "Some files are in conflict, so it can't be redone").to_string())?;
         if index.trim() != git(repo, &["rev-parse", &format!("{tip}^{{tree}}")])?.trim() {
-            return Err("暫存區之後又變了，無法安全重做".into());
+            return Err(tr!("暫存區之後又變了，無法安全重做", "The stash list changed since then, so it can't be redone safely").into());
         }
     }
     covering(repo, &mut j, || apply(repo, &it.src, &before, &after, soft, false))?;

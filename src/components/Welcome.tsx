@@ -5,6 +5,7 @@ import { relTime } from "../themes";
 import { IcBranch, IcClose, IcFolder, IcPalette, IcSearch } from "./icons";
 import { RemoteRepos } from "./RemoteRepos";
 import { useNewRepo, type NewRepoProps } from "./NewRepo";
+import { tr } from "../i18n";
 
 interface Props {
   recent: RecentRepo[];
@@ -61,34 +62,34 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
 
   return (
     <div className={`welcome${dragging ? " dragging" : ""}`} onKeyDown={onKey}>
-      <button className="tb welcome-settings" title="設定" onClick={onSettings}><IcPalette />設定</button>
+      <button className="tb welcome-settings" title={tr("設定")} onClick={onSettings}><IcPalette />{tr("設定")}</button>
       <div className="card wide">
         <div className="brand">
           <Logo />
           <div>
             <h1>Kumiko</h1>
-            <div className="sub">開啟一個 git 儲存庫開始</div>
+            <div className="sub">{tr("開啟一個 git 儲存庫開始")}</div>
           </div>
         </div>
 
         <div className="acts">
-          <button className="btn pri" onClick={onPick}><IcFolder />開啟儲存庫…<kbd>{mac ? "⌘O" : "Ctrl O"}</kbd></button>
+          <button className="btn pri" onClick={onPick}><IcFolder />{tr("開啟儲存庫…")}<kbd>{mac ? "⌘O" : "Ctrl O"}</kbd></button>
           {nr.button}
-          <span className="hint">或把資料夾拖進視窗</span>
+          <span className="hint">{tr("或把資料夾拖進視窗")}</span>
         </div>
 
         <div className="cols">
           {nr.inline ? (
             <div className="col">
-              <div className="rhead"><h4>建立新儲存庫</h4></div>
+              <div className="rhead"><h4>{tr("建立新儲存庫")}</h4></div>
               {nr.inline}
             </div>
           ) : <div className="col">
             <div className="rhead">
-              <h4>最近開啟</h4>
+              <h4>{tr("最近開啟")}</h4>
               {recent.length >= FILTER_AT && (
                 <label className="rfilter"><IcSearch />
-                  <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="篩選" spellCheck={false} />
+                  <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("篩選")} spellCheck={false} />
                 </label>
               )}
             </div>
@@ -101,34 +102,34 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
                     onMouseEnter={() => setCur(i)} onClick={() => !missing && onOpen(r.root)}>
                     <div className="rmain">
                       <div className="l1">
-                        <b>{r.name}</b>{isOpen(r.root) && <span className="rin">已在分頁中</span>}
+                        <b>{r.name}</b>{isOpen(r.root) && <span className="rin">{tr("已在分頁中")}</span>}
                         {s?.exists && (s.branch
                           ? <span className="rb"><IcBranch />{s.branch}</span>
-                          : <span className="rb detached">分離 HEAD</span>)}
-                        {s?.exists && s.changes > 0 && <span className="rc">{s.changes} 個變更</span>}
+                          : <span className="rb detached">{tr("分離 HEAD")}</span>)}
+                        {s?.exists && s.changes > 0 && <span className="rc">{tr("{changes} 個變更", { changes: s.changes })}</span>}
                       </div>
                       <div className="l2">
-                        {missing ? "找不到這個資料夾" : s?.lastSubject
+                        {missing ? tr("找不到這個資料夾") : s?.lastSubject
                           ? <>{s.lastSubject}<span className="t"> · {relTime(s.lastTime!)}</span></>
-                          : s ? "還沒有提交" : " "}
+                          : s ? tr("還沒有提交") : " "}
                       </div>
                       <div className="l3">{r.root}</div>
                     </div>
                     <div className="rside">
-                      {r.openedAt > 0 && <span className="opened">{relTime(r.openedAt / 1000)}開啟</span>}
-                      <button className="icobtn x" title="從清單移除" onClick={(e) => { e.stopPropagation(); onRemove(r.root); }}><IcClose /></button>
+                      {r.openedAt > 0 && <span className="opened">{tr("{time}開啟", { time: relTime(r.openedAt / 1000) })}</span>}
+                      <button className="icobtn x" title={tr("從清單移除")} onClick={(e) => { e.stopPropagation(); onRemove(r.root); }}><IcClose /></button>
                     </div>
                   </div>
                 );
               })}
-              {shown.length === 0 && <div className="empty" style={{ padding: 16 }}>{recent.length ? "沒有符合的儲存庫" : "開過的儲存庫會列在這裡"}</div>}
+              {shown.length === 0 && <div className="empty" style={{ padding: 16 }}>{recent.length ? tr("沒有符合的儲存庫") : tr("開過的儲存庫會列在這裡")}</div>}
             </div>
           </div>}
           <div className={nr.inline ? "nr-dim" : "nr-right"}><RemoteRepos {...remote} /></div>
         </div>
       </div>
       {nr.layer}
-      {dragging && <div className="dropzone"><IcFolder />放開以開啟這個儲存庫</div>}
+      {dragging && <div className="dropzone"><IcFolder />{tr("放開以開啟這個儲存庫")}</div>}
     </div>
   );
 }

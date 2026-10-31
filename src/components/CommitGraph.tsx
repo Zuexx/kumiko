@@ -6,6 +6,7 @@ import { edgeLit, type RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
 import { IcHead, IcLocal, IcRemote, IcTag } from "./icons";
 import { Resizer } from "./ui";
+import { dateLocale, tr } from "../i18n";
 
 export interface GraphRowData {
   hash: string;
@@ -210,10 +211,10 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
           })()}
         </div>
         <div />
-        <div className="msg">{focus?.fork.has(c.hash) && <span className="forktag">分岔點</span>}{c.wip ? <><b>// 進行中的變更</b>　{props.wipText}</>
-          : c.stash ? <><span className="stashpill">{c.stash.name}</span>　{stashLabel(c.stash.message).text}</> : cm?.subject}</div>
+        <div className="msg">{focus?.fork.has(c.hash) && <span className="forktag">{tr("分岔點")}</span>}{c.wip ? <><b>{tr("// 進行中的變更")}</b>{"\u3000"}{props.wipText}</>
+          : c.stash ? <><span className="stashpill">{c.stash.name}</span>{"\u3000"}{stashLabel(c.stash.message).text}</> : cm?.subject}</div>
         <div className="au">{cm?.author}</div>
-        <div className="dt" title={cm ? new Date(cm.time * 1000).toLocaleString("zh-TW") : undefined}>{cm ? relTime(cm.time) : c.stash ? relTime(c.stash.time) : ""}</div>
+        <div className="dt" title={cm ? new Date(cm.time * 1000).toLocaleString(dateLocale()) : undefined}>{cm ? relTime(cm.time) : c.stash ? relTime(c.stash.time) : ""}</div>
       </div>,
     );
   }
@@ -223,17 +224,17 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
   return (
     <>
       <div className="colhead" style={{ gridTemplateColumns: tpl }}>
-        <div style={{ justifyContent: "flex-end" }}>分支／標籤
+        <div style={{ justifyContent: "flex-end" }}>{tr("分支／標籤")}
           <Resizer style={{ left: "100%" }} value={REFW} min={60} max={360} onChange={(v) => onCols({ ...cols, refs: v })} onReset={() => onCols({ ...cols, refs: DEFAULT_COLS.refs })} />
         </div>
-        <div>圖
+        <div>{tr("圖")}
           <Resizer style={{ left: "100%" }} value={gw} min={W * 2} max={W * 40} onChange={(v) => onCols({ ...cols, graph: v })} onReset={() => onCols({ ...cols, graph: null })} />
         </div>
-        <div>提交訊息{props.headNote}</div>
-        <div>作者
+        <div>{tr("提交訊息")}{props.headNote}</div>
+        <div>{tr("作者")}
           <Resizer style={{ left: 0 }} dir={-1} value={cols.author} min={60} max={300} onChange={(v) => onCols({ ...cols, author: v })} onReset={() => onCols({ ...cols, author: DEFAULT_COLS.author })} />
         </div>
-        <div>時間
+        <div>{tr("時間")}
           <Resizer style={{ left: 0 }} dir={-1} value={cols.time} min={56} max={200} onChange={(v) => onCols({ ...cols, time: v })} onReset={() => onCols({ ...cols, time: DEFAULT_COLS.time })} />
         </div>
       </div>

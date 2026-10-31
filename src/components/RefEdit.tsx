@@ -6,6 +6,7 @@ import { adoErrText } from "../accounts";
 import {
   loadTagPush, refNameError, renamePlan, saveTagPush, suggestTags, upstreamChoices, type RefEditView,
 } from "../refEdit";
+import { tr, trn } from "../i18n";
 
 export type RefEditReq =
   | { kind: "tag"; target: string; title: string; subject?: string }
@@ -92,31 +93,31 @@ export function useRefEdit(c: Ctx) {
   // ---------- 建立標籤 ----------
   const sug = suggestTags(tagNames);
   // 送出中不重新檢查名稱：本機已經改好、還在推送時，名稱會被當成「已經有了」
-  const tagErr = req?.kind === "tag" && !busy ? refNameError(name, tagNames, "標籤") : null;
+  const tagErr = req?.kind === "tag" && !busy ? refNameError(name, tagNames, "tag") : null;
   const submitTag = () => {
     if (req?.kind !== "tag" || tagErr || busy) return;
     const n = name.trim(), wantPush = push && !!remoteName;
     saveTagPush(push);
     void go(async () => {
       const step = await api.createTag(c.repo, n, req.target, message.trim() || null, wantPush);
-      if (!step) return { text: `已建立標籤 ${n}` };
-      if (step.error) return { text: `已建立 ${n}，但推送到 ${step.remote} 失敗：${msg(step.error)}`, err: true };
-      return { text: `已建立 ${n} 並推送到 ${step.remote}` };
+      if (!step) return { text: tr("已建立標籤 {n}", { n }) };
+      if (step.error) return { text: tr("已建立 {n}，但推送到 {remote} 失敗：{v}", { n, remote: step.remote, v: msg(step.error) }), err: true };
+      return { text: tr("已建立 {n} 並推送到 {remote}", { n, remote: step.remote }) };
     }, true);
   };
   const tagHint = (
     <div className="re-sug">
-      {sug.latest ? <>最近的標籤是 {sug.latest}</> : "還沒有版號標籤"}
-      {sug.others.length > 0 && <> · 也可以用 {sug.others.map((o) => <b key={o} onClick={() => setName(o)}>{o}</b>)}</>}
+      {sug.latest ? <>{tr("最近的標籤是 {latest}", { latest: sug.latest })}</> : tr("還沒有版號標籤")}
+      {sug.others.length > 0 && <> · {tr("也可以用")} {sug.others.map((o) => <b key={o} onClick={() => setName(o)}>{o}</b>)}</>}
     </div>
   );
   const tagExtras = (
     <>
-      <textarea className="re-msg" value={message} placeholder="說明（選填，填了會建立附註標籤）" spellCheck={false}
+      <textarea className="re-msg" value={message} placeholder={tr("說明（選填，填了會建立附註標籤）")} spellCheck={false}
         onChange={(e) => setMessage(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submitTag(); } }} />
       {remoteName && (
         <label className="opt"><input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} />
-          <span>建立後推送到 {remoteName}<small>別人拉取時才看得到這個標籤</small></span></label>
+          <span>{tr("建立後推送到 {remoteName}", { remoteName })}<small>{tr("別人拉取時才看得到這個標籤")}</small></span></label>
       )}
     </>
   );
@@ -124,29 +125,29 @@ export function useRefEdit(c: Ctx) {
   // ---------- 改名 ----------
   const plan = req?.kind === "rename" ? renamePlan(req.ref, c.refs.refs, c.openPrs) : null;
   const renameErr = req?.kind === "rename" && !busy
-    ? (name.trim() === req.ref.name ? "和原本的名稱一樣" : refNameError(name, localNames, "分支")) : null;
+    ? (name.trim() === req.ref.name ? tr("和原本的名稱一樣") : refNameError(name, localNames, "branch")) : null;
   const submitRename = () => {
     if (req?.kind !== "rename" || !plan || renameErr || busy) return;
     const old = req.ref.name, n = name.trim(), alsoRemote = plan.ask && !plan.disabled && remote;
     void go(async () => {
       const r = await api.renameBranch(c.repo, old, n, alsoRemote);
-      if (r.remote && r.pushError) return { text: `本機已改成 ${n}；推送新名稱到 ${r.remote} 失敗：${msg(r.pushError)}`, err: true };
-      if (r.remote && r.deleteError) return { text: `已改名並推送 ${n}，但刪除 ${r.remote} 上的 ${old} 失敗：${msg(r.deleteError)}`, err: true };
-      return { text: r.remote ? `已把 ${old} 改名成 ${n}（${r.remote} 也一起改了）` : `已把 ${old} 改名成 ${n}` };
+      if (r.remote && r.pushError) return { text: tr("本機已改成 {n}；推送新名稱到 {remote} 失敗：{v}", { n, remote: r.remote, v: msg(r.pushError) }), err: true };
+      if (r.remote && r.deleteError) return { text: tr("已改名並推送 {n}，但刪除 {remote} 上的 {old} 失敗：{v}", { n, remote: r.remote, old, v: msg(r.deleteError) }), err: true };
+      return { text: r.remote ? tr("已把 {old} 改名成 {name}（{remote} 也一起改了）", { old, name: n, remote: r.remote }) : tr("已把 {old} 改名成 {name}", { old, name: n }) };
     }, false);
   };
   const remoteChoice = plan?.ask && (
     <div className="re-radio">
       <label className={`re-op${remote && !plan.disabled ? " on" : ""}${plan.disabled ? " off" : ""}`}>
         <input type="radio" checked={remote && !plan.disabled} disabled={!!plan.disabled} onChange={() => setRemote(true)} />
-        <span>遠端也一起改名
-          <small>{plan.disabled ?? `推送新名稱、刪掉 ${plan.remote} 上的舊名稱，並改追蹤新名稱`}</small>
-          {!plan.disabled && plan.closes.length > 0 && <small className="re-danger">刪掉遠端的舊名稱會關閉 {plan.closes.map((n) => `#${n}`).join("、")}</small>}
+        <span>{tr("遠端也一起改名")}
+          <small>{plan.disabled ?? tr("推送新名稱、刪掉 {remote} 上的舊名稱，並改追蹤新名稱", { remote: plan.remote })}</small>
+          {!plan.disabled && plan.closes.length > 0 && <small className="re-danger">{tr("刪掉遠端的舊名稱會關閉 {prs}", { prs: plan.closes.map((n) => `#${n}`).join(tr("、")) })}</small>}
         </span>
       </label>
       <label className={`re-op${!remote || plan.disabled ? " on" : ""}`}>
         <input type="radio" checked={!remote || !!plan.disabled} onChange={() => setRemote(false)} />
-        <span>只改本機<small>遠端維持 {req?.kind === "rename" ? req.ref.name : ""}，繼續追蹤它</small></span>
+        <span>{tr("只改本機")}<small>{tr("遠端維持 {name}，繼續追蹤它", { name: req?.kind === "rename" ? req.ref.name : "" })}</small></span>
       </label>
     </div>
   );
@@ -157,7 +158,7 @@ export function useRefEdit(c: Ctx) {
     if (busy) return;
     void go(async () => {
       await api.setUpstream(c.repo, b.name, up);
-      return { text: up ? `${b.name} 現在追蹤 ${up}` : `${b.name} 已不追蹤遠端分支` };
+      return { text: up ? tr("{name} 現在追蹤 {up}", { name: b.name, up }) : tr("{name} 已不追蹤遠端分支", { name: b.name }) };
     }, false);
   };
   const upList = (b: Ref, oneClick: boolean) => (
@@ -165,16 +166,16 @@ export function useRefEdit(c: Ctx) {
       {choices.map((ch) => (
         <div key={ch.name} className={`re-li${(oneClick ? ch.current : pick === ch.name) ? " on" : ""}`}
           onClick={() => (oneClick ? setUp(b, ch.name) : setPick(ch.name))}>
-          {ch.name}{(ch.same || ch.current) && <small>{[ch.same && "同名", ch.current && "目前"].filter(Boolean).join(" · ")}</small>}
+          {ch.name}{(ch.same || ch.current) && <small>{[ch.same && tr("同名"), ch.current && tr("目前")].filter(Boolean).join(" · ")}</small>}
         </div>
       ))}
-      {choices.length === 0 && <div className="re-li none">沒有符合的遠端分支</div>}
+      {choices.length === 0 && <div className="re-li none">{tr("沒有符合的遠端分支")}</div>}
       {(b.upstream || b.gone) && (
-        <div className={`re-li none${!oneClick && pick === null ? " on" : ""}`} onClick={() => (oneClick ? setUp(b, null) : setPick(null))}>不追蹤任何遠端分支</div>
+        <div className={`re-li none${!oneClick && pick === null ? " on" : ""}`} onClick={() => (oneClick ? setUp(b, null) : setPick(null))}>{tr("不追蹤任何遠端分支")}</div>
       )}
     </div>
   );
-  const goneNote = (b: Ref) => b.gone && <p className="re-note">原本追蹤的遠端分支已經不在了</p>;
+  const goneNote = (b: Ref) => b.gone && <p className="re-note">{tr("原本追蹤的遠端分支已經不在了")}</p>;
 
   // ---------- 畫面 ----------
   const failLine = fail && <div className="re-err">{fail}</div>;
@@ -186,17 +187,17 @@ export function useRefEdit(c: Ctx) {
     const t = req.ref, known = c.remoteTags?.has(t.name), canRemote = !!remoteName && (c.remoteTags === null || known);
     layer = (
       <Modal onClose={close} onEnter={() => submitDelete()}>
-        <h3>刪除標籤 {t.name}？</h3>
-        <p>標籤只是指向 {short(t.hash)} 的名字，刪掉不會影響任何提交。</p>
+        <h3>{tr("刪除標籤 {name}？", { name: t.name })}</h3>
+        <p>{tr("標籤只是指向 {hash} 的名字，刪掉不會影響任何提交。", { hash: short(t.hash) })}</p>
         {canRemote && (
           <label className="opt danger"><input type="checkbox" checked={remote} onChange={(e) => setRemote(e.target.checked)} />
-            <span>也從 {remoteName} 刪除<small>其他人拉取後還是可能保留他們那份</small>
-              {c.remoteTags === null && <small>無法確認 {remoteName} 有沒有這個標籤</small>}</span></label>
+            <span>{tr("也從 {remoteName} 刪除", { remoteName })}<small>{tr("其他人拉取後還是可能保留他們那份")}</small>
+              {c.remoteTags === null && <small>{tr("無法確認 {remoteName} 有沒有這個標籤", { remoteName })}</small>}</span></label>
         )}
         {failLine}
         <div className="acts">
-          <button className="btn" onClick={close}>取消</button>
-          <button className="btn danger" disabled={busy} onClick={() => submitDelete()}>{busy ? "刪除中…" : "刪除"}</button>
+          <button className="btn" onClick={close}>{tr("取消")}</button>
+          <button className="btn danger" disabled={busy} onClick={() => submitDelete()}>{busy ? tr("刪除中…") : tr("刪除")}</button>
         </div>
       </Modal>
     );
@@ -206,26 +207,26 @@ export function useRefEdit(c: Ctx) {
     const t = req.ref, also = remote && !!remoteName && (c.remoteTags === null || c.remoteTags.has(t.name));
     void go(async () => {
       const step = await api.deleteTag(c.repo, t.name, also);
-      const was = `（原本指向 ${short(t.hash)}）`;
-      if (step?.error) return { text: `本機已刪除 ${t.name}${was}，${step.remote} 刪除失敗：${msg(step.error)}`, err: true };
-      return { text: `已刪除標籤 ${t.name}${was}${step ? `，也已從 ${step.remote} 刪除` : ""}` };
+      const was = tr("（原本指向 {v}）", { v: short(t.hash) });
+      if (step?.error) return { text: tr("本機已刪除 {name}{was}，{remote} 刪除失敗：{v}", { name: t.name, was, remote: step.remote, v: msg(step.error) }), err: true };
+      return { text: tr("已刪除標籤 {name}{was}", { name: t.name, was }) + (step ? tr("，也已從 {remote} 刪除", { remote: step.remote }) : "") };
     }, true);
   }
 
   if (req?.kind === "tag" && !inline) {
     layer = (
       <Modal onClose={close} onEnter={submitTag}>
-        <h3>在 {req.title} 加標籤</h3>
+        <h3>{tr("在 {title} 加標籤", { title: req.title })}</h3>
         {req.subject && <p>{req.subject}</p>}
-        <div className="re-field"><label>名稱</label>
+        <div className="re-field"><label>{tr("名稱")}</label>
           <input autoFocus value={name} spellCheck={false} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} />
           {tagErr ? <div className="re-err">{tagErr}</div> : tagHint}
         </div>
         {tagExtras}
         {failLine}
         <div className="acts">
-          <button className="btn" onClick={close}>取消</button>
-          <button className="btn pri" disabled={!!tagErr || busy} onClick={submitTag}>{busy ? "建立中…" : "建立標籤"}</button>
+          <button className="btn" onClick={close}>{tr("取消")}</button>
+          <button className="btn pri" disabled={!!tagErr || busy} onClick={submitTag}>{busy ? tr("建立中…") : tr("建立標籤")}</button>
         </div>
       </Modal>
     );
@@ -245,7 +246,7 @@ export function useRefEdit(c: Ctx) {
         {tagErr && <div className="re-err">{tagErr}</div>}
         {tagExtras}
         {failLine}
-        <div className="re-hint">按 <kbd>Enter</kbd> 建立、<kbd>Esc</kbd> 取消{sug.latest && <> · 最近的標籤 {sug.latest}</>}</div>
+        <div className="re-hint">{trn("按 {enter} 建立、{esc} 取消", { enter: <kbd>Enter</kbd>, esc: <kbd>Esc</kbd> })}{sug.latest && <> {tr("· 最近的標籤 {latest}", { latest: sug.latest })}</>}</div>
       </InlineCard>
     );
   }
@@ -253,18 +254,18 @@ export function useRefEdit(c: Ctx) {
   if (req?.kind === "rename" && plan && !inline) {
     layer = (
       <Modal onClose={close} onEnter={submitRename}>
-        <h3>幫 {req.ref.name} 改名</h3>
-        <div className="re-field"><label>新名稱</label>
+        <h3>{tr("幫 {name} 改名", { name: req.ref.name })}</h3>
+        <div className="re-field"><label>{tr("新名稱")}</label>
           <input autoFocus value={name} spellCheck={false} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} />
           {renameErr && name.trim() !== req.ref.name && <div className="re-err">{renameErr}</div>}
         </div>
-        {plan.ask && <p>這個分支已推送到 {req.ref.upstream}。</p>}
-        {plan.untouched && <p>遠端的 {plan.untouched} 不受影響。</p>}
+        {plan.ask && <p>{tr("這個分支已推送到 {upstream}。", { upstream: req.ref.upstream })}</p>}
+        {plan.untouched && <p>{tr("遠端的 {untouched} 不受影響。", { untouched: plan.untouched })}</p>}
         {remoteChoice}
         {failLine}
         <div className="acts">
-          <button className="btn" onClick={close}>取消</button>
-          <button className="btn pri" disabled={!!renameErr || busy} onClick={submitRename}>{busy ? "改名中…" : "改名"}</button>
+          <button className="btn" onClick={close}>{tr("取消")}</button>
+          <button className="btn pri" disabled={!!renameErr || busy} onClick={submitRename}>{busy ? tr("改名中…") : tr("改名")}</button>
         </div>
       </Modal>
     );
@@ -281,11 +282,11 @@ export function useRefEdit(c: Ctx) {
     const err = renameErr && name.trim() !== req.ref.name ? renameErr : null;
     layer = (plan.ask || err || fail) ? (
       <InlineCard onCancel={close} place="below">
-        {plan.ask && <div className="re-note">已推送到 {req.ref.upstream}</div>}
+        {plan.ask && <div className="re-note">{tr("已推送到 {upstream}", { upstream: req.ref.upstream })}</div>}
         {remoteChoice}
         {err && <div className="re-err">{err}</div>}
         {failLine}
-        <div className="re-hint">按 <kbd>Enter</kbd> 改名、<kbd>Esc</kbd> 取消</div>
+        <div className="re-hint">{trn("按 {enter} 改名、{esc} 取消", { enter: <kbd>Enter</kbd>, esc: <kbd>Esc</kbd> })}</div>
       </InlineCard>
     ) : <InlineCard onCancel={close} place="below" hidden />;
   }
@@ -294,15 +295,15 @@ export function useRefEdit(c: Ctx) {
     const b = req.ref;
     layer = (
       <Modal onClose={close} onEnter={() => setUp(b, pick)}>
-        <h3>{b.name} 要追蹤哪個遠端分支？</h3>
-        <p>設定後，拉取與推送都會對著它，側欄也會顯示領先／落後幾個提交。</p>
+        <h3>{tr("{name} 要追蹤哪個遠端分支？", { name: b.name })}</h3>
+        <p>{tr("設定後，拉取與推送都會對著它，側欄也會顯示領先／落後幾個提交。")}</p>
         {goneNote(b)}
-        <input autoFocus value={query} placeholder="搜尋遠端分支" spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
+        <input autoFocus value={query} placeholder={tr("搜尋遠端分支")} spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
         {upList(b, false)}
         {failLine}
         <div className="acts">
-          <button className="btn" onClick={close}>取消</button>
-          <button className="btn pri" disabled={busy || pick === b.upstream} onClick={() => setUp(b, pick)}>{busy ? "設定中…" : "設定"}</button>
+          <button className="btn" onClick={close}>{tr("取消")}</button>
+          <button className="btn pri" disabled={busy || pick === b.upstream} onClick={() => setUp(b, pick)}>{busy ? tr("設定中…") : tr("設定")}</button>
         </div>
       </Modal>
     );
@@ -312,10 +313,10 @@ export function useRefEdit(c: Ctx) {
     sideSlot = { name: b.name, node: null };
     layer = (
       <InlineCard onCancel={close} place="right">
-        <div className="re-note">{b.name} 追蹤：</div>
+        <div className="re-note">{tr("{name} 追蹤：", { name: b.name })}</div>
         {goneNote(b)}
         {c.refs.refs.filter((r) => r.kind === "remote").length > 8 && (
-          <input className="re-search" autoFocus value={query} placeholder="搜尋" spellCheck={false}
+          <input className="re-search" autoFocus value={query} placeholder={tr("搜尋")} spellCheck={false}
             onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && close()} />
         )}
         {upList(b, true)}

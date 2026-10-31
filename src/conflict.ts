@@ -1,5 +1,7 @@
 // 衝突編輯器的純邏輯：解析 git 寫進工作目錄的衝突標記、記錄每處衝突選了哪些行、組回檔案內容。
 
+import { tr } from "./i18n";
+
 export interface CtxSeg { kind: "ctx"; lines: string[] }
 export interface ConflictSeg { kind: "conf"; ours: string[]; theirs: string[]; base: string[] | null }
 export type Seg = CtxSeg | ConflictSeg;
@@ -119,9 +121,9 @@ export function buildText(p: ParsedConflicts, picks: Pick[]): string | null {
 /** A 三窗格、B 單欄卡片、C 三欄並排 */
 export type ConflictView = "A" | "B" | "C";
 export const CONFLICT_VIEWS: { id: ConflictView; label: string }[] = [
-  { id: "C", label: "三欄並排" },
-  { id: "A", label: "三窗格" },
-  { id: "B", label: "單欄卡片" },
+  { id: "C", label: tr("三欄並排") },
+  { id: "A", label: tr("三窗格") },
+  { id: "B", label: tr("單欄卡片") },
 ];
 
 type KV = Pick2<Storage, "getItem" | "setItem">;

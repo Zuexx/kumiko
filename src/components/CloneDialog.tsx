@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { api, type CloneProgress, type RemoteRepo } from "../api";
 import { errWithAccount } from "../accounts";
+import { tr } from "../i18n";
 
 interface Props {
   repo: RemoteRepo;
@@ -60,7 +61,7 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   }, []);
 
   const pick = async () => {
-    const dir = await open({ directory: true, title: "選擇放在哪裡", defaultPath: target });
+    const dir = await open({ directory: true, title: tr("選擇放在哪裡"), defaultPath: target });
     if (typeof dir === "string") { setCustom(`${dir.replace(/[\\/]+$/, "")}${windows ? "\\" : "/"}${repo.name}`); setErr(""); }
   };
 
@@ -79,36 +80,36 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
       job.current = null;
       setPct(null);
       const code = String(e);
-      if (code !== "CANCELLED") setErr(code === "CLONE_EXISTS" ? "這個位置已經有東西，請選別的位置" : errWithAccount(code, login));
+      if (code !== "CANCELLED") setErr(code === "CLONE_EXISTS" ? tr("這個位置已經有東西，請選別的位置") : errWithAccount(code, login));
     }
   };
   const stop = () => { if (job.current) void api.cloneCancel(job.current).catch(() => {}); };
 
   const cut = target.length - repo.name.length;
-  const who = repo.service === "ado" ? `用 ${repo.owner} 的權杖下載` : login ? `用 ${login} 下載` : "";
+  const who = repo.service === "ado" ? tr("用 {owner} 的權杖下載", { owner: repo.owner }) : login ? tr("用 {login} 下載", { login }) : "";
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal clone-dlg" ref={box} role="dialog" aria-label={`下載 ${repo.owner}/${repo.name}`}>
-        <h3><SvcLogo service={repo.service} size={22} />下載 {repo.owner}/{repo.name}</h3>
+      <div className="modal clone-dlg" ref={box} role="dialog" aria-label={tr("下載 {owner}/{name}", { owner: repo.owner, name: repo.name })}>
+        <h3><SvcLogo service={repo.service} size={22} />{tr("下載 {owner}/{name}", { owner: repo.owner, name: repo.name })}</h3>
         <div className="fld">
-          <label>放在</label>
+          <label>{tr("放在")}</label>
           <div className="path">
             <div className="in" title={target}><span>{target.slice(0, cut)}</span><b>{target.slice(cut)}</b></div>
-            <button className="btn" disabled={busy} onClick={() => void pick()}>選別的位置…</button>
+            <button className="btn" disabled={busy} onClick={() => void pick()}>{tr("選別的位置…")}</button>
           </div>
-          {custom && <span className="sub">只有這次放在這裡；預設位置不變</span>}
+          {custom && <span className="sub">{tr("只有這次放在這裡；預設位置不變")}</span>}
         </div>
         {busy && (
           <div className="fld">
-            <div className="row2"><span className="sub">{done ? "完成，正在開啟" : "正在下載…"}</span><span className="sub pct">{pct}%</span></div>
+            <div className="row2"><span className="sub">{done ? tr("完成，正在開啟") : tr("正在下載…")}</span><span className="sub pct">{pct}%</span></div>
             <div className="bar"><i style={{ width: `${pct}%` }} /></div>
           </div>
         )}
         <div className="da">
           <span className={`msg${err ? " err" : ""}`}>{err || who}</span>
-          {busy ? <button className="btn" disabled={done} onClick={stop}>停止</button> : <button className="btn" onClick={close}>取消</button>}
-          <button className="btn pri" disabled={busy} onClick={() => void go()}>下載並開啟</button>
+          {busy ? <button className="btn" disabled={done} onClick={stop}>{tr("停止")}</button> : <button className="btn" onClick={close}>{tr("取消")}</button>}
+          <button className="btn pri" disabled={busy} onClick={() => void go()}>{tr("下載並開啟")}</button>
         </div>
       </div>
     </div>

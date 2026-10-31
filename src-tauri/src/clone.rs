@@ -89,7 +89,7 @@ pub fn check_https(url: &str) -> Result<(), String> {
     if url.starts_with("https://") {
         Ok(())
     } else {
-        Err("CLONE_FAILED:只接受 https 網址".into())
+        Err(tr!("CLONE_FAILED:只接受 https 網址", "CLONE_FAILED:Only https URLs are accepted").into())
     }
 }
 

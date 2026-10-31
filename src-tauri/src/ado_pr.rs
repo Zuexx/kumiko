@@ -335,14 +335,14 @@ pub const AVATAR_MAX: usize = 1024 * 1024;
 /// 下載頭像並轉成 data URL；網址不是 Azure DevOps 就拒絕。
 /// 回應不是圖片（常是 203 登入頁）視為權杖失效。
 pub fn avatar_with(http: &dyn Http, url: &str) -> Result<String, String> {
-    let u = crate::ado::avatar_url(url).ok_or("不是 Azure DevOps 的網址")?;
+    let u = crate::ado::avatar_url(url).ok_or(tr!("不是 Azure DevOps 的網址", "Not an Azure DevOps URL"))?;
     let (ct, data) = http.bytes(u.as_str())?;
     let ct = ct.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     if !ct.starts_with("image/") {
         return Err("ADO_AUTH".into());
     }
     if data.len() > AVATAR_MAX {
-        return Err("頭像檔案太大".into());
+        return Err(tr!("頭像檔案太大", "Avatar file is too large").into());
     }
     Ok(format!("data:{ct};base64,{}", base64::engine::general_purpose::STANDARD.encode(data)))
 }
@@ -433,7 +433,7 @@ pub(crate) fn local_files(
     target_sha: &str,
 ) -> Result<Vec<PrFile>, String> {
     if !valid_ref(source) || !valid_ref(target) {
-        return Err("Azure DevOps 回傳的分支名稱不正確".into());
+        return Err(tr!("Azure DevOps 回傳的分支名稱不正確", "Azure DevOps returned an invalid branch name").into());
     }
     if !valid_sha(source_sha) || !valid_sha(target_sha) {
         return Err("ADO_SOURCE_GONE".into());
@@ -477,8 +477,8 @@ pub fn files_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number:
 
 // ---------- 寫入 ----------
 
-pub const UNSUPPORTED: &str = "Azure DevOps 不支援這個操作";
-pub const NO_AUTO: &str = "Azure DevOps 的自動完成還不支援";
+pub fn unsupported() -> &'static str { tr!("Azure DevOps 不支援這個操作", "Azure DevOps doesn't support this action") }
+pub fn no_auto() -> &'static str { tr!("Azure DevOps 的自動完成還不支援", "Azure DevOps auto-complete isn't supported yet") }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct PersonHit {
@@ -508,7 +508,7 @@ pub fn thread_status_with(http: &dyn Http, id: &AdoId, number: u64, thread: u64,
 
 pub fn vote_with(http: &dyn Http, dir: &Path, id: &AdoId, number: u64, vote: i32) -> Result<(), String> {
     if ![-10, -5, 0, 5, 10].contains(&vote) {
-        return Err("投票的值不正確".into());
+        return Err(tr!("投票的值不正確", "Invalid vote value").into());
     }
     let viewer = viewer_of(dir, id);
     if viewer.is_empty() {
@@ -535,9 +535,9 @@ fn merge_strategy(way: &str) -> Option<&'static str> {
 /// 合併。提交編號從剛取的 PR 拿；前端帶來的 `expect_head` 與之不同就回 `ADO_STALE`，不送出合併。
 pub fn merge_with(http: &dyn Http, id: &AdoId, number: u64, way: &str, auto: bool, expect_head: Option<&str>) -> Result<(), String> {
     if auto {
-        return Err(NO_AUTO.into());
+        return Err(no_auto().into());
     }
-    let strategy = merge_strategy(way).ok_or("不支援這種合併方式")?;
+    let strategy = merge_strategy(way).ok_or(tr!("不支援這種合併方式", "This merge method isn't supported"))?;
     let url = id.api(&format!("pullrequests/{number}"));
     let pr = call(http, "GET", &url, None)?;
     let head = s(&pr["lastMergeSourceCommit"], "commitId");
@@ -572,7 +572,7 @@ pub fn create_with(
         "reviewers": reviewers.iter().map(|r| serde_json::json!({ "id": r })).collect::<Vec<_>>(),
     });
     let res = call(http, "POST", &id.api("pullrequests"), Some(&data))?;
-    res["pullRequestId"].as_u64().ok_or_else(|| "建立了 PR，但看不懂伺服器的回應".to_string())
+    res["pullRequestId"].as_u64().ok_or_else(|| tr!("建立了 PR，但看不懂伺服器的回應", "The PR was created, but the server response couldn't be read").to_string())
 }
 
 /// 逐行留言：找出最新一輪與該檔案的 changeTrackingId，再開一個帶位置的討論串
@@ -590,12 +590,12 @@ pub fn line_comment_with(
     let prefix = match side {
         "new" => "right",
         "old" => "left",
-        _ => return Err("留言的位置不正確".into()),
+        _ => return Err(tr!("留言的位置不正確", "Invalid comment position").into()),
     };
     if start == 0 || end < start {
-        return Err("留言的行號不正確".into());
+        return Err(tr!("留言的行號不正確", "Invalid comment line number").into());
     }
-    let latest = latest_iteration(http, id, number)?.ok_or("找不到這個 PR 的版本")?;
+    let latest = latest_iteration(http, id, number)?.ok_or(tr!("找不到這個 PR 的版本", "Can't find this PR's iteration"))?;
     let changes = call(http, "GET", &id.api(&format!("pullrequests/{number}/iterations/{latest}/changes")), None)?;
     let full = format!("/{}", path.trim_start_matches('/'));
     let tracking = changes["changeEntries"]
@@ -610,7 +610,7 @@ pub fn line_comment_with(
             if prefix == "left" { orig.or(item) == Some(full.as_str()) } else { item == Some(full.as_str()) }
         })
         .and_then(|c| c["changeTrackingId"].as_u64())
-        .ok_or("這個檔案不在最新一輪的變更裡")?;
+        .ok_or(tr!("這個檔案不在最新一輪的變更裡", "This file isn't in the latest iteration"))?;
     let pos = |line: u32| serde_json::json!({ "line": line, "offset": 1 });
     let mut ctx = serde_json::json!({ "filePath": full });
     ctx[format!("{prefix}FileStart")] = pos(start);
@@ -662,12 +662,12 @@ pub fn search_people_with(http: &dyn Http, id: &AdoId, query: &str) -> Result<Ve
 pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number: u64) -> Result<(), String> {
     let pr = call(http, "GET", &id.api(&format!("pullrequests/{number}")), None)?;
     if is_fork(&pr) {
-        return Err("這個 PR 來自分叉的儲存庫，還不能在本機取出，請在瀏覽器查看".into());
+        return Err(tr!("這個 PR 來自分叉的儲存庫，還不能在本機取出，請在瀏覽器查看", "This PR comes from a fork and can't be checked out locally yet; view it in the browser").into());
     }
     let source = s(&pr, "sourceRefName");
     let branch = source.strip_prefix("refs/heads/").unwrap_or("");
     if !valid_ref(&source) || branch.is_empty() || branch.starts_with('-') {
-        return Err("Azure DevOps 回傳的分支名稱不正確".into());
+        return Err(tr!("Azure DevOps 回傳的分支名稱不正確", "Azure DevOps returned an invalid branch name").into());
     }
     let tracking = format!("refs/remotes/{remote}/{branch}");
     git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &format!("+{source}:{tracking}")])?;
@@ -677,7 +677,7 @@ pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, numb
         // 本機已包含 PR 最新的提交（或領先）就不動
         if !ancestor(&tracking, "HEAD") {
             if !ancestor("HEAD", &tracking) {
-                return Err(format!("已切到 {branch}，但本機分支有自己的提交，沒有更新到 PR 最新的提交"));
+                return Err(trf!("已切到 {branch}，但本機分支有自己的提交，沒有更新到 PR 最新的提交", "Switched to {branch}, but the local branch has its own commits, so it wasn't updated to the PR's latest commit"));
             }
             git(repo, &["merge", "--ff-only", "--quiet", &tracking])?;
         }

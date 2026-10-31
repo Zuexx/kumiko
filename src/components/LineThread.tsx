@@ -3,6 +3,7 @@ import type { PrThread } from "../api";
 import { isoRel } from "../pr";
 import { Avatar } from "./Avatar";
 import { Md } from "./Markdown";
+import { tr } from "../i18n";
 
 interface ThreadProps {
   thread: PrThread;
@@ -26,10 +27,10 @@ export function LineThread({ thread, onReply, onToggle, busy }: ThreadProps) {
   return (
     <div className={`lc-thread${resolved ? " res" : ""}`}>
       <div className="lc-th">
-        <b>{thread.comments.length} 則留言</b>
+        <b>{tr("{length} 則留言", { length: thread.comments.length })}</b>
         <button className={`lc-st ${resolved ? "ok" : "act"}`} disabled={busy} onClick={onToggle}
-          title={resolved ? "點一下改回進行中" : "點一下標為已解決"}>
-          {resolved ? "已解決 ✓" : "進行中"}
+          title={resolved ? tr("點一下改回進行中") : tr("點一下標為已解決")}>
+          {resolved ? tr("已解決 ✓") : tr("進行中")}
         </button>
       </div>
       {thread.comments.map((c) => (
@@ -43,18 +44,18 @@ export function LineThread({ thread, onReply, onToggle, busy }: ThreadProps) {
       ))}
       {replying ? (
         <div className="lc-compose">
-          <textarea autoFocus placeholder="回覆…" value={text} onChange={(e) => setText(e.target.value)}
+          <textarea autoFocus placeholder={tr("回覆…")} value={text} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") { e.stopPropagation(); setReplying(false); }
               else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
             }} />
           <div className="lc-acts">
-            <button className="btn" onClick={() => setReplying(false)}>取消</button>
-            <button className="btn pri" disabled={busy || !text.trim()} onClick={send}>回覆</button>
+            <button className="btn" onClick={() => setReplying(false)}>{tr("取消")}</button>
+            <button className="btn pri" disabled={busy || !text.trim()} onClick={send}>{tr("回覆")}</button>
           </div>
         </div>
       ) : (
-        <button className="lc-reply" onClick={() => setReplying(true)}>回覆…</button>
+        <button className="lc-reply" onClick={() => setReplying(true)}>{tr("回覆…")}</button>
       )}
     </div>
   );
@@ -79,16 +80,16 @@ export function LineCompose({ label, onSubmit, onCancel, busy }: ComposeProps) {
   };
   return (
     <div className="lc-thread">
-      <div className="lc-th"><b>新留言</b> · {label}</div>
+      <div className="lc-th"><b>{tr("新留言")}</b> · {label}</div>
       <div className="lc-compose">
-        <textarea autoFocus placeholder="寫下你的意見…（支援 Markdown）" value={text} onChange={(e) => setText(e.target.value)}
+        <textarea autoFocus placeholder={tr("寫下你的意見…（支援 Markdown）")} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
             else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
           }} />
         <div className="lc-acts">
-          <button className="btn" onClick={onCancel}>取消</button>
-          <button className="btn pri" disabled={busy || !text.trim()} onClick={send}>留言</button>
+          <button className="btn" onClick={onCancel}>{tr("取消")}</button>
+          <button className="btn pri" disabled={busy || !text.trim()} onClick={send}>{tr("留言")}</button>
         </div>
       </div>
     </div>

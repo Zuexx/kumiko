@@ -1,25 +1,27 @@
 // 查歷史的純邏輯：版面設定、追溯的分段與年代、檔案歷史的說明文字。
 
+import { tr } from "./i18n";
+
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 
 export type HistoryView = "A" | "B" | "C";
 export const HISTORY_VIEWS: { id: HistoryView; label: string }[] = [
-  { id: "A", label: "中央整頁" },
-  { id: "B", label: "提交圖篩選" },
-  { id: "C", label: "右欄時間軸" },
+  { id: "A", label: tr("中央整頁") },
+  { id: "B", label: tr("提交圖篩選") },
+  { id: "C", label: tr("右欄時間軸") },
 ];
 export type BlameView = "A" | "B" | "C";
 export const BLAME_VIEWS: { id: BlameView; label: string }[] = [
-  { id: "A", label: "左側註記" },
-  { id: "B", label: "年代色條" },
-  { id: "C", label: "行尾淡字" },
+  { id: "A", label: tr("左側註記") },
+  { id: "B", label: tr("年代色條") },
+  { id: "C", label: tr("行尾淡字") },
 ];
 export type DiffLayout = "auto" | "split" | "unified";
 export const DIFF_LAYOUTS: { id: DiffLayout; label: string }[] = [
-  { id: "auto", label: "自動" },
-  { id: "split", label: "並排" },
-  { id: "unified", label: "單欄" },
+  { id: "auto", label: tr("自動") },
+  { id: "split", label: tr("並排") },
+  { id: "unified", label: tr("單欄") },
 ];
 
 function loadOne<T extends string>(key: string, ok: readonly T[], def: T, s: KV | undefined): T {
@@ -75,9 +77,9 @@ export function ageLevels(commits: { time: number; uncommitted: boolean }[]): nu
 
 /** 檔案歷史清單最後一行的說明 */
 export function historyNote(entries: { path: string; origPath: string | null }[], more: boolean): string {
-  if (more) return `只列出最近 ${entries.length} 個改過這個檔案的提交`;
+  if (more) return tr("只列出最近 {length} 個改過這個檔案的提交", { length: entries.length });
   const olds = [...new Set(entries.map((e) => e.origPath).filter((p): p is string => !!p))];
-  return `以上 ${entries.length} 個提交改過這個檔案` + (olds.length ? `，含改名前的 ${olds.join("、")}` : "");
+  return tr("以上 {n} 個提交改過這個檔案", { n: entries.length }) + (olds.length ? tr("，含改名前的 {olds}", { olds: olds.join(tr("、")) }) : "");
 }
 
 /** 每一筆和下一筆之間，提交圖裡隔了幾個沒改這個檔案的提交；任一筆不在已載入的提交圖裡就回 null */

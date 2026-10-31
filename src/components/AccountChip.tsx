@@ -4,6 +4,7 @@ import { errWithAccount } from "../accounts";
 import { chipAccount } from "../remoteRepos";
 import { Avatar } from "./Avatar";
 import { Menu } from "./ui";
+import { tr } from "../i18n";
 
 /** 工具列上目前的 GitHub 帳號；兩個以上帳號才出現，點開可換 */
 export function AccountChip({ gh, onChanged, toast }: { gh: GhState | null; onChanged: () => void | Promise<void>; toast: (text: string, err?: boolean) => void }) {
@@ -13,17 +14,17 @@ export function AccountChip({ gh, onChanged, toast }: { gh: GhState | null; onCh
   if (!gh || !chip) return null;
   const use = async (login: string) => {
     try { await api.ghAccountUse(login); } catch (e) { toast(errWithAccount(String(e), login), true); return; }
-    toast(`之後的推送、擷取用 ${login}`);
+    toast(tr("之後的推送、擷取用 {login}", { login }));
     await onChanged();
   };
   return (
     <>
-      <button className="acct-chip" title="切換 GitHub 帳號" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setMenu({ x: b.left, y: b.bottom + 4 }); }}>
+      <button className="acct-chip" title={tr("切換 GitHub 帳號")} onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setMenu({ x: b.left, y: b.bottom + 4 }); }}>
         <Avatar p={chip} size={18} /><span className="login">{chip.login}</span><span className="caret">▾</span>
       </button>
       {menu && (
         <Menu x={menu.x} y={menu.y} onClose={closeMenu}
-          items={gh.accounts.map((a) => ({ label: a.login, on: a.login === gh.active, disabled: a.invalid ? "已失效" : undefined, onClick: () => void use(a.login) }))} />
+          items={gh.accounts.map((a) => ({ label: a.login, on: a.login === gh.active, disabled: a.invalid ? tr("已失效") : undefined, onClick: () => void use(a.login) }))} />
       )}
     </>
   );

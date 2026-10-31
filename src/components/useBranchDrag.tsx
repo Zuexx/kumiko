@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { tr, trn } from "../i18n";
 
 interface Opts {
   canDrop: (source: string, target: string | null) => boolean;
@@ -72,7 +73,7 @@ export function useBranchDrag(opts: Opts): ReactNode {
   return (
     <div className="drag-ghost" style={{ left: ghost.x, top: ghost.y }}>
       <span className="mchip" style={{ color: "var(--text)", background: "var(--panel2)" }}>{ghost.source}</span>
-      <div className="tip">{ghost.target ? <>放開：把 <b>{ghost.source}</b> 合併進 <b>{ghost.target}</b></> : "拖到要合併進去的本機分支上"}</div>
+      <div className="tip">{ghost.target ? <>{trn("放開：把 {s} 合併進 {t}", { s: <b>{ghost.source}</b>, t: <b>{ghost.target}</b> })}</> : tr("拖到要合併進去的本機分支上")}</div>
     </div>
   );
 }

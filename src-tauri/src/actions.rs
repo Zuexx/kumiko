@@ -6,7 +6,7 @@ use crate::undo::{track, track_if, untracked, Detail, Kind};
 use serde::Serialize;
 
 /// 前端靠這段訊息找出操作前自動存入的暫存。
-pub const ACTION_STASH_MSG: &str = "Kumiko：操作前自動存入";
+pub const ACTION_STASH_MSG: &str = "Kumiko：操作前自動存入"; // i18n-ok 寫進 git 的暫存訊息，前端靠它認出來
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -57,7 +57,7 @@ pub(crate) fn is_ancestor(repo: &str, a: &str, b: &str) -> bool {
 pub(crate) fn full_sha(repo: &str, sha: &str) -> Result<String, String> {
     git(repo, &["rev-parse", "--verify", "-q", &format!("{sha}^{{commit}}")])
         .map(|s| s.trim().to_string())
-        .map_err(|_| format!("找不到提交 {sha}"))
+        .map_err(|_| trf!("找不到提交 {sha}", "Commit {sha} not found"))
 }
 
 fn subject_of(repo: &str, sha: &str) -> Result<String, String> {
@@ -99,7 +99,7 @@ fn replaced_files(repo: &str, sha: &str) -> Result<Vec<String>, String> {
 /// 有進行中的操作就擋下
 pub(crate) fn no_operation(repo: &str) -> Result<(), String> {
     match operation_name(repo)? {
-        Some(op) => Err(format!("先完成或中止進行中的{op}")),
+        Some(op) => Err(trf!("先完成或中止進行中的{op}", "Finish or abort the {op} in progress first")),
         None => Ok(()),
     }
 }
@@ -180,13 +180,13 @@ pub async fn cherry_pick(repo: String, sha: String, stash: bool) -> Result<Actio
         no_operation(&repo)?;
         let sha = full_sha(&repo, &sha)?;
         if is_merge(&repo, &sha)? {
-            return Err("合併提交不能複製".into());
+            return Err(tr!("合併提交不能複製", "Merge commits can't be cherry-picked").into());
         }
         if is_ancestor(&repo, &sha, "HEAD") {
-            return Err("這個提交已經在目前分支上".into());
+            return Err(tr!("這個提交已經在目前分支上", "This commit is already on the current branch").into());
         }
         let args = vec!["cherry-pick".into(), sha.clone()];
-        apply_commit(&repo, &sha, stash, Kind::CherryPick, args, "cherry-pick", "目前分支已經有這個提交的改動，不需要再複製")
+        apply_commit(&repo, &sha, stash, Kind::CherryPick, args, "cherry-pick", tr!("目前分支已經有這個提交的改動，不需要再複製", "The current branch already has this commit's changes; no need to cherry-pick"))
     })
     .await
 }
@@ -198,10 +198,10 @@ pub async fn revert_commit(repo: String, sha: String, stash: bool) -> Result<Act
         no_operation(&repo)?;
         let sha = full_sha(&repo, &sha)?;
         if !is_ancestor(&repo, &sha, "HEAD") {
-            return Err("這個提交不在目前分支上，沒有東西可以抵消".into());
+            return Err(tr!("這個提交不在目前分支上，沒有東西可以抵消", "This commit isn't on the current branch, so there's nothing to revert").into());
         }
         let args = revert_args(&repo, &sha)?;
-        apply_commit(&repo, &sha, stash, Kind::Revert, args, "revert", "這個提交的改動已經不在目前分支上，不需要抵消")
+        apply_commit(&repo, &sha, stash, Kind::Revert, args, "revert", tr!("這個提交的改動已經不在目前分支上，不需要抵消", "This commit's changes are no longer on the current branch; no need to revert"))
     })
     .await
 }
@@ -212,11 +212,11 @@ pub async fn revert_commit(repo: String, sha: String, stash: bool) -> Result<Act
 pub async fn reset_to(repo: String, sha: String, hard: bool) -> Result<ActionOutcome, String> {
     blocking(move || {
         no_operation(&repo)?;
-        let branch = current_branch_name(&repo).ok_or("目前不在分支上，無法退回")?;
+        let branch = current_branch_name(&repo).ok_or(tr!("目前不在分支上，無法退回", "Not on a branch, so can't reset"))?;
         let sha = full_sha(&repo, &sha)?;
         let head = git(&repo, &["rev-parse", "HEAD"])?.trim().to_string();
         if !hard && !is_ancestor(&repo, &sha, &head) {
-            return Err("「保留檔案」只能往回退到目前分支上的提交".into());
+            return Err(tr!("「保留檔案」只能往回退到目前分支上的提交", "“Keep files” only works when resetting back to a commit on the current branch").into());
         }
         let detail = Detail {
             branch: Some(branch),
@@ -310,14 +310,14 @@ pub async fn push_rejection(repo: String) -> Result<Option<Rejection>, String> {
 #[tauri::command]
 pub async fn force_push(repo: String, lease: String) -> Result<(), String> {
     blocking(move || {
-        let (_, remote, name) = upstream_of(&repo).ok_or("這個分支沒有上游，不需要強制推送")?;
+        let (_, remote, name) = upstream_of(&repo).ok_or(tr!("這個分支沒有上游，不需要強制推送", "This branch has no upstream; no force push needed"))?;
         let out = untracked(&repo, || {
             crate::git::run(&repo, &["push", &format!("--force-with-lease={name}:{lease}"), &remote, &format!("HEAD:{name}")], None)
         })?;
         if out.code != 0 {
             let msg = out.stderr.trim();
             if msg.contains("stale info") {
-                return Err("遠端在你確認之後又有新提交，請重新推送一次".into());
+                return Err(tr!("遠端在你確認之後又有新提交，請重新推送一次", "The remote got new commits after you confirmed; please push again").into());
             }
             return Err(msg.to_string());
         }

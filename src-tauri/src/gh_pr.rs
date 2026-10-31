@@ -33,10 +33,10 @@ pub fn files_with(http: &dyn GhHttp, token: &str, id: &RepoId, number: u64) -> R
     let mut files = vec![];
     while let Some(u) = url {
         if !u.starts_with(&format!("{API}/")) {
-            return Err("GitHub 回傳的分頁網址不正確".into());
+            return Err(tr!("GitHub 回傳的分頁網址不正確", "GitHub returned an invalid page URL").into());
         }
         let (page, next) = call_json(http, "GET", &u, token, None)?;
-        let items = page.as_array().ok_or("GitHub 回傳的檔案清單格式不正確")?;
+        let items = page.as_array().ok_or(tr!("GitHub 回傳的檔案清單格式不正確", "GitHub returned a malformed file list"))?;
         files.extend(items.iter().map(parse_file));
         url = next;
     }
@@ -59,7 +59,7 @@ pub fn create_with(
 ) -> Result<u64, String> {
     let payload = json!({ "head": head, "base": base, "title": title, "body": body, "draft": draft });
     let (v, _) = call_json(http, "POST", &repo_url(id, "pulls"), token, Some(&payload))?;
-    v["number"].as_u64().ok_or_else(|| "GitHub 回傳的資料格式不正確".to_string())
+    v["number"].as_u64().ok_or_else(|| tr!("GitHub 回傳的資料格式不正確", "GitHub returned malformed data").to_string())
 }
 
 const PR_ID_Q: &str = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){id}}}";
@@ -75,7 +75,7 @@ fn pr_node_id(http: &dyn GhHttp, token: &str, id: &RepoId, n: u64) -> Result<Str
     d["repository"]["pullRequest"]["id"]
         .as_str()
         .map(String::from)
-        .ok_or_else(|| "找不到這個 PR".to_string())
+        .ok_or_else(|| tr!("找不到這個 PR", "PR not found").to_string())
 }
 
 fn mutate(http: &dyn GhHttp, token: &str, id: &RepoId, n: u64, query: &str, extra: Value) -> Result<(), String> {
@@ -96,7 +96,7 @@ pub fn merge_with(
     expect_head: Option<&str>,
 ) -> Result<(), String> {
     if !matches!(way, "merge" | "squash" | "rebase") {
-        return Err(format!("不認得的合併方式：{way}"));
+        return Err(trf!("不認得的合併方式：{way}", "Unknown merge method: {way}"));
     }
     if auto {
         return mutate(http, token, id, n, AUTO_ON_Q, json!({ "method": way.to_uppercase() }));
@@ -117,7 +117,7 @@ pub fn review_with(http: &dyn GhHttp, token: &str, id: &RepoId, n: u64, kind: &s
         "approve" => "APPROVE",
         "request-changes" => "REQUEST_CHANGES",
         "comment" => "COMMENT",
-        _ => return Err(format!("不認得的審查類型：{kind}")),
+        _ => return Err(trf!("不認得的審查類型：{kind}", "Unknown review type: {kind}")),
     };
     let payload = json!({ "event": event, "body": body });
     call_json(http, "POST", &repo_url(id, &format!("pulls/{n}/reviews")), token, Some(&payload)).map(|_| ())
@@ -165,7 +165,7 @@ pub fn checkout_with(
         || !valid_ref(&format!("refs/heads/{head_ref}"))
         || !valid_sha(sha)
     {
-        return Err("GitHub 回傳的分支名稱不正確".into());
+        return Err(tr!("GitHub 回傳的分支名稱不正確", "GitHub returned an invalid branch name").into());
     }
     let same_repo = match (pr["head"]["repo"]["full_name"].as_str(), pr["base"]["repo"]["full_name"].as_str()) {
         (Some(h), Some(b)) => h.eq_ignore_ascii_case(b),
@@ -182,7 +182,7 @@ pub fn checkout_with(
         let ancestor = |a: &str, b: &str| git(repo, &["merge-base", "--is-ancestor", a, b]).is_ok();
         let contains = ancestor(&tracking, &local);
         if !contains && !ancestor(&local, &tracking) {
-            return Err(format!("本機的 {branch} 有自己的提交，和 PR 不同步，沒有切換"));
+            return Err(trf!("本機的 {branch} 有自己的提交，和 PR 不同步，沒有切換", "Local {branch} has its own commits and is out of sync with the PR, so it wasn't switched"));
         }
         git(repo, &["checkout", "--quiet", &branch, "--"])?;
         if !contains {

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { tr } from "../i18n";
 
 // ---------- 對話框 ----------
 
@@ -28,7 +29,7 @@ export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => voi
           <input autoFocus value={v} placeholder={spec.placeholder} onChange={(e) => setV(e.target.value)} spellCheck={false} />
         )}
         <div className="acts">
-          <button className="btn" onClick={() => { if (spec.kind === "confirm") spec.onCancel?.(); onClose(); }}>{spec.kind === "confirm" && spec.cancel ? spec.cancel : "取消"}</button>
+          <button className="btn" onClick={() => { if (spec.kind === "confirm") spec.onCancel?.(); onClose(); }}>{spec.kind === "confirm" && spec.cancel ? spec.cancel : tr("取消")}</button>
           <button ref={okRef} className={`btn ${spec.kind === "confirm" && spec.danger ? "danger" : "pri"}`} onClick={submit}>{spec.ok}</button>
         </div>
       </div>
@@ -117,7 +118,7 @@ export function Resizer({ value, min, max, dir = 1, onChange, onReset, className
   className?: string; style?: CSSProperties;
 }) {
   return (
-    <div className={`resizer${className ? " " + className : ""}`} style={style} title="拖曳調整寬度，雙擊還原"
+    <div className={`resizer${className ? " " + className : ""}`} style={style} title={tr("拖曳調整寬度，雙擊還原")}
       onMouseDown={(e) => e.stopPropagation()}
       onDoubleClick={onReset}
       onPointerDown={(e) => {

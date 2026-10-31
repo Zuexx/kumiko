@@ -1,12 +1,15 @@
 // 拖放合併的純邏輯：能不能放下、確認窗的說明文字、確認方式設定。
 
 import type { MergePreview, Refs } from "./api";
+import { tr, trParts } from "./i18n";
+
+const B = (s: string) => ({ b: s });
 
 export type MergeView = "A" | "B" | "C";
 export const MERGE_VIEWS: { id: MergeView; label: string }[] = [
-  { id: "A", label: "中央對話框" },
-  { id: "B", label: "就地展開" },
-  { id: "C", label: "側邊面板" },
+  { id: "A", label: tr("中央對話框") },
+  { id: "B", label: tr("就地展開") },
+  { id: "C", label: tr("側邊面板") },
 ];
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
@@ -46,22 +49,22 @@ export interface MergeCopy {
 
 export function mergeCopy(p: MergePreview, s: string, t: string, head: string | null, noff: boolean): MergeCopy {
   if (p.kind === "included") {
-    return { lead: [{ b: t }, ` 已經包含 ${s} 的所有提交，不需要合併。`], steps: [], note: false, ok: null, stash: false, afterLabel: "" };
+    return { lead: trParts("{t} 已經包含 {s} 的所有提交，不需要合併。", { t: B(t), s }), steps: [], note: false, ok: null, stash: false, afterLabel: "" };
   }
   const ff = p.kind === "ff" && !noff;
   const lead: Rich = ff
-    ? [{ b: t }, " 沒有自己的新提交，會直接", { b: "往前移" }, `到 ${s} 的位置（快轉），不產生合併提交。`]
+    ? trParts("{t} 沒有自己的新提交，會直接**往前移**到 {s} 的位置（快轉），不產生合併提交。", { t: B(t), s }, B)
     : p.kind === "ff"
-      ? [{ b: t }, " 會多一筆", { b: "合併提交" }, `，把 ${s} 的 ${p.sourceOnly} 筆提交帶進來，歷史上看得出這裡曾經是一條分支。`]
-      : [{ b: t }, " 會多一筆", { b: "合併提交" }, `，把 ${s} 的 ${p.sourceOnly} 筆提交帶進來。${s} 本身不會變。`];
+      ? trParts("{t} 會多一筆**合併提交**，把 {s} 的 {n} 筆提交帶進來，歷史上看得出這裡曾經是一條分支。", { t: B(t), s, n: p.sourceOnly }, B)
+      : trParts("{t} 會多一筆**合併提交**，把 {s} 的 {n} 筆提交帶進來。{s} 本身不會變。", { t: B(t), s, n: p.sourceOnly }, B);
   const steps: Rich[] = [];
-  if (p.needSwitch) steps.push(["先切換到 ", { b: t }, head ? `（目前在 ${head}）` : "（目前不在任何分支上）"]);
-  steps.push([ff ? `把 ${t} 往前移到 ${s}` : `把 ${s} 合併進 ${t}`]);
-  const verb = ff ? "快轉" : "合併";
+  if (p.needSwitch) steps.push(head ? trParts("先切換到 {t}（目前在 {head}）", { t: B(t), head }) : trParts("先切換到 {t}（目前不在任何分支上）", { t: B(t) }));
+  steps.push([ff ? tr("把 {t} 往前移到 {s}", { t, s }) : tr("把 {s} 合併進 {t}", { s, t })]);
+  const verb = ff ? tr("快轉") : tr("合併");
   const stash = p.needSwitch && p.dirty;
   return {
     lead, steps, note: !ff, stash,
-    ok: stash ? `存入暫存區並${verb}` : p.needSwitch ? `切換並${verb}` : verb,
-    afterLabel: ff ? "快轉後" : "合併後",
+    ok: stash ? tr("存入暫存區並{verb}", { verb }) : p.needSwitch ? tr("切換並{verb}", { verb }) : verb,
+    afterLabel: ff ? tr("快轉後") : tr("合併後"),
   };
 }

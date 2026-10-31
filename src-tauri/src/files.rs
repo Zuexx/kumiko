@@ -10,11 +10,11 @@ use std::path::{Path, PathBuf};
 /// 儲存庫裡的相對路徑 → 完整路徑；檔案不在磁碟上就報錯
 pub(crate) fn full_path(repo: &str, path: &str) -> Result<PathBuf, String> {
     if path.split(['/', '\\']).any(|p| p == "..") {
-        return Err("路徑不合法".into());
+        return Err(tr!("路徑不合法", "Invalid path").into());
     }
     let p = Path::new(repo).join(path);
     if !p.exists() {
-        return Err(format!("找不到 {path}，可能已經刪除或改名"));
+        return Err(trf!("找不到 {path}，可能已經刪除或改名", "{path} not found; it may have been deleted or renamed"));
     }
     Ok(p)
 }
@@ -23,7 +23,7 @@ pub(crate) fn full_path(repo: &str, path: &str) -> Result<PathBuf, String> {
 pub async fn open_file(repo: String, path: String) -> Result<(), String> {
     blocking(move || {
         let p = full_path(&repo, &path)?;
-        tauri_plugin_opener::open_path(p, None::<&str>).map_err(|e| format!("無法開啟：{e}"))
+        tauri_plugin_opener::open_path(p, None::<&str>).map_err(|e| trf!("無法開啟：{e}", "Can't open: {e}"))
     })
     .await
 }
@@ -32,7 +32,7 @@ pub async fn open_file(repo: String, path: String) -> Result<(), String> {
 pub async fn reveal_file(repo: String, path: String) -> Result<(), String> {
     blocking(move || {
         let p = full_path(&repo, &path)?;
-        tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| format!("無法在檔案總管中顯示：{e}"))
+        tauri_plugin_opener::reveal_item_in_dir(p).map_err(|e| trf!("無法在檔案總管中顯示：{e}", "Can't show in file manager: {e}"))
     })
     .await
 }
@@ -116,10 +116,10 @@ pub async fn ignore_preview(repo: String, patterns: Vec<String>) -> Result<Vec<I
 pub async fn ignore_add(repo: String, pattern: String, untrack: bool) -> Result<(), String> {
     blocking(move || {
         let pattern = pattern.trim().to_string();
-        if pattern.is_empty() { return Err("規則不能空白".into()); }
+        if pattern.is_empty() { return Err(tr!("規則不能空白", "The rule can't be empty").into()); }
         let old = read_gitignore(&repo);
         if old.as_deref().unwrap_or("").lines().any(|l| l.trim_end() == pattern) {
-            return Err(format!("{pattern} 已經在忽略清單裡"));
+            return Err(trf!("{pattern} 已經在忽略清單裡", "{pattern} is already in the ignore list"));
         }
         let files = if untrack { ls(&repo, &pattern, true)? } else { vec![] };
         let new = appended(old.as_deref(), &pattern);

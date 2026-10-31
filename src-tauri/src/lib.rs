@@ -1,3 +1,5 @@
+#[macro_use]
+mod i18n;
 mod accounts;
 mod actions;
 mod ado;
@@ -90,6 +92,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            i18n::set_locale,
             commands::git_check,
             history::file_history,
             history::blame,

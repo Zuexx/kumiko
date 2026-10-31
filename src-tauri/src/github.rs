@@ -69,7 +69,7 @@ pub fn nodes(v: &Value) -> &[Value] {
 
 /// 解析 gh api graphql 的輸出，有錯誤時回傳第一個錯誤訊息。
 pub fn data(raw: &str) -> Result<Value, String> {
-    let v: Value = serde_json::from_str(raw).map_err(|e| format!("看不懂 GitHub 的回應：{e}"))?;
+    let v: Value = serde_json::from_str(raw).map_err(|e| trf!("看不懂 GitHub 的回應：{e}", "Can't read GitHub's response: {e}"))?;
     if let Some(msg) = v["errors"][0]["message"].as_str() {
         return Err(msg.to_string());
     }
@@ -363,7 +363,7 @@ pub fn parse_files(raw: &str) -> Result<Vec<PrFile>, String> {
     raw.lines()
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
-            let v: Value = serde_json::from_str(l).map_err(|e| format!("看不懂 GitHub 的回應：{e}"))?;
+            let v: Value = serde_json::from_str(l).map_err(|e| trf!("看不懂 GitHub 的回應：{e}", "Can't read GitHub's response: {e}"))?;
             Ok(parse_file(&v))
         })
         .collect()
@@ -391,7 +391,7 @@ pub fn merge_args(id: &RepoId, n: u64, way: &str, auto: bool) -> Result<Vec<Stri
         "merge" => "--merge",
         "squash" => "--squash",
         "rebase" => "--rebase",
-        _ => return Err(format!("不認得的合併方式：{way}")),
+        _ => return Err(trf!("不認得的合併方式：{way}", "Unknown merge method: {way}")),
     };
     let mut a = pr_cmd("merge", id, n);
     a.push(flag.into());
@@ -412,7 +412,7 @@ pub fn review_args(id: &RepoId, n: u64, kind: &str) -> Result<Vec<String>, Strin
         "approve" => "--approve",
         "request-changes" => "--request-changes",
         "comment" => "--comment",
-        _ => return Err(format!("不認得的審查類型：{kind}")),
+        _ => return Err(trf!("不認得的審查類型：{kind}", "Unknown review type: {kind}")),
     };
     let mut a = pr_cmd("review", id, n);
     a.extend([flag.into(), "--body-file".into(), "-".into()]);

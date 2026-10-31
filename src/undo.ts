@@ -2,14 +2,15 @@
 
 import type { UndoStep } from "./api";
 import { stashLabel } from "./stash";
+import { tr, trParts } from "./i18n";
 
 const stashText = (m: string | null | undefined) => (m ? stashLabel(m).text : "");
 
 export type UndoView = "A" | "B" | "C";
 export const UNDO_VIEWS: { id: UndoView; label: string }[] = [
-  { id: "A", label: "工具列下拉" },
-  { id: "B", label: "側欄區塊" },
-  { id: "C", label: "右側面板" },
+  { id: "A", label: tr("工具列下拉") },
+  { id: "B", label: tr("側欄區塊") },
+  { id: "C", label: tr("右側面板") },
 ];
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
@@ -34,29 +35,29 @@ export function stepTitle(s: UndoStep): Title {
   const d = s.detail;
   const c = (x: string | null | undefined): { code: string } => ({ code: x ?? "" });
   switch (s.kind) {
-    case "commit": return [`提交「${d.subject ?? ""}」`];
-    case "amend": return [`修改上一筆「${d.subject ?? ""}」`];
-    case "merge": return d.source ? ["合併 ", c(d.source), " 到 ", c(d.branch)] : ["完成合併", ...(d.branch ? [" ", c(d.branch)] : [])];
-    case "pull": return ["拉取 ", c(d.branch)];
-    case "checkout": return ["切換到 ", c(d.to)];
-    case "createBranch": return ["建立分支 ", c(d.branch)];
-    case "deleteBranch": return ["刪除分支 ", c(d.branch)];
-    case "deleteRemote": return ["刪除遠端分支 ", c(`${d.remote}/${d.branch}`)];
-    case "renameBranch": return ["把分支 ", c(d.from), " 改名成 ", c(d.to)];
-    case "discard": return d.files.length === 1 ? ["捨棄 ", c(d.files[0]), " 的變更"] : [`捨棄 ${d.files.length} 個檔案的變更`];
-    case "stashPush": return ["存入暫存區"];
-    case "stashPop": return [`取出暫存「${stashText(d.subject)}」`];
-    case "stashApply": return [`套用暫存「${stashText(d.subject)}」`];
-    case "stashDrop": return [`刪除暫存「${stashText(d.subject)}」`];
-    case "stashRename": return [`暫存改名為「${stashText(d.to)}」`];
-    case "stashBranch": return ["從暫存建立分支 ", c(d.branch)];
-    case "ignore": return ["忽略 ", c(d.subject)];
-    case "revert": return [`反轉提交「${d.subject ?? ""}」`];
-    case "reset": return ["重設 ", c(d.branch ?? "HEAD"), " 到 ", c(d.to)];
-    case "cherryPick": return [`揀選「${d.subject ?? ""}」`];
-    case "rebase": return ["重定基底 ", c(d.branch ?? "HEAD")];
-    case "initial": return ["第一筆提交"];
-    default: return [s.message ?? "其他操作"];
+    case "commit": return [tr("提交「{v}」", { v: d.subject ?? "" })];
+    case "amend": return [tr("修改上一筆「{v}」", { v: d.subject ?? "" })];
+    case "merge": return d.source ? trParts("合併 {s} 到 {t}", { s: c(d.source), t: c(d.branch) }) : d.branch ? trParts("完成合併 {t}", { t: c(d.branch) }) : [tr("完成合併")];
+    case "pull": return trParts("拉取 {b}", { b: c(d.branch) });
+    case "checkout": return trParts("切換到 {b}", { b: c(d.to) });
+    case "createBranch": return trParts("建立分支 {b}", { b: c(d.branch) });
+    case "deleteBranch": return trParts("刪除分支 {b}", { b: c(d.branch) });
+    case "deleteRemote": return trParts("刪除遠端分支 {b}", { b: c(`${d.remote}/${d.branch}`) });
+    case "renameBranch": return trParts("把分支 {from} 改名成 {to}", { from: c(d.from), to: c(d.to) });
+    case "discard": return d.files.length === 1 ? trParts("捨棄 {f} 的變更", { f: c(d.files[0]) }) : [tr("捨棄 {n} 個檔案的變更", { n: d.files.length })];
+    case "stashPush": return [tr("存入暫存區")];
+    case "stashPop": return [tr("取出暫存「{v}」", { v: stashText(d.subject) })];
+    case "stashApply": return [tr("套用暫存「{v}」", { v: stashText(d.subject) })];
+    case "stashDrop": return [tr("刪除暫存「{v}」", { v: stashText(d.subject) })];
+    case "stashRename": return [tr("暫存改名為「{v}」", { v: stashText(d.to) })];
+    case "stashBranch": return trParts("從暫存建立分支 {b}", { b: c(d.branch) });
+    case "ignore": return trParts("忽略 {p}", { p: c(d.subject) });
+    case "revert": return [tr("反轉提交「{v}」", { v: d.subject ?? "" })];
+    case "reset": return trParts("重設 {b} 到 {to}", { b: c(d.branch ?? "HEAD"), to: c(d.to) });
+    case "cherryPick": return [tr("揀選「{v}」", { v: d.subject ?? "" })];
+    case "rebase": return trParts("重定基底 {b}", { b: c(d.branch ?? "HEAD") });
+    case "initial": return [tr("第一筆提交")];
+    default: return [s.message ?? tr("其他操作")];
   }
 }
 
@@ -65,30 +66,30 @@ export function stepPlain(s: UndoStep): string {
 }
 
 export function stepEffect(s: UndoStep, undone: boolean): string {
-  if (undone) return "已復原，可重做";
+  if (undone) return tr("已復原，可重做");
   const d = s.detail;
-  const r = (t: string) => `復原後：${t}`;
+  const r = (t: string) => tr("復原後：{t}", { t });
   switch (s.kind) {
-    case "commit": case "amend": return r("分支退回上一筆，變更留在已暫存區");
-    case "merge": return r(`${d.branch ?? "分支"} 退回合併前`);
-    case "pull": return r(`${d.branch ?? "分支"} 退回拉取前`);
-    case "checkout": return r(`切回 ${d.from ?? "原本的位置"}`);
-    case "createBranch": return r("刪掉這個分支");
-    case "deleteBranch": return r("在原位置重建");
-    case "deleteRemote": return r("把分支推回遠端");
-    case "renameBranch": return r(`改回 ${d.from ?? ""}${d.remote ? `（${d.remote} 上的名稱不會改回來）` : ""}`);
-    case "discard": return r("從備份把檔案放回來");
-    case "stashPush": return r("把變更取回工作目錄");
-    case "stashPop": return r("變更收回暫存區");
-    case "stashApply": return r("工作目錄回到套用前");
-    case "stashDrop": return r("放回暫存區原本的位置");
-    case "stashRename": return r(`改回「${stashText(d.from)}」`);
-    case "stashBranch": return "無法自動復原";
-    case "ignore": return r(d.files.length ? `從 .gitignore 拿掉這條規則，${d.files.length} 個檔案恢復追蹤` : "從 .gitignore 拿掉這條規則");
-    case "revert": return r("拿掉反轉提交");
-    case "reset": case "cherryPick": case "rebase": return r(`${d.branch ?? "分支"} 退回之前的位置`);
-    case "initial": return "第一筆提交無法復原";
-    default: return r("退回之前的位置");
+    case "commit": case "amend": return r(tr("分支退回上一筆，變更留在已暫存區"));
+    case "merge": return r(tr("{v} 退回合併前", { v: d.branch ?? tr("分支") }));
+    case "pull": return r(tr("{v} 退回拉取前", { v: d.branch ?? tr("分支") }));
+    case "checkout": return r(tr("切回 {v}", { v: d.from ?? tr("原本的位置") }));
+    case "createBranch": return r(tr("刪掉這個分支"));
+    case "deleteBranch": return r(tr("在原位置重建"));
+    case "deleteRemote": return r(tr("把分支推回遠端"));
+    case "renameBranch": return r(tr("改回 {from}", { from: d.from }) + (d.remote ? tr("（{remote} 上的名稱不會改回來）", { remote: d.remote }) : ""));
+    case "discard": return r(tr("從備份把檔案放回來"));
+    case "stashPush": return r(tr("把變更取回工作目錄"));
+    case "stashPop": return r(tr("變更收回暫存區"));
+    case "stashApply": return r(tr("工作目錄回到套用前"));
+    case "stashDrop": return r(tr("放回暫存區原本的位置"));
+    case "stashRename": return r(tr("改回「{v}」", { v: stashText(d.from) }));
+    case "stashBranch": return tr("無法自動復原");
+    case "ignore": return r(d.files.length ? tr("從 .gitignore 拿掉這條規則，{length} 個檔案恢復追蹤", { length: d.files.length }) : tr("從 .gitignore 拿掉這條規則"));
+    case "revert": return r(tr("拿掉反轉提交"));
+    case "reset": case "cherryPick": case "rebase": return r(tr("{v} 退回之前的位置", { v: d.branch ?? tr("分支") }));
+    case "initial": return tr("第一筆提交無法復原");
+    default: return r(tr("退回之前的位置"));
   }
 }
 
@@ -96,7 +97,7 @@ export function stepEffect(s: UndoStep, undone: boolean): string {
 export function stepSource(s: UndoStep): string | null {
   if (!s.external) return null;
   const verb = s.message?.split(/[:\s(]/)[0] ?? "";
-  return verb ? `終端機 · git ${verb}` : "終端機";
+  return verb ? tr("終端機 · git {verb}", { verb }) : tr("終端機");
 }
 
 /** 點第 i 步「退回到這一步之前」時會依序退回的步驟（從最新的未復原步驟到第 i 步） */
@@ -126,6 +127,6 @@ export function remoteConfirm(s: UndoStep, redo: boolean): { title: string; text
   if (s.kind !== "deleteRemote") return null;
   const name = `${s.detail.remote}/${s.detail.branch}`;
   return redo
-    ? { title: `要再刪除遠端分支 ${name} 嗎？`, text: "重做會再把它從遠端刪掉，其他人也會看不到。", ok: "刪除遠端分支" }
-    : { title: `要把 ${name} 推回遠端嗎？`, text: "復原刪除遠端分支會把它推回遠端，其他人也會再看到。", ok: "推回遠端" };
+    ? { title: tr("要再刪除遠端分支 {name} 嗎？", { name }), text: tr("重做會再把它從遠端刪掉，其他人也會看不到。"), ok: tr("刪除遠端分支") }
+    : { title: tr("要把 {name} 推回遠端嗎？", { name }), text: tr("復原刪除遠端分支會把它推回遠端，其他人也會再看到。"), ok: tr("推回遠端") };
 }

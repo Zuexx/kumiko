@@ -31,6 +31,7 @@ import { GitMissing } from "./components/GitMissing";
 import { AboutDialog } from "./components/AboutDialog";
 import { listen } from "@tauri-apps/api/event";
 import { loadCloneByOwner, loadCloneRoot, saveCloneByOwner, saveCloneRoot, type SectionId, type SettingKey, type Settings } from "./settings";
+import { tr } from "./i18n";
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -149,7 +150,7 @@ export default function App() {
   });
 
   const pickRepo = async () => {
-    const dir = await open({ directory: true, title: "選擇 git 儲存庫資料夾" });
+    const dir = await open({ directory: true, title: tr("選擇 git 儲存庫資料夾") });
     if (typeof dir === "string") openRepo(dir);
   };
 
@@ -186,18 +187,18 @@ export default function App() {
   const repoMenu = (t: Tab): MenuItem[] => {
     const others = recent.filter((r) => !t.root || !sameRoot(r.root, t.root));
     return [
-      { label: "開啟其他儲存庫…", onClick: pickRepo },
-      ...(others.length ? [{ sep: true } as MenuItem, { title: "最近開啟" } as MenuItem] : []),
+      { label: tr("開啟其他儲存庫…"), onClick: pickRepo },
+      ...(others.length ? [{ sep: true } as MenuItem, { title: tr("最近開啟") } as MenuItem] : []),
       ...others.map((r) => ({ label: r.name, onClick: () => openRepo(r.root) })),
       { sep: true },
-      { label: t.root ? "關閉儲存庫" : "關閉分頁", onClick: () => close(t.id) },
+      { label: t.root ? tr("關閉儲存庫") : tr("關閉分頁"), onClick: () => close(t.id) },
     ];
   };
 
   const items: TabItem[] = tabs.list.map((t) => {
     const m = meta[t.id];
     return t.root === null
-      ? { id: t.id, name: "新分頁", branch: null, wip: false, blank: true }
+      ? { id: t.id, name: tr("新分頁"), branch: null, wip: false, blank: true }
       : { id: t.id, name: m?.name ?? tabName(t.root), branch: m?.branch ?? null, wip: !!m?.wip, blank: false };
   });
   const tabBar = (view: TabView) => (

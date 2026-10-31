@@ -1,3 +1,4 @@
+import "./localeInit";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "@fontsource/noto-sans-tc/500.css";

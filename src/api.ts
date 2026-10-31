@@ -317,9 +317,9 @@ export const api = {
   redo: (repo: string, expect?: string) => invoke<UndoStep>("redo", { repo, expect: expect ?? null }),
 };
 
-/** 後端 MARKERS_ERR：暫存內容還有衝突標記，提交被擋下 */
-export const MARKERS_ERR = "暫存的檔案裡還有衝突標記";
+/** 後端 MARKERS_ERR（中英兩種）：暫存內容還有衝突標記，提交被擋下 */
+export const isMarkersErr = (s: string) => s.startsWith("暫存的檔案裡還有衝突標記") || s.startsWith("Staged files still contain conflict markers"); // i18n-ok 後端兩種語言的開頭
 /** 後端 AUTO_STASH_MSG：拖放合併前自動存入的暫存訊息 */
-export const AUTO_STASH_MSG = "Kumiko：拖放合併前自動存入";
+export const AUTO_STASH_MSG = "Kumiko：拖放合併前自動存入"; // i18n-ok 寫進 git 的暫存訊息，不能翻
 
 export const errText =(e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));

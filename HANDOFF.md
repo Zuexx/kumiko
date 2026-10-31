@@ -15,8 +15,19 @@
 - 10/31 user：17／19／20／22 先不逐項驗收，使用中有問題再回報（驗收清單在對話裡給過）。
 - 21 快捷鍵與指令面板 10/31 完成（e2e 通過），已合回 main。26 Bitbucket／GitLab user 決定不做。待辦清單已全部完成。（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
 - `kumiko-history` 裡的東西 10/30 已刪，只剩空資料夾（被別的程式佔用刪不掉，之後再刪）。
-- 測試（Windows，main）：前端 vitest 356 項、後端 Rust 412 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
+- 10/31 英文 README（`README.en.md`，兩份互相連結）與介面語言（中文／英文，e2e 通過）完成，已合回 main，等 user 驗收。
+- 測試（Windows，main）：前端 vitest 378 項、後端 Rust 414 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
+
+## 介面語言（10/31 完成，等驗收）
+- 小樣 `design/locale.html`，user 選 C：工具列右上角 🌐（跟系統／繁體中文／English），設定 →「外觀」也有同樣選項。存在 `kumiko.lang`（`system`／`zh`／`en`，預設跟系統：系統語言 zh 開頭用中文，其他英文）。換語言會重新載入畫面，開著的分頁不變。
+- 前端：中文原文就是字典的鍵。`src/i18n.ts` 的 `tr("中文 {變數}", vars)` 查 `src/locales/en.ts`，查不到顯示中文；英文單複數寫「單數|複數」，看 `n`，沒有 `n` 就看第一個數字變數；同一個中文不同意思用 `"暫存@@stage"`（中文顯示時去掉 @@ 後面）。`trn` 變數可以是元素（`<b>`、`<kbd>`），`trParts` 給 Rich／Title 片段（`**粗體**`）。模組常數裡的字用 `trk` 標記、顯示時再 `tr`。
+- 語言要在其他模組載入前決定（很多模組在載入時就把字翻好放進常數）：`src/localeInit.ts` 是 `main.tsx` 第一個 import，只依賴 i18n 和 invoke；它也呼叫後端 `set_locale`、設 `<html lang>`。`src/lang.ts`：選單選項、`switchLang`（實際語言變了才重新載入）。
+- 後端：`src-tauri/src/i18n.rs` 的全域旗標＋`tr!("中文", "English")`（回 &'static str）、`trf!("中文 {x}", "English {x}", …)`（format!）。`#[macro_use] mod i18n` 必須在 `lib.rs` 最上面。測試不切全域語言（平行執行會互相影響），一律中文。
+- 不能翻的（標 `// i18n-ok`）：寫進 git 的暫存訊息 `AUTO_STASH_MSG`／`ACTION_STASH_MSG`（前端靠它認出自己的暫存，顯示時才翻）、忽略清單範本代號「通用」（前端 `templateLabel` 顯示時翻）、語言名稱。`MARKERS_ERR` 改成 `markers_err()`，前端 `isMarkersErr` 中英開頭都認；`github_http.rs` 的 `transient` 中英「GitHub 回應 5xx」都認。
+- 使用者自己寫的內容（提交訊息、分支名稱、作者）不翻；日期用 `dateLocale()`。
+- `src/i18n.coverage.test.ts` 掃整個原始碼：前端沒包起來的中文、每句都有英文、英文表沒有多的、`{變數}` 兩邊一致；後端非測試部分沒有包起來的中文。**新增介面文字一定要包 `tr` 並在 en.ts 加英文，否則這個測試會失敗。**
+- e2e：`e2e/flows/locale.ts`（🌐 切英文 → 工具列、設定頁、後端錯誤都是英文 → 設定頁切回中文）。`run.ts` 的 `open`／`reset` 一律設 `kumiko.lang=zh`，其他流程不受系統語言影響。
 
 ## 暫存區管理（17，10/31 完成，等批次驗收）
 - 小樣 `design/stash.html`。user 選三種都留：A 右側詳情（預設）、B 圖上節點（暫存畫在存入時的提交上方，虛線方框）、C 側欄展開；設定 →「暫存區的版面」切換（`kumiko.stashView`）。刪除用確認窗。

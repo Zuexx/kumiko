@@ -59,7 +59,7 @@ pub fn spawn_error_text(e: std::io::Error) -> String {
     if e.kind() == std::io::ErrorKind::NotFound {
         GIT_MISSING.into()
     } else {
-        format!("無法執行 git：{e}")
+        trf!("無法執行 git：{e}", "Can't run git: {e}")
     }
 }
 
@@ -150,7 +150,7 @@ pub fn git_stdin(repo: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<Stri
     if out.code != 0 {
         let msg = out.stderr.trim();
         return Err(if msg.is_empty() {
-            format!("git {} 失敗（結束碼 {}）", args.first().unwrap_or(&""), out.code)
+            trf!("git {} 失敗（結束碼 {}）", "git {} failed (exit code {})", args.first().unwrap_or(&""), out.code)
         } else {
             msg.to_string()
         });
