@@ -98,6 +98,7 @@ export class Session {
 
 const KEYS: Record<string, string> = {
   Control: "", Shift: "", Alt: "", Enter: "", Escape: "", Tab: "",
+  F5: "",
   Backspace: "", Delete: "", ArrowUp: "", ArrowDown: "", ArrowLeft: "", ArrowRight: "",
 };
 

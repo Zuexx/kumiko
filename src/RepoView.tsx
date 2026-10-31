@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, errText, MARKERS_ERR, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type Stash, type PrSummary, type UndoStep } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
-import type { GraphTheme } from "./themes";
+import { relTime, type GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
 import { CommitDetail, WipDetail, type TreeMode, type WipFile } from "./components/Detail";
 import { DiffView, type FileTab, type FileTabsProps, type LineOp } from "./components/DiffView";
@@ -45,6 +45,9 @@ import type { ToastAction } from "./components/ui";
 import { useRefEdit } from "./components/RefEdit";
 import type { RefEditView } from "./refEdit";
 import { countText, hasMore, nextLimit, PAGE, searchHint, wantMore } from "./loadMore";
+import { loadRecent, paletteResults, parseQuery, pushRecent, saveRecent, type PalHit, type PalItem } from "./palette";
+import { matchShortcut, SHORTCUTS } from "./shortcuts";
+import { PaletteList, ShortcutSheet } from "./components/Palette";
 
 const WIP = "WIP";
 
@@ -257,7 +260,10 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const baseTip = useMemo(() => baseTipOf(refs), [refs]);
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
-  const matches = useMemo(() => searchCommits(commits, query), [query, commits]);
+  // 開頭打 > @ / 是指令面板的其他分類，不拿來標提交圖
+  const pq = parseQuery(query);
+  const graphQuery = pq.mode === "all" || pq.mode === "commit" ? pq.text : "";
+  const matches = useMemo(() => searchCommits(commits, graphQuery), [graphQuery, commits]);
   const more = hasMore(commits.length, limit, total);
   const loadMore = useCallback(async (all: boolean) => {
     if (!repo || loadingRef.current) return;
@@ -929,6 +935,103 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     ] });
   };
 
+  // ---------- 指令面板（C：工具列搜尋框展開）與快捷鍵 ----------
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [palOpen, setPalOpen] = useState(false);
+  const [palSel, setPalSel] = useState(0);
+  const [recent, setRecent] = useState(loadRecent);
+  const [sheet, setSheet] = useState(false);
+  const mac = isMac();
+  const pullNow = () => repo && run("pull", () => api.pull(repo.root), netToast("pull", pushTarget, netLogin));
+  const stashAsk = () => repo && setDialog({
+    kind: "prompt", title: "暫存目前的變更", text: "包含未追蹤的檔案。可以留空。", placeholder: "說明（選填）", ok: "暫存", optional: true,
+    onOk: (m) => run("stash", () => api.stashPush(repo.root, m.trim() || null), "已暫存"),
+  });
+  const startCommit = () => {
+    setSelected(WIP);
+    setTimeout(() => document.querySelector<HTMLInputElement>(".commitbox input")?.focus(), 50);
+  };
+  const headUp = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch)?.upstream;
+  type Act = { id: string; label: string; keys?: string; run: () => void; off?: boolean };
+  const acts: Act[] = [
+    { id: "fetch", label: "擷取", keys: SHORTCUTS.fetch, run: manualFetch, off: !refs?.remotes.length },
+    { id: "pull", label: "拉取", keys: SHORTCUTS.pull, run: pullNow, off: !headUp },
+    { id: "push", label: "推送", keys: SHORTCUTS.push, run: push, off: !refs?.headBranch || !refs.remotes.length },
+    { id: "commit", label: "提交…", run: startCommit, off: wipCount === 0 },
+    { id: "branch", label: "建立分支…", keys: SHORTCUTS.branch, run: () => newBranch(selected && selected !== WIP ? selected : null) },
+    { id: "stash", label: "暫存目前的變更…", keys: SHORTCUTS.stash, run: stashAsk, off: wipCount === 0 },
+    { id: "pop", label: "取出最新的暫存", run: () => refs?.stashes[0] && applyStash(refs.stashes[0], false), off: !refs?.stashes.length },
+    { id: "undo", label: "復原上一步", keys: "Ctrl+Z", run: () => undoSteps_(1), off: !nextUndo },
+    { id: "redo", label: "重做", keys: "Ctrl+Shift+Z", run: () => redoN(1), off: !nextRedo },
+    { id: "search", label: "搜尋提交", keys: SHORTCUTS.search, run: () => searchRef.current?.focus() },
+    { id: "settings", label: "開啟設定", keys: SHORTCUTS.settings, run: () => onSettings() },
+    { id: "shortcuts", label: "快捷鍵一覽", keys: SHORTCUTS.shortcuts, run: () => setSheet(true) },
+  ];
+  const commitItems = useMemo(() => commits.map((c): PalItem => (
+    { id: "c:" + c.hash, group: "commit", label: c.subject, sub: `${c.hash.slice(0, 7)} · ${relTime(c.time)}`, hay: `${c.hash} ${c.author}` })), [commits]);
+  const palItems: PalItem[] = [];
+  const palRuns = new Map<string, () => void>();
+  if (palOpen) {
+    for (const a of acts) if (!a.off) { palItems.push({ id: "act:" + a.id, group: "act", label: a.label, keys: a.keys }); palRuns.set("act:" + a.id, a.run); }
+    for (const r of refs?.refs ?? []) {
+      if (r.kind === "remote" && r.remoteHead) continue;
+      const id = `br:${r.kind}:${r.name}`;
+      const cur = r.kind === "local" && r.name === refs?.headBranch;
+      const ab = [r.ahead ? `領先 ${r.ahead}` : "", r.behind ? `落後 ${r.behind}` : ""].filter(Boolean).join(" ");
+      palItems.push({ id, group: "branch", label: r.name,
+        sub: r.kind === "tag" ? "標籤" : r.kind === "remote" ? "遠端" : cur ? "目前分支" : ["本機", ab].filter(Boolean).join(" · ") });
+      palRuns.set(id, r.kind === "tag" || cur ? () => jump(r.hash) : () => checkoutRef(r));
+    }
+    palItems.push(...commitItems);
+    if (status) {
+      const w = wipFiles(status);
+      for (const f of [...w.conflicts, ...w.unstaged, ...w.staged]) {
+        const id = "f:" + f.key;
+        palItems.push({ id, group: "file", label: f.path, sub: f.kind === "conflict" ? "衝突" : f.kind === "staged" ? "已暫存" : f.untracked ? "新檔案" : "已修改" });
+        palRuns.set(id, () => { setSelected(WIP); if (f.kind === "conflict") openConflict(f.path); else setDiffTarget(wipTarget(f)); });
+      }
+    }
+  }
+  const palGroups = palOpen ? paletteResults(palItems, query, recent) : [];
+  const palFlat = palGroups.flatMap((g) => g.items);
+  const closePal = () => { setPalOpen(false); searchRef.current?.blur(); };
+  const palPick = (h: PalHit) => {
+    const id = h.item.id;
+    const go = id.startsWith("c:") ? () => jump(id.slice(2)) : palRuns.get(id);
+    const next = pushRecent(recent, id);
+    setRecent(next);
+    saveRecent(next);
+    // 選提交時保留搜尋字（提交圖繼續標示）；其他的清掉
+    if (!id.startsWith("c:")) setQuery("");
+    closePal();
+    go?.();
+  };
+  useEffect(() => { setPalSel(0); }, [query]);
+  // 選到的那一列捲進畫面
+  useEffect(() => { document.querySelector(".palette [data-sel]")?.scrollIntoView({ block: "nearest" }); }, [palSel]);
+  const openPal = () => {
+    const el = searchRef.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+    setPalOpen(true);
+  };
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const id = matchShortcut(e, mac);
+      if (!id || id === "settings") return; // 設定由 App 處理，沒開儲存庫時也能用
+      e.preventDefault(); // F5 不要重新載入畫面
+      if (id === "palette" || id === "search") return openPal();
+      if (id === "shortcuts") return setSheet((v) => !v);
+      if (busy || dialog || merging || acting || rejected || undoAsk || sheet) return;
+      const a = acts.find((x) => x.id === id);
+      if (a && !a.off) a.run();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   // ---------- 畫面 ----------
   if (missing !== null) return (
     <TabFrame view={tabView} tabs={tabs} side={panes.side}>
@@ -997,28 +1100,38 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           sub: fetchSub(fetchSt, Date.now()), warn: !!fetchSt.problem, spin: fetchSt.busy,
           title: fetchSt.problem === "auth" ? "自動擷取需要登入，已暫停；按一下手動擷取" : fetchSt.problem ? "上次擷取失敗；按一下再試" : fetchInterval ? `每 ${fetchInterval} 分鐘自動擷取` : "自動擷取已關閉（可在設定 → 同步開啟）",
         })}
-        {tbBtn("pull", "拉取", IcPull, () => run("pull", () => api.pull(repo.root), netToast("pull", pushTarget, netLogin)), status?.behind || headRef?.behind, !headRef?.upstream)}
+        {tbBtn("pull", "拉取", IcPull, pullNow, status?.behind || headRef?.behind, !headRef?.upstream)}
         {tbBtn("push", "推送", IcPush, push, status?.ahead || headRef?.ahead, !refs?.headBranch)}
         {ghOrigin && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
         {tbBtn("branch", "分支", IcBranch, () => newBranch(selCommit ? selCommit.hash : null))}
-        {tbBtn("stash", "暫存", IcStash, () => setDialog({
-          kind: "prompt", title: "暫存目前的變更", text: "包含未追蹤的檔案。可以留空。", placeholder: "說明（選填）", ok: "暫存", optional: true,
-          onOk: (m) => run("stash", () => api.stashPush(repo.root, m.trim() || null), "已暫存"),
-        }), undefined, wipCount === 0)}
+        {tbBtn("stash", "暫存", IcStash, stashAsk, undefined, wipCount === 0)}
         {tbBtn("pop", "取出", IcPop, () => refs?.stashes[0] && applyStash(refs.stashes[0], false), undefined, !refs?.stashes.length)}
         <div className="spacer" />
-        <div className="search">
+        <div className={`search${palOpen ? " open" : ""}`}>
           <IcSearch width={14} height={14} />
-          <input placeholder="搜尋提交訊息、作者、編號" value={query} onChange={(e) => setQuery(e.target.value)} spellCheck={false}
+          <input ref={searchRef} placeholder={palOpen ? "搜尋提交，或打 > 執行動作、@ 找分支" : "搜尋提交訊息、作者、編號"} value={query} spellCheck={false}
+            onChange={(e) => { setQuery(e.target.value); setPalOpen(true); }}
+            onFocus={() => setPalOpen(true)} onBlur={() => setPalOpen(false)}
             onKeyDown={(e) => {
-              if (e.key === "Escape") setQuery("");
-              if (e.key === "Enter" && matches?.size) {
+              if (e.key === "Escape") { if (palOpen) closePal(); else setQuery(""); return; }
+              if (palOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+                e.preventDefault();
+                const n = palFlat.length;
+                if (n) setPalSel((i) => (i + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                return;
+              }
+              if (e.key !== "Enter") return;
+              if (palOpen && palFlat[palSel]) return palPick(palFlat[palSel]);
+              // 面板關著時 Enter 照舊跳到下一個符合的提交
+              if (matches?.size) {
                 const i = rows.findIndex((r) => r.hash === selected);
                 const next = rows.find((r, k) => k > i && matches.has(r.hash)) ?? rows.find((r) => matches.has(r.hash));
                 if (next) jump(next.hash);
               }
             }} />
           {matches && <span className="count">{matches.size} 筆</span>}
+          {!palOpen && !query && <span className="key-hint"><kbd>{mac ? "⌘" : "Ctrl"}</kbd><kbd>P</kbd></span>}
+          {palOpen && <PaletteList groups={palGroups} sel={palSel} mac={mac} empty={!query.trim()} onPick={palPick} onHover={setPalSel} />}
         </div>
         <button className="tb" title="設定" onClick={() => onSettings()}><IcPalette />設定</button>
       </div>
@@ -1180,6 +1293,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         <PushedChoice active={active} step={undoAsk.step} canRevert={undoAsk.canRevert} onPick={pickWay} onCancel={() => setUndoAsk(null)} />
       )}
       {dialog && <Dialog spec={dialog} onClose={closeDialog} />}
+      {sheet && <ShortcutSheet mac={mac} onClose={() => setSheet(false)} />}
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       {ignoreUI && repo && (fileMenuView === "C"
         ? <IgnoreCard repo={repo.root} rules={ignoreRules(ignoreUI.path)} x={ignoreUI.x} y={ignoreUI.y} onAdd={addIgnore} onClose={closeIgnore} />
