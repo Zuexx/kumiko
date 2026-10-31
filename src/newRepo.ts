@@ -9,6 +9,9 @@ export const NEW_REPO_VIEWS: { id: NewRepoView; label: string }[] = [
   { id: "C", label: tr("分步驟") },
 ];
 
+/** 後端忽略清單範本的代號；「通用」是中文代號，顯示時才翻 */
+export const templateLabel = (t: string) => (t === "通用" ? tr("通用") : t); // i18n-ok 範本代號
+
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 
@@ -81,7 +84,7 @@ export function planLines(p: PlanInput): string[] {
       : tr("在 {path} 建立 git 儲存庫，主要分支 {branch}{v}", { path: p.path, branch: p.branch, v: has ? tr("（原本的檔案不會動）") : "" }),
   ];
   const commit = willCommit(p);
-  const ignore = p.gitignore ? tr("{gitignore} 的忽略清單", { gitignore: p.gitignore }) : "";
+  const ignore = p.gitignore ? tr("{gitignore} 的忽略清單", { gitignore: templateLabel(p.gitignore) }) : "";
   if (has) {
     out.push(commit
       ? (ignore ? tr("加入 {ignore}，把現有 {n} 個檔案做成第一筆提交", { ignore, n: p.dir.files }) : tr("把現有 {n} 個檔案做成第一筆提交", { n: p.dir.files }))

@@ -65,7 +65,7 @@ export function actionCopy(kind: ActionKind, p: ActionPreview, sha: string, mode
       lead: trParts("{t} 會多一個新提交，內容和 {name} 一樣。原本那個提交不受影響。", { t: bt, name }),
       steps: [...stash, trParts("把 {name} 的改動套用到 {t}", { name, t }), [tr("用同樣的訊息建立新提交")]],
       note: tr("如果 {t} 也改過同一段，會打開衝突編輯器讓你選要留哪邊", { t }),
-      ok: tr("複製"),
+      ok: tr("複製@@pick"),
     };
   }
   if (kind === "revert") {

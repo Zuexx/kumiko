@@ -24,7 +24,7 @@ fn locate(repo: &str, sha: &str) -> Result<(usize, String), String> {
     list.iter()
         .position(|e| e.0 == sha)
         .map(|i| (i, list[i].1.clone()))
-        .ok_or_else(|| "暫存區裡找不到這一筆，可能已經被取出或刪除".into())
+        .ok_or_else(|| tr!("暫存區裡找不到這一筆，可能已經被取出或刪除", "This stash wasn't found; it may have been popped or deleted").into())
 }
 
 /// 把暫存區改成 want，其餘位置不動：只拿掉兩邊開始不同的那幾筆，再依序放回
@@ -58,7 +58,7 @@ pub(crate) fn drop_sha(repo: &str, sha: &str) -> Result<(), String> {
 
 pub(crate) fn set_subject(repo: &str, sha: &str, subject: &str) -> Result<(), String> {
     let mut list = entries(repo)?;
-    let i = list.iter().position(|e| e.0 == sha).ok_or("暫存區裡找不到這一筆")?;
+    let i = list.iter().position(|e| e.0 == sha).ok_or(tr!("暫存區裡找不到這一筆", "This stash wasn't found"))?;
     list[i].1 = subject.to_string();
     rewrite(repo, &list)
 }
@@ -179,7 +179,7 @@ pub async fn stash_drop(repo: String, sha: String) -> Result<(), String> {
 pub async fn stash_rename(repo: String, sha: String, message: String) -> Result<(), String> {
     blocking(move || {
         let msg = message.trim();
-        if msg.is_empty() { return Err("訊息不能空白".into()); }
+        if msg.is_empty() { return Err(tr!("訊息不能空白", "The message can't be empty").into()); }
         let (_, old) = locate(&repo, &sha)?;
         let new = with_prefix(&old, msg);
         let detail = Detail { sha: Some(sha.clone()), from: Some(old), to: Some(new.clone()), ..Default::default() };

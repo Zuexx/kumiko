@@ -26,7 +26,7 @@ pub(crate) fn origin_url(repo: &str) -> Option<String> {
 }
 
 pub(crate) fn repo_id(repo: &str) -> Result<RepoId, String> {
-    origin_url(repo).as_deref().and_then(parse_remote).ok_or_else(|| "這個儲存庫的遠端不是 GitHub".to_string())
+    origin_url(repo).as_deref().and_then(parse_remote).ok_or_else(|| tr!("這個儲存庫的遠端不是 GitHub", "This repository's remote isn't GitHub").to_string())
 }
 
 pub enum Forge {
@@ -139,7 +139,7 @@ pub(crate) fn ado_repo_with(dir: &Path, secrets: &dyn Secrets, mk: MakeHttp, id:
     let http = mk(token);
     let fetched = call(&*http, "GET", &org_url(&id.org, "connectionData?api-version=7.1-preview.1"), None)
         .and_then(|conn| {
-            let me = parse_connection(&conn).ok_or("無法讀取帳號資料")?;
+            let me = parse_connection(&conn).ok_or(tr!("無法讀取帳號資料", "Can't read account details"))?;
             Ok((me, call(&*http, "GET", &id.api(""), None)?))
         });
     let ((viewer, viewer_name, _), r) = match fetched {
@@ -251,7 +251,7 @@ pub async fn pr_detail(app: tauri::AppHandle, repo: String, number: u64) -> Resu
 pub async fn ado_avatar(app: tauri::AppHandle, url: String) -> Result<String, String> {
     let dir = data_dir(&app)?;
     blocking(move || {
-        let org = avatar_org(&url).ok_or("不是 Azure DevOps 的網址")?;
+        let org = avatar_org(&url).ok_or(tr!("不是 Azure DevOps 的網址", "Not an Azure DevOps URL"))?;
         ado_pr::avatar_with(&ado_http(&dir, &org)?, &url)
     })
     .await
@@ -269,7 +269,7 @@ pub async fn pr_files(app: tauri::AppHandle, repo: String, number: u64) -> Resul
         app,
         repo,
         move |_, id, http| {
-            let remote = remote_name(&r1).ok_or("這個儲存庫沒有設定遠端")?;
+            let remote = remote_name(&r1).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
             ado_pr::files_with(http, &r1, &remote, id, number)
         },
         move |http, token, id| gh_pr::files_with(http, token, id, number),
@@ -330,11 +330,11 @@ pub async fn pr_commits_local(repo: String, base: String, head: String) -> Resul
 pub(crate) fn pr_create_with(gh: &Gh, repo: &str, head: &str, base: &str, title: &str, body: &str, draft: bool, push: bool) -> Result<u64, String> {
     let id = repo_id(repo)?;
     if push {
-        let remote = remote_name(repo).ok_or("這個儲存庫沒有設定遠端")?;
+        let remote = remote_name(repo).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
         git(repo, &["push", "-u", &remote, head])?;
     }
     let out = gh.run(repo, &create_args(&id, head, base, title, draft), Some(body))?;
-    pr_number_from_url(&out).ok_or_else(|| format!("建立了 PR，但看不懂 gh 的回應：{}", out.trim()))
+    pr_number_from_url(&out).ok_or_else(|| trf!("建立了 PR，但看不懂 gh 的回應：{}", "The PR was created, but gh's response couldn't be read: {}", out.trim()))
 }
 
 #[tauri::command]
@@ -377,9 +377,9 @@ pub async fn pr_create(
 
 /// `git push -u <remote> -- <head>`；head 以 `-` 開頭會被當成選項，先擋
 fn push_head(repo: &str, head: &str) -> Result<(), String> {
-    let remote = remote_name(repo).ok_or("這個儲存庫沒有設定遠端")?;
+    let remote = remote_name(repo).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
     if head.starts_with('-') {
-        return Err("分支名稱不正確".into());
+        return Err(tr!("分支名稱不正確", "Invalid branch name").into());
     }
     git(repo, &["push", "-u", &remote, "--", head]).map(|_| ())
 }
@@ -439,13 +439,13 @@ async fn ado_only<T: Send + 'static>(
     let dir = data_dir(&app)?;
     blocking(move || match forge(&repo) {
         Forge::Ado(id) => ado(&dir, &id, &ado_http(&dir, &id.org)?),
-        _ => Err("這個儲存庫不是 Azure DevOps".into()),
+        _ => Err(tr!("這個儲存庫不是 Azure DevOps", "This repository isn't on Azure DevOps").into()),
     })
     .await
 }
 
 fn unsupported<T>(_: &Path, _: &AdoId, _: &Reqwest) -> Result<T, String> {
-    Err(ado_pr::UNSUPPORTED.into())
+    Err(ado_pr::unsupported().into())
 }
 
 #[tauri::command]
@@ -538,11 +538,11 @@ pub async fn pr_checkout(app: tauri::AppHandle, repo: String, number: u64) -> Re
         app,
         repo,
         move |_, id, http| {
-            let remote = remote_name(&r1).ok_or("這個儲存庫沒有設定遠端")?;
+            let remote = remote_name(&r1).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
             ado_pr::checkout_with(http, &r1, &remote, id, number)
         },
         move |http, token, id| {
-            let remote = remote_name(&r2).ok_or("這個儲存庫沒有設定遠端")?;
+            let remote = remote_name(&r2).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
             gh_pr::checkout_with(http, token, &r2, &remote, id, number)
         },
         move || gh_run(r3, |id| Ok(checkout_args(id, number)), None),

@@ -50,6 +50,7 @@ Commit graph, line-by-line staging, conflict editing, drag-and-drop merges and P
 - **Command palette**: `Ctrl+P` expands the search box into a command palette. Use `>` for actions, `@` for branches, `#` for commits and `/` for files. Recently used items come first.
 - **Keyboard shortcuts**: fetch, pull, push, branch and stash all have shortcuts, and `Ctrl+/` lists them all.
 - **Themes and settings**: four commit-graph themes, a choice of layout for each part of the interface, plus adjustable auto-fetch interval and clone location.
+- **Interface language**: Traditional Chinese and English. Switch with the 🌐 button in the toolbar; it follows your system language by default.
 
 ![Command palette](docs/images/palette.png)
 

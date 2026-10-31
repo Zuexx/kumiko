@@ -1,5 +1,5 @@
 // 掃整個原始碼：介面上的中文都要包在 tr／trk 裡、每句都有英文、英文表沒有多餘的。
-// 後端（src-tauri）的中文要包在 tr!("中文", "English") 裡。註解不算；故意留中文的行加上 i18n-ok。
+// 後端（src-tauri）的中文要包在 tr!／trf!("中文", "English") 裡。註解不算；故意留中文的行加上 i18n-ok。
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -65,7 +65,7 @@ describe("後端翻譯", () => {
       const raw = readFileSync(f, "utf8"), orig = raw.split("\n");
       const src = stripComments(raw)
         .replace(/#\[cfg\(test\)\][\s\S]*$/, "")
-        .replace(/tr!\(\s*"(?:\\.|[^"\\])*"/g, "tr!(");
+        .replace(/trf?!\(\s*"(?:\\.|[^"\\])*"/g, "tr!(");
       src.split("\n").forEach((line, i) => {
         if (!orig[i].includes("i18n-ok") && CJK.test(line)) bad.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
       });

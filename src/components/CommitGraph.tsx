@@ -6,7 +6,7 @@ import { edgeLit, type RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
 import { IcHead, IcLocal, IcRemote, IcTag } from "./icons";
 import { Resizer } from "./ui";
-import { tr } from "../i18n";
+import { dateLocale, tr } from "../i18n";
 
 export interface GraphRowData {
   hash: string;
@@ -214,7 +214,7 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
         <div className="msg">{focus?.fork.has(c.hash) && <span className="forktag">{tr("分岔點")}</span>}{c.wip ? <><b>{tr("// 進行中的變更")}</b>{"\u3000"}{props.wipText}</>
           : c.stash ? <><span className="stashpill">{c.stash.name}</span>{"\u3000"}{stashLabel(c.stash.message).text}</> : cm?.subject}</div>
         <div className="au">{cm?.author}</div>
-        <div className="dt" title={cm ? new Date(cm.time * 1000).toLocaleString("zh-TW") : undefined}>{cm ? relTime(cm.time) : c.stash ? relTime(c.stash.time) : ""}</div>
+        <div className="dt" title={cm ? new Date(cm.time * 1000).toLocaleString(dateLocale()) : undefined}>{cm ? relTime(cm.time) : c.stash ? relTime(c.stash.time) : ""}</div>
       </div>,
     );
   }

@@ -71,7 +71,7 @@ impl Http for Reqwest {
         std::io::Read::read_to_end(&mut std::io::Read::take(res, AVATAR_MAX as u64 + 1), &mut data)
             .map_err(|_| "ADO_NET".to_string())?;
         if data.len() > AVATAR_MAX {
-            return Err("頭像檔案太大".into());
+            return Err(tr!("頭像檔案太大", "Avatar file is too large").into());
         }
         Ok((ct, data))
     }
@@ -120,7 +120,7 @@ pub fn call(http: &dyn Http, method: &str, url: &str, body: Option<&Value>) -> R
         if text.trim().is_empty() {
             return Ok(Value::Null);
         }
-        return serde_json::from_str(&text).map_err(|_| "伺服器回應格式不正確".to_string());
+        return serde_json::from_str(&text).map_err(|_| tr!("伺服器回應格式不正確", "Unexpected server response").to_string());
     }
-    Err(msg.unwrap_or_else(|| format!("伺服器回應 {status}")))
+    Err(msg.unwrap_or_else(|| trf!("伺服器回應 {status}", "Server responded {status}")))
 }

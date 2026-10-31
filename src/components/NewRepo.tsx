@@ -4,7 +4,7 @@ import { homeDir } from "@tauri-apps/api/path";
 import { api, type DirInfo, type GhState } from "../api";
 import { defaultCloneRoot } from "../remoteRepos";
 import { refNameError } from "../refEdit";
-import { ghName, joinPath, localNameError, newRepoErr, planLines, suggestName, willCommit, type NewRepoView } from "../newRepo";
+import { ghName, joinPath, localNameError, newRepoErr, planLines, suggestName, templateLabel, willCommit, type NewRepoView } from "../newRepo";
 import { IcPlus } from "./icons";
 import { tr } from "../i18n";
 
@@ -197,7 +197,7 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
           <label>{tr("忽略清單（.gitignore）")}</label>
           <select value={gitignore ?? ""} onChange={(e) => setGitignore(e.target.value || null)}>
             <option value="">{tr("不要")}</option>
-            {templates.map((t) => <option key={t} value={t}>{t}</option>)}
+            {templates.map((t) => <option key={t} value={t}>{templateLabel(t)}</option>)}
           </select>
         </div>
       </div>
@@ -273,7 +273,7 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
     </>
   );
 
-  const doneLabel = tr("建立{v}", { v: github ? tr("並推送") : "" });
+  const doneLabel = github ? tr("建立並推送") : tr("建立");
   const actions = (
     <div className="da">
       <span className="msg">{github && login ? tr("用 {login} 建立", { login }) : ""}</span>

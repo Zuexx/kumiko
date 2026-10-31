@@ -117,9 +117,9 @@ pub fn get_json(http: &dyn GhHttp, url: &str, token: &str) -> Result<(Value, Opt
         return Err("GH_AUTH_EXPIRED".into());
     }
     if !(200..300).contains(&res.status) {
-        return Err(server_message(&res.body).unwrap_or_else(|| format!("GitHub 回應 {}", res.status)));
+        return Err(server_message(&res.body).unwrap_or_else(|| trf!("GitHub 回應 {}", "GitHub responded {}", res.status)));
     }
-    let v = serde_json::from_str(&res.body).map_err(|_| "伺服器回應格式不正確".to_string())?;
+    let v = serde_json::from_str(&res.body).map_err(|_| tr!("伺服器回應格式不正確", "Unexpected server response").to_string())?;
     Ok((v, res.next))
 }
 
@@ -132,7 +132,7 @@ pub(crate) fn status_error(res: &Res) -> Option<String> {
         403 if server_message(&res.body).is_some_and(|m| m.to_lowercase().contains("rate limit")) => server_message(&res.body),
         403 | 404 => Some("GH_NO_ACCESS".into()),
         409 => Some("GH_STALE".into()),
-        s => Some(server_message(&res.body).unwrap_or_else(|| format!("GitHub 回應 {s}"))),
+        s => Some(server_message(&res.body).unwrap_or_else(|| trf!("GitHub 回應 {s}", "GitHub responded {s}"))),
     }
 }
 
@@ -151,7 +151,7 @@ pub fn call_json(
     if res.body.trim().is_empty() {
         return Ok((Value::Null, res.next));
     }
-    let v = serde_json::from_str(&res.body).map_err(|_| "伺服器回應格式不正確".to_string())?;
+    let v = serde_json::from_str(&res.body).map_err(|_| tr!("伺服器回應格式不正確", "Unexpected server response").to_string())?;
     Ok((v, res.next))
 }
 
@@ -178,7 +178,7 @@ pub struct User {
 
 pub fn me(http: &dyn GhHttp, token: &str) -> Result<User, String> {
     let (v, _) = get_json(http, &format!("{API}/user"), token)?;
-    let login = v.get("login").and_then(Value::as_str).ok_or("伺服器回應格式不正確")?;
+    let login = v.get("login").and_then(Value::as_str).ok_or(tr!("伺服器回應格式不正確", "Unexpected server response"))?;
     let avatar = v.get("avatar_url").and_then(Value::as_str).unwrap_or("");
     Ok(User { login: login.into(), avatar: avatar.into() })
 }
@@ -210,13 +210,13 @@ pub enum Poll {
 fn post_json(http: &dyn GhHttp, url: &str, form: &[(&str, &str)]) -> Result<Value, String> {
     let res = http.post_form(url, form)?;
     serde_json::from_str(&res.body)
-        .map_err(|_| format!("GitHub 回應 {}", res.status))
+        .map_err(|_| trf!("GitHub 回應 {}", "GitHub responded {}", res.status))
 }
 
 pub fn device_start(http: &dyn GhHttp) -> Result<DeviceCode, String> {
     let v = post_json(http, DEVICE_CODE_URL, &[("client_id", CLIENT_ID), ("scope", SCOPE)])?;
     serde_json::from_value(v.clone())
-        .map_err(|_| v.get("error_description").and_then(Value::as_str).unwrap_or("伺服器回應格式不正確").to_string())
+        .map_err(|_| v.get("error_description").and_then(Value::as_str).unwrap_or(tr!("伺服器回應格式不正確", "Unexpected server response")).to_string())
 }
 
 pub fn poll_once(http: &dyn GhHttp, device_code: &str) -> Result<Poll, String> {
@@ -237,13 +237,13 @@ pub fn poll_once(http: &dyn GhHttp, device_code: &str) -> Result<Poll, String> {
         Some("slow_down") => Ok(Poll::SlowDown),
         Some("expired_token") => Ok(Poll::Expired),
         Some("access_denied") => Ok(Poll::Denied),
-        _ => Err("伺服器回應格式不正確".into()),
+        _ => Err(tr!("伺服器回應格式不正確", "Unexpected server response").into()),
     }
 }
 
 /// 連不上或伺服器 5xx：可能只是一時的
 fn transient(e: &str) -> bool {
-    e == "GH_NET" || e.strip_prefix("GitHub 回應 5").is_some_and(|r| r.len() == 2)
+    e == "GH_NET" || ["GitHub 回應 5", "GitHub responded 5"].iter().any(|p| e.strip_prefix(p).is_some_and(|r| r.len() == 2)) // i18n-ok 兩種語言的訊息都認
 }
 
 /// 連續幾次一時的失敗之內仍繼續輪詢

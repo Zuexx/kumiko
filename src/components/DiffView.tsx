@@ -234,8 +234,8 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
   };
 
   const empty = ignoreWs ? tr("只有空白的變更（已忽略）")
-    : ops ? tr("這個檔案已經沒有{v}的變更", { v: ops === "staged" ? tr("已暫存") : tr("未暫存") }) : tr("沒有內容差異（可能只改了檔案權限）");
-  const hint = lineOps && lines.length > 0 ? tr("點行號選取要{v}的行，可拖曳或按住 Shift", { v: ops === "staged" ? tr("取消暫存") : tr("暫存") })
+    : ops ? (ops === "staged" ? tr("這個檔案已經沒有已暫存的變更") : tr("這個檔案已經沒有未暫存的變更")) : tr("沒有內容差異（可能只改了檔案權限）");
+  const hint = lineOps && lines.length > 0 ? (ops === "staged" ? tr("點行號選取要取消暫存的行，可拖曳或按住 Shift") : tr("點行號選取要暫存的行，可拖曳或按住 Shift"))
     : ops && ignoreWs ? tr("關掉忽略空白才能逐行暫存") : null;
 
   return (

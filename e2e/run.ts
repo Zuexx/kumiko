@@ -21,7 +21,7 @@ export interface Ctx {
   s: Session;
   /** 存一張截圖，檔名依序編號 */
   shot(name: string): Promise<void>;
-  /** 清空設定後開啟這些儲存庫（第一個是目前分頁） */
+  /** 清空設定後開啟這些儲存庫（第一個是目前分頁）；介面固定中文，不看系統語言 */
   open(...dirs: string[]): Promise<void>;
   /** 改幾個設定（localStorage）後重新載入，開著的儲存庫不變 */
   prefs(kv: Record<string, string>): Promise<void>;
@@ -69,12 +69,13 @@ for (const name of flows) {
     writeFileSync(join(dir, `${String(++n).padStart(2, "0")}-${label}.png`), await s.screenshot());
   };
   const reset = async () => {
-    await s.exec("localStorage.clear(); location.reload();");
+    await s.exec(`localStorage.clear(); localStorage.setItem("kumiko.lang", "zh"); location.reload();`);
     await sleep(500);
     await s.wait("body");
   };
   const open = async (...dirs: string[]) => {
     await s.exec(`localStorage.clear();
+      localStorage.setItem("kumiko.lang", "zh");
       localStorage.setItem("kumiko.tabs", JSON.stringify(arguments[0]));
       localStorage.setItem("kumiko.activeTab", JSON.stringify(arguments[0][0]));
       location.reload();`, dirs);

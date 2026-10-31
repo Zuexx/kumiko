@@ -1172,7 +1172,7 @@ fn commit_refuses_conflict_markers_unless_allowed() {
     write(&r, "f.txt", "a\n<<<<<<< HEAD\nb\n=======\nc\n>>>>>>> feat\n");
     sh(&r, &["add", "-A"]);
     let e = run(commit(r.clone(), "有標記".into(), false, false)).unwrap_err();
-    assert!(e.starts_with(MARKERS_ERR) && e.contains("f.txt"), "{e}");
+    assert!(e.starts_with(markers_err()) && e.contains("f.txt"), "{e}");
     run(commit(r.clone(), "有標記".into(), false, true)).unwrap();
     assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "有標記");
 }
@@ -1399,8 +1399,8 @@ fn check_ref_name_cases() {
     sh(&r, &["tag", "v1"]);
     let chk = |k: &str, n: &str| run(check_ref_name(r.clone(), k.into(), n.into())).unwrap();
     assert_eq!(chk("tag", "  ").as_deref(), Some("請輸入名稱"));
-    assert_eq!(chk("tag", "a b").as_deref(), Some(BAD_REF_NAME));
-    assert_eq!(chk("branch", "a..b").as_deref(), Some(BAD_REF_NAME));
+    assert_eq!(chk("tag", "a b").as_deref(), Some(bad_ref_name()));
+    assert_eq!(chk("branch", "a..b").as_deref(), Some(bad_ref_name()));
     assert_eq!(chk("tag", "v1").as_deref(), Some("已經有叫 v1 的標籤"));
     assert_eq!(chk("branch", "main").as_deref(), Some("已經有叫 main 的分支"));
     assert_eq!(chk("tag", "v0.1.0-beta.2"), None);

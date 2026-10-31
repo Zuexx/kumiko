@@ -6,7 +6,7 @@ import { relTime } from "../themes";
 import { CommitAvatar } from "./Detail";
 import { FileTabs, type FileTabsProps } from "./DiffView";
 import { IcClose } from "./icons";
-import { tr } from "../i18n";
+import { dateLocale, tr } from "../i18n";
 
 export interface BlameProps {
   repo: string;
@@ -135,7 +135,7 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
   const popCard = popC && (
     <div className="bpop" style={{ top: pop!.top + 22 }} onMouseEnter={() => window.clearTimeout(timer.current)} onMouseLeave={() => setPop(null)}>
       {popC.uncommitted ? <div className="ph"><b>{UNCOMMITTED}</b></div> : <>
-        <div className="ph"><CommitAvatar name={popC.author} avatar={popC.avatar} size={20} /><b>{popC.author}</b><span>{new Date(popC.time * 1000).toLocaleString("zh-TW")}</span></div>
+        <div className="ph"><CommitAvatar name={popC.author} avatar={popC.avatar} size={20} /><b>{popC.author}</b><span>{new Date(popC.time * 1000).toLocaleString(dateLocale())}</span></div>
         <div className="pm">{popC.summary}</div>
         <div className="ps">{popC.hash.slice(0, 7)} · {tr("這段共 {n} 行", { n: data!.lines.filter((x) => data!.commits[x.c] === popC).length })}</div>
         <div className="fh-acts">
@@ -176,7 +176,7 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
     </div>
   );
   const detail = !cur ? null
-    : cur.uncommitted ? <div className="empty" style={{ padding: 24 }}>{tr("這一行{UNCOMMITTED}，還在進行中的變更裡", { UNCOMMITTED })}</div>
+    : cur.uncommitted ? <div className="empty" style={{ padding: 24 }}>{tr("這一行尚未提交，還在進行中的變更裡")}</div>
     : info ? p.renderCommit(info, top.path, acts)
     : <div className="empty" style={{ padding: 24 }}>{tr("載入中…")}</div>;
   return { center, detail };

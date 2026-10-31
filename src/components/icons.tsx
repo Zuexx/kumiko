@@ -3,6 +3,7 @@ import type { SVGProps } from "react";
 const base = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 type P = SVGProps<SVGSVGElement>;
 
+export const IcGlobe = (p: P) => <svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></svg>;
 export const IcPull = (p: P) => <svg {...base} {...p}><path d="M12 4v12" /><path d="m6 10 6 6 6-6" /><path d="M4 20h16" /></svg>;
 export const IcPush = (p: P) => <svg {...base} {...p}><path d="M12 20V8" /><path d="m6 14 6-6 6 6" /><path d="M4 4h16" /></svg>;
 export const IcFetch = (p: P) => <svg {...base} {...p}><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></svg>;

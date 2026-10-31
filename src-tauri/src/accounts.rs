@@ -65,7 +65,7 @@ fn secret_key(org: &str) -> String {
 
 fn read_file(dir: &Path) -> Result<Vec<Account>, String> {
     match std::fs::read_to_string(dir.join(FILE)) {
-        Ok(t) => serde_json::from_str(&t).map_err(|_| "accounts.json 格式不正確".to_string()),
+        Ok(t) => serde_json::from_str(&t).map_err(|_| tr!("accounts.json 格式不正確", "accounts.json is malformed").to_string()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
         Err(e) => Err(e.to_string()),
     }
@@ -98,7 +98,7 @@ pub fn connect(
 ) -> Result<Account, String> {
     let org = org.trim().to_ascii_lowercase();
     let data = call(http, "GET", &org_url(&org, "connectionData?api-version=7.1-preview.1"), None)?;
-    let (id, name, email) = parse_connection(&data).ok_or("無法讀取帳號資料")?;
+    let (id, name, email) = parse_connection(&data).ok_or(tr!("無法讀取帳號資料", "Can't read account details"))?;
     let mut accounts = read_file(dir)?;
     s.set(&secret_key(&org), token)?;
     let account = Account { service: "ado".into(), org: org.clone(), id, name, email, expires, missing: false };

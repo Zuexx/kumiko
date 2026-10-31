@@ -34,15 +34,25 @@ describe("翻譯", () => {
     expect(tr("擷取")).toBe("Fetch");
   });
   it("代入變數", () => {
-    expect(tr("{n} 分鐘前", { n: 3 })).toBe("3 分鐘前");
+    expect(tr("{v} 分鐘前", { v: 3 })).toBe("3 分鐘前");
     setLocale("en");
-    expect(tr("{n} 分鐘前", { n: 3 })).toBe("3 min ago");
+    expect(tr("{v} 分鐘前", { v: 3 })).toBe("3 min ago");
   });
   it("英文單複數用 | 分開，n 是 1 用前面那個", () => {
     setLocale("en");
     expect(tr("{n} 個檔案", { n: 1 })).toBe("1 file");
     expect(tr("{n} 個檔案", { n: 2 })).toBe("2 files");
     expect(tr("{n} 個檔案", { n: 0 })).toBe("0 files");
+  });
+  it("沒有 n 時看第一個數字變數", () => {
+    setLocale("en");
+    expect(tr("{v} 天前", { v: 1 })).toBe("1 day ago");
+    expect(tr("{v} 天前", { v: 3 })).toBe("3 days ago");
+  });
+  it("@@ 後面是區分情境用的，中文不顯示", () => {
+    expect(tr("暫存@@stage")).toBe("暫存");
+    setLocale("en");
+    expect(tr("暫存@@stage")).toBe("Stage");
   });
   it("表裡沒有的字退回中文", () => {
     setLocale("en");
@@ -62,11 +72,11 @@ describe("翻譯", () => {
   });
   it("trParts 拆成片段：變數換成片段、**粗體** 交給 bold", () => {
     const b = (s: string) => ({ b: s });
-    expect(trParts("{t} 會多一筆**合併提交**，把 {s} 帶進來", { t: { b: "main" }, s: "dev" }, b))
-      .toEqual([{ b: "main" }, " 會多一筆", { b: "合併提交" }, "，把 ", "dev", " 帶進來"]);
+    expect(trParts("{t} 沒有自己的新提交，會直接**往前移**到 {s} 的位置（快轉），不產生合併提交。", { t: { b: "main" }, s: "dev" }, b))
+      .toEqual([{ b: "main" }, " 沒有自己的新提交，會直接", { b: "往前移" }, "到 ", "dev", " 的位置（快轉），不產生合併提交。"]);
     setLocale("en");
-    expect(trParts("{t} 會多一筆**合併提交**，把 {s} 帶進來", { t: { b: "main" }, s: "dev" }, b))
-      .toEqual([{ b: "main" }, " gets a ", { b: "merge commit" }, " bringing in ", "dev"]);
+    expect(trParts("{t} 沒有自己的新提交，會直接**往前移**到 {s} 的位置（快轉），不產生合併提交。", { t: { b: "main" }, s: "dev" }, b))
+      .toEqual([{ b: "main" }, " has no new commits of its own, so it simply ", { b: "moves forward" }, " to ", "dev", " (fast-forward) without a merge commit."]);
     setLocale("zh");
     expect(trParts("其中 **{n} 筆已經推送**", { n: 2 }, b)).toEqual(["其中 ", { b: "2 筆已經推送" }]);
   });

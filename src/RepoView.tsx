@@ -37,7 +37,7 @@ import { PrDetail } from "./components/PrDetail";
 import { PrFrame } from "./components/PrFrame";
 import { PrCreate } from "./components/PrCreate";
 import { isMac, type TabView } from "./tabs";
-import { IcBranch, IcFetch, IcHistory, IcPalette, IcPop, IcPull, IcPush, IcRedo, IcSearch, IcStash, IcUndo } from "./components/icons";
+import { IcBranch, IcFetch, IcGlobe, IcHistory, IcPalette, IcPop, IcPull, IcPush, IcRedo, IcSearch, IcStash, IcUndo } from "./components/icons";
 import { afterPick, backRange, isTypingTarget, remoteConfirm, stepPlain, type UndoView } from "./undo";
 import { UndoHistory } from "./components/UndoHistory";
 import { BackConfirm, PushedChoice } from "./components/UndoDialogs";
@@ -48,7 +48,8 @@ import { countText, hasMore, nextLimit, PAGE, searchHint, wantMore } from "./loa
 import { loadRecent, paletteResults, parseQuery, pushRecent, saveRecent, type PalHit, type PalItem } from "./palette";
 import { matchShortcut, SHORTCUTS } from "./shortcuts";
 import { PaletteList, ShortcutSheet } from "./components/Palette";
-import { tr } from "./i18n";
+import { loadLang, tr } from "./i18n";
+import { LANG_ORDER, langLabel, localeShort, switchLang, sysLang } from "./lang";
 
 const WIP = "WIP";
 
@@ -1133,6 +1134,10 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           {!palOpen && !query && <span className="key-hint"><kbd>{mac ? "⌘" : "Ctrl"}</kbd><kbd>P</kbd></span>}
           {palOpen && <PaletteList groups={palGroups} sel={palSel} mac={mac} empty={!query.trim()} onPick={palPick} onHover={setPalSel} />}
         </div>
+        <button className="tb tb-lang" title={tr("介面語言")} onClick={(e) => setMenu({ x: e.clientX, y: e.clientY + 12, items: [
+          { title: tr("介面語言") },
+          ...LANG_ORDER.map((l) => ({ label: langLabel(l, sysLang()), on: loadLang() === l, onClick: () => switchLang(l) })),
+        ] })}><IcGlobe />{localeShort()}</button>
         <button className="tb" title={tr("設定")} onClick={() => onSettings()}><IcPalette />{tr("設定")}</button>
       </div>
 

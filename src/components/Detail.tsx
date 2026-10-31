@@ -6,7 +6,7 @@ import { FileTree, type FileItem } from "./FileTree";
 
 export type { WipFile, WipKind } from "../wip";
 import { IcMinus, IcPlus, IcUndo, IcUnresolve } from "./icons";
-import { tr } from "../i18n";
+import { dateLocale, tr } from "../i18n";
 
 export type TreeMode = "tree" | "list";
 
@@ -65,7 +65,7 @@ export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedK
           <Avatar c={c} />
           <div>
             <div className="who">{c.author}</div>
-            {new Date(c.time * 1000).toLocaleString("zh-TW")}
+            {new Date(c.time * 1000).toLocaleString(dateLocale())}
           </div>
         </div>
         <div className="hash">
@@ -165,7 +165,7 @@ export function WipDetail(p: WipProps) {
             <>
               {(f as WipFile).resolved && <button className="icobtn unres" title={tr("取消解決（回到衝突）")} onClick={() => p.onUnresolve(f.path)}><IcUnresolve /></button>}
               <button className="icobtn" title={tr("捨棄變更")} onClick={() => p.onDiscard([f as WipFile])}><IcUndo /></button>
-              <button className="icobtn" title={tr("暫存")} onClick={() => p.onStage([f.path])}><IcPlus /></button>
+              <button className="icobtn" title={tr("暫存@@stage")} onClick={() => p.onStage([f.path])}><IcPlus /></button>
             </>
           )} />
       ) : <div className="empty">{tr("沒有未暫存的變更")}</div>}

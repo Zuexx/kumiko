@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-pub const FIRST_COMMIT: &str = "第一筆提交";
+pub fn first_commit() -> &'static str { tr!("第一筆提交", "First commit") }
 
 /// 忽略清單範本（名稱, 內容）；取自 github/gitignore 的常用部分
 pub const TEMPLATES: &[(&str, &str)] = &[
@@ -22,7 +22,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("VisualStudio", "bin/\nobj/\n.vs/\n*.user\n*.suo\n*.userprefs\n[Dd]ebug/\n[Rr]elease/\npackages/\nTestResults/\n.DS_Store\nThumbs.db\n"),
     ("Unity", "/[Ll]ibrary/\n/[Tt]emp/\n/[Oo]bj/\n/[Bb]uild/\n/[Bb]uilds/\n/[Ll]ogs/\n/[Uu]ser[Ss]ettings/\n/[Mm]emoryCaptures/\n*.csproj\n*.sln\n*.pidb\n*.userprefs\n.vs/\n.DS_Store\nThumbs.db\n"),
     ("Python+Node", "node_modules/\n__pycache__/\n*.py[cod]\n.venv/\nvenv/\n.env\ndist/\nbuild/\n.DS_Store\nThumbs.db\n"),
-    ("通用", ".DS_Store\nThumbs.db\ndesktop.ini\n*.log\n*.tmp\n.env\n"),
+    ("通用", ".DS_Store\nThumbs.db\ndesktop.ini\n*.log\n*.tmp\n.env\n"), // i18n-ok 範本代號，前端顯示時才翻
 ];
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -165,7 +165,7 @@ pub fn init_with(o: &InitOpts, env: &[(&str, &str)]) -> Result<InitResult, Strin
     }
     if commit {
         git(&repo, &["add", "-A"]).map_err(|e| format!("NEW_REPO_FAILED:{e}"))?;
-        let out = run_env(&repo, &["commit", "-q", "-m", FIRST_COMMIT], None, env)?;
+        let out = run_env(&repo, &["commit", "-q", "-m", first_commit()], None, env)?;
         if out.code != 0 {
             return Err(format!("NEW_REPO_FAILED:{}", out.stderr.trim()));
         }
@@ -209,7 +209,7 @@ pub fn name_free(http: &dyn GhHttp, token: &str, owner: &str, name: &str) -> Res
     match res.status {
         404 => Ok(true),
         200..=299 => Ok(false),
-        _ => Err(status_error(&res).unwrap_or_else(|| format!("GitHub 回應 {}", res.status))),
+        _ => Err(status_error(&res).unwrap_or_else(|| trf!("GitHub 回應 {}", "GitHub responded {}", res.status))),
     }
 }
 
@@ -225,13 +225,13 @@ pub fn create(http: &dyn GhHttp, token: &str, me: &str, owner: &str, name: &str,
         return Err("NEW_REPO_TAKEN".into());
     }
     if res.status == 422 {
-        return Err(server_message(&res.body).unwrap_or_else(|| "GitHub 不接受這個名稱".into()));
+        return Err(server_message(&res.body).unwrap_or_else(|| tr!("GitHub 不接受這個名稱", "GitHub doesn't accept this name").into()));
     }
     if let Some(e) = status_error(&res) {
         return Err(e);
     }
-    let v: Value = serde_json::from_str(&res.body).map_err(|_| "伺服器回應格式不正確".to_string())?;
-    v["clone_url"].as_str().map(String::from).ok_or_else(|| "伺服器回應格式不正確".into())
+    let v: Value = serde_json::from_str(&res.body).map_err(|_| tr!("伺服器回應格式不正確", "Unexpected server response").to_string())?;
+    v["clone_url"].as_str().map(String::from).ok_or_else(|| tr!("伺服器回應格式不正確", "Unexpected server response").into())
 }
 
 // ---------- 指令 ----------

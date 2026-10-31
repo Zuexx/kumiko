@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { homeDir } from "@tauri-apps/api/path";
 import type { GhState } from "../api";
@@ -10,7 +10,8 @@ import { IcBack, IcFetch, IcInfo, IcLayout, IcPalette, IcShield, IcUser } from "
 import { FETCH_INTERVALS, type FetchInterval } from "../autoFetch";
 import { AppIcon, CopyVersion, useAboutInfo } from "./AboutDialog";
 import { osLabel } from "../about";
-import { tr } from "../i18n";
+import { loadLang, tr } from "../i18n";
+import { LANG_ORDER, langLabel, switchLang, sysLang } from "../lang";
 
 interface Props {
   values: Settings;
@@ -87,7 +88,7 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh,
                   {s.keys.map((k) => k === "cloneRoot" || k === "cloneByOwner" ? null : k === "fetchInterval"
                     ? <FetchSetting key={k} value={values.fetchInterval} onChange={(v) => onChange("fetchInterval", v)} />
                     : k === "theme"
-                    ? <ThemeSetting key={k} value={values.theme} onChange={(v) => onChange("theme", v)} />
+                    ? <Fragment key={k}><LangSetting /><ThemeSetting value={values.theme} onChange={(v) => onChange("theme", v)} /></Fragment>
                     : <LayoutSetting key={k} k={k} value={values[k]} onChange={(v) => onChange(k, v as never)} />)}
                 </>
               )}
@@ -120,6 +121,19 @@ function AboutSetting({ onAbout }: { onAbout: () => void }) {
 }
 
 /** 下載位置：路徑框顯示實際路徑，空字串時顯示預設 */
+function LangSetting() {
+  const [cur, setCur] = useState(loadLang);
+  return (
+    <div className="settings-set">
+      <h3>{tr("介面語言")}</h3>
+      <div className="hint">{tr("換了之後畫面會重新載入，開著的分頁不變。提交訊息、分支名稱這些你自己寫的內容不會翻譯。")}</div>
+      <div className="seg lang-seg">
+        {LANG_ORDER.map((l) => <button key={l} className={cur === l ? "on" : ""} onClick={() => { setCur(l); switchLang(l); }}>{langLabel(l, sysLang())}</button>)}
+      </div>
+    </div>
+  );
+}
+
 function FetchSetting({ value, onChange }: { value: FetchInterval; onChange: (v: FetchInterval) => void }) {
   return (
     <div className="settings-set">

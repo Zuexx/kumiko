@@ -58,7 +58,7 @@ fn init_new_folder_with_readme_and_ignore() {
     assert_eq!(std::fs::read_to_string(format!("{p}/README.md")).unwrap(), "# my-notes\n");
     assert!(std::fs::read_to_string(format!("{p}/.gitignore")).unwrap().contains("node_modules/"));
     assert_eq!(sh(&p, &["symbolic-ref", "--short", "HEAD"]).trim(), "main");
-    assert_eq!(sh(&p, &["log", "--format=%s"]).trim(), FIRST_COMMIT);
+    assert_eq!(sh(&p, &["log", "--format=%s"]).trim(), first_commit());
     assert_eq!(sh(&p, &["ls-files"]).lines().count(), 2);
 }
 
@@ -173,7 +173,7 @@ fn publish_adds_origin_and_pushes() {
     publish(&p, &url, "main").unwrap();
     assert_eq!(sh(&p, &["remote", "get-url", "origin"]).trim(), url);
     assert_eq!(sh(&p, &["rev-parse", "--abbrev-ref", "main@{u}"]).trim(), "origin/main");
-    assert_eq!(sh(&bare, &["log", "--format=%s", "main"]).trim(), FIRST_COMMIT);
+    assert_eq!(sh(&bare, &["log", "--format=%s", "main"]).trim(), first_commit());
     // 再推一次：origin 已存在也沒關係
     publish(&p, &url, "main").unwrap();
 }

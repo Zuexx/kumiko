@@ -102,7 +102,7 @@ fn secret_key(login: &str) -> String {
 
 fn read_store(dir: &Path) -> Result<Store, String> {
     match std::fs::read_to_string(dir.join(FILE)) {
-        Ok(t) => serde_json::from_str(&t).map_err(|_| "github-accounts.json 格式不正確".to_string()),
+        Ok(t) => serde_json::from_str(&t).map_err(|_| tr!("github-accounts.json 格式不正確", "github-accounts.json is malformed").to_string()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Store::default()),
         Err(e) => Err(e.to_string()),
     }
@@ -193,7 +193,7 @@ pub fn adopt(dir: &Path, s: &dyn Secrets, h: &dyn GhHttp, cli: &dyn GhCli, login
 pub fn use_account(dir: &Path, login: &str) -> Result<(), String> {
     let _g = store_lock();
     let mut st = read_store(dir)?;
-    let a = st.accounts.iter().find(|a| same(&a.login, login)).ok_or("找不到這個帳號")?;
+    let a = st.accounts.iter().find(|a| same(&a.login, login)).ok_or(tr!("找不到這個帳號", "Account not found"))?;
     st.active = Some(a.login.clone());
     write_store(dir, &st)
 }
@@ -326,7 +326,7 @@ pub async fn gh_login_start() -> Result<LoginCode, String> {
             verification_uri: code.verification_uri.clone(),
             expires_in: code.expires_in,
         };
-        flows().lock().map_err(|_| "內部錯誤")?.insert(flow, (code, Arc::new(AtomicBool::new(false))));
+        flows().lock().map_err(|_| tr!("內部錯誤", "Internal error"))?.insert(flow, (code, Arc::new(AtomicBool::new(false))));
         Ok(out)
     })
     .await
@@ -338,10 +338,10 @@ pub async fn gh_login_wait(app: tauri::AppHandle, flow: String) -> Result<GhAcco
     blocking(move || {
         let (code, cancel) = flows()
             .lock()
-            .map_err(|_| "內部錯誤")?
+            .map_err(|_| tr!("內部錯誤", "Internal error"))?
             .get(&flow)
             .cloned()
-            .ok_or("登入流程已結束")?;
+            .ok_or(tr!("登入流程已結束", "The sign-in flow has ended"))?;
         let started = Instant::now();
         let sleep = |secs: u64| {
             let end = Instant::now() + Duration::from_secs(secs);
