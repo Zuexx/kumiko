@@ -16,6 +16,7 @@ import "./styles/refedit.css";
 import "./styles/linecomments.css";
 import "./styles/history.css";
 import "./styles/newrepo.css";
+import "./styles/stash.css";
 import App from "./App";
 import { migrateKeys } from "./storage";
 

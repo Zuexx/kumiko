@@ -34,6 +34,13 @@ describe("說明文字", () => {
     expect(stepPlain(s("reset", { branch: "main", to: "HEAD~1" }, { external: true }))).toBe("重設 main 到 HEAD~1");
     expect(stepPlain(s("rebase", { branch: "feat" }, { external: true }))).toBe("重定基底 feat");
   });
+  it("暫存的步驟只顯示訊息，不帶 On 分支前綴", () => {
+    expect(stepPlain(s("stashDrop", { subject: "On main: 登入頁" }))).toBe("刪除暫存「登入頁」");
+    expect(stepPlain(s("stashRename", { from: "On main: a", to: "On main: b" }))).toBe("暫存改名為「b」");
+    expect(stepEffect(s("stashRename", { from: "On main: a", to: "On main: b" }), false)).toBe("復原後：改回「a」");
+    expect(stepEffect(s("stashDrop", { subject: "On main: x" }), false)).toBe("復原後：放回暫存區原本的位置");
+    expect(stepEffect(s("stashBranch", { branch: "x" }), false)).toBe("無法自動復原");
+  });
   it("標題中的分支用程式字型", () => {
     expect(stepTitle(s("checkout", { to: "feat" }))).toEqual(["切換到 ", { code: "feat" }]);
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SECTIONS, SETTING_DEFAULTS, LAYOUT_SETTINGS, currentSection, loadCloneRoot, loadCloneByOwner } from "./settings";
 import { loadTheme } from "./themes";
+import { loadStashView } from "./stash";
 import { loadConflictView } from "./conflict";
 import { loadMergeView } from "./merge";
 import { loadPrView } from "./pr";
@@ -26,6 +27,7 @@ describe("設定頁", () => {
       blameView: loadBlameView(empty),
       diffLayout: loadDiffLayout(empty),
       newRepoView: loadNewRepoView(empty),
+      stashView: loadStashView(empty),
       cloneRoot: loadCloneRoot(empty),
       cloneByOwner: loadCloneByOwner(empty),
     });

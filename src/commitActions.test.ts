@@ -92,7 +92,7 @@ it("isPushRejected", () => {
 });
 
 it("autoStashOf", () => {
-  const s = (message: string): Stash => ({ name: "stash@{0}", hash: "h", message, time: 0 });
+  const s = (message: string): Stash => ({ name: "stash@{0}", hash: "h", message, time: 0, base: null });
   expect(autoStashOf([s("On main: 別的"), s("On main: Kumiko：操作前自動存入")])?.message).toContain("操作前");
   expect(autoStashOf([s("On main: Kumiko：拖放合併前自動存入")])).not.toBeNull();
   expect(autoStashOf([s("On main: 別的")])).toBeNull();

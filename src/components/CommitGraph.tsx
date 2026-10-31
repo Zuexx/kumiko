@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { Commit, PrSummary } from "../api";
+import type { Commit, PrSummary, Stash } from "../api";
+import { stashLabel } from "../stash";
 import { checkSummary, CK_ICON, prNum } from "../pr";
 import { edgeLit, type RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
@@ -11,6 +12,8 @@ export interface GraphRowData {
   parents: string[];
   commit?: Commit;
   wip?: boolean;
+  /** 畫在提交圖上的暫存（B 版） */
+  stash?: Stash;
 }
 
 export type PillKind = "head" | "local" | "remote" | "tag";
@@ -126,7 +129,7 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     });
     l.after.forEach((h, k) => {
       if (h === null) return;
-      if (k === l.col) P(`M${X(k)} ${yc}V${y1}`, k, c.hash, h, !!c.wip);
+      if (k === l.col) P(`M${X(k)} ${yc}V${y1}`, k, c.hash, h, !!c.wip || !!c.stash);
       else if (l.extra.includes(k) && l.before[k] !== h) P(curve(X(l.col), yc, X(k), y1, true), k, c.hash, h);
       else P(`M${X(k)} ${yc}V${y1}`, k, l.afterFrom[k], h);
     });
@@ -143,7 +146,10 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     const op = dim ? 0.22 : 1;
     const merge = c.parents.length > 1;
     const cm = c.commit;
-    if (c.wip) {
+    if (c.stash) {
+      const r = 5.5;
+      nodes.push(<rect key={c.hash} x={x - r} y={yc - r} width={2 * r} height={2 * r} rx={2.5} fill="var(--bg)" stroke="var(--accent)" strokeWidth={1.8} strokeDasharray="3 2" opacity={op} />);
+    } else if (c.wip) {
       nodes.push(<circle key={c.hash} cx={x} cy={yc} r={T.node === "ring" ? 6 : T.nodeR - 1} fill="var(--bg)" stroke={lc} strokeWidth={2} strokeDasharray="3 2.5" />);
     } else if (T.node !== "ring" && !merge && cm) {
       const r = T.nodeR;
@@ -170,13 +176,13 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     } else {
       nodes.push(<circle key={c.hash} cx={x} cy={yc} r={merge ? 3.2 : T.nodeR} fill={merge ? lc : "var(--bg)"} stroke={lc} strokeWidth={2} opacity={op} />);
     }
-    if (sel && !c.wip) nodes.push(<circle key={c.hash + "-sel"} cx={x} cy={yc} r={(T.node === "ring" ? T.nodeR : merge ? 5 : T.nodeR) + 4} fill="none" stroke={lc} strokeWidth={1.5} opacity={0.7} />);
+    if (sel && !c.wip && !c.stash) nodes.push(<circle key={c.hash + "-sel"} cx={x} cy={yc} r={(T.node === "ring" ? T.nodeR : merge ? 5 : T.nodeR) + 4} fill="none" stroke={lc} strokeWidth={1.5} opacity={0.7} />);
     if (focus?.fork.has(c.hash)) forks.push({ x, y: yc });
 
     // ---- 文字列 ----
     const band = sel ? { background: `linear-gradient(90deg,${alpha(lc, T.bandAlpha + 0.08)},${alpha(lc, T.bandAlpha)} 40%,var(--sel))` } : undefined;
     rowEls.push(
-      <div key={c.hash} className={`row${sel ? " sel" : ""}${dim ? " dim" : ""}${c.wip ? " wip" : ""}`}
+      <div key={c.hash} className={`row${sel ? " sel" : ""}${dim ? " dim" : ""}${c.wip ? " wip" : ""}${c.stash ? " stash" : ""}`}
         style={{ top: y0, height: R, gridTemplateColumns: tpl, ...band }}
         onMouseDown={() => props.onSelect(c.hash)}
         onContextMenu={(e) => { e.preventDefault(); props.onSelect(c.hash); if (!c.wip) props.onContext(c.hash, e.clientX, e.clientY); }}>
@@ -196,9 +202,10 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
           })()}
         </div>
         <div />
-        <div className="msg">{focus?.fork.has(c.hash) && <span className="forktag">分岔點</span>}{c.wip ? <><b>// 進行中的變更</b>　{props.wipText}</> : cm?.subject}</div>
+        <div className="msg">{focus?.fork.has(c.hash) && <span className="forktag">分岔點</span>}{c.wip ? <><b>// 進行中的變更</b>　{props.wipText}</>
+          : c.stash ? <><span className="stashpill">{c.stash.name}</span>　{stashLabel(c.stash.message).text}</> : cm?.subject}</div>
         <div className="au">{cm?.author}</div>
-        <div className="dt" title={cm ? new Date(cm.time * 1000).toLocaleString("zh-TW") : undefined}>{cm ? relTime(cm.time) : ""}</div>
+        <div className="dt" title={cm ? new Date(cm.time * 1000).toLocaleString("zh-TW") : undefined}>{cm ? relTime(cm.time) : c.stash ? relTime(c.stash.time) : ""}</div>
       </div>,
     );
   }

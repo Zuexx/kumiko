@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 // ---------- 對話框 ----------
 
 export type DialogSpec =
-  | { kind: "confirm"; title: string; text: string; ok: string; danger?: boolean; onOk: () => void }
+  | { kind: "confirm"; title: string; text: string; ok: string; danger?: boolean; onOk: () => void; cancel?: string; onCancel?: () => void }
   | { kind: "prompt"; title: string; text?: string; placeholder?: string; initial?: string; optional?: boolean; ok: string; onOk: (v: string) => void };
 
 export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => void }) {
@@ -28,7 +28,7 @@ export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => voi
           <input autoFocus value={v} placeholder={spec.placeholder} onChange={(e) => setV(e.target.value)} spellCheck={false} />
         )}
         <div className="acts">
-          <button className="btn" onClick={onClose}>取消</button>
+          <button className="btn" onClick={() => { if (spec.kind === "confirm") spec.onCancel?.(); onClose(); }}>{spec.kind === "confirm" && spec.cancel ? spec.cancel : "取消"}</button>
           <button ref={okRef} className={`btn ${spec.kind === "confirm" && spec.danger ? "danger" : "pri"}`} onClick={submit}>{spec.ok}</button>
         </div>
       </div>

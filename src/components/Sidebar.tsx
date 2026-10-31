@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import type { Ref, Refs, Stash } from "../api";
 import { cloudSlash } from "../refEdit";
-import { IcCloudOff } from "./icons";
+import { stashLabel } from "../stash";
+import { relTime } from "../themes";
+import { IcApply, IcCloudOff, IcPop, IcStash, IcTrash } from "./icons";
 
 interface Props {
   refs: Refs;
@@ -10,7 +12,16 @@ interface Props {
   onClickRef: (r: Ref) => void;
   onCheckout: (r: Ref) => void;
   onBranchMenu: (r: Ref, x: number, y: number) => void;
-  onStashPop: (s: Stash) => void;
+  /** 暫存：點一下選取、雙擊取出、右鍵選單；acts 給了就在滑過時顯示小按鈕（A 版） */
+  stash: {
+    selected: string | null;
+    onSelect: (s: Stash) => void;
+    onPop: (s: Stash) => void;
+    onMenu: (s: Stash, x: number, y: number) => void;
+    acts?: { onApply: (s: Stash) => void; onDrop: (s: Stash) => void };
+    /** C 版：畫在選取的暫存下面 */
+    inline?: ReactNode;
+  };
   /** 畫在最上方的內容（C 版的儲存庫清單） */
   top?: ReactNode;
   /** 畫在遠端之後、標籤之前（拉取要求區） */
@@ -23,7 +34,7 @@ interface Props {
   editing?: { name: string; node: ReactNode | null } | null;
 }
 
-export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, onStashPop, top, extra, undoSlot, remoteTags, editing }: Props) {
+export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, stash, top, extra, undoSlot, remoteTags, editing }: Props) {
   const [closed, setClosed] = useState<Set<string>>(new Set(["tags"]));
   const toggle = (k: string) => setClosed((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
@@ -88,12 +99,29 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
 
       {head("stash", "暫存", refs.stashes.length)}
       {!closed.has("stash") && (refs.stashes.length
-        ? refs.stashes.map((s) => (
-            <div key={s.name} className="it" title={`${s.name}\n雙擊取出`} onDoubleClick={() => onStashPop(s)}>
-              <span className="dot" style={{ background: "var(--muted)" }} />
-              <span className="nm">{s.message}</span>
-            </div>
-          ))
+        ? refs.stashes.map((s) => {
+            const on = stash.selected === s.hash;
+            const act = (f: (s: Stash) => void) => (e: MouseEvent) => { e.stopPropagation(); f(s); };
+            return (
+              <div key={s.hash}>
+                <div className={`it stash${on ? " on" : ""}${stash.acts ? " hovacts" : ""}`} title={`${s.name}\n${s.message}\n雙擊取出`}
+                  onClick={() => stash.onSelect(s)} onDoubleClick={() => stash.onPop(s)}
+                  onContextMenu={(e) => { e.preventDefault(); stash.onSelect(s); stash.onMenu(s, e.clientX, e.clientY); }}>
+                  <span className="ic"><IcStash width={13} height={13} /></span>
+                  <span className="nm">{stashLabel(s.message).text}</span>
+                  <span className="tm">{relTime(s.time)}</span>
+                  {stash.acts && (
+                    <span className="sacts" onDoubleClick={(e) => e.stopPropagation()}>
+                      <span title="取出" onClick={act(stash.onPop)}><IcPop width={13} height={13} /></span>
+                      <span title="套用但保留" onClick={act(stash.acts.onApply)}><IcApply width={13} height={13} /></span>
+                      <span className="dg" title="刪除" onClick={act(stash.acts.onDrop)}><IcTrash width={13} height={13} /></span>
+                    </span>
+                  )}
+                </div>
+                {on && stash.inline}
+              </div>
+            );
+          })
         : <div className="empty">沒有暫存</div>)}
     </div>
   );

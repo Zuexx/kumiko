@@ -23,6 +23,8 @@ export interface Ctx {
   shot(name: string): Promise<void>;
   /** 清空設定後開啟這些儲存庫（第一個是目前分頁） */
   open(...dirs: string[]): Promise<void>;
+  /** 改幾個設定（localStorage）後重新載入，開著的儲存庫不變 */
+  prefs(kv: Record<string, string>): Promise<void>;
   /** 清空設定回到歡迎頁 */
   reset(): Promise<void>;
   log(msg: string): void;
@@ -79,7 +81,13 @@ for (const name of flows) {
     await sleep(500);
     await s.wait(".rows");
   };
-  const ctx: Ctx = { s, shot, open, reset, log: (m) => { lines.push(m); console.log(`  ${m}`); } };
+  const prefs = async (kv: Record<string, string>) => {
+    await s.exec(`for (const [k, v] of Object.entries(arguments[0])) localStorage.setItem(k, v);
+      location.reload();`, kv);
+    await sleep(500);
+    await s.wait(".rows");
+  };
+  const ctx: Ctx = { s, shot, open, prefs, reset, log: (m) => { lines.push(m); console.log(`  ${m}`); } };
   console.log(`▶ ${name}`);
   try {
     await s.wait("#root > *");
