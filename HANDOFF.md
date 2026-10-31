@@ -12,7 +12,8 @@
 - 19 檔案右鍵 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
 - 20 定時自動擷取 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
 - 22 捲動載入更多 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
-- 下一步：17／19／20／22 這批給 user 驗收清單（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
+- 10/31 user：17／19／20／22 先不逐項驗收，使用中有問題再回報（驗收清單在對話裡給過）。
+- 剩下：21 快捷鍵與指令面板、26 Bitbucket／GitLab。（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
 - `kumiko-history` 裡的東西 10/30 已刪，只剩空資料夾（被別的程式佔用刪不掉，之後再刪）。
 - 測試（Windows，main）：前端 vitest 343 項、後端 Rust 412 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
