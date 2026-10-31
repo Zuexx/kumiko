@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 語言小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.14);
+  --blue:#7aa2f7;--green:#9ece6a;--warn:#e0af68;--red:#f87171;
+  --shadow:0 18px 60px rgba(0,0,0,.6);
+  --font:"Segoe UI","Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body,#root{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.switch{position:fixed;bottom:16px;left:16px;z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:16px;right:16px;width:360px;z-index:99;color:var(--muted);font-size:12px;background:#000c;border:1px solid var(--line);border-radius:8px;padding:8px 12px;line-height:1.7}
+.note b{color:var(--text)}
+
+.app{height:100%;display:grid;grid-template-rows:52px 1fr}
+.app.dim{filter:brightness(.5)}
+.toolbar{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line);margin-right:8px}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.tb{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 10px 7px;color:var(--muted);font-size:11px;border:0;background:none;border-radius:6px}
+.tb:hover{background:var(--hover)}
+.tb i{width:18px;height:18px;border:2px solid currentColor;border-radius:5px;display:block;opacity:.7}
+.tb .sub{position:absolute;left:0;right:0;bottom:-3px;text-align:center;font-size:9px;line-height:9px;opacity:.8;white-space:nowrap}
+.spacer{flex:1}
+.search{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 10px;height:30px;width:280px;color:var(--muted)}
+.search kbd{margin-left:auto}
+kbd{font-family:var(--font);font-size:11px;color:var(--muted);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;line-height:17px;background:var(--panel)}
+.globe{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--muted);margin-left:6px}
+.globe.on{border-color:var(--accent);color:var(--text)}
+.menu{position:absolute;top:46px;right:12px;width:200px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;z-index:20}
+.menu div{display:flex;justify-content:space-between;padding:7px 10px;border-radius:6px}
+.menu div.on{background:var(--sel)}
+.menu div em{font-style:normal;color:var(--muted);font-size:11px}
+
+.main{display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line)}
+.side h4{margin:14px 14px 6px;font-size:11px;color:var(--muted);font-weight:700;text-transform:none}
+.it{display:flex;align-items:center;gap:8px;padding:0 10px;height:28px;margin:0 6px;border-radius:6px}
+.it.on{background:var(--sel)}
+.it .dot{width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.it .n{margin-left:auto;color:var(--muted);font-size:11px}
+.graph{border-right:1px solid var(--line);overflow:hidden}
+.ghead{display:grid;grid-template-columns:120px 1fr 110px 90px;gap:10px;padding:0 14px;height:28px;align-items:center;color:var(--muted);font-size:11px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:120px 1fr 110px 90px;gap:10px;padding:0 14px;height:30px;align-items:center}
+.row.on{background:var(--sel)}
+.row .lane{display:flex;gap:10px;padding-left:6px}
+.row .lane i{width:10px;height:10px;border-radius:50%;border:2px solid var(--blue)}
+.row .lane i.p{border-color:#bb9af7}
+.row .who,.row .when{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:#7aa2f733;color:var(--blue);margin-right:6px}
+.det{background:var(--panel);padding:14px;display:flex;flex-direction:column;gap:10px}
+.det h3{margin:0;font-size:14px}
+.det .meta{color:var(--muted);font-size:12px;line-height:1.7}
+.det .lbl{font-size:11px;color:var(--muted);font-weight:700;margin-top:6px}
+.file{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:12px}
+.file b{font-family:var(--font);font-size:10px;padding:0 5px;border-radius:3px;background:#9ece6a33;color:var(--green)}
+.file b.m{background:#e0af6833;color:var(--warn)}
+.btns{display:flex;gap:6px;margin-top:auto}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:6px 12px}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+
+/* 設定頁 */
+.overlay{position:fixed;inset:0;display:grid;place-items:center;z-index:30}
+.settings{width:720px;height:520px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);display:grid;grid-template-columns:180px 1fr;overflow:hidden}
+.settings nav{background:var(--panel2);border-right:1px solid var(--line);padding:12px 6px}
+.settings nav div{padding:7px 12px;border-radius:6px;color:var(--muted)}
+.settings nav div.on{background:var(--sel);color:var(--text)}
+.settings section{padding:18px 22px;overflow:auto}
+.settings h2{margin:0 0 14px;font-size:16px}
+.field{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);gap:20px}
+.field .t b{display:block}
+.field .t small{color:var(--muted);font-size:12px}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:2px}
+.seg span{padding:5px 12px;border-radius:5px;color:var(--muted);white-space:nowrap}
+.seg span.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+
+/* 歡迎頁 */
+.welcome{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:30}
+.wcard{width:460px;text-align:center}
+.wcard .logo{width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#a78bfa,#7aa2f7);margin:0 auto 16px}
+.wcard h1{margin:0 0 6px;font-size:22px}
+.wcard p{color:var(--muted);margin:0 0 22px}
+.langs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.lang{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:16px;text-align:left}
+.lang.on{border-color:var(--accent);background:var(--sel)}
+.lang b{display:block;font-size:15px;margin-bottom:4px}
+.lang small{color:var(--muted)}
+.wcard .hint{color:var(--muted);font-size:12px;margin-top:12px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<div class="switch">
+  <button data-v="A" class="on">A 設定頁</button>
+  <button data-v="B">B 第一次開啟時選</button>
+  <button data-v="C">C 工具列切換</button>
+  <span class="sep"></span>
+  <button data-l="zh" class="on">中文</button>
+  <button data-l="en">English</button>
+</div>
+<div class="note" id="note"></div>
+
+<script>
+const T = {
+  zh: {
+    repo:"儲存庫", branch:"分支", fetch:"擷取", fetchSub:"3 分鐘前", pull:"拉取", push:"推送", newBranch:"分支", stash:"暫存", undo:"復原",
+    search:"搜尋提交、分支、檔案…", local:"本機分支", remote:"遠端", tags:"標籤", stashes:"暫存區",
+    hGraph:"圖", hMsg:"說明", hWho:"作者", hWhen:"時間",
+    m1:"指令面板與快捷鍵", m2:"修正：工具列小字被切掉", m3:"提交圖分批載入", m4:"定時自動擷取", m5:"合併 feat/stash",
+    t1:"2 小時前", t2:"5 小時前", t3:"昨天", t4:"2 天前", t5:"3 天前",
+    files:"變更的檔案（3）", commit:"提交", parent:"上一筆", copy:"複製編號", checkout:"切換到這裡",
+    settings:"設定", general:"一般", appearance:"外觀", accounts:"帳號", layouts:"版面",
+    language:"語言", languageHint:"介面語言，切換後立刻生效", system:"跟系統", sysNote:"（目前是 English）",
+    theme:"提交圖主題", themeHint:"線條、節點與配色", fetchInt:"自動擷取", fetchIntHint:"背景定時抓遠端更新", min:"5 分鐘",
+    welcome:"歡迎使用 Kumiko", welcomeSub:"先選介面語言，之後可以在設定裡改", cont:"繼續", detected:"已依系統語言預選",
+  },
+  en: {
+    repo:"Repository", branch:"Branch", fetch:"Fetch", fetchSub:"3 min ago", pull:"Pull", push:"Push", newBranch:"Branch", stash:"Stash", undo:"Undo",
+    search:"Search commits, branches, files…", local:"Branches", remote:"Remotes", tags:"Tags", stashes:"Stashes",
+    hGraph:"Graph", hMsg:"Description", hWho:"Author", hWhen:"Date",
+    m1:"指令面板與快捷鍵", m2:"修正：工具列小字被切掉", m3:"提交圖分批載入", m4:"定時自動擷取", m5:"Merge feat/stash",
+    t1:"2 hours ago", t2:"5 hours ago", t3:"yesterday", t4:"2 days ago", t5:"3 days ago",
+    files:"Changed files (3)", commit:"Commit", parent:"Parent", copy:"Copy hash", checkout:"Check out",
+    settings:"Settings", general:"General", appearance:"Appearance", accounts:"Accounts", layouts:"Layouts",
+    language:"Language", languageHint:"Interface language. Takes effect immediately.", system:"System", sysNote:"(currently English)",
+    theme:"Graph theme", themeHint:"Lines, nodes and colors", fetchInt:"Auto-fetch", fetchIntHint:"Fetch from remotes in the background", min:"5 min",
+    welcome:"Welcome to Kumiko", welcomeSub:"Choose a language. You can change it later in Settings.", cont:"Continue", detected:"Preselected from your system language",
+  },
+};
+const NOTES = {
+  A:"<b>A 設定頁</b>：設定 → 一般最上面加「語言」，三個選項：跟系統／繁體中文／English。預設「跟系統」，系統是中文就中文，其他語言一律英文。切換立刻生效，不用重開。",
+  B:"<b>B 第一次開啟時選</b>：第一次啟動先出現選語言的畫面（依系統預選好），按繼續才進歡迎頁。之後一樣在設定頁改（同 A）。",
+  C:"<b>C 工具列切換</b>：工具列右上角放一個 🌐 按鈕，點開直接選語言；設定頁也有同樣的選項（同 A）。適合常常切換的人。",
+};
+let view = "A", lang = "zh", menu = true;
+
+function app(t, extra = "", dim = false) {
+  const rows = [["m1","t1","Zuexx",1],["m2","t2","Zuexx",0],["m3","t3","Zuexx",0],["m4","t4","Zuexx",0],["m5","t5","Zuexx",0]];
+  return `<div class="app ${dim ? "dim" : ""}">
+  <div class="toolbar">
+    <div class="tb-group"><small>${t.repo}</small><span>kumiko</span></div>
+    <div class="tb-group"><small>${t.branch}</small><span>main</span></div>
+    <button class="tb"><i></i>${t.undo}</button>
+    <button class="tb"><i></i>${t.fetch}<span class="sub">${t.fetchSub}</span></button>
+    <button class="tb"><i></i>${t.pull}</button>
+    <button class="tb"><i></i>${t.push}</button>
+    <button class="tb"><i></i>${t.newBranch}</button>
+    <button class="tb"><i></i>${t.stash}</button>
+    <span class="spacer"></span>
+    <div class="search">${t.search}<kbd>Ctrl P</kbd></div>
+    ${extra}
+  </div>
+  <div class="main">
+    <div class="side">
+      <h4>${t.local}</h4>
+      <div class="it on"><span class="dot"></span>main<span class="n">↑0 ↓0</span></div>
+      <div class="it"><span class="dot" style="background:#bb9af7"></span>feat/locale</div>
+      <h4>${t.remote}</h4>
+      <div class="it"><span class="dot" style="background:var(--muted)"></span>origin</div>
+      <h4>${t.tags}</h4>
+      <div class="it">v0.1.0-beta.2</div>
+      <h4>${t.stashes}</h4>
+      <div class="it" style="color:var(--muted)">—</div>
+    </div>
+    <div class="graph">
+      <div class="ghead"><span>${t.hGraph}</span><span>${t.hMsg}</span><span>${t.hWho}</span><span>${t.hWhen}</span></div>
+      ${rows.map(([m, w, a, on], i) => `<div class="row ${on ? "on" : ""}"><span class="lane"><i></i>${i === 4 ? '<i class="p"></i>' : ""}</span><span class="msg">${i === 0 ? '<span class="chip">main</span>' : ""}${t[m]}</span><span class="who">${a}</span><span class="when">${t[w]}</span></div>`).join("")}
+    </div>
+    <div class="det">
+      <h3>${t.m1}</h3>
+      <div class="meta">Zuexx · ${t.t1}<br>${t.commit} 27afe52 · ${t.parent} f56f510</div>
+      <div class="lbl">${t.files}</div>
+      <div class="file"><b class="m">M</b>src/RepoView.tsx</div>
+      <div class="file"><b>A</b>src/palette.ts</div>
+      <div class="file"><b>A</b>src/shortcuts.ts</div>
+      <div class="btns"><button class="btn">${t.copy}</button><button class="btn pri">${t.checkout}</button></div>
+    </div>
+  </div>
+</div>`;
+}
+
+function settings(t) {
+  const cur = lang === "zh" ? 1 : 2;
+  return `<div class="overlay"><div class="settings">
+    <nav><div class="on">${t.general}</div><div>${t.appearance}</div><div>${t.layouts}</div><div>${t.accounts}</div></nav>
+    <section>
+      <h2>${t.general}</h2>
+      <div class="field"><div class="t"><b>${t.language}</b><small>${t.languageHint}</small></div>
+        <div class="seg"><span>${t.system}</span><span class="${cur === 1 ? "on" : ""}">繁體中文</span><span class="${cur === 2 ? "on" : ""}">English</span></div></div>
+      <div class="field"><div class="t"><b>${t.fetchInt}</b><small>${t.fetchIntHint}</small></div><div class="seg"><span class="on">${t.min}</span></div></div>
+      <div class="field"><div class="t"><b>${t.theme}</b><small>${t.themeHint}</small></div><div class="seg"><span class="on">石墨極簡</span></div></div>
+    </section>
+  </div></div>`;
+}
+
+function welcome(t) {
+  return `<div class="welcome"><div class="wcard">
+    <div class="logo"></div>
+    <h1>${t.welcome}</h1>
+    <p>${t.welcomeSub}</p>
+    <div class="langs">
+      <div class="lang ${lang === "zh" ? "on" : ""}" data-pick="zh"><b>繁體中文</b><small>台灣</small></div>
+      <div class="lang ${lang === "en" ? "on" : ""}" data-pick="en"><b>English</b><small>United States</small></div>
+    </div>
+    <button class="btn pri" style="width:100%">${t.cont}</button>
+    <div class="hint">${t.detected}</div>
+  </div></div>`;
+}
+
+function render() {
+  const t = T[lang];
+  let html;
+  if (view === "A") html = app(t, "", true) + settings(t);
+  else if (view === "B") html = welcome(t);
+  else {
+    const g = `<button class="globe ${menu ? "on" : ""}" id="globe">🌐 ${lang === "zh" ? "中文" : "EN"}</button>`;
+    const m = menu ? `<div class="menu">
+      <div><span>${t.system}</span><em>${t.sysNote}</em></div>
+      <div class="${lang === "zh" ? "on" : ""}" data-pick="zh"><span>繁體中文</span></div>
+      <div class="${lang === "en" ? "on" : ""}" data-pick="en"><span>English</span></div></div>` : "";
+    html = app(t, g + m);
+  }
+  document.getElementById("root").innerHTML = html;
+  document.getElementById("note").innerHTML = NOTES[view] +
+    "<br><br>右下方切「中文／English」看整個畫面翻成英文的樣子。提交訊息、分支名、作者是使用者自己的內容，<b>不翻</b>（所以英文介面裡仍有中文提交訊息）。";
+  document.querySelectorAll("[data-pick]").forEach((el) => el.onclick = () => { lang = el.dataset.pick; sync(); render(); });
+  const gl = document.getElementById("globe");
+  if (gl) gl.onclick = () => { menu = !menu; render(); };
+}
+function sync() {
+  document.querySelectorAll("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
+  document.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === view));
+}
+document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { view = b.dataset.v; sync(); render(); });
+document.querySelectorAll("[data-l]").forEach((b) => b.onclick = () => { lang = b.dataset.l; sync(); render(); });
+render();
+</script>
+</body>
+</html>
