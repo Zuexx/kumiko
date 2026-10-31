@@ -50,6 +50,7 @@ export function stepTitle(s: UndoStep): Title {
     case "stashDrop": return [`刪除暫存「${stashText(d.subject)}」`];
     case "stashRename": return [`暫存改名為「${stashText(d.to)}」`];
     case "stashBranch": return ["從暫存建立分支 ", c(d.branch)];
+    case "ignore": return ["忽略 ", c(d.subject)];
     case "revert": return [`反轉提交「${d.subject ?? ""}」`];
     case "reset": return ["重設 ", c(d.branch ?? "HEAD"), " 到 ", c(d.to)];
     case "cherryPick": return [`揀選「${d.subject ?? ""}」`];
@@ -83,6 +84,7 @@ export function stepEffect(s: UndoStep, undone: boolean): string {
     case "stashDrop": return r("放回暫存區原本的位置");
     case "stashRename": return r(`改回「${stashText(d.from)}」`);
     case "stashBranch": return "無法自動復原";
+    case "ignore": return r(d.files.length ? `從 .gitignore 拿掉這條規則，${d.files.length} 個檔案恢復追蹤` : "從 .gitignore 拿掉這條規則");
     case "revert": return r("拿掉反轉提交");
     case "reset": case "cherryPick": case "rebase": return r(`${d.branch ?? "分支"} 退回之前的位置`);
     case "initial": return "第一筆提交無法復原";

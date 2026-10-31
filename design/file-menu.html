@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 檔案右鍵小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --danger:#f87171;--add:#9ece6a;--del:#f7768e;--mod:#e0af68;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:var(--muted);font-size:12px;background:#000a;border:1px solid var(--line);border-radius:8px;padding:6px 12px;max-width:90vw;text-align:center;line-height:1.6}
+
+.app{height:100%;display:grid;grid-template-rows:56px 1fr}
+.toolbar{display:flex;align-items:center;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line)}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.main{display:grid;grid-template-columns:240px 1fr 400px;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line)}
+.graph{border-right:1px solid var(--line);padding:8px 0}
+.grow{height:30px;display:flex;align-items:center;padding-left:26px;gap:12px;color:var(--muted)}
+.grow.on{background:var(--sel);color:var(--text)}
+.grow i{width:10px;height:10px;border-radius:50%;border:2px solid #7aa2f7}
+.grow.on i{border-style:dashed}
+.det{background:var(--panel);position:relative}
+.ftool{color:var(--muted);font-size:11px;padding:12px 16px 6px;font-weight:700;letter-spacing:.04em}
+.f{display:flex;align-items:center;gap:8px;height:28px;padding:0 12px 0 22px;margin:0 6px;border-radius:6px}
+.f.on{background:var(--sel)}
+.f .nm{flex:1}
+.f .dir{color:var(--muted);font-size:12px;margin-left:4px}
+.badge{font-size:10px;font-weight:700;width:16px;height:16px;border-radius:4px;display:grid;place-items:center;color:var(--accent-fg)}
+.badge.A{background:var(--add)}.badge.M{background:var(--mod)}.badge.D{background:var(--del)}.badge.U{background:var(--muted)}
+
+.menu{position:absolute;background:var(--panel2);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;min-width:220px;z-index:5}
+.menu .mi{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;border-radius:5px;white-space:nowrap}
+.menu .mi:hover,.menu .mi.hl{background:var(--hover)}
+.menu .mi.dis{color:var(--muted);opacity:.6}
+.menu .mi .k{margin-left:auto;color:var(--muted);font-size:11px;padding-left:18px}
+.menu .mi svg{width:14px;height:14px;color:var(--muted);flex:none}
+.menu .sep{height:1px;background:var(--line);margin:4px 6px}
+.menu .grp{font-size:10px;color:var(--muted);padding:6px 10px 2px;letter-spacing:.06em;font-weight:700}
+.menu .mi code{font-family:var(--mono);font-size:12px;color:var(--accent)}
+
+.overlay{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:20}
+.modal{width:480px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:20px 22px}
+.modal h3{margin:0 0 6px;font-size:15px}
+.modal p{margin:0 0 12px;color:var(--muted);line-height:1.6}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.opt.on{border-color:var(--accent);background:var(--sel)}
+.opt .r{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);margin-top:2px;flex:none}
+.opt.on .r{border-color:var(--accent);background:radial-gradient(var(--accent) 40%,transparent 45%)}
+.opt code{font-family:var(--mono);color:var(--accent)}
+.opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.chk{display:flex;gap:8px;align-items:center;margin:10px 0 2px;color:var(--text)}
+.chk i{width:14px;height:14px;border-radius:3px;background:var(--accent);display:grid;place-items:center;color:var(--accent-fg);font-style:normal;font-size:10px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--line);background:var(--panel);padding:6px 14px;border-radius:7px}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+
+.card{position:absolute;background:var(--panel2);border:1px solid var(--accent);border-radius:10px;box-shadow:var(--shadow);padding:12px;width:340px;z-index:6}
+.card h5{margin:0 0 8px;font-size:12px;color:var(--muted)}
+.pill{display:inline-block;padding:4px 10px;border:1px solid var(--line);border-radius:999px;margin:0 4px 6px 0;font-family:var(--mono);font-size:12px}
+.pill.on{border-color:var(--accent);background:var(--sel);color:var(--accent)}
+.card .hit{color:var(--muted);font-size:12px;margin:4px 0 8px}
+.toast{position:fixed;right:20px;bottom:56px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 14px;box-shadow:var(--shadow)}
+.toast b{color:var(--accent);margin-left:12px}
+</style>
+</head>
+<body>
+<div class="switch" id="sw"></div>
+<div class="app">
+  <div class="toolbar"><div class="tb-group"><small>儲存庫</small><span>kumiko</span></div><div class="tb-group" style="border:0;padding-left:16px"><small>分支</small><span>main</span></div></div>
+  <div class="main">
+    <div class="side"></div>
+    <div class="graph">
+      <div class="grow on"><i></i>// 進行中的變更</div>
+      <div class="grow"><i></i>加入登入頁</div>
+      <div class="grow"><i></i>修正捲動</div>
+    </div>
+    <div class="det" id="det"></div>
+  </div>
+</div>
+<div id="layer"></div>
+<div class="note" id="note"></div>
+<script>
+const ic = {
+  open:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 3h4v4M13 3 7 9M11 9v4H3V5h4"/></svg>',
+  dir:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h4l1.5 1.5H14V12H2z"/></svg>',
+  hide:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M4 12 12 4"/></svg>',
+  hist:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>',
+  copy:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 11V3h8"/></svg>',
+};
+const S = Object.assign({ v: "A", scene: "menu" }, Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+const VIEWS = { A: "子選單", B: "對話框", C: "小卡片" };
+const SCENES = { menu: "右鍵選單", ignore: "加入忽略清單", done: "完成後", deleted: "已刪除的檔案" };
+function sw() {
+  const b = (k, v, l) => `<button class="${S[k] === v ? "on" : ""}" onclick="S.${k}='${v}';draw()">${l}</button>`;
+  document.getElementById("sw").innerHTML = Object.entries(VIEWS).map(([k, l]) => b("v", k, `${k} ${l}`)).join("") + '<span class="sep"></span>' + Object.entries(SCENES).map(([k, l]) => b("scene", k, l)).join("");
+}
+const files = [["app.ts", "src", "M"], ["debug.log", "logs", "U"], ["old.css", "src", "D"], ["README.md", "", "M"]];
+function det(sel) {
+  return `<div class="ftool">未暫存 4</div>` + files.map(([n, d, s], i) => `<div class="f${i === sel ? " on" : ""}"><span class="nm">${n}<span class="dir">${d}</span></span><span class="badge ${s}">${s === "U" ? "?" : s}</span></div>`).join("");
+}
+const mi = (icon, label, k = "", cls = "") => `<div class="mi ${cls}">${icon ? ic[icon] : '<span style="width:14px"></span>'}<span>${label}</span>${k ? `<span class="k">${k}</span>` : ""}</div>`;
+function menu(deleted, hlIgnore) {
+  const dis = deleted ? "dis" : "";
+  const top = 108 + (deleted ? 2 : 1) * 28;
+  const openPart = mi("open", "用預設程式開啟", deleted ? "檔案已刪除" : "", dis) + mi("dir", "在檔案總管中顯示", "", dis);
+  const tail = '<div class="sep"></div>' + mi("hist", "檔案歷史") + mi("", "逐行追溯", "", dis) + '<div class="sep"></div>' + mi("copy", "複製路徑") + mi("", "複製完整路徑");
+  if (S.v === "A") return `<div class="menu" style="left:40px;top:${top}px">${openPart}<div class="sep"></div>${mi("hide", "◂ 加入忽略清單", "", hlIgnore ? "hl" : "")}${tail}</div>`
+    + (hlIgnore ? `<div class="menu" style="left:-238px;top:${top + 64}px;min-width:270px">${mi("", "<code>logs/debug.log</code>", "只有這個檔")}${mi("", "<code>*.log</code>", "所有 .log", "hl")}${mi("", "<code>logs/</code>", "整個資料夾")}</div>` : "");
+  if (S.v === "B") return `<div class="menu" style="left:40px;top:${top}px">${openPart}<div class="sep"></div>${mi("hide", "加入忽略清單…", "", hlIgnore ? "hl" : "")}${tail}</div>`;
+  return `<div class="menu" style="left:40px;top:${top}px"><div class="grp">開啟</div>${openPart}<div class="grp">GIT</div>${mi("hide", "加入忽略清單", "", hlIgnore ? "hl" : "")}${mi("hist", "檔案歷史")}${mi("", "逐行追溯", "", dis)}<div class="grp">複製</div>${mi("copy", "路徑")}${mi("", "完整路徑")}</div>`;
+}
+function ignoreUI() {
+  if (S.v === "A") return menu(false, true);
+  if (S.v === "B") return `<div class="overlay"><div class="modal">
+    <h3>加入忽略清單</h3><p>寫進儲存庫根目錄的 .gitignore，之後 Git 不會再列出符合的檔案。</p>
+    <div class="opt"><span class="r"></span><div><code>logs/debug.log</code><small>只有這個檔案</small></div></div>
+    <div class="opt on"><span class="r"></span><div><code>*.log</code><small>所有 .log 檔，目前有 3 個：debug.log、build.log、logs/old/a.log</small></div></div>
+    <div class="opt"><span class="r"></span><div><code>logs/</code><small>整個 logs 資料夾（5 個檔案）</small></div></div>
+    <div class="chk"><i>✓</i>其中 1 個已在版本控制裡（build.log），一併停止追蹤（檔案留在磁碟上）</div>
+    <div class="acts"><button class="btn">取消</button><button class="btn pri">加入</button></div></div></div>`;
+  return `<div class="card" style="left:30px;top:150px"><h5>加入忽略清單（寫進 .gitignore）</h5>
+    <span class="pill">logs/debug.log</span><span class="pill on">*.log</span><span class="pill">logs/</span>
+    <div class="hit">符合 3 個檔案；build.log 已追蹤，會一併停止追蹤</div>
+    <div class="acts" style="margin-top:4px"><button class="btn">取消</button><button class="btn pri">加入</button></div></div>`;
+}
+function draw() {
+  sw();
+  location.hash = `v=${S.v}&scene=${S.scene}`;
+  const done = S.scene === "done";
+  document.getElementById("det").innerHTML = done ? det(-1).replace(/<div class="f"><span class="nm">debug\.log.*?<\/div>/, "").replace("未暫存 4", "未暫存 4　·　.gitignore 已修改") : det(S.scene === "deleted" ? 2 : 1)
+    + (S.scene === "menu" ? menu(false, false) : S.scene === "deleted" ? menu(true, false) : S.scene === "ignore" && S.v !== "B" ? ignoreUI() : "");
+  if (done) document.getElementById("det").innerHTML = det(-1).replace("debug.log", ".gitignore").replace('badge U">?', 'badge M">M').replace("未暫存 4", "未暫存 4").replace('<span class="dir">logs</span>', "");
+  document.getElementById("layer").innerHTML = (S.scene === "ignore" && S.v === "B" ? ignoreUI() : "") + (done ? '<div class="toast">已加入 <code>*.log</code> 到 .gitignore<b>復原</b></div>' : "");
+  document.getElementById("note").textContent = {
+    A: "A 子選單：滑到「加入忽略清單」直接挑規則，一步完成；看不到會影響哪些檔案。",
+    B: "B 對話框：列出三種規則與目前符合的檔案數；已追蹤的檔案可勾選一併停止追蹤。",
+    C: "C 小卡片：選單分組；忽略規則在檔案旁的小卡片裡挑，顯示符合幾個。",
+  }[S.v] + (S.scene === "deleted" ? "　已刪除的檔案：開啟、逐行追溯變灰。" : "") + (done ? "　完成後：檔案從清單消失、.gitignore 出現在變更裡，可按復原。" : "");
+}
+draw();
+</script>
+</body>
+</html>

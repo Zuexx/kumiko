@@ -67,6 +67,7 @@ pub enum Kind {
     CherryPick,
     Reset,
     RenameBranch,
+    Ignore,
 }
 
 impl Kind {
@@ -805,6 +806,12 @@ fn check_move(repo: &str, src: &Source, from: &State, want: &State, back: bool) 
             let ok = if e.kind == Kind::StashDrop && back { !there } else { there };
             if !ok { return Ok(Some("暫存區已經變了，無法安全復原".into())); }
         }
+        Source::Entry(e) if e.kind == Kind::Ignore => {
+            let want_now = if back { &e.detail.to } else { &e.detail.from };
+            if &crate::files::read_gitignore(repo) != want_now {
+                return Ok(Some("之後 .gitignore 又改過，無法安全復原".into()));
+            }
+        }
         Source::Entry(e) if e.kind == Kind::StashBranch => {
             return Ok(Some("從暫存建立分支無法自動復原；可以切回原本的分支，再刪掉新分支".into()))
         }
@@ -884,6 +891,13 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool, back:
             } else {
                 crate::stash::drop_sha(repo, &sha)?;
             }
+            return Ok(());
+        }
+        // 只動 .gitignore 和追蹤狀態；不用工作目錄快照（快照看不到被忽略的檔，重做時會誤刪）
+        (Some(Kind::Ignore), Source::Entry(e)) => {
+            let text = if back { &e.detail.from } else { &e.detail.to };
+            crate::files::write_gitignore(repo, text.as_deref())?;
+            if back { crate::files::retrack(repo, &e.detail.files)?; } else { crate::files::untrack(repo, &e.detail.files)?; }
             return Ok(());
         }
         (Some(Kind::StashRename), Source::Entry(e)) => {
