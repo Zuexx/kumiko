@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, errText, MARKERS_ERR, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type PrSummary, type UndoStep } from "./api";
+import { api, errText, MARKERS_ERR, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type Stash, type PrSummary, type UndoStep } from "./api";
 import { focusBranch, layoutGraph } from "./graph";
 import type { GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -8,6 +8,8 @@ import { DiffView, type FileTab, type FileTabsProps, type LineOp } from "./compo
 import { useFileHistory } from "./components/FileHistory";
 import { useBlame } from "./components/Blame";
 import type { BlameView, HistoryView } from "./history";
+import { stashLabel, withStashes, type StashView } from "./stash";
+import { StashDetail, StashInline, type StashFile } from "./components/StashPanel";
 import { ConflictEditor } from "./components/ConflictEditor";
 import type { ConflictView } from "./conflict";
 import { wipFiles } from "./wip";
@@ -83,7 +85,7 @@ export interface RepoViewProps {
   panes: Panes; setPanes: (p: Panes) => void;
   cols: GraphCols; setCols: (c: GraphCols) => void;
   conflictView: ConflictView; mergeView: MergeView; refEditView: RefEditView; prView: PrView; undoView: UndoView;
-  historyView: HistoryView; blameView: BlameView;
+  historyView: HistoryView; blameView: BlameView; stashView: StashView;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
@@ -106,7 +108,7 @@ export interface RepoViewProps {
 const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -223,8 +225,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       const head = refs?.headHash;
       list.unshift({ hash: WIP, parents: head ? [head] : [], wip: true });
     }
-    return list;
-  }, [commits, wipCount > 0, refs?.headHash]); // eslint-disable-line react-hooks/exhaustive-deps
+    return stashView === "B" && refs ? withStashes(list, refs.stashes) : list;
+  }, [commits, wipCount > 0, refs?.headHash, stashView === "B" && refs?.stashes]); // eslint-disable-line react-hooks/exhaustive-deps
   const graph = useMemo(() => layoutGraph(rows), [rows]);
   const parentsOf = useMemo(() => new Map(commits.map((c) => [c.hash, c.parents])), [commits]);
   const byHash = useMemo(() => new Map(commits.map((c) => [c.hash, c])), [commits]);
@@ -349,6 +351,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
 
   const onContext = useCallback((hash: string, x: number, y: number) => {
     if (!repo) return;
+    const st = refs?.stashes.find((s) => s.hash === hash);
+    if (st) return stashMenu(st, x, y);
     const c = byHash.get(hash);
     const anchor = new DOMRect(x, y, 0, 0);
     // 預覽失敗時仍開選單，只是少了三個操作
@@ -371,7 +375,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       ] });
     };
     api.actionPreview(repo.root, hash).then(open).catch(() => open(null));
-  }, [byHash, repo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [byHash, repo, refs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast("已複製")).catch(() => {});
 
@@ -549,6 +553,75 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
       });
     }).catch(() => {});
+  }
+
+  // ---------- 暫存區 ----------
+  const stashText = (s: Stash) => stashLabel(s.message).text;
+  // 取出有衝突時記著是哪一筆：衝突都解決後問要不要刪掉（seen＝已經看到衝突，免得狀態還沒刷新就問）
+  const stashPending = useRef<{ sha: string; text: string; seen: boolean } | null>(null);
+  function applyStash(s: Stash, keep: boolean) {
+    if (!repo) return;
+    const verb = keep ? "套用" : "取出";
+    run(keep ? "apply" : "pop", async () => {
+      const o = await api.stashApply(repo.root, s.hash, keep);
+      if (!o.conflict) {
+        toast(keep ? `已套用「${stashText(s)}」，暫存保留著` : `已取出「${stashText(s)}」`);
+        return;
+      }
+      stashPending.current = keep ? null : { sha: s.hash, text: stashText(s), seen: false };
+      setDialog({
+        kind: "confirm", title: `${verb}時有衝突`, ok: "解決衝突", cancel: `先不${verb}`,
+        text: `「${stashText(s)}」裡的變更和目前的檔案改到同一段。\n暫存還留著，沒有遺失。`,
+        onOk: () => {
+          setSelected(WIP);
+          api.status(repo.root).then((st) => { const f = wipFiles(st).conflicts[0]; if (f) openConflict(f.path); }).catch(() => {});
+        },
+        onCancel: () => {
+          stashPending.current = null;
+          if (o.backup) run("abandon", () => api.stashAbandon(repo.root, o.backup!), `已還原成${verb}前的樣子`);
+        },
+      });
+    });
+  }
+  useEffect(() => {
+    const p = stashPending.current;
+    if (!p || !status || !repo) return;
+    const n = wipFiles(status).conflicts.length;
+    if (n > 0) { p.seen = true; return; }
+    if (!p.seen) return;
+    stashPending.current = null;
+    if (refs?.stashes.some((s) => s.hash === p.sha)) setDialog({
+      kind: "confirm", title: "衝突都解決了，刪掉這筆暫存？", text: `「${p.text}」的變更已經在工作目錄裡。\n刪錯了可以按工具列的「復原」找回。`, ok: "刪除",
+      onOk: () => run("drop", () => api.stashDrop(repo.root, p.sha), "已刪除暫存"),
+    });
+  }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dropStash = (s: Stash) => repo && setDialog({
+    kind: "confirm", danger: true, ok: "刪除",
+    title: `刪除暫存「${stashText(s)}」？`, text: "這筆暫存的變更會從暫存區移除，工作目錄不受影響。\n刪錯了可以按工具列的「復原」找回。",
+    onOk: () => run("drop", () => api.stashDrop(repo.root, s.hash), "已刪除暫存"),
+  });
+  const stashActs = { onPop: (s: Stash) => applyStash(s, false), onApply: (s: Stash) => applyStash(s, true), onDrop: dropStash };
+  const stashTarget = (f: StashFile): DiffTarget => ({ key: f.key, path: f.path, origPath: f.origPath, mode: "commit", hash: f.hash, label: "暫存", status: f.status });
+  function stashMenu(s: Stash, x: number, y: number) {
+    if (!repo) return;
+    setMenu({ x, y, items: [
+      { label: "取出", onClick: () => applyStash(s, false) },
+      { label: "套用但保留", onClick: () => applyStash(s, true) },
+      { label: "看內容", onClick: () => selectRow(s.hash) },
+      { sep: true },
+      { label: "從這筆建立分支…", onClick: () => setDialog({
+        kind: "prompt", title: "從暫存建立分支", placeholder: "分支名稱", ok: "建立",
+        text: `從存入時的提交${s.base ? ` ${s.base.slice(0, 7)}` : ""}建立新分支、切過去並套用這筆暫存；成功後暫存會刪掉。`,
+        onOk: (name) => run("branch", () => api.stashBranch(repo.root, s.hash, name), `已建立 ${name} 並套用暫存`),
+      }) },
+      { label: "改訊息…", onClick: () => setDialog({
+        kind: "prompt", title: "改暫存的訊息", initial: stashLabel(s.message).named ? stashText(s) : "", placeholder: "訊息", ok: "儲存",
+        onOk: (m) => run("rename", () => api.stashRename(repo.root, s.hash, m), "已改訊息"),
+      }) },
+      { label: "複製訊息", onClick: () => copy(stashText(s)) },
+      { sep: true },
+      { label: "刪除…", onClick: () => dropStash(s), danger: true },
+    ] });
   }
 
   const metaRef = useRef(onMeta);
@@ -766,6 +839,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   if (!repo) return <TabFrame view={tabView} tabs={tabs} side={panes.side}><div className="loading">讀取中…</div></TabFrame>;
 
   const selCommit = selected && selected !== WIP ? byHash.get(selected) : undefined;
+  const selStash = selected ? refs?.stashes.find((s) => s.hash === selected) : undefined;
 
   const headRef = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch);
   const undoKey = isMac() ? "⌘" : "Ctrl+";
@@ -820,7 +894,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           kind: "prompt", title: "暫存目前的變更", text: "包含未追蹤的檔案。可以留空。", placeholder: "說明（選填）", ok: "暫存", optional: true,
           onOk: (m) => run("stash", () => api.stashPush(repo.root, m.trim() || null), "已暫存"),
         }), undefined, wipCount === 0)}
-        {tbBtn("pop", "取出", IcPop, () => run("pop", () => api.stashPop(repo.root, null), "已取出最新的暫存"), undefined, !refs?.stashes.length)}
+        {tbBtn("pop", "取出", IcPop, () => refs?.stashes[0] && applyStash(refs.stashes[0], false), undefined, !refs?.stashes.length)}
         <div className="spacer" />
         <div className="search">
           <IcSearch width={14} height={14} />
@@ -880,10 +954,17 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               {undoSteps.length > 8 && <div className="undo-more" onClick={() => setUndoAll(!undoAll)}>{undoAll ? "收起" : "顯示全部（最多 50 步）"}</div>}
             </> } : undefined}
             extra={<PrList state={prs} selected={prOpen?.kind === "detail" ? prOpen.number : null} onOpen={openPr} onNew={() => setPrOpen({ kind: "create", head: null })} onSettings={() => onSettings("acct")} />}
-            onStashPop={(s) => setDialog({
-              kind: "confirm", title: "取出這個暫存？", text: `${s.name}\n${s.message}`, ok: "取出",
-              onOk: () => run("pop", () => api.stashPop(repo.root, s.name), "已取出"),
-            })} />
+            stash={{
+              selected: selStash?.hash ?? null,
+              onSelect: (s) => { selectRow(s.hash); if (stashView === "B") setScrollTo({ hash: s.hash, n: Date.now() }); },
+              onPop: (s) => applyStash(s, false),
+              onMenu: stashMenu,
+              acts: stashView === "A" ? { onApply: (s) => applyStash(s, true), onDrop: dropStash } : undefined,
+              inline: stashView === "C" && selStash ? (
+                <StashInline repo={repo.root} stash={selStash} selectedKey={diffTarget?.key ?? null} busy={!!busy} acts={stashActs}
+                  onFile={(f) => setDiffTarget(stashTarget(f))} />
+              ) : undefined,
+            }} />
         ) : <div className="side">{tabView === "C" ? tabs : null}</div>}
 
         <div className="center">
@@ -933,6 +1014,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               onUnstage={(p) => run("unstage", () => api.unstage(repo.root, p))}
               onUnresolve={(p) => run("unresolve", () => api.unresolve(repo.root, [p]), `${p} 已回到衝突，點它重新解決`)}
               onDiscard={discard} onCommit={doCommit} />
+          ) : selStash && stashView !== "C" ? (
+            <StashDetail repo={repo.root} stash={selStash} treeMode={treeMode} selectedKey={diffTarget?.key ?? null} busy={!!busy} acts={stashActs}
+              onFile={(f) => setDiffTarget(stashTarget(f))} onJump={jump} onCopy={copy} />
+          ) : selStash ? (
+            <div className="empty" style={{ padding: 24 }}>暫存的內容在左側展開，點檔案看差異</div>
           ) : selCommit ? (
             <CommitDetail repo={repo.root} commit={selCommit} treeMode={treeMode} setTreeMode={setTreeMode}
               selectedKey={diffTarget?.key ?? null}

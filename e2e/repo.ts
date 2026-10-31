@@ -20,6 +20,7 @@ export class Repo {
     r.git("config", "user.name", "Kumiko Test");
     r.git("config", "user.email", "test@kumiko.invalid");
     r.git("config", "commit.gpgsign", "false");
+    r.git("config", "core.autocrlf", "false");
     return r;
   }
 

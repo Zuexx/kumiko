@@ -9,6 +9,8 @@ export const IcFetch = (p: P) => <svg {...base} {...p}><path d="M21 12a9 9 0 1 1
 export const IcBranch = (p: P) => <svg {...base} {...p}><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="8" r="2" /><path d="M6 7v10" /><path d="M18 10c0 5-12 3-12 7" /></svg>;
 export const IcStash = (p: P) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9" /><path d="M10 13h4" /></svg>;
 export const IcPop = (p: P) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9" /><path d="m10 15 2-2 2 2" /></svg>;
+export const IcApply = (p: P) => <svg {...base} {...p}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M4 15V6a2 2 0 0 1 2-2h9" /></svg>;
+export const IcTrash = (p: P) => <svg {...base} {...p}><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13" /></svg>;
 export const IcPalette = (p: P) => <svg {...base} {...p}><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A4.7 4.7 0 0 0 22 9.7C22 5.9 17.5 3 12 3z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="11" cy="7" r="1" /><circle cx="15.5" cy="7.5" r="1" /></svg>;
 export const IcSearch = (p: P) => <svg {...base} {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 export const IcClose = (p: P) => <svg {...base} {...p}><path d="M6 6l12 12M18 6 6 18" /></svg>;

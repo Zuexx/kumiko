@@ -59,6 +59,10 @@ pub enum Kind {
     Discard,
     StashPush,
     StashPop,
+    StashApply,
+    StashDrop,
+    StashRename,
+    StashBranch,
     Revert,
     CherryPick,
     Reset,
@@ -86,6 +90,8 @@ pub struct Detail {
     pub remote: Option<String>,
     pub sha: Option<String>,
     pub files: Vec<String>,
+    /// 暫存在清單裡的位置（復原時放回同一個位置）
+    pub index: Option<usize>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -770,7 +776,8 @@ fn kind_of(src: &Source) -> Option<Kind> {
 }
 
 /// 從 cur 走到 want 前，確認 cur 和 from 一致；回傳擋下的原因
-fn check_move(repo: &str, src: &Source, from: &State, want: &State) -> Result<Option<String>, String> {
+/// back＝復原（從 after 走回 before）；暫存區的操作前後狀態可能一模一樣，只能靠它分辨方向
+fn check_move(repo: &str, src: &Source, from: &State, want: &State, back: bool) -> Result<Option<String>, String> {
     if let Some(op) = crate::commands::operation_name(repo)? {
         return Ok(Some(format!("正在{op}，請先完成或中止")));
     }
@@ -785,11 +792,21 @@ fn check_move(repo: &str, src: &Source, from: &State, want: &State) -> Result<Op
         }
         Source::Entry(e) if e.kind == Kind::StashPop => {
             // 重做要再取出同一筆；復原則要暫存區沒被動過
-            let ok = match (&e.detail.sha, want == &e.after) {
+            let ok = match (&e.detail.sha, !back) {
                 (Some(sha), true) => stash_index(repo, sha)?.is_some(),
                 _ => cur.stash == from.stash,
             };
             if !ok { return Ok(Some("暫存區已經變了，無法安全復原".into())); }
+        }
+        Source::Entry(e) if matches!(e.kind, Kind::StashApply | Kind::StashDrop | Kind::StashRename) => {
+            let sha = e.detail.sha.as_deref().unwrap_or_default();
+            let there = crate::stash::index_of(repo, sha)?.is_some();
+            // 刪除的復原要那筆還不在清單裡；其餘都要那筆還在
+            let ok = if e.kind == Kind::StashDrop && back { !there } else { there };
+            if !ok { return Ok(Some("暫存區已經變了，無法安全復原".into())); }
+        }
+        Source::Entry(e) if e.kind == Kind::StashBranch => {
+            return Ok(Some("從暫存建立分支無法自動復原；可以切回原本的分支，再刪掉新分支".into()))
         }
         _ => {}
     }
@@ -801,12 +818,12 @@ fn check_move(repo: &str, src: &Source, from: &State, want: &State) -> Result<Op
 }
 
 /// 實際走一步：分支／HEAD 用 plan，工作目錄用快照，暫存區另外處理
-fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool) -> Result<(), String> {
+fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool, back: bool) -> Result<(), String> {
     let cur = capture(repo)?;
     match (kind_of(src), src) {
         (Some(Kind::DeleteRemote), Source::Entry(e)) => {
             let (remote, branch) = (e.detail.remote.clone().unwrap_or_default(), e.detail.branch.clone().unwrap_or_default());
-            if want == &e.before {
+            if back {
                 let sha = e.detail.sha.clone().ok_or("沒有記到原本的位置，無法推回去")?;
                 git(repo, &["push", &remote, &format!("{sha}:refs/heads/{branch}")])?;
             } else {
@@ -817,11 +834,11 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool) -> Re
         // 用 branch -m 改回去，上游設定才會跟著搬
         (Some(Kind::RenameBranch), Source::Entry(e)) => {
             let (old, new) = (e.detail.from.clone().unwrap_or_default(), e.detail.to.clone().unwrap_or_default());
-            if want == &e.before { git(repo, &["branch", "-m", &new, &old])?; } else { git(repo, &["branch", "-m", &old, &new])?; }
+            if back { git(repo, &["branch", "-m", &new, &old])?; } else { git(repo, &["branch", "-m", &old, &new])?; }
             return Ok(());
         }
         (Some(Kind::StashPush), Source::Entry(e)) => {
-            if want == &e.before { git(repo, &["stash", "pop", "-q"])?; }
+            if back { git(repo, &["stash", "pop", "-q"])?; }
             else {
                 let mut args = vec!["stash", "push", "--include-untracked"];
                 let m = e.detail.subject.clone().unwrap_or_default();
@@ -832,12 +849,15 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool) -> Re
         }
         (Some(Kind::StashPop), Source::Entry(e)) => {
             // detail.sha 是取出的那一筆（可能不是最上面那筆）；舊紀錄沒有就用最上面那筆
-            if want == &e.before {
+            if back {
                 let sha = e.detail.sha.clone().or_else(|| e.before.stash.clone()).ok_or("沒有記到暫存的內容")?;
                 restore(repo, want.wip.as_ref().unwrap())?;
-                let msg = git(repo, &["log", "-1", "--format=%s", &sha]).map(|m| m.trim().to_string()).unwrap_or_default();
-                let msg = if msg.is_empty() { "Kumiko：復原取出".to_string() } else { msg };
-                git(repo, &["stash", "store", "-m", &msg, &sha])?;
+                // 新紀錄記著原本的訊息與位置；舊紀錄沒有就用提交訊息、放最上面
+                let msg = e.detail.subject.clone().filter(|_| e.detail.index.is_some())
+                    .or_else(|| git(repo, &["log", "-1", "--format=%s", &sha]).ok().map(|m| m.trim().to_string()))
+                    .filter(|m| !m.is_empty())
+                    .unwrap_or_else(|| "Kumiko：復原取出".to_string());
+                crate::stash::insert_at(repo, e.detail.index.unwrap_or(0), &sha, &msg)?;
             } else {
                 let name = match &e.detail.sha {
                     Some(sha) => format!("stash@{{{}}}", stash_index(repo, sha)?.ok_or("暫存區裡找不到那一筆")?),
@@ -845,6 +865,31 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool) -> Re
                 };
                 git(repo, &["stash", "pop", "-q", &name])?;
             }
+            return Ok(());
+        }
+        (Some(Kind::StashApply), Source::Entry(e)) => {
+            if back {
+                restore(repo, want.wip.as_ref().ok_or("沒有記到套用前的檔案")?)?;
+            } else {
+                let sha = e.detail.sha.clone().ok_or("沒有記到暫存的內容")?;
+                let i = crate::stash::index_of(repo, &sha)?.ok_or("暫存區裡找不到那一筆")?;
+                git(repo, &["stash", "apply", "-q", &format!("stash@{{{i}}}")])?;
+            }
+            return Ok(());
+        }
+        (Some(Kind::StashDrop), Source::Entry(e)) => {
+            let sha = e.detail.sha.clone().ok_or("沒有記到暫存的內容")?;
+            if back {
+                crate::stash::insert_at(repo, e.detail.index.unwrap_or(0), &sha, e.detail.subject.as_deref().unwrap_or("Kumiko：復原刪除"))?;
+            } else {
+                crate::stash::drop_sha(repo, &sha)?;
+            }
+            return Ok(());
+        }
+        (Some(Kind::StashRename), Source::Entry(e)) => {
+            let sha = e.detail.sha.clone().ok_or("沒有記到暫存的內容")?;
+            let subject = if back { &e.detail.from } else { &e.detail.to };
+            crate::stash::set_subject(repo, &sha, subject.as_deref().unwrap_or_default())?;
             return Ok(());
         }
         _ => {}
@@ -922,7 +967,7 @@ pub fn check(repo: &str) -> Result<UndoCheck, String> {
     let Some((before, after, _, _)) = states(&it.src) else {
         return Ok(UndoCheck { blocked: Some("這是儲存庫的第一筆提交，無法復原".into()), pushed: false, can_revert: false, step: Some(it.step.clone()) });
     };
-    let blocked = check_move(repo, &it.src, &after, &before)?;
+    let blocked = check_move(repo, &it.src, &after, &before, true)?;
     Ok(UndoCheck { blocked, pushed: pushed(repo, &it.src), can_revert: can_revert(repo, &it.src), step: Some(it.step.clone()) })
 }
 
@@ -961,7 +1006,7 @@ pub fn undo_one(repo: &str, way: &str, expect: Option<&str>) -> Result<Step, Str
         return Ok(s);
     }
     let (before, after, soft, _) = states(&it.src).ok_or("無法復原")?;
-    covering(repo, &mut j, || apply(repo, &it.src, &after, &before, soft))?;
+    covering(repo, &mut j, || apply(repo, &it.src, &after, &before, soft, true))?;
     j.redo.push(it.step.id.clone());
     save(repo, &j)?;
     Ok(it.step)
@@ -974,7 +1019,7 @@ pub fn redo_one(repo: &str, expect: Option<&str>) -> Result<Step, String> {
     if expect.is_some_and(|e| e != id) { return Err(STALE.into()); }
     let it = list.iter().find(|i| i.step.id == id).cloned().ok_or("沒有可以重做的步驟")?;
     let (before, after, soft, _) = states(&it.src).ok_or("無法重做")?;
-    if let Some(b) = check_move(repo, &it.src, &before, &after)? { return Err(b); }
+    if let Some(b) = check_move(repo, &it.src, &before, &after, false)? { return Err(b); }
     // 重做提交用 reset --soft：暫存區必須還是那筆提交的內容，否則下次提交會悄悄帶進差異
     if soft {
         let (_, tip) = tips(&it.src).ok_or("無法重做")?;
@@ -983,7 +1028,7 @@ pub fn redo_one(repo: &str, expect: Option<&str>) -> Result<Step, String> {
             return Err("暫存區之後又變了，無法安全重做".into());
         }
     }
-    covering(repo, &mut j, || apply(repo, &it.src, &before, &after, soft))?;
+    covering(repo, &mut j, || apply(repo, &it.src, &before, &after, soft, false))?;
     j.redo.pop();
     save(repo, &j)?;
     let mut s = it.step;

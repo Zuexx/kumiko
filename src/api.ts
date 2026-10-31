@@ -27,7 +27,9 @@ export interface Ref {
   /** 遠端分支是該遠端的預設分支 */
   remoteHead: boolean;
 }
-export interface Stash { name: string; hash: string; message: string; time: number }
+export interface Stash { name: string; hash: string; message: string; time: number; base: string | null }
+export interface StashFiles { base: string; tracked: FileChange[]; untracked: string[]; untrackedHash: string | null }
+export interface StashOutcome { conflict: boolean; backup: { work: string; index: string } | null }
 export interface Refs {
   headBranch: string | null;
   headHash: string | null;
@@ -97,6 +99,8 @@ export interface Rejection { branch: string; upstream: string; remoteOnly: Remot
 export interface UndoDetail {
   branch: string | null; from: string | null; to: string | null; subject: string | null;
   source: string | null; remote: string | null; sha: string | null; files: string[];
+  /** 暫存在清單裡的位置 */
+  index?: number | null;
 }
 export interface UndoStep { id: string; kind: string; time: number; external: boolean; undone: boolean; detail: UndoDetail; message: string | null }
 export interface UndoCheck { blocked: string | null; pushed: boolean; canRevert: boolean; step: UndoStep | null }
@@ -228,6 +232,13 @@ export const api = {
   push: (repo: string) => invoke<string>("push", { repo }),
   stashPush: (repo: string, message: string | null) => invoke<void>("stash_push", { repo, message }),
   stashPop: (repo: string, name: string | null) => invoke<void>("stash_pop", { repo, name }),
+  stashFiles: (repo: string, sha: string) => invoke<StashFiles>("stash_files", { repo, sha }),
+  /** keep＝套用但保留；否則取出 */
+  stashApply: (repo: string, sha: string, keep: boolean) => invoke<StashOutcome>("stash_apply", { repo, sha, keep }),
+  stashAbandon: (repo: string, backup: { work: string; index: string }) => invoke<void>("stash_abandon", { repo, backup }),
+  stashDrop: (repo: string, sha: string) => invoke<void>("stash_drop", { repo, sha }),
+  stashRename: (repo: string, sha: string, message: string) => invoke<void>("stash_rename", { repo, sha, message }),
+  stashBranch: (repo: string, sha: string, branch: string) => invoke<void>("stash_branch", { repo, sha, branch }),
   conflictFile: (repo: string, path: string) => invoke<ConflictFile>("conflict_file", { repo, path }),
   resolveConflict: (repo: string, path: string, content: string) => invoke<void>("resolve_conflict", { repo, path, content }),
   resolveSide: (repo: string, path: string, side: "ours" | "theirs") => invoke<void>("resolve_side", { repo, path, side }),

@@ -12,6 +12,7 @@ import { loadMergeView, saveMergeView, type MergeView } from "./merge";
 import { loadRefEditView, saveRefEditView, type RefEditView } from "./refEdit";
 import { loadUndoView, saveUndoView, type UndoView } from "./undo";
 import { loadNewRepoView, saveNewRepoView, type NewRepoView } from "./newRepo";
+import { loadStashView, saveStashView, type StashView } from "./stash";
 import {
   DIFF_LAYOUT_EVENT, loadBlameView, loadDiffLayout, loadHistoryView, saveBlameView, saveDiffLayout, saveHistoryView,
   type BlameView, type DiffLayout, type HistoryView,
@@ -76,6 +77,8 @@ export default function App() {
   const [prView, setPrViewState] = useState<PrView>(loadPrView);
   const [newRepoView, setNewRepoViewState] = useState<NewRepoView>(loadNewRepoView);
   const setNewRepoView = (v: NewRepoView) => { setNewRepoViewState(v); saveNewRepoView(v); };
+  const [stashView, setStashViewState] = useState<StashView>(loadStashView);
+  const setStashView = (v: StashView) => { setStashViewState(v); saveStashView(v); };
   const setPrView = (v: PrView) => { setPrViewState(v); savePrView(v); };
   const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("kumiko.treeMode", "tree"));
   const setTreeMode = (m: TreeMode) => { setTreeModeState(m); save("kumiko.treeMode", m); };
@@ -151,10 +154,10 @@ export default function App() {
   const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
   useEffect(() => { void reloadGh(); }, [reloadGh]);
 
-  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, newRepoView, cloneRoot, cloneByOwner };
+  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, newRepoView, stashView, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
     theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView, refEditView: setRefEditView,
-    historyView: setHistoryView, blameView: setBlameView, diffLayout: saveDiffLayout, newRepoView: setNewRepoView,
+    historyView: setHistoryView, blameView: setBlameView, diffLayout: saveDiffLayout, newRepoView: setNewRepoView, stashView: setStashView,
     cloneRoot: setCloneRoot, cloneByOwner: setCloneByOwner,
   };
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
@@ -210,7 +213,7 @@ export default function App() {
             <div key={t.id} {...pageAttrs(on)}>
               {t.root ? (
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
-                  conflictView={conflictView} mergeView={mergeView} refEditView={refEditView} historyView={historyView} blameView={blameView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
+                  conflictView={conflictView} mergeView={mergeView} refEditView={refEditView} historyView={historyView} blameView={blameView} stashView={stashView} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} onSettings={openSettings}
                   tabView={tabView} tabs={inner} onClose={() => close(t.id)} gh={gh} reloadGh={reloadGh}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />

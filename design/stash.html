@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 暫存區管理小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --danger:#f87171;--ok:#9ece6a;--add:#9ece6a;--del:#f7768e;--mod:#e0af68;
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;--st:#7dcfff;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input,textarea{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:var(--muted);font-size:12px;background:#000a;border:1px solid var(--line);border-radius:8px;padding:6px 12px;max-width:90vw;text-align:center;line-height:1.6}
+
+.app{height:100%;display:grid;grid-template-rows:56px 1fr}
+.toolbar{display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line)}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.main{display:grid;grid-template-columns:260px 1fr 380px;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);padding-bottom:12px;position:relative;overflow:hidden}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700;display:flex;justify-content:space-between}
+.it{display:flex;align-items:center;gap:8px;padding:0 10px;height:28px;border-radius:6px;margin:0 6px;position:relative}
+.it.on{background:var(--sel)}
+.it.head .nm{font-weight:700}
+.it .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.it .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .tm{color:var(--muted);font-size:11px}
+.it .acts{display:flex;gap:2px}
+.it .acts span{width:22px;height:22px;display:grid;place-items:center;border-radius:5px;color:var(--muted)}
+.it .acts span:hover{background:var(--hover);color:var(--text)}
+.it .acts svg{width:14px;height:14px}
+.st-ic{width:14px;height:14px;color:var(--st);flex:none}
+.sub{margin:2px 6px 6px 30px;border-left:1px solid var(--line);padding-left:8px}
+.sub .f{display:flex;align-items:center;gap:6px;height:24px;font-size:12px;padding:0 6px;border-radius:5px}
+.sub .f.on{background:var(--sel)}
+.sub .f .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub .btnrow{display:flex;gap:6px;margin:6px 0 4px}
+.badge{font-size:10px;font-weight:700;width:16px;height:16px;border-radius:4px;display:grid;place-items:center;flex:none;color:var(--accent-fg)}
+.badge.A{background:var(--add)}.badge.M{background:var(--mod)}.badge.D{background:var(--del)}.badge.U{background:var(--muted)}
+
+.graph{position:relative;padding:8px 0;overflow:hidden;border-right:1px solid var(--line)}
+.row{display:flex;align-items:center;height:30px;padding-left:24px;gap:10px;position:relative}
+.row.on{background:var(--sel)}
+.row i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c);flex:none;background:var(--bg)}
+.row i.stash{border-radius:3px;border-style:dashed;--c:var(--st)}
+.row .lane{width:70px;display:flex;align-items:center;position:relative}
+.row .who{margin-left:auto;margin-right:16px;color:var(--muted);font-size:12px}
+.row .sha{color:var(--muted);font-family:var(--mono);font-size:11.5px;width:60px}
+.row .msg.st{color:var(--st)}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:5px;padding:1px 7px;font-size:11.5px;border:1px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.pill.st{--c:var(--st);border-style:dashed}
+.pill svg{width:11px;height:11px}
+.conn{position:absolute;left:5px;border-left:2px dashed var(--st);opacity:.6}
+
+.detail{background:var(--panel);overflow:hidden;display:flex;flex-direction:column}
+.dh{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.dh .k{font-size:11px;color:var(--st);font-weight:700;display:flex;align-items:center;gap:6px}
+.dh h3{margin:6px 0 4px;font-size:15px}
+.dh .meta{color:var(--muted);font-size:12px;line-height:1.7}
+.dh .meta code{font-family:var(--mono);font-size:11.5px;color:var(--text)}
+.dh .acts{display:flex;gap:6px;margin-top:12px}
+.flist{padding:8px 10px;border-bottom:1px solid var(--line)}
+.flist .f{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px}
+.flist .f.on{background:var(--sel)}
+.flist .f .nm{flex:1}
+.flist .f .n{font-size:11px;color:var(--muted);font-family:var(--mono)}
+.flist .grp{font-size:11px;color:var(--muted);margin:6px 8px 4px;font-weight:700}
+.diff{flex:1;overflow:hidden;font-family:var(--mono);font-size:12px;line-height:20px;padding:8px 0}
+.diff .h{color:var(--muted);padding:0 14px;background:var(--panel2)}
+.diff div{padding:0 14px;white-space:pre}
+.diff .a{background:color-mix(in srgb,var(--add) 12%,transparent);color:#c3e88d}
+.diff .d{background:color-mix(in srgb,var(--del) 12%,transparent);color:#ffb3c1}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.btn.sm{padding:3px 9px;font-size:12px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.dg{background:var(--danger);border-color:var(--danger);color:#1a0f0f;font-weight:700}
+.btn.ghostdg{color:var(--danger)}
+
+.ctx{position:absolute;background:var(--panel2);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:4px;min-width:230px;z-index:5}
+.ctx div{padding:6px 10px;border-radius:5px;display:flex;justify-content:space-between}
+.ctx div.hl{background:var(--accent);color:var(--accent-fg)}
+.ctx div.dg{color:var(--danger)}
+.ctx hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.ctx .new{font-size:10px;margin-left:6px;color:var(--accent)}
+.ctx small{color:var(--muted);font-size:11px}
+.ctx div.hl small,.ctx div.hl .new{color:var(--accent-fg)}
+
+.overlay{position:fixed;inset:56px 0 0 0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:10}
+.modal{width:420px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px 20px}
+.modal h3{margin:0 0 4px;font-size:15px}
+.modal p{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.6}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.toast{position:fixed;right:20px;bottom:56px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 14px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center;z-index:20}
+.toast b{color:var(--ok)}
+.toast a{color:var(--accent);cursor:pointer}
+.pick{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.pick .op{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--panel2)}
+.pick .op.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--panel2))}
+.pick .rd{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);flex:none;margin-top:2px}
+.pick .op.on .rd{border-color:var(--accent);background:radial-gradient(var(--accent) 40%,transparent 46%)}
+.pick small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+</style>
+</head>
+<body>
+<div class="switch" id="sw"></div>
+<div class="note" id="note"></div>
+<div class="app">
+  <div class="toolbar"><div class="tb-group"><small>儲存庫</small><span>kumiko</span></div><div class="tb-group"><small>分支</small><span>main</span></div></div>
+  <div class="main" id="main">
+    <div class="side" id="side"></div>
+    <div class="graph" id="graph"></div>
+    <div class="detail" id="detail"></div>
+  </div>
+</div>
+<div id="layer"></div>
+<script>
+const I = {
+  box:'<svg class="st-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="3" rx="1"/><path d="M3 6v6.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6M6.5 9h3"/></svg>',
+  pop:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 12V3M4.5 6.5 8 3l3.5 3.5M3 13.5h10"/></svg>',
+  apply:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 10.5V4a1 1 0 0 1 1-1h6.5"/></svg>',
+  del:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/></svg>',
+};
+const stashes = [
+  { n:"stash@{0}", msg:"登入頁做到一半", base:"7be03d1", br:"main", tm:"2 小時前", files:[["M","src/Login.tsx","+18 −4"],["M","src/api.ts","+3 −1"],["U","src/login.css","+42"]] },
+  { n:"stash@{1}", msg:"Kumiko：合併 feature/login 前自動存入", base:"31aa0f4", br:"main", tm:"昨天", files:[["M","README.md","+2 −0"]] },
+  { n:"stash@{2}", msg:"WIP on main: 5f61aa8 打包安裝檔", base:"5f61aa8", br:"main", tm:"3 天前", files:[["M","src-tauri/tauri.conf.json","+1 −1"],["D","old.txt","−12"]] },
+];
+const commits = [
+  ["a41f2c9","--l0","加上關於視窗","zuexx",["main"]],
+  ["7be03d1","--l0","出版腳本：推送失敗時說明","zuexx",[]],
+  ["c9d8e12","--l1","登入頁：記住帳號","zuexx",["feature/login"]],
+  ["31aa0f4","--l0","版本 0.1.0","zuexx",[]],
+  ["e02b7c6","--l1","登入頁雛形","Mei",[]],
+  ["5f61aa8","--l0","打包安裝檔","zuexx",[]],
+  ["d4c3b21","--l0","程式圖示","zuexx",[]],
+];
+const views = { A:"A 右側詳情", B:"B 圖上節點", C:"C 側欄展開" };
+const scenes = { look:"看內容", menu:"右鍵選單", del:"刪除", conflict:"取出有衝突" };
+const delModes = { confirm:"確認窗", undo:"直接刪＋復原" };
+let S = { v:"A", scene:"look", del:"confirm", ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
+const notes = {
+  A:"點側欄的暫存 → 右側像看提交一樣：上面三顆按鈕（取出／套用但保留／刪除），下面檔案清單，點檔案看差異。雙擊仍是取出。",
+  B:"暫存也畫在提交圖上（虛線方塊，接在它存入時所在的提交旁邊），GitKraken 的做法。點節點或點側欄都會選到它，右側一樣顯示內容與按鈕。",
+  C:"點側欄的暫存就在原地展開檔案清單與按鈕，不佔右側；點檔案時右側才顯示差異。適合只想快速瞄一眼。",
+};
+const sceneNotes = {
+  menu:"三種版面都有右鍵選單；標「新」的是這次加的。",
+  del:{ confirm:"刪除先問一次。刪掉的暫存仍可在工具列「復原」找回（後端記下編號，用 git stash store 放回）。",
+        undo:"不問，直接刪；右下角提示帶「復原」連結，8 秒內點就放回去，之後也能從工具列「復原」找回。" },
+  conflict:"取出時和目前的變更衝突：git 會保留這筆暫存不刪，Kumiko 說清楚現在的狀況，給兩個選擇。",
+};
+function renderSwitch(){
+  const b = (on,js,t) => `<button class="${on?"on":""}" onclick="${js};draw()">${t}</button>`;
+  document.getElementById("sw").innerHTML =
+    Object.entries(views).map(([k,t])=>b(S.v===k,`S.v='${k}'`,t)).join("")
+    + '<span class="sep"></span>' + Object.entries(scenes).map(([k,t])=>b(S.scene===k,`S.scene='${k}'`,t)).join("")
+    + (S.scene==="del" ? '<span class="sep"></span>' + Object.entries(delModes).map(([k,t])=>b(S.del===k,`S.del='${k}'`,t)).join("") : "");
+}
+const sel = 0;
+function side(){
+  const br = (n,c,cls="") => `<div class="it ${cls}"><span class="dot" style="background:var(${c})"></span><span class="nm">${n}</span></div>`;
+  let h = `<h4><span>▾ 本機</span><span>2</span></h4>` + br("main","--l0","head") + br("feature/login","--l1")
+    + `<h4><span>▸ 遠端 · origin</span><span>2</span></h4><h4><span>▸ 標籤</span><span>3</span></h4>`
+    + `<h4><span>▾ 暫存</span><span>${stashes.length}</span></h4>`;
+  stashes.forEach((s,i)=>{
+    const on = i===sel && S.scene!=="conflict";
+    const hover = S.v==="A" && i===sel ? `<span class="acts"><span title="取出">${I.pop}</span><span title="套用但保留">${I.apply}</span><span title="刪除">${I.del}</span></span>` : `<span class="tm">${s.tm}</span>`;
+    h += `<div class="it${on?" on":""}" id="st${i}">${I.box}<span class="nm">${s.msg}</span>${S.v==="C"&&on?`<span class="tm">▾</span>`:hover}</div>`;
+    if (S.v==="C" && on){
+      h += `<div class="sub"><div style="color:var(--muted);font-size:11.5px;margin:2px 6px 4px">在 ${s.br} · ${s.base} · ${s.tm}</div>`
+        + s.files.map(([k,p],j)=>`<div class="f${j===0?" on":""}"><span class="badge ${k}">${k}</span><span class="nm">${p}</span></div>`).join("")
+        + `<div class="btnrow"><button class="btn sm pri">取出</button><button class="btn sm">套用但保留</button><button class="btn sm ghostdg">刪除</button></div></div>`;
+    }
+  });
+  return h;
+}
+function graph(){
+  let out = "";
+  commits.forEach(([sha,c,msg,who,pills],i)=>{
+    const ps = pills.map(p=>`<span class="pill" style="--c:var(${c})">${p}</span>`).join(" ");
+    if (S.v==="B"){
+      stashes.forEach((s,k)=>{ if (s.base===sha){
+        out += `<div class="row${k===sel?" on":""}" id="gs${k}"><span class="lane" style="padding-left:34px"><i class="stash"></i><span class="conn" style="left:40px;top:15px;height:22px"></span></span><span class="sha"></span><span class="pill st">${I.box.replace('class="st-ic"','')}${s.n}</span><span class="msg st">${s.msg}</span><span class="who">${s.tm}</span></div>`;
+      }});
+    }
+    out += `<div class="row"><span class="lane" style="padding-left:${c==="--l1"?22:0}px"><i style="--c:var(${c})"></i></span><span class="sha">${sha}</span>${ps}<span class="msg">${msg}</span><span class="who">${who}</span></div>`;
+  });
+  return out;
+}
+function detail(){
+  const s = stashes[sel];
+  const diff = `<div class="h">@@ -12,7 +12,21 @@ export function Login() {</div>
+    <div>   const [user, setUser] = useState("");</div>
+    <div class="d">-  const [err, setErr] = useState(null);</div>
+    <div class="a">+  const [err, setErr] = useState&lt;string | null&gt;(null);</div>
+    <div class="a">+  const remember = useRemember("login.user");</div>
+    <div>   return (</div>
+    <div class="a">+    &lt;form className="login" onSubmit={submit}&gt;</div>
+    <div class="a">+      &lt;input value={user} onChange={(e) =&gt; setUser(e.target.value)} /&gt;</div>
+    <div>       ...</div>`;
+  if (S.v==="C") return `<div class="dh"><div class="meta"><code>src/Login.tsx</code> · 暫存「${s.msg}」</div></div><div class="diff">${diff}</div>`;
+  return `<div class="dh">
+      <div class="k">${I.box} 暫存 ${s.n}</div>
+      <h3>${s.msg}</h3>
+      <div class="meta">存入於 ${s.tm} · 當時在 <b>${s.br}</b> 的 <code>${s.base}</code><br>${s.files.length} 個檔案（含 1 個未追蹤）</div>
+      <div class="acts"><button class="btn pri">取出</button><button class="btn" title="套用到工作目錄，暫存區保留這筆">套用但保留</button><span style="flex:1"></span><button class="btn ghostdg">刪除</button></div>
+    </div>
+    <div class="flist"><div class="grp">變更</div>${s.files.filter(f=>f[0]!=="U").map(([k,p,n],j)=>`<div class="f${j===0?" on":""}"><span class="badge ${k}">${k}</span><span class="nm">${p}</span><span class="n">${n}</span></div>`).join("")}
+      <div class="grp">未追蹤的新檔</div>${s.files.filter(f=>f[0]==="U").map(([k,p,n])=>`<div class="f"><span class="badge ${k}">+</span><span class="nm">${p}</span><span class="n">${n}</span></div>`).join("")}</div>
+    <div class="diff">${diff}</div>`;
+}
+function layer(){
+  if (S.scene==="menu"){
+    const el = document.getElementById(S.v==="B" ? "gs0" : "st0").getBoundingClientRect();
+    return `<div class="ctx" style="left:${el.left+(S.v==="B"?300:140)}px;top:${el.top+20}px">
+      <div class="hl">取出<small>套用後從暫存區移除</small></div>
+      <div>套用但保留<span class="new">新</span></div>
+      <div>看內容<span class="new">新</span></div><hr>
+      <div>從這筆建立分支…<span class="new">新</span></div>
+      <div>改訊息…<span class="new">新</span></div>
+      <div>複製訊息</div><hr>
+      <div class="dg">刪除…<span class="new">新</span></div></div>`;
+  }
+  if (S.scene==="del"){
+    if (S.del==="confirm") return `<div class="overlay"><div class="modal">
+      <h3>刪除暫存「登入頁做到一半」？</h3>
+      <p>3 個檔案的變更會從暫存區移除，工作目錄不受影響。<br>刪錯了可以按工具列的「復原」找回。</p>
+      <div class="btns"><button class="btn">取消</button><button class="btn dg">刪除</button></div></div></div>`;
+    return `<div class="toast">已刪除暫存「登入頁做到一半」<a>復原</a></div>`;
+  }
+  if (S.scene==="conflict") return `<div class="overlay"><div class="modal">
+    <h3>取出時有衝突</h3>
+    <p>「登入頁做到一半」裡的 <b style="color:var(--text)">src/Login.tsx</b> 和你目前的變更改到同一段。<br>暫存還留著，沒有遺失。</p>
+    <div class="pick">
+      <div class="op on"><span class="rd"></span><div>解決衝突<small>打開衝突編輯器；解決完 Kumiko 再問你要不要刪掉這筆暫存</small></div></div>
+      <div class="op"><span class="rd"></span><div>先不取出<small>把工作目錄還原成取出前的樣子</small></div></div>
+    </div>
+    <div class="btns"><button class="btn pri">繼續</button></div></div></div>`;
+  return "";
+}
+function draw(){
+  renderSwitch();
+  document.getElementById("main").style.gridTemplateColumns = S.v==="C" ? "300px 1fr 380px" : "260px 1fr 380px";
+  document.getElementById("side").innerHTML = side();
+  document.getElementById("graph").innerHTML = graph();
+  document.getElementById("detail").innerHTML = detail();
+  document.getElementById("layer").innerHTML = layer();
+  document.getElementById("note").textContent =
+    S.scene==="look" ? notes[S.v] : S.scene==="del" ? sceneNotes.del[S.del] : sceneNotes[S.scene];
+}
+draw();
+addEventListener("resize", draw);
+</script>
+</body>
+</html>

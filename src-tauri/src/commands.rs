@@ -203,10 +203,12 @@ pub struct Ref {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stash {
-    name: String,
-    hash: String,
-    message: String,
-    time: i64,
+    pub(crate) name: String,
+    pub(crate) hash: String,
+    pub(crate) message: String,
+    pub(crate) time: i64,
+    /// 存入時所在的提交
+    pub(crate) base: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -284,6 +286,7 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
                 name: format!("stash@{{{i}}}"),
                 hash: oid.to_string(),
                 time: r.find_commit(oid).map(|c| c.time().seconds()).unwrap_or(0),
+                base: r.find_commit(oid).ok().and_then(|c| c.parent_id(0).ok()).map(|o| o.to_string()),
                 message,
             })
             .collect();
@@ -398,12 +401,35 @@ pub async fn status(repo: String) -> Result<Status, String> {
 
 // ---------- 提交內容 ----------
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct FileChange {
-    status: char,
-    path: String,
-    orig_path: Option<String>,
+    pub(crate) status: char,
+    pub(crate) path: String,
+    pub(crate) orig_path: Option<String>,
+}
+
+/// 兩個樹之間的檔案變更（含改名偵測）
+pub(crate) fn tree_changes(r: &Repository, old: Option<&git2::Tree>, new: &git2::Tree) -> Result<Vec<FileChange>, String> {
+    let mut diff = r.diff_tree_to_tree(old, Some(new), None).map_err(e2s)?;
+    diff.find_similar(Some(DiffFindOptions::new().renames(true))).map_err(e2s)?;
+    let path_of = |f: git2::DiffFile| f.path().map(|p| p.to_string_lossy().replace('\\', "/"));
+    Ok(diff
+        .deltas()
+        .filter_map(|d| {
+            let status = match d.status() {
+                Delta::Added => 'A',
+                Delta::Deleted => 'D',
+                Delta::Renamed => 'R',
+                Delta::Copied => 'C',
+                Delta::Typechange => 'T',
+                _ => 'M',
+            };
+            let path = path_of(d.new_file()).or_else(|| path_of(d.old_file()))?;
+            let orig_path = matches!(status, 'R' | 'C').then(|| path_of(d.old_file())).flatten();
+            Some(FileChange { status, path, orig_path })
+        })
+        .collect())
 }
 
 #[tauri::command]
@@ -413,25 +439,7 @@ pub async fn commit_files(repo: String, hash: String) -> Result<Vec<FileChange>,
         let c = r.find_commit(Oid::from_str(&hash).map_err(e2s)?).map_err(e2s)?;
         let tree = c.tree().map_err(e2s)?;
         let parent_tree = c.parent(0).ok().map(|p| p.tree()).transpose().map_err(e2s)?;
-        let mut diff = r.diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), None).map_err(e2s)?;
-        diff.find_similar(Some(DiffFindOptions::new().renames(true))).map_err(e2s)?;
-        let path_of = |f: git2::DiffFile| f.path().map(|p| p.to_string_lossy().replace('\\', "/"));
-        Ok(diff
-            .deltas()
-            .filter_map(|d| {
-                let status = match d.status() {
-                    Delta::Added => 'A',
-                    Delta::Deleted => 'D',
-                    Delta::Renamed => 'R',
-                    Delta::Copied => 'C',
-                    Delta::Typechange => 'T',
-                    _ => 'M',
-                };
-                let path = path_of(d.new_file()).or_else(|| path_of(d.old_file()))?;
-                let orig_path = matches!(status, 'R' | 'C').then(|| path_of(d.old_file())).flatten();
-                Some(FileChange { status, path, orig_path })
-            })
-            .collect())
+        tree_changes(&r, parent_tree.as_ref(), &tree)
     })
     .await
 }

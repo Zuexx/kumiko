@@ -1,6 +1,9 @@
 // 復原／重做的純邏輯：步驟的說明文字、退回範圍、歷史清單位置設定。
 
 import type { UndoStep } from "./api";
+import { stashLabel } from "./stash";
+
+const stashText = (m: string | null | undefined) => (m ? stashLabel(m).text : "");
 
 export type UndoView = "A" | "B" | "C";
 export const UNDO_VIEWS: { id: UndoView; label: string }[] = [
@@ -42,7 +45,11 @@ export function stepTitle(s: UndoStep): Title {
     case "renameBranch": return ["把分支 ", c(d.from), " 改名成 ", c(d.to)];
     case "discard": return d.files.length === 1 ? ["捨棄 ", c(d.files[0]), " 的變更"] : [`捨棄 ${d.files.length} 個檔案的變更`];
     case "stashPush": return ["存入暫存區"];
-    case "stashPop": return ["取出暫存"];
+    case "stashPop": return [`取出暫存「${stashText(d.subject)}」`];
+    case "stashApply": return [`套用暫存「${stashText(d.subject)}」`];
+    case "stashDrop": return [`刪除暫存「${stashText(d.subject)}」`];
+    case "stashRename": return [`暫存改名為「${stashText(d.to)}」`];
+    case "stashBranch": return ["從暫存建立分支 ", c(d.branch)];
     case "revert": return [`反轉提交「${d.subject ?? ""}」`];
     case "reset": return ["重設 ", c(d.branch ?? "HEAD"), " 到 ", c(d.to)];
     case "cherryPick": return [`揀選「${d.subject ?? ""}」`];
@@ -72,6 +79,10 @@ export function stepEffect(s: UndoStep, undone: boolean): string {
     case "discard": return r("從備份把檔案放回來");
     case "stashPush": return r("把變更取回工作目錄");
     case "stashPop": return r("變更收回暫存區");
+    case "stashApply": return r("工作目錄回到套用前");
+    case "stashDrop": return r("放回暫存區原本的位置");
+    case "stashRename": return r(`改回「${stashText(d.from)}」`);
+    case "stashBranch": return "無法自動復原";
     case "revert": return r("拿掉反轉提交");
     case "reset": case "cherryPick": case "rebase": return r(`${d.branch ?? "分支"} 退回之前的位置`);
     case "initial": return "第一筆提交無法復原";

@@ -7,7 +7,7 @@ import { backRange, stepEffect, stepSource, stepTitle } from "../undo";
 
 const ICON: Record<string, string> = {
   commit: "提", amend: "改", merge: "併", pull: "拉", checkout: "換", createBranch: "建", deleteBranch: "刪",
-  deleteRemote: "刪", discard: "捨", stashPush: "存", stashPop: "取", revert: "反", reset: "重",
+  deleteRemote: "刪", discard: "捨", stashPush: "存", stashPop: "取", stashApply: "套", stashDrop: "刪", stashRename: "名", stashBranch: "分", revert: "反", reset: "重",
   cherryPick: "揀", rebase: "基", initial: "初",
 };
 

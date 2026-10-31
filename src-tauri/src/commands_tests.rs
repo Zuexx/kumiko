@@ -435,6 +435,7 @@ fn refs_lists_stashes_newest_first() {
     assert_eq!(x.stashes[0].name, "stash@{0}");
     assert!(x.stashes[0].message.contains("第二個"));
     assert_eq!(x.stashes[1].name, "stash@{1}");
+    assert_eq!(x.stashes[0].base.as_deref(), Some(sh(&r, &["rev-parse", "HEAD"]).trim()));
 }
 
 #[test]
