@@ -240,6 +240,7 @@ export const api = {
   stashDrop: (repo: string, sha: string) => invoke<void>("stash_drop", { repo, sha }),
   stashRename: (repo: string, sha: string, message: string) => invoke<void>("stash_rename", { repo, sha, message }),
   stashBranch: (repo: string, sha: string, branch: string) => invoke<void>("stash_branch", { repo, sha, branch }),
+  autoFetch: (repo: string) => invoke<void>("auto_fetch", { repo }),
   openFile: (repo: string, path: string) => invoke<void>("open_file", { repo, path }),
   revealFile: (repo: string, path: string) => invoke<void>("reveal_file", { repo, path }),
   ignorePreview: (repo: string, patterns: string[]) => invoke<IgnoreHit[]>("ignore_preview", { repo, patterns }),

@@ -791,6 +791,28 @@ fn fetch_prunes_deleted_remote_branches() {
 }
 
 #[test]
+fn auto_fetch_brings_new_remote_commits_without_touching_branch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let remote = with_remote(&t, &r);
+    let other = clone_of(&t, &remote, "other");
+    commit_file(&other, "o1.txt", "o", "別人一");
+    sh(&other, &["push", "-q"]);
+    let before = head(&r);
+    run(auto_fetch(r.clone())).unwrap();
+    assert_eq!(head(&r), before);
+    assert_eq!(sh(&r, &["rev-list", "--count", "main..origin/main"]).trim(), "1");
+}
+
+#[test]
+fn auto_fetch_reports_unreachable_remote() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", &t.path("nope.git")]);
+    assert!(run(auto_fetch(r.clone())).is_err());
+}
+
+#[test]
 fn pull_fast_forwards_and_merges_when_diverged() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));

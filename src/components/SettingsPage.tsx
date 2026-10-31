@@ -6,7 +6,8 @@ import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
 import { LAYOUT_SETTINGS, SECTIONS, SETTING_DEFAULTS, currentSection, type LayoutKey, type Rect, type SectionId, type SettingKey, type Settings } from "../settings";
 import { defaultCloneRoot } from "../remoteRepos";
 import { AccountsSection } from "./AccountsSection";
-import { IcBack, IcInfo, IcLayout, IcPalette, IcShield, IcUser } from "./icons";
+import { IcBack, IcFetch, IcInfo, IcLayout, IcPalette, IcShield, IcUser } from "./icons";
+import { FETCH_INTERVALS, type FetchInterval } from "../autoFetch";
 import { AppIcon, CopyVersion, useAboutInfo } from "./AboutDialog";
 import { osLabel } from "../about";
 
@@ -22,7 +23,7 @@ interface Props {
   onAbout: () => void;
 }
 
-const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, acct: <IcUser />, about: <IcInfo /> };
+const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, sync: <IcFetch />, acct: <IcUser />, about: <IcInfo /> };
 
 /** 設定整頁：佔滿分頁區域，左邊分類（點了捲到該段），右邊所有設定；改了立即生效 */
 export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh, onAbout }: Props) {
@@ -82,7 +83,9 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh,
                 </>
               ) : (
                 <>
-                  {s.keys.map((k) => k === "cloneRoot" || k === "cloneByOwner" ? null : k === "theme"
+                  {s.keys.map((k) => k === "cloneRoot" || k === "cloneByOwner" ? null : k === "fetchInterval"
+                    ? <FetchSetting key={k} value={values.fetchInterval} onChange={(v) => onChange("fetchInterval", v)} />
+                    : k === "theme"
                     ? <ThemeSetting key={k} value={values.theme} onChange={(v) => onChange("theme", v)} />
                     : <LayoutSetting key={k} k={k} value={values[k]} onChange={(v) => onChange(k, v as never)} />)}
                 </>
@@ -116,6 +119,18 @@ function AboutSetting({ onAbout }: { onAbout: () => void }) {
 }
 
 /** 下載位置：路徑框顯示實際路徑，空字串時顯示預設 */
+function FetchSetting({ value, onChange }: { value: FetchInterval; onChange: (v: FetchInterval) => void }) {
+  return (
+    <div className="settings-set">
+      <h3>自動擷取</h3>
+      <div className="hint">每隔一段時間在背景擷取所有遠端，看得到別人推上去的新提交；不會改動你的分支或檔案。需要輸入密碼的遠端會跳過，不會彈出登入視窗。只擷取目前看著的分頁，程式在背景時暫停。</div>
+      <div className="seg fetch-seg">
+        {FETCH_INTERVALS.map((o) => <button key={o.id} className={value === o.id ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>)}
+      </div>
+    </div>
+  );
+}
+
 function CloneSetting({ root, byOwner, onRoot, onByOwner }: { root: string; byOwner: boolean; onRoot: (v: string) => void; onByOwner: (v: boolean) => void }) {
   const [home, setHome] = useState("");
   useEffect(() => { homeDir().then(setHome).catch(() => {}); }, []);
