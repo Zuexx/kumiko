@@ -1,4 +1,4 @@
-# Kumiko 交接（2026-10-30）
+# Kumiko 交接（2026-10-31）
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
@@ -7,10 +7,18 @@
 - 12、13 標籤與分支 10/30 完成，user 實測正常，已合回 main。
 - 14–16 查歷史 10/30 完成，user 實測正常，已合回 main（feat/history 分支已刪）。
 - 18 後半「建立新儲存庫」10/30 完成，user 實測正常，已合回 main。
-- 下一步：待辦清單剩 17 stash 管理、19 檔案右鍵、20 定時擷取、21 指令面板、22 捲動載入更多、26 Bitbucket／GitLab，由 user 挑。
+- 10/31 加自動化實測（`pnpm e2e`，見下方）；之後功能由我在真的 app 裡測過再合回，user 批次驗收。
+- 下一步：17 stash 管理 → 19 檔案右鍵 → 20 定時擷取 → 22 捲動載入更多，做成一批（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
 - `kumiko-history` 裡的東西 10/30 已刪，只剩空資料夾（被別的程式佔用刪不掉，之後再刪）。
 - 測試（Windows，main）：前端 vitest 312 項、後端 Rust 381 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
+
+## 自動化實測（10/31）
+- `pnpm e2e [流程…]`（`--no-build` 跳過編譯）：用 `tauri.e2e.conf.json` 另編一份 identifier `dev.zuexx.kumiko.e2e` 的測試版到 `src-tauri/target/e2e`（設定、WebView 資料和平常用的完全分開，`pnpm tauri dev` 也不會蓋掉它），經 tauri-driver＋Edge WebDriver 開真的 app 照流程點。
+- 需要：`cargo install tauri-driver --locked`；`e2e/.bin/msedgedriver.exe` 版本要和 WebView2 一樣（10/31 是 153.0.4234.48，WebView2 更新後到 `https://msedgedriver.microsoft.com/<版本>/edgedriver_win64.zip` 換）。`.bin`、`out` 不提交。
+- 結構：`e2e/wd.ts` 自寫的最小 WebDriver 用戶端（find／wait／click／type／keys／rightClick／screenshot，不裝套件）；`e2e/repo.ts` 在 `%TEMP%\kumiko-e2e\` 建練習倉庫（`Repo.basic`：main 三筆＋feature 兩筆）；`e2e/flows/*.ts` 每個檔一個流程，`open(dir)` 寫 `kumiko.tabs` 再重新載入來開儲存庫（避開系統的資料夾對話框）；截圖與 log 在 `e2e/out/<流程>/`，失敗會多存一張「失敗」截圖。
+- 目前流程：`smoke`（歡迎頁、提交圖）、`commit`（改檔 → 全部暫存 → 提交，用 git 確認）。
+- 注意：Node 直接跑 .ts（只去型別），不能用建構子參數屬性等需要轉譯的語法。
 
 ## 建立新儲存庫（18 後半，10/30 完成，user 實測正常）
 - 小樣 `design/new-repo.html`：A 中央對話框、B 歡迎頁左欄就地展開（右欄淡掉）、C 分步驟（本機 → 雲端 → 確認），user 決定三種都留；預設 A（我的決定），設定頁「版面」可切（`kumiko.newRepoView`）。
