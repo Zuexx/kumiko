@@ -49,6 +49,12 @@ interface Props {
   onCols: (c: GraphCols) => void;
   /** 就地加標籤：畫在那一列分支標籤的最前面 */
   slot?: { hash: string; node: ReactNode } | null;
+  /** 提交訊息欄標題右邊（載入筆數） */
+  headNote?: ReactNode;
+  /** 接在最後一列下面，跟著捲動 */
+  tail?: ReactNode;
+  /** 捲動時回報離底部還剩幾列 */
+  onNearEnd?: (rowsLeft: number) => void;
 }
 
 /** 欄寬；graph 為 null 時依車道數自動 */
@@ -93,6 +99,8 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
 
   const first = Math.max(0, Math.floor(view.top / R) - OVERSCAN);
   const last = Math.min(rows.length - 1, Math.ceil((view.top + view.h) / R) + OVERSCAN);
+  const { onNearEnd } = props;
+  useEffect(() => { onNearEnd?.(rows.length - 1 - last); }, [last, rows.length, onNearEnd]);
   const dimmed = (h: string) => (focus ? !focus.set.has(h) : matches ? !matches.has(h) : false);
 
   const curve = (xa: number, ya: number, xb: number, yb: number, down: boolean) => {
@@ -221,7 +229,7 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
         <div>圖
           <Resizer style={{ left: "100%" }} value={gw} min={W * 2} max={W * 40} onChange={(v) => onCols({ ...cols, graph: v })} onReset={() => onCols({ ...cols, graph: null })} />
         </div>
-        <div>提交訊息</div>
+        <div>提交訊息{props.headNote}</div>
         <div>作者
           <Resizer style={{ left: 0 }} dir={-1} value={cols.author} min={60} max={300} onChange={(v) => onCols({ ...cols, author: v })} onReset={() => onCols({ ...cols, author: DEFAULT_COLS.author })} />
         </div>
@@ -249,6 +257,7 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
             <g filter={T.glow ? "url(#glow)" : undefined}>{nodes}</g>
           </svg>
         </div>
+        {props.tail}
       </div>
     </>
   );

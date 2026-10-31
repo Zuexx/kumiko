@@ -348,6 +348,50 @@ fn log_respects_limit() {
 }
 
 #[test]
+fn log_with_bigger_limit_keeps_the_same_order_for_loaded_rows() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "side"]);
+    for i in 0..4 {
+        commit_file(&r, "s.txt", &i.to_string(), &format!("s{i}"));
+    }
+    sh(&r, &["checkout", "-q", "main"]);
+    for i in 0..4 {
+        commit_file(&r, "m.txt", &i.to_string(), &format!("m{i}"));
+    }
+    let few: Vec<_> = run(log(r.clone(), 4)).unwrap().into_iter().map(|c| c.hash).collect();
+    let all: Vec<_> = run(log(r.clone(), 100)).unwrap().into_iter().map(|c| c.hash).collect();
+    assert_eq!(all[..4], few[..], "往下載入更多時，已載入的列不能變動");
+}
+
+#[test]
+fn commit_count_matches_everything_log_can_show() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "side"]);
+    commit_file(&r, "s.txt", "s", "側枝");
+    sh(&r, &["checkout", "-q", "-b", "tmp"]);
+    commit_file(&r, "x.txt", "x", "只剩標籤指著");
+    sh(&r, &["tag", "keep"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    sh(&r, &["branch", "-D", "tmp"]);
+    sh(&r, &["checkout", "-q", "--detach"]);
+    commit_file(&r, "d.txt", "d", "分離 HEAD");
+    let n = run(log(r.clone(), 1000)).unwrap().len() as u32;
+    assert_eq!(n, 4, "初始、側枝、只剩標籤、分離 HEAD");
+    assert_eq!(run(commit_count(r.clone())).unwrap(), Some(n));
+}
+
+#[test]
+fn commit_count_on_empty_repo_is_zero() {
+    let t = Tmp::new();
+    let r = t.path("empty");
+    std::fs::create_dir_all(&r).unwrap();
+    sh(&r, &["init", "-q"]);
+    assert_eq!(run(commit_count(r.clone())).unwrap(), Some(0));
+}
+
+#[test]
 fn log_on_empty_repo_is_empty() {
     let t = Tmp::new();
     let r = t.path("empty");
