@@ -102,7 +102,7 @@
 - 設計 `docs/superpowers/specs/2026-10-30-installers-design.md`，計畫 `docs/superpowers/plans/2026-10-30-installers.md`。
 - **出新版**：在 main（乾淨、和 origin 同步）執行 `pnpm release [minor|patch|major|X.Y.Z-beta.N]`，預設 beta 加一。腳本 `scripts/release.ts`（純函式在 `scripts/version.ts`，測試 `scripts/version.test.ts`）：檢查 → 跑全部測試 → 改 `package.json` 與 `src-tauri/Cargo.toml` 版號 → 提交「版本 X」→ 打 tag → `git push --atomic origin main <tag>`；中途失敗會印出補救指令。
 - 版號唯一來源 `package.json`；`tauri.conf.json` 的 `version` 是 `"../package.json"`；前端用 `getVersion()`。
-- 雲端打包：`.github/workflows/release.yml`，推 `v*` tag 觸發；Mac universal dmg、Windows x64 NSIS（`currentUser`，不需管理員，語言 TradChinese）；Releases 標 pre-release，說明開頭是 `docs/release-notes-header.md`＋上一個 tag 以來的提交標題。私有 repo 的 Mac 分鐘數算 10 倍。
+- 雲端打包：`.github/workflows/release.yml`，推 `v*` tag 觸發；Mac universal dmg、Windows x64 NSIS（`currentUser`，不需管理員；語言 English＋TradChinese，依系統語言自動選，其他語言用英文，和程式介面一致）；Releases 標 pre-release，說明開頭是 `docs/release-notes-header.md`＋上一個 tag 以來的提交標題。私有 repo 的 Mac 分鐘數算 10 倍。
 - 圖示：母檔 `design/app-icon.svg`（小樣 A），`pnpm tauri icon design/app-icon.svg` 產生 `src-tauri/icons/`（刪掉 android／ios 資料夾）。
 - 關於：`src/about.ts`（`osLabel`、`copyText`、`ABOUT_URL`）、`src/components/AboutDialog.tsx`（`useAboutInfo`、`AppIcon`、`CopyVersion`）；Mac 選單「關於 Kumiko」是自訂項目 id `about` → 事件 `show-about`；設定頁最後一個分類「關於」。後端 `platform_info`。
 - 沒裝 Git：`git.rs` 的 `git_program()`（PATH＋`/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`；Windows 加 Program Files 與 `%LOCALAPPDATA%\Programs\Git\cmd`；找到才記住）、`spawn_error_text`（NotFound → `GIT_MISSING`）、`check_with`（Mac 沒裝命令列工具的佔位 git 也算沒裝）；指令 `git_check`；前端頂端橫幅 `src/components/GitMissing.tsx`。

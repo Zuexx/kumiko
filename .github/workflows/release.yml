@@ -26,7 +26,7 @@ jobs:
             echo 'body<<KUMIKO_NOTES_EOF'
             cat docs/release-notes-header.md
             echo
-            echo '## 這一版的變更'
+            echo '## 這一版的變更 · Changes'
             echo
             git log --no-merges --pretty='- %s' --invert-grep --grep='^版本 ' "$range"
             echo 'KUMIKO_NOTES_EOF'

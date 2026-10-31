@@ -15,3 +15,23 @@
 2. 出現「Windows 已保護您的電腦」時，按「其他資訊 → 仍要執行」。
 
 > 會跳出警告是因為 Kumiko 還沒付費簽章，不是病毒。
+
+---
+
+## First-time install
+
+**Before you start**
+- Sign in with your own GitHub account, open this repo's Releases page and download the right file: `.dmg` for Mac, `-setup.exe` for Windows.
+- Kumiko needs Git installed:
+  - Windows: download it from https://git-scm.com/downloads.
+  - Mac: run `xcode-select --install` in Terminal, or install from https://git-scm.com/downloads.
+
+**Mac**
+1. Open the `.dmg` and drag Kumiko into Applications.
+2. If it's blocked the first time, go to System Settings → Privacy & Security, scroll down to Kumiko and click "Open Anyway".
+
+**Windows**
+1. Run `-setup.exe` (no administrator rights needed).
+2. When "Windows protected your PC" appears, click "More info → Run anyway".
+
+> The warnings appear because Kumiko isn't code-signed yet. It isn't a virus.
