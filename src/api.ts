@@ -29,6 +29,7 @@ export interface Ref {
 }
 export interface Stash { name: string; hash: string; message: string; time: number; base: string | null }
 export interface StashFiles { base: string; tracked: FileChange[]; untracked: string[]; untrackedHash: string | null }
+export interface IgnoreHit { matched: string[]; tracked: string[] }
 export interface StashOutcome { conflict: boolean; backup: { work: string; index: string } | null }
 export interface Refs {
   headBranch: string | null;
@@ -239,6 +240,10 @@ export const api = {
   stashDrop: (repo: string, sha: string) => invoke<void>("stash_drop", { repo, sha }),
   stashRename: (repo: string, sha: string, message: string) => invoke<void>("stash_rename", { repo, sha, message }),
   stashBranch: (repo: string, sha: string, branch: string) => invoke<void>("stash_branch", { repo, sha, branch }),
+  openFile: (repo: string, path: string) => invoke<void>("open_file", { repo, path }),
+  revealFile: (repo: string, path: string) => invoke<void>("reveal_file", { repo, path }),
+  ignorePreview: (repo: string, patterns: string[]) => invoke<IgnoreHit[]>("ignore_preview", { repo, patterns }),
+  ignoreAdd: (repo: string, pattern: string, untrack: boolean) => invoke<void>("ignore_add", { repo, pattern, untrack }),
   conflictFile: (repo: string, path: string) => invoke<ConflictFile>("conflict_file", { repo, path }),
   resolveConflict: (repo: string, path: string, content: string) => invoke<void>("resolve_conflict", { repo, path, content }),
   resolveSide: (repo: string, path: string, side: "ours" | "theirs") => invoke<void>("resolve_side", { repo, path, side }),

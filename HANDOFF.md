@@ -9,7 +9,8 @@
 - 18 後半「建立新儲存庫」10/30 完成，user 實測正常，已合回 main。
 - 10/31 加自動化實測（`pnpm e2e`，見下方）；之後功能由我在真的 app 裡測過再合回，user 批次驗收。
 - 17 暫存區管理 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
-- 下一步：19 檔案右鍵 → 20 定時擷取 → 22 捲動載入更多，做成一批（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
+- 19 檔案右鍵 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
+- 下一步：20 定時擷取 → 22 捲動載入更多，做成一批（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
 - `kumiko-history` 裡的東西 10/30 已刪，只剩空資料夾（被別的程式佔用刪不掉，之後再刪）。
 - 測試（Windows，main）：前端 vitest 312 項、後端 Rust 381 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
@@ -21,11 +22,20 @@
 - 前端：`src/stash.ts`（純邏輯）、`components/StashPanel.tsx`（A／B 用 `StashDetail`、C 用 `StashInline`）、`RepoView.tsx` 的「暫存區」區塊（`applyStash`、`dropStash`、`stashMenu`；取出有衝突時記在 `stashPending`，衝突都解決後問要不要刪掉那筆暫存）。
 - 右鍵選單：取出、套用但保留、看內容、從這筆建立分支…、改訊息…、複製訊息、刪除…。
 
+## 檔案右鍵（19，10/31 完成，等批次驗收）
+- 小樣 `design/file-menu.html`。user 選三種都留，差別只在「加入忽略清單」怎麼挑規則：A 子選單（一步完成；符合已追蹤檔時再問要不要停止追蹤）、B 對話框（預設，列出每條規則符合的檔案、可勾選一併停止追蹤）、C 檔案旁小卡片；設定 →「加入忽略清單的方式」（`kumiko.fileMenuView`）。
+- 選單：用預設程式開啟、在檔案總管中顯示（狀態 D 時變灰）、加入忽略清單、檔案歷史、逐行追溯、複製路徑、複製完整路徑（Windows 用反斜線）。
+- 規則由前端 `src/fileMenu.ts` 的 `ignoreRules` 產生：`/完整路徑`、`*.副檔名`（點開頭或沒副檔名就不列）、`/資料夾/`，特殊字元會跳脫。
+- 後端 `src-tauri/src/files.rs`（測試 `files_tests.rs`）：`open_file`／`reveal_file`（Rust 端呼叫 tauri-plugin-opener，不用開權限範圍）、`ignore_preview`（`git ls-files --ignored --exclude=規則`）、`ignore_add`（寫根目錄 .gitignore，沿用原本的換行符號；重複規則會擋）。
+- 復原：Kind::Ignore 記 .gitignore 前後全文與停止追蹤的檔案；復原寫回舊內容並 `git reset -- 檔案` 恢復追蹤。不用工作目錄快照，因為快照（`git add -A`）看不到被忽略的檔，重做時會把它們刪掉。
+- `Menu` 支援子選單（`{ label, sub }`），右邊放不下就往左開。
+- 開啟／在檔案總管中顯示會叫出外部程式，e2e 沒測，要靠 user 驗收。
+
 ## 自動化實測（10/31）
 - `pnpm e2e [流程…]`（`--no-build` 跳過編譯）：用 `tauri.e2e.conf.json` 另編一份 identifier `dev.zuexx.kumiko.e2e` 的測試版到 `src-tauri/target/e2e`（設定、WebView 資料和平常用的完全分開，`pnpm tauri dev` 也不會蓋掉它），經 tauri-driver＋Edge WebDriver 開真的 app 照流程點。
 - 需要：`cargo install tauri-driver --locked`；`e2e/.bin/msedgedriver.exe` 版本要和 WebView2 一樣（10/31 是 153.0.4234.48，WebView2 更新後到 `https://msedgedriver.microsoft.com/<版本>/edgedriver_win64.zip` 換）。`.bin`、`out` 不提交。
 - 結構：`e2e/wd.ts` 自寫的最小 WebDriver 用戶端（find／wait／click／type／keys／rightClick／screenshot，不裝套件）；`e2e/repo.ts` 在 `%TEMP%\kumiko-e2e\` 建練習倉庫（`Repo.basic`：main 三筆＋feature 兩筆）；`e2e/flows/*.ts` 每個檔一個流程，`open(dir)` 寫 `kumiko.tabs` 再重新載入來開儲存庫（避開系統的資料夾對話框）；截圖與 log 在 `e2e/out/<流程>/`，失敗會多存一張「失敗」截圖。
-- 目前流程：`smoke`（歡迎頁、提交圖）、`commit`（改檔 → 全部暫存 → 提交，用 git 確認）、`stash`（看內容、套用但保留、刪除確認窗、復原放回原位、取出、衝突時先不取出／解決後問要不要刪、B／C 版面、設定頁）。
+- 目前流程：`smoke`（歡迎頁、提交圖）、`commit`（改檔 → 全部暫存 → 提交，用 git 確認）、`file-menu`（選單、B／A／C 加入忽略清單、停止追蹤、復原、已刪除檔變灰）、`stash`（看內容、套用但保留、刪除確認窗、復原放回原位、取出、衝突時先不取出／解決後問要不要刪、B／C 版面、設定頁）。
 - `prefs({鍵: 值})` 改 localStorage 設定後重新載入（例如切版面）。練習倉庫設 `core.autocrlf false`。
 - 注意：Node 直接跑 .ts（只去型別），不能用建構子參數屬性等需要轉譯的語法。
 

@@ -41,6 +41,10 @@ describe("說明文字", () => {
     expect(stepEffect(s("stashDrop", { subject: "On main: x" }), false)).toBe("復原後：放回暫存區原本的位置");
     expect(stepEffect(s("stashBranch", { branch: "x" }), false)).toBe("無法自動復原");
   });
+  it("忽略", () => {
+    expect(stepPlain(s("ignore", { subject: "*.log" }))).toBe("忽略 *.log");
+    expect(stepEffect(s("ignore", { subject: "*.log", files: ["build.log"] }), false)).toBe("復原後：從 .gitignore 拿掉這條規則，1 個檔案恢復追蹤");
+  });
   it("標題中的分支用程式字型", () => {
     expect(stepTitle(s("checkout", { to: "feat" }))).toEqual(["切換到 ", { code: "feat" }]);
   });

@@ -9,7 +9,9 @@ import { useFileHistory } from "./components/FileHistory";
 import { useBlame } from "./components/Blame";
 import type { BlameView, HistoryView } from "./history";
 import { stashLabel, withStashes, type StashView } from "./stash";
+import { fullPath, ignoreRules, type FileMenuView } from "./fileMenu";
 import { StashDetail, StashInline, type StashFile } from "./components/StashPanel";
+import { IgnoreCard, IgnoreDialog } from "./components/IgnorePanel";
 import { ConflictEditor } from "./components/ConflictEditor";
 import type { ConflictView } from "./conflict";
 import { wipFiles } from "./wip";
@@ -85,7 +87,7 @@ export interface RepoViewProps {
   panes: Panes; setPanes: (p: Panes) => void;
   cols: GraphCols; setCols: (c: GraphCols) => void;
   conflictView: ConflictView; mergeView: MergeView; refEditView: RefEditView; prView: PrView; undoView: UndoView;
-  historyView: HistoryView; blameView: BlameView; stashView: StashView;
+  historyView: HistoryView; blameView: BlameView; stashView: StashView; fileMenuView: FileMenuView;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
@@ -108,7 +110,7 @@ export interface RepoViewProps {
 const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -810,15 +812,43 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     renderCommit,
   } : null);
   const fileOverlay = history ?? blame;
-  // 檔案右鍵：先打開這個檔案的差異，再切到歷史或追溯
+  // ---------- 檔案右鍵 ----------
+  const [ignoreUI, setIgnoreUI] = useState<{ path: string; x: number; y: number } | null>(null);
+  const closeIgnore = useCallback(() => setIgnoreUI(null), []);
+  const addIgnore = (pattern: string, untrack: boolean) => repo && run("ignore", async () => {
+    await api.ignoreAdd(repo.root, pattern, untrack);
+    toast(`已把 ${pattern} 加入 .gitignore`, false, { label: "復原", onClick: () => undoSteps_(1) });
+  });
+  // A 版沒有預覽：規則符合已追蹤的檔案時再問要不要一併停止追蹤
+  const addIgnoreAsk = (pattern: string) => repo && api.ignorePreview(repo.root, [pattern]).then(([h]) => {
+    if (!h.tracked.length) return addIgnore(pattern, false);
+    setDialog({
+      kind: "confirm", title: `${pattern} 符合已追蹤的檔案`, ok: "一併停止追蹤", cancel: "只加規則",
+      text: `其中 ${h.tracked.length} 個已在版本控制裡（${h.tracked.slice(0, 3).join("、")}${h.tracked.length > 3 ? "…" : ""}），只加規則不會讓它們消失。
+停止追蹤後檔案仍留在磁碟上。`,
+      onOk: () => addIgnore(pattern, true), onCancel: () => addIgnore(pattern, false),
+    });
+  }).catch((e) => toast(errText(e), true));
+  // 先打開這個檔案的差異，再切到歷史或追溯
   const fileMenu = (t: DiffTarget, x: number, y: number) => {
+    if (!repo) return;
     const lim = fileLimits(t);
     const go = (kind: FileView["kind"]) => { setDiffTarget(t); setFileView(fileViewOf(t, kind)); };
+    const gone = t.status === "D" ? "檔案已刪除" : undefined;
+    const fail = (e: unknown) => toast(errText(e), true);
+    const rules = ignoreRules(t.path);
     setMenu({ x, y, items: [
+      { label: "用預設程式開啟", onClick: () => api.openFile(repo.root, t.path).catch(fail), disabled: gone },
+      { label: "在檔案總管中顯示", onClick: () => api.revealFile(repo.root, t.path).catch(fail), disabled: gone },
+      { sep: true },
+      fileMenuView === "A"
+        ? { label: "加入忽略清單", sub: rules.map((r) => ({ label: <><code>{r.pattern}</code><span className="hint">{r.label}</span></>, onClick: () => addIgnoreAsk(r.pattern) })) }
+        : { label: "加入忽略清單…", onClick: () => setIgnoreUI({ path: t.path, x, y }) },
       { label: "檔案歷史", onClick: () => go("history"), disabled: lim.history },
       { label: "逐行追溯", onClick: () => go("blame"), disabled: lim.blame },
       { sep: true },
       { label: "複製路徑", onClick: () => copy(t.path) },
+      { label: "複製完整路徑", onClick: () => copy(fullPath(repo.root, t.path)) },
     ] });
   };
 
@@ -1064,6 +1094,9 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       )}
       {dialog && <Dialog spec={dialog} onClose={closeDialog} />}
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
+      {ignoreUI && repo && (fileMenuView === "C"
+        ? <IgnoreCard repo={repo.root} rules={ignoreRules(ignoreUI.path)} x={ignoreUI.x} y={ignoreUI.y} onAdd={addIgnore} onClose={closeIgnore} />
+        : <IgnoreDialog repo={repo.root} rules={ignoreRules(ignoreUI.path)} onAdd={addIgnore} onClose={closeIgnore} />)}
       {refEdit.layer}
     </div>
   );

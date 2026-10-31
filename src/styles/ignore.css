@@ -1,0 +1,19 @@
+/* 加入忽略清單：B 對話框、C 小卡片 */
+.ignore-dlg { width: 500px; outline: none; }
+.ig-opt { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
+.ig-opt:hover { background: var(--hover); }
+.ig-opt.on { border-color: var(--accent); background: var(--sel); }
+.ig-opt .r { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); margin-top: 2px; flex: none; }
+.ig-opt.on .r { border-color: var(--accent); background: radial-gradient(var(--accent) 40%, transparent 45%); }
+.ig-opt code, .ig-card .pill { font-family: var(--mono); }
+.ig-opt code { color: var(--accent); }
+.ig-opt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.ig-chk { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 2px; line-height: 1.5; cursor: pointer; }
+.modal .ig-chk input { width: auto; flex: none; margin: 4px 0 0; padding: 0; accent-color: var(--accent); }
+.ig-card { position: fixed; z-index: 60; width: 360px; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow); padding: 12px; }
+.ig-card h5 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 700; }
+.ig-card .pill { display: inline-block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; margin: 0 4px 6px 0; font-size: 12px; cursor: pointer; }
+.ig-card .pill:hover { background: var(--hover); }
+.ig-card .pill.on { border-color: var(--accent); background: var(--sel); color: var(--accent); }
+.ig-card .hit { color: var(--muted); font-size: 12px; margin: 2px 0 10px; line-height: 1.5; }
+.ig-card .acts { display: flex; justify-content: flex-end; gap: 6px; }

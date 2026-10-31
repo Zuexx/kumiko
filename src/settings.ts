@@ -8,6 +8,7 @@ import { TAB_VIEWS, type TabView } from "./tabs";
 import { REF_EDIT_VIEWS, type RefEditView } from "./refEdit";
 import { NEW_REPO_VIEWS, type NewRepoView } from "./newRepo";
 import { STASH_VIEWS, type StashView } from "./stash";
+import { FILE_MENU_VIEWS, type FileMenuView } from "./fileMenu";
 import { BLAME_VIEWS, DIFF_LAYOUTS, HISTORY_VIEWS, type BlameView, type DiffLayout, type HistoryView } from "./history";
 
 export interface Settings {
@@ -23,6 +24,7 @@ export interface Settings {
   diffLayout: DiffLayout;
   newRepoView: NewRepoView;
   stashView: StashView;
+  fileMenuView: FileMenuView;
   /** 下載位置；空字串＝預設（家目錄/Documents/GitHub） */
   cloneRoot: string;
   /** 下載時依擁有者分資料夾 */
@@ -33,7 +35,7 @@ export type LayoutKey = Exclude<SettingKey, "theme" | "cloneRoot" | "cloneByOwne
 
 export const SETTING_DEFAULTS: Settings = {
   theme: "B", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A", refEditView: "A",
-  historyView: "A", blameView: "A", diffLayout: "auto", newRepoView: "A", stashView: "A",
+  historyView: "A", blameView: "A", diffLayout: "auto", newRepoView: "A", stashView: "A", fileMenuView: "B",
   cloneRoot: "", cloneByOwner: true,
 };
 
@@ -56,7 +58,7 @@ export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
 export type SectionId = "look" | "layout" | "confirm" | "acct" | "about";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
   { id: "look", label: "外觀", lead: "整個介面的配色與提交圖的線條樣式。", keys: ["theme"] },
-  { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout", "newRepoView", "stashView"] },
+  { id: "layout", label: "版面", lead: "各個面板出現的位置。", keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout", "newRepoView", "stashView", "fileMenuView"] },
   { id: "confirm", label: "編輯與確認", lead: "衝突編輯器與操作前確認窗的樣式。", keys: ["conflictView", "mergeView", "refEditView"] },
   { id: "acct", label: "帳號", lead: "連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。", keys: ["cloneRoot", "cloneByOwner"] },
   { id: "about", label: "關於", lead: "版本與回報問題時要附上的資訊。", keys: [] },
@@ -149,6 +151,14 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
       A: [TB, SIDE, ["h", 78, 12, 22, 88]],
       B: [TB, SIDE, ["h", 30, 24, 10, 5], ["b", 42, 24, 30, 5], ["h", 78, 12, 22, 88]],
       C: [TB, ["h", 2, 30, 18, 40], ["b", 78, 12, 22, 88]],
+    }),
+  },
+  fileMenuView: {
+    title: "加入忽略清單的方式", hint: "在檔案上按右鍵「加入忽略清單」時，用子選單直接挑、對話框看符合的檔案，還是檔案旁的小卡片。",
+    opts: withThumbs(FILE_MENU_VIEWS, {
+      A: [TB, SIDE, ["b", 56, 30, 20, 30], ["h", 34, 40, 20, 18]],
+      B: [TB, SIDE, DIM, ["h", 30, 26, 40, 50]],
+      C: [TB, SIDE, ["b", 78, 12, 22, 88], ["h", 62, 34, 34, 22]],
     }),
   },
   refEditView: {

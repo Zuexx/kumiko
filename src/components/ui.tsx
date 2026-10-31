@@ -40,12 +40,16 @@ export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => voi
 
 export type MenuItem =
   | { label: ReactNode; onClick: () => void; on?: boolean; disabled?: string; danger?: boolean }
+  | { label: ReactNode; sub: MenuItem[] }
   | { sep: true }
   | { title: string };
 
 export function Menu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
+  const [open, setOpen] = useState<number | null>(null);
+  // 子選單放右邊；右邊放不下就放左邊
+  const flip = pos.x + 2 * (ref.current?.offsetWidth ?? 220) > window.innerWidth - 8;
   useLayoutEffect(() => {
     const r = ref.current!.getBoundingClientRect();
     setPos({ x: Math.min(x, window.innerWidth - r.width - 8), y: Math.min(y, window.innerHeight - r.height - 8) });
@@ -67,8 +71,20 @@ export function Menu({ x, y, items, onClose }: { x: number; y: number; items: Me
       {items.map((it, i) =>
         "sep" in it ? <div key={i} className="sep" /> :
         "title" in it ? <div key={i} className="lbl">{it.title}</div> :
+        "sub" in it ? (
+          <div key={i} className={`mi has-sub${open === i ? " hl" : ""}`} onMouseEnter={() => setOpen(i)} onClick={() => setOpen(i)}>
+            {it.label}<span className="arr">{flip ? "◂" : "▸"}</span>
+            {open === i && (
+              <div className={`menu sub${flip ? " left" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
+                {it.sub.map((s, j) => "label" in s && "onClick" in s
+                  ? <div key={j} className="mi" onClick={(e) => { e.stopPropagation(); onClose(); s.onClick(); }}>{s.label}</div>
+                  : "sep" in s ? <div key={j} className="sep" /> : null)}
+              </div>
+            )}
+          </div>
+        ) :
         it.disabled ? <div key={i} className="mi off"><span>{it.label}<small>{it.disabled}</small></span></div> :
-        <div key={i} className={`mi${it.on ? " on" : ""}${it.danger ? " danger" : ""}`} onClick={() => { onClose(); it.onClick(); }}>{it.label}</div>
+        <div key={i} className={`mi${it.on ? " on" : ""}${it.danger ? " danger" : ""}`} onMouseEnter={() => setOpen(null)} onClick={() => { onClose(); it.onClick(); }}>{it.label}</div>
       )}
     </div>
   );

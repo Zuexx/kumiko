@@ -17,6 +17,7 @@ import "./styles/linecomments.css";
 import "./styles/history.css";
 import "./styles/newrepo.css";
 import "./styles/stash.css";
+import "./styles/ignore.css";
 import App from "./App";
 import { migrateKeys } from "./storage";
 

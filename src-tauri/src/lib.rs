@@ -16,6 +16,7 @@ mod history;
 mod new_repo;
 mod pr;
 mod remote_repos;
+mod files;
 mod stash;
 mod undo;
 
@@ -176,6 +177,10 @@ pub fn run() {
             stash::stash_drop,
             stash::stash_rename,
             stash::stash_branch,
+            files::open_file,
+            files::reveal_file,
+            files::ignore_preview,
+            files::ignore_add,
             commands::conflict_file,
             commands::resolve_conflict,
             commands::resolve_side,
