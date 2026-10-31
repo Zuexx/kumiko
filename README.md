@@ -13,6 +13,8 @@
 
 [下載](../../releases/latest) · [安裝](#安裝) · [功能](#功能) · [開發](#開發)
 
+繁體中文 · [English](README.en.md)
+
 </div>
 
 ![提交圖與提交詳情](docs/images/graph.png)
