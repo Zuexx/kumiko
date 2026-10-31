@@ -10,9 +10,10 @@
 - 10/31 加自動化實測（`pnpm e2e`，見下方）；之後功能由我在真的 app 裡測過再合回，user 批次驗收。
 - 17 暫存區管理 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
 - 19 檔案右鍵 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
-- 下一步：20 定時擷取 → 22 捲動載入更多，做成一批（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
+- 20 定時自動擷取 10/31 完成（e2e 通過），已合回 main，等 user 批次驗收。
+- 下一步：22 捲動載入更多（同一批的最後一項）（小樣照常先給 user 選），做完給 user 一張驗收清單；21 指令面板、26 Bitbucket／GitLab 之後再說。
 - `kumiko-history` 裡的東西 10/30 已刪，只剩空資料夾（被別的程式佔用刪不掉，之後再刪）。
-- 測試（Windows，main）：前端 vitest 312 項、後端 Rust 381 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
+- 測試（Windows，main）：前端 vitest 337 項、後端 Rust 409 項全過。`pr_tests.rs` 用假 gh 的三個測試只在 Unix 跑。
 - 實測用私有庫 `Zuexx/kumiko-pr-test`（10/30 建立：main 有一定失敗的檢查流程，`test-merge`／`test-squash`／`test-rebase` 三個分支各落後 main 一筆）。
 
 ## 暫存區管理（17，10/31 完成，等批次驗收）
@@ -31,11 +32,17 @@
 - `Menu` 支援子選單（`{ label, sub }`），右邊放不下就往左開。
 - 開啟／在檔案總管中顯示會叫出外部程式，e2e 沒測，要靠 user 驗收。
 
+## 定時自動擷取（20，10/31 完成，等批次驗收）
+- 小樣 `design/auto-fetch.html`。user 選 A：擷取按鈕下方一行小字（擷取中…／剛剛／N 分鐘前；失敗時橘色「需要登入／連不上／擷取失敗」＋按鈕角落「!」）。設定 →「同步」→ 自動擷取間隔：關閉／5／10／30 分鐘（`kumiko.fetchInterval`，預設 10）。
+- 純邏輯 `src/autoFetch.ts`（`fetchDue`、`fetchProblem` 用錯誤訊息分類、`fetchSub`）。後端 `commands::auto_fetch`：`fetch --all --prune --quiet`，和手動擷取走同一條路（同樣的帳號憑證），另外設 `GCM_INTERACTIVE=never`、`GIT_ASKPASS=`、`SSH_ASKPASS_REQUIRE=never`，絕不跳出密碼視窗；不記進復原日誌。
+- `RepoView`：開啟 3 秒後先擷取一次，之後每 30 秒檢查是否到期；只有目前分頁、視窗可見、有遠端、沒有其他操作在跑時才擷取。需要登入時暫停自動擷取，直到手動擷取成功；連不上只等下一輪。成功後重讀參照、PR、遠端標籤。
+- 工具列按鈕改成 `padding: 3px 10px 7px`（整排往上 2px），小字絕對定位在按鈕下緣，不撐高工具列。
+
 ## 自動化實測（10/31）
 - `pnpm e2e [流程…]`（`--no-build` 跳過編譯）：用 `tauri.e2e.conf.json` 另編一份 identifier `dev.zuexx.kumiko.e2e` 的測試版到 `src-tauri/target/e2e`（設定、WebView 資料和平常用的完全分開，`pnpm tauri dev` 也不會蓋掉它），經 tauri-driver＋Edge WebDriver 開真的 app 照流程點。
 - 需要：`cargo install tauri-driver --locked`；`e2e/.bin/msedgedriver.exe` 版本要和 WebView2 一樣（10/31 是 153.0.4234.48，WebView2 更新後到 `https://msedgedriver.microsoft.com/<版本>/edgedriver_win64.zip` 換）。`.bin`、`out` 不提交。
 - 結構：`e2e/wd.ts` 自寫的最小 WebDriver 用戶端（find／wait／click／type／keys／rightClick／screenshot，不裝套件）；`e2e/repo.ts` 在 `%TEMP%\kumiko-e2e\` 建練習倉庫（`Repo.basic`：main 三筆＋feature 兩筆）；`e2e/flows/*.ts` 每個檔一個流程，`open(dir)` 寫 `kumiko.tabs` 再重新載入來開儲存庫（避開系統的資料夾對話框）；截圖與 log 在 `e2e/out/<流程>/`，失敗會多存一張「失敗」截圖。
-- 目前流程：`smoke`（歡迎頁、提交圖）、`commit`（改檔 → 全部暫存 → 提交，用 git 確認）、`file-menu`（選單、B／A／C 加入忽略清單、停止追蹤、復原、已刪除檔變灰）、`stash`（看內容、套用但保留、刪除確認窗、復原放回原位、取出、衝突時先不取出／解決後問要不要刪、B／C 版面、設定頁）。
+- 目前流程：`auto-fetch`（本機 bare 遠端＋同事推兩筆，開啟後自動擷取看到落後 2、改成連不上的網址看提示、設定頁）、`smoke`（歡迎頁、提交圖）、`commit`（改檔 → 全部暫存 → 提交，用 git 確認）、`file-menu`（選單、B／A／C 加入忽略清單、停止追蹤、復原、已刪除檔變灰）、`stash`（看內容、套用但保留、刪除確認窗、復原放回原位、取出、衝突時先不取出／解決後問要不要刪、B／C 版面、設定頁）。
 - `prefs({鍵: 值})` 改 localStorage 設定後重新載入（例如切版面）。練習倉庫設 `core.autocrlf false`。
 - 注意：Node 直接跑 .ts（只去型別），不能用建構子參數屬性等需要轉譯的語法。
 

@@ -1,4 +1,4 @@
-use crate::git::{git, git_stdin, run};
+use crate::git::{git, git_env, git_stdin, run};
 use crate::undo::{track, track_if, Detail, Kind};
 use git2::{BranchType, Delta, DiffFindOptions, Oid, Repository, Sort};
 use md5::{Digest, Md5};
@@ -967,6 +967,17 @@ pub async fn set_upstream(repo: String, branch: String, upstream: Option<String>
 pub async fn fetch(repo: String) -> Result<(), String> {
     blocking(move || {
         git(&repo, &["fetch", "--all", "--prune"])?;
+        Ok(())
+    })
+    .await
+}
+
+/// 背景定時擷取：需要輸入帳密的遠端直接失敗，不跳登入視窗；不碰分支和工作目錄
+#[tauri::command]
+pub async fn auto_fetch(repo: String) -> Result<(), String> {
+    blocking(move || {
+        let quiet = [("GCM_INTERACTIVE", "never"), ("SSH_ASKPASS_REQUIRE", "never"), ("GIT_ASKPASS", "")];
+        git_env(&repo, &["fetch", "--all", "--prune", "--quiet"], &quiet)?;
         Ok(())
     })
     .await

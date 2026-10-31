@@ -177,6 +177,7 @@ pub fn run() {
             stash::stash_drop,
             stash::stash_rename,
             stash::stash_branch,
+            commands::auto_fetch,
             files::open_file,
             files::reveal_file,
             files::ignore_preview,

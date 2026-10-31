@@ -19,7 +19,7 @@ input, textarea { font: inherit; color: var(--text); user-select: text; }
 .tb-group:hover { background: var(--hover); }
 .tb-group small { color: var(--muted); font-size: 11px; }
 .tb-group span { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
-.tb { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 10px; border-radius: 6px; color: var(--muted); font-size: 11px; cursor: pointer; border: 0; background: none; }
+.tb { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 10px 7px; border-radius: 6px; color: var(--muted); font-size: 11px; cursor: pointer; border: 0; background: none; }
 .tb:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .acct-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
 .acct-chip:hover { background: var(--hover); color: var(--text); }
@@ -253,3 +253,9 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .menu.sub.left { left: auto; right: calc(100% + 6px); }
 .menu .mi .hint { margin-left: auto; padding-left: 18px; color: var(--muted); font-size: 11px; }
 .menu .mi code { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.tb .sub { position: absolute; left: 0; right: 0; bottom: -3px; text-align: center; font-size: 9px; line-height: 9px; opacity: .8; white-space: nowrap; pointer-events: none; }
+.tb .sub.warn { color: var(--warn, #e0af68); opacity: 1; }
+.tb .badge.warn { background: var(--warn, #e0af68); }
+.fetch-seg { display: inline-flex; margin-top: 10px; font-size: 13px; }
+.fetch-seg button { border: 0; background: none; padding: 5px 16px; border-radius: 4px; cursor: pointer; color: var(--muted); font: inherit; }
+.fetch-seg button.on { background: var(--accent); color: var(--accent-fg); font-weight: 700; }

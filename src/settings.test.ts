@@ -3,6 +3,7 @@ import { SECTIONS, SETTING_DEFAULTS, LAYOUT_SETTINGS, currentSection, loadCloneR
 import { loadTheme } from "./themes";
 import { loadStashView } from "./stash";
 import { loadFileMenuView } from "./fileMenu";
+import { loadFetchInterval } from "./autoFetch";
 import { loadConflictView } from "./conflict";
 import { loadMergeView } from "./merge";
 import { loadPrView } from "./pr";
@@ -30,6 +31,7 @@ describe("設定頁", () => {
       newRepoView: loadNewRepoView(empty),
       stashView: loadStashView(empty),
       fileMenuView: loadFileMenuView(empty),
+      fetchInterval: loadFetchInterval(empty),
       cloneRoot: loadCloneRoot(empty),
       cloneByOwner: loadCloneByOwner(empty),
     });

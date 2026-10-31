@@ -10,6 +10,7 @@ import { useBlame } from "./components/Blame";
 import type { BlameView, HistoryView } from "./history";
 import { stashLabel, withStashes, type StashView } from "./stash";
 import { fullPath, ignoreRules, type FileMenuView } from "./fileMenu";
+import { fetchDue, fetchProblem, fetchSub, type FetchInterval, type FetchState } from "./autoFetch";
 import { StashDetail, StashInline, type StashFile } from "./components/StashPanel";
 import { IgnoreCard, IgnoreDialog } from "./components/IgnorePanel";
 import { ConflictEditor } from "./components/ConflictEditor";
@@ -87,7 +88,7 @@ export interface RepoViewProps {
   panes: Panes; setPanes: (p: Panes) => void;
   cols: GraphCols; setCols: (c: GraphCols) => void;
   conflictView: ConflictView; mergeView: MergeView; refEditView: RefEditView; prView: PrView; undoView: UndoView;
-  historyView: HistoryView; blameView: BlameView; stashView: StashView; fileMenuView: FileMenuView;
+  historyView: HistoryView; blameView: BlameView; stashView: StashView; fileMenuView: FileMenuView; fetchInterval: FetchInterval;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
@@ -110,7 +111,7 @@ export interface RepoViewProps {
 const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, fetchInterval, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -812,6 +813,46 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     renderCommit,
   } : null);
   const fileOverlay = history ?? blame;
+  // ---------- 擷取（手動＋定時） ----------
+  const [fetchSt, setFetchSt] = useState<FetchState>({ busy: false, last: null, problem: null });
+  // 需要登入時暫停自動擷取，手動擷取成功一次才恢復
+  const fetchPaused = useRef(false);
+  const [, setClock] = useState(0);
+  const fetched = (problem: FetchState["problem"]) => setFetchSt({ busy: false, last: Date.now(), problem });
+  const manualFetch = () => repo && run("fetch", async () => {
+    try {
+      await api.fetch(repo.root);
+      fetchPaused.current = false;
+      fetched(null);
+    } catch (e) {
+      fetched(fetchProblem(errText(e)));
+      throw e;
+    }
+  }, "已擷取所有遠端");
+  const autoFetch = useRef(() => {});
+  autoFetch.current = () => {
+    if (!repo || !active || busy || fetchSt.busy || !refs?.remotes.length || document.visibilityState !== "visible") return;
+    if (!fetchDue({ now: Date.now(), last: fetchSt.last, minutes: fetchInterval, paused: fetchPaused.current })) return;
+    const root = repo.root;
+    setFetchSt((s) => ({ ...s, busy: true }));
+    api.autoFetch(root).then(() => {
+      fetched(null);
+      refresh(root).catch(() => {});
+      prs.refresh();
+      loadRemoteTags(root);
+    }).catch((e) => {
+      const p = fetchProblem(errText(e));
+      if (p === "auth") fetchPaused.current = true;
+      fetched(p);
+    });
+  };
+  useEffect(() => {
+    const first = setTimeout(() => autoFetch.current(), 3000);
+    const t = setInterval(() => { autoFetch.current(); setClock((n) => n + 1); }, 30_000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, []);
+  useEffect(() => { if (active) autoFetch.current(); }, [active, fetchInterval]);
+
   // ---------- 檔案右鍵 ----------
   const [ignoreUI, setIgnoreUI] = useState<{ path: string; x: number; y: number } | null>(null);
   const closeIgnore = useCallback(() => setIgnoreUI(null), []);
@@ -878,9 +919,10 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       onBack={onBack} onRedoTo={onRedoTo} />
   );
   const undoPanel = undoView === "C" && undoOpen;
-  const tbBtn = (key: string, label: string, Icon: typeof IcPull, onClick: () => void, badge?: number, disabled?: boolean) => (
-    <button className={`tb${busy === key ? " busy" : ""}`} onClick={onClick} disabled={!!busy || disabled}>
-      <Icon />{label}{badge ? <span className="badge">{badge}</span> : null}
+  const tbBtn = (key: string, label: string, Icon: typeof IcPull, onClick: () => void, badge?: number | string, disabled?: boolean, x?: { sub?: string; warn?: boolean; spin?: boolean; title?: string }) => (
+    <button className={`tb${busy === key || x?.spin ? " busy" : ""}`} onClick={onClick} disabled={!!busy || disabled} title={x?.title}>
+      <Icon />{label}{x?.sub !== undefined && <span className={`sub${x.warn ? " warn" : ""}`}>{x.sub || " "}</span>}
+      {badge ? <span className={`badge${x?.warn ? " warn" : ""}`}>{badge}</span> : null}
     </button>
   );
 
@@ -915,7 +957,10 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           onClick={() => redoN(1)}><IcRedo />重做</button>
         {undoView === "C" && <button className={`tb${undoOpen ? " on" : ""}`} onClick={() => setUndoOpen(!undoOpen)}><IcHistory />歷史</button>}
         <span className="vsep" />
-        {tbBtn("fetch", "擷取", IcFetch, () => run("fetch", () => api.fetch(repo.root), "已擷取所有遠端"))}
+        {tbBtn("fetch", "擷取", IcFetch, manualFetch, fetchSt.problem ? "!" : undefined, false, {
+          sub: fetchSub(fetchSt, Date.now()), warn: !!fetchSt.problem, spin: fetchSt.busy,
+          title: fetchSt.problem === "auth" ? "自動擷取需要登入，已暫停；按一下手動擷取" : fetchSt.problem ? "上次擷取失敗；按一下再試" : fetchInterval ? `每 ${fetchInterval} 分鐘自動擷取` : "自動擷取已關閉（可在設定 → 同步開啟）",
+        })}
         {tbBtn("pull", "拉取", IcPull, () => run("pull", () => api.pull(repo.root), netToast("pull", pushTarget, netLogin)), status?.behind || headRef?.behind, !headRef?.upstream)}
         {tbBtn("push", "推送", IcPush, push, status?.ahead || headRef?.ahead, !refs?.headBranch)}
         {ghOrigin && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
