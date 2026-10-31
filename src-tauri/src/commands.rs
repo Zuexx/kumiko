@@ -165,18 +165,35 @@ pub(crate) fn commit_of_git(c: &git2::Commit) -> Commit {
 pub async fn log(repo: String, limit: u32) -> Result<Vec<Commit>, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
-        let mut walk = r.revwalk().map_err(e2s)?;
+        let mut walk = all_commits(&r)?;
         // 與 git log --date-order 相同：父提交一定排在子提交之後，其餘依時間
         walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME).map_err(e2s)?;
-        for glob in ["refs/heads", "refs/remotes", "refs/tags"] {
-            walk.push_glob(glob).map_err(e2s)?;
-        }
-        let _ = walk.push_head(); // 還沒有提交或分離 HEAD 都可能失敗
         let mut out = Vec::new();
         for oid in walk.take(limit as usize) {
             out.push(commit_of_git(&r.find_commit(oid.map_err(e2s)?).map_err(e2s)?));
         }
         Ok(out)
+    })
+    .await
+}
+
+/// 提交圖會列出的提交：所有分支、遠端分支、標籤和 HEAD
+fn all_commits(r: &Repository) -> Result<git2::Revwalk<'_>, String> {
+    let mut walk = r.revwalk().map_err(e2s)?;
+    for glob in ["refs/heads", "refs/remotes", "refs/tags"] {
+        walk.push_glob(glob).map_err(e2s)?;
+    }
+    let _ = walk.push_head(); // 還沒有提交或分離 HEAD 都可能失敗
+    Ok(walk)
+}
+
+/// 提交圖總共有幾筆（不排序，比 log 快）；算不出來回 None
+#[tauri::command]
+pub async fn commit_count(repo: String) -> Result<Option<u32>, String> {
+    blocking(move || {
+        let r = Repository::open(&repo).map_err(e2s)?;
+        let n = all_commits(&r).ok().and_then(|w| w.map(|o| o.ok()).collect::<Option<Vec<_>>>()).map(|v| v.len() as u32);
+        Ok(n)
     })
     .await
 }

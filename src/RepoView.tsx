@@ -44,8 +44,8 @@ import { BackConfirm, PushedChoice } from "./components/UndoDialogs";
 import type { ToastAction } from "./components/ui";
 import { useRefEdit } from "./components/RefEdit";
 import type { RefEditView } from "./refEdit";
+import { countText, hasMore, nextLimit, PAGE, searchHint, wantMore } from "./loadMore";
 
-const LIMIT = 5000;
 const WIP = "WIP";
 
 /** status：檔案在提交或暫存區的狀態字母（A 新增、D 刪除…），決定能不能看歷史與追溯 */
@@ -133,6 +133,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [description, setDescription] = useState("");
   const [amend, setAmend] = useState(false);
   const sig = useRef("");
+  // 分批載入：limit 是目前要幾筆，捲到接近底部再加一批
+  const [limit, setLimit] = useState(PAGE);
+  const limitRef = useRef(PAGE);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingRef = useRef(false);
   const statusSig = useRef("");
   const prs = usePullRequests(repo?.root ?? null, active);
   // Azure DevOps 的錯誤是錯誤碼，顯示前轉成白話
@@ -156,7 +162,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
 
   // ---------- 讀取 ----------
   const refresh = useCallback(async (root: string) => {
-    const [c, r, s] = await Promise.all([api.log(root, LIMIT), api.refs(root), api.status(root)]);
+    api.commitCount(root).then(setTotal).catch(() => setTotal(null));
+    const [c, r, s] = await Promise.all([api.log(root, limitRef.current), api.refs(root), api.status(root)]);
     sig.current = JSON.stringify([r.headHash, r.refs.map((x) => x.name + x.hash), r.stashes.length]);
     setCommits(c); setRefs(r); setStatus(s);
     api.undoHistory(root).then(setUndoSteps).catch(() => {});
@@ -174,7 +181,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       sig.current = ns;
       changed = true;
       setRefs(r);
-      setCommits(await api.log(root, LIMIT));
+      api.commitCount(root).then(setTotal).catch(() => setTotal(null));
+      setCommits(await api.log(root, limitRef.current));
     }
     // 外部操作（終端機提交、重設）也要進歷史清單
     if (changed) api.undoHistory(root).then(setUndoSteps).catch(() => {});
@@ -250,6 +258,34 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
   const matches = useMemo(() => searchCommits(commits, query), [query, commits]);
+  const more = hasMore(commits.length, limit, total);
+  const loadMore = useCallback(async (all: boolean) => {
+    if (!repo || loadingRef.current) return;
+    const old = limitRef.current;
+    const n = nextLimit(old, total, all);
+    // 先改 limitRef，載入期間輪詢重讀也用新的筆數，不會把剛載入的蓋掉
+    limitRef.current = n;
+    loadingRef.current = true;
+    setLoadingMore(true);
+    try {
+      setCommits(await api.log(repo.root, n));
+      setLimit(n);
+    } catch (e) {
+      limitRef.current = old;
+      toast(errText(e), true);
+    } finally {
+      loadingRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [repo, total, toast]);
+  const loadNote = useMemo(() => (total !== null || more ? (
+    <span className="load-count">{countText(commits.length, total)}{more && !loadingMore && <a onClick={() => loadMore(true)}>全部載入</a>}</span>
+  ) : null), [commits.length, total, more, loadingMore, loadMore]);
+  const loadTail = useMemo(() => (loadingMore ? <div className="load-tail"><span className="spin" />載入更早的提交…</div>
+    : !more && commits.length >= PAGE ? <div className="load-tail">● 這是最早的提交 · 共 {commits.length.toLocaleString("en-US")} 筆</div> : null), [loadingMore, more, commits.length]);
+  const onNearEnd = useCallback((rowsLeft: number) => {
+    if (wantMore({ rowsLeft, loaded: commits.length, limit, total, loading: loadingRef.current })) loadMore(false);
+  }, [commits.length, limit, total, loadMore]);
   const prMap = useMemo(() => prByBranch(prs.prs), [prs.prs]);
   const prOf = useCallback((p: Pill) =>
     (p.local ? prMap.get(p.local) : undefined) ?? (p.remote ? prMap.get(p.remote.slice(p.remote.indexOf("/") + 1)) : undefined), [prMap]);
@@ -1047,8 +1083,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             <CommitGraph rows={rows} layout={graph.rows} maxLanes={graph.maxLanes} theme={T} pills={pills}
               selected={selected} focus={focus} matches={matches} wipText={`${wipCount} 個檔案已變更`} scrollTo={scrollTo}
               onSelect={selectRow} onMove={move} onPill={onPill} onContext={onContext} prOf={prOf} onPr={openPr}
-              cols={cols} onCols={setCols} slot={refEdit.graphSlot} />
+              cols={cols} onCols={setCols} slot={refEdit.graphSlot} onNearEnd={onNearEnd}
+              headNote={loadNote} tail={loadTail} />
           ) : <div className="loading">讀取中…</div>}
+          {matches && more && (
+            <div className="load-hint"><span>{searchHint(matches.size, commits.length)}</span>
+              <button className="btn pri" disabled={loadingMore} onClick={() => loadMore(true)}>{loadingMore ? "載入中…" : "搜尋全部歷史"}</button></div>
+          )}
+          {loadingMore && <div className="load-bar" />}
           {diffTarget?.key.startsWith("c:") ? (
             <ConflictEditor active={active} path={diffTarget.path} load={conflictLoad} operation={status?.operation ?? null} headBranch={refs?.headBranch ?? null}
               defaultView={conflictView} busy={!!busy} onClose={() => setDiffTarget(null)}

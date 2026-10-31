@@ -195,6 +195,7 @@ export const api = {
   openRepo: (path: string) => invoke<RepoInfo>("open_repo", { path }),
   repoSummary: (root: string) => invoke<RepoSummary>("repo_summary", { root }),
   log: (repo: string, limit: number) => invoke<Commit[]>("log", { repo, limit }),
+  commitCount: (repo: string) => invoke<number | null>("commit_count", { repo }),
   refs: (repo: string) => invoke<Refs>("refs", { repo }),
   status: (repo: string) => invoke<Status>("status", { repo }),
   commitFiles: (repo: string, hash: string) => invoke<FileChange[]>("commit_files", { repo, hash }),
