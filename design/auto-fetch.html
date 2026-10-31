@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 定時擷取小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --danger:#f87171;--add:#9ece6a;--warn:#e0af68;
+  --shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit}
+.switch{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:var(--muted);font-size:12px;background:#000a;border:1px solid var(--line);border-radius:8px;padding:6px 12px;max-width:90vw;text-align:center;line-height:1.6}
+
+.app{height:100%;display:grid;grid-template-rows:60px 1fr}
+.toolbar{display:flex;align-items:center;gap:2px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line);margin-right:8px}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+.tb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;border-radius:7px;color:var(--muted);font-size:11px;position:relative;min-width:52px}
+.tb svg{width:18px;height:18px}
+.tb.hot{color:var(--accent)}
+.tb .sub{font-size:10px;color:var(--muted);margin-top:-1px}
+.tb .badge{position:absolute;top:2px;right:6px;background:var(--accent);color:var(--accent-fg);font-size:10px;font-weight:700;border-radius:999px;padding:0 5px;line-height:15px}
+.tb .badge.err{background:var(--warn)}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--sel);color:var(--accent);border:1px solid #a78bfa55}
+.chip.err{background:#e0af6820;color:var(--warn);border-color:#e0af6855}
+.chip.idle{background:none;color:var(--muted);border-color:var(--line);font-weight:500}
+.chip button{border:0;background:var(--accent);color:var(--accent-fg);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700}
+
+.main{display:grid;grid-template-columns:240px 1fr 380px;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);padding-top:6px}
+.side h4{margin:14px 14px 6px;font-size:11px;color:var(--muted);font-weight:700;display:flex;justify-content:space-between}
+.side h4 em{font-style:normal;font-weight:500}
+.it{display:flex;align-items:center;gap:8px;padding:0 10px;height:28px;margin:0 6px;border-radius:6px}
+.it .dot{width:8px;height:8px;border-radius:50%;background:#7aa2f7}
+.it .nm{flex:1}
+.it .ab{color:var(--accent);font-size:11px;font-weight:700}
+.it.new{background:var(--sel)}
+.graph{padding:8px 0;border-right:1px solid var(--line)}
+.row{height:30px;display:flex;align-items:center;padding-left:26px;gap:12px;color:var(--muted)}
+.row i{width:10px;height:10px;border-radius:50%;border:2px solid #7aa2f7}
+.row.new{color:var(--text)}
+.row.new i{border-color:var(--accent)}
+.row .tag{font-size:11px;padding:1px 8px;border-radius:5px;border:1px solid #7aa2f755;color:#7aa2f7}
+.row .tag.r{border-style:dashed}
+.det{background:var(--panel)}
+.toast{position:fixed;right:20px;bottom:60px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 14px;box-shadow:var(--shadow);display:flex;gap:14px;align-items:center}
+.toast.err{border-left-color:var(--warn)}
+.toast b{color:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--panel);padding:4px 12px;border-radius:7px;font-size:12px}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+
+.setting{position:fixed;left:270px;top:150px;width:520px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow);z-index:10}
+.setting h3{margin:0 0 4px;font-size:14px}
+.setting p{margin:0 0 12px;color:var(--muted);line-height:1.6}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg span{padding:6px 14px;border-right:1px solid var(--line)}
+.seg span:last-child{border:0}
+.seg span.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+</style>
+</head>
+<body>
+<div class="switch" id="sw"></div>
+<div class="app">
+  <div class="toolbar" id="tb"></div>
+  <div class="main">
+    <div class="side" id="side"></div>
+    <div class="graph" id="graph"></div>
+    <div class="det"></div>
+  </div>
+</div>
+<div id="layer"></div>
+<div class="note" id="note"></div>
+<script>
+const I = {
+  fetch:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>',
+  pull:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
+  push:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20V8M6 13l6-6 6 6M5 4h14"/></svg>',
+};
+const S = Object.assign({ v: "A", scene: "idle" }, Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+const VIEWS = { A: "按鈕下方", B: "通知", C: "分支旁標籤" };
+const SCENES = { idle: "平常", fetching: "擷取中", fresh: "有新提交", err: "需要登入", setting: "設定頁" };
+function sw() {
+  const b = (k, v, l) => `<button class="${S[k] === v ? "on" : ""}" onclick="S.${k}='${v}';draw()">${l}</button>`;
+  document.getElementById("sw").innerHTML = Object.entries(VIEWS).map(([k, l]) => b("v", k, `${k} ${l}`)).join("") + '<span class="sep"></span>' + Object.entries(SCENES).map(([k, l]) => b("scene", k, l)).join("");
+}
+function draw() {
+  sw();
+  location.hash = `v=${S.v}&scene=${S.scene}`;
+  const sc = S.scene, fresh = sc === "fresh", err = sc === "err", busy = sc === "fetching";
+  const sub = busy ? "擷取中…" : err ? "擷取失敗" : fresh ? "剛剛" : "3 分鐘前";
+  let chip = "";
+  if (S.v === "C") chip = busy ? `<span class="chip idle"><span class="spin" style="display:inline-flex">${I.fetch.replace('width', 'width="12" height="12" w')}</span>檢查遠端…</span>`
+    : fresh ? `<span class="chip">↓2 origin 有新提交 <button>拉取</button></span>`
+    : err ? `<span class="chip err">⚠ origin 需要登入，自動擷取已暫停</span>`
+    : `<span class="chip idle">已是最新 · 3 分鐘前</span>`;
+  document.getElementById("tb").innerHTML =
+    `<div class="tb-group"><small>儲存庫</small><span>kumiko</span></div><div class="tb-group"><small>分支</small><span>main ${chip}</span></div>`
+    + `<div class="tb${busy ? " hot" : ""}"><span class="${busy ? "spin" : ""}" style="display:inline-flex">${I.fetch}</span>擷取${S.v === "A" ? `<span class="sub" style="${err ? "color:var(--warn)" : ""}">${sub}</span>` : ""}${S.v === "A" && err ? '<span class="badge err">!</span>' : ""}</div>`
+    + `<div class="tb${fresh && S.v !== "B" ? " hot" : ""}">${I.pull}拉取${fresh && S.v === "A" ? '<span class="badge">2</span>' : ""}</div>`
+    + `<div class="tb">${I.push}推送</div>`;
+  document.getElementById("side").innerHTML = `<h4><span>本機</span><span>2</span></h4>
+    <div class="it${fresh ? " new" : ""}"><span class="dot"></span><span class="nm">main</span>${fresh ? '<span class="ab">↓2</span>' : ""}</div>
+    <div class="it"><span class="dot" style="background:#bb9af7"></span><span class="nm">feature</span></div>
+    <h4><span>遠端 · origin</span><em>${S.v === "B" ? (busy ? "擷取中…" : err ? "需要登入" : "3 分鐘前") : "2"}</em></h4>
+    <div class="it"><span class="dot"></span><span class="nm">main</span></div>`;
+  const rows = (fresh ? ['<div class="row new"><i></i><span class="tag r">origin/main</span>修正登入逾時</div>', '<div class="row new"><i></i>更新相依套件</div>'] : [])
+    .concat([`<div class="row" style="color:var(--text)"><i></i><span class="tag">main</span>${fresh ? "" : '<span class="tag r">origin/main</span>'}加入登入頁</div>`, '<div class="row"><i></i>修正捲動</div>', '<div class="row"><i></i>第一筆</div>']);
+  document.getElementById("graph").innerHTML = rows.join("");
+  document.getElementById("layer").innerHTML =
+    (S.v === "B" && fresh ? '<div class="toast"><span>origin/main 有 <b>2</b> 筆新提交</span><button class="btn pri">拉取</button><button class="btn">看看</button></div>' : "")
+    + (S.v === "B" && err ? '<div class="toast err"><span>自動擷取 origin 失敗：需要登入。<br><small style="color:var(--muted)">已暫停自動擷取，手動擷取一次可恢復</small></span><button class="btn">設定帳號</button></div>' : "")
+    + (sc === "setting" ? `<div class="setting"><h3>自動擷取</h3><p>每隔一段時間在背景擷取所有遠端，看得到別人推上去的新提交；不會改動你的分支或檔案。<br>需要輸入密碼的遠端會跳過，不會彈出登入視窗。</p>
+       <div class="seg"><span>關閉</span><span>5 分鐘</span><span class="on">10 分鐘</span><span>30 分鐘</span></div>
+       <p style="margin:12px 0 0">只擷取目前打開的分頁；程式縮到最小或在背景時暫停。</p></div>` : "");
+  document.getElementById("note").textContent = {
+    A: "A 按鈕下方：擷取按鈕下顯示上次擷取時間；有新提交時拉取按鈕亮起並標數字；失敗時擷取按鈕帶驚嘆號。",
+    B: "B 通知：有新提交時跳一則通知（可直接拉取）；側欄遠端標題旁顯示上次擷取時間。",
+    C: "C 分支旁標籤：工具列分支名稱旁有一個狀態標籤，平常灰色、有新提交時變紫並可直接拉取。",
+  }[S.v] + (sc === "setting" ? "　設定頁：間隔在「設定 → 一般」選，預設 10 分鐘。" : "");
+}
+draw();
+</script>
+</body>
+</html>
