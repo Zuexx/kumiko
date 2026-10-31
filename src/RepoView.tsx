@@ -20,6 +20,7 @@ import { canDrop, type MergeView } from "./merge";
 import { MergeConfirm } from "./components/MergeConfirm";
 import { ActionConfirm } from "./components/ActionConfirm";
 import { PushRejected } from "./components/PushRejected";
+import { PublishRepo } from "./components/PublishRepo";
 import { ACTION_STASH_MSG, autoStashOf, isPushRejected, menuState, type ActionKind, type ResetMode } from "./commitActions";
 import { useBranchDrag } from "./components/useBranchDrag";
 import { Sidebar } from "./components/Sidebar";
@@ -129,6 +130,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [merging, setMerging] = useState<{ source: string; target: string; preview: MergePreview; anchor: DOMRect } | null>(null);
   const [acting, setActing] = useState<{ kind: ActionKind; sha: string; preview: ActionPreview; mode: ResetMode; anchor: DOMRect } | null>(null);
   const [rejected, setRejected] = useState<Rejection | null>(null);
+  // 按推送時沒有任何遠端：問要推到哪（在 GitHub 建立或填網址）
+  const [publishing, setPublishing] = useState(false);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
@@ -218,7 +221,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     let live = true;
     api.originIsGithub(root).then((b) => live && setGhOrigin(b)).catch(() => live && setGhOrigin(false));
     return () => { live = false; };
-  }, [root, prs.forge]);
+  }, [root, prs.forge, refs?.remotes.join(" ")]);
   useEffect(() => {
     let live = true;
     setMissing(null);
@@ -564,6 +567,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   // 推送被拒（遠端有本機沒有的提交）就跳強制推送確認窗，其他錯誤照舊顯示
   const push = async () => {
     if (!repo) return;
+    if (refs && !refs.remotes.length) { setPublishing(true); return; }
     setBusy("push");
     try {
       await api.push(repo.root);
@@ -957,7 +961,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const acts: Act[] = [
     { id: "fetch", label: tr("擷取"), keys: SHORTCUTS.fetch, run: manualFetch, off: !refs?.remotes.length },
     { id: "pull", label: tr("拉取"), keys: SHORTCUTS.pull, run: pullNow, off: !headUp },
-    { id: "push", label: tr("推送"), keys: SHORTCUTS.push, run: push, off: !refs?.headBranch || !refs.remotes.length },
+    { id: "push", label: tr("推送"), keys: SHORTCUTS.push, run: push, off: !refs?.headBranch },
     { id: "commit", label: tr("提交…"), run: startCommit, off: wipCount === 0 },
     { id: "branch", label: tr("建立分支…"), keys: SHORTCUTS.branch, run: () => newBranch(selected && selected !== WIP ? selected : null) },
     { id: "stash", label: tr("暫存目前的變更…"), keys: SHORTCUTS.stash, run: stashAsk, off: wipCount === 0 },
@@ -1296,6 +1300,16 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       )}
       {undoAsk?.kind === "pushed" && (
         <PushedChoice active={active} step={undoAsk.step} canRevert={undoAsk.canRevert} onPick={pickWay} onCancel={() => setUndoAsk(null)} />
+      )}
+      {publishing && repo && refs?.headBranch && (
+        <PublishRepo root={repo.root} branch={refs.headBranch} hasCommits={!!refs.headHash} gh={gh} active={active}
+          onClose={() => setPublishing(false)} onSettings={() => onSettings("acct")}
+          onDone={(msg) => {
+            setPublishing(false);
+            toast(msg);
+            refresh(repo.root).catch((e) => toast(errText(e), true));
+            prs.refresh();
+          }} />
       )}
       {dialog && <Dialog spec={dialog} onClose={closeDialog} />}
       {sheet && <ShortcutSheet mac={mac} onClose={() => setSheet(false)} />}

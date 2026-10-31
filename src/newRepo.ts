@@ -57,6 +57,18 @@ export function joinPath(parent: string, name: string, windows: boolean): string
   return `${p}${s}${name}`;
 }
 
+/** 路徑最後一段（儲存庫資料夾名稱） */
+export const baseName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
+
+/** 看起來像 git 遠端網址：https://、ssh://、git@host:path、或本機路徑 */
+export function remoteUrlError(u: string): string | null {
+  const s = u.trim();
+  if (!s) return tr("請輸入遠端網址");
+  if (/\s/.test(s)) return tr("網址不能有空白");
+  if (/^(https?|ssh|git|file):\/\/\S+/i.test(s) || /^[\w.-]+@[\w.-]+:\S+/.test(s) || /^([A-Za-z]:)?[\\/]/.test(s)) return null;
+  return tr("看起來不像遠端網址");
+}
+
 // ---------- 白話說明 ----------
 
 export interface DirInfo { exists: boolean; isRepo: boolean; files: number }

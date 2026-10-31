@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ghName, joinPath, loadNewRepoView, localNameError, newRepoErr, planLines, saveNewRepoView, suggestName, type PlanInput } from "./newRepo";
+import { baseName, ghName, joinPath, loadNewRepoView, localNameError, newRepoErr, planLines, remoteUrlError, saveNewRepoView, suggestName, type PlanInput } from "./newRepo";
 
 const mem = () => {
   const m = new Map<string, string>();
@@ -100,5 +100,22 @@ describe("錯誤訊息", () => {
     expect(newRepoErr("NEW_REPO_FAILED:disk full")).toBe("建立失敗：disk full");
     expect(newRepoErr("GH_AUTH_EXPIRED")).toMatch(/重新登入/);
     expect(newRepoErr("別的")).toBe("別的");
+  });
+});
+
+describe("推送時沒有遠端", () => {
+  it("baseName 取資料夾名稱", () => {
+    expect(baseName("D:\\Labs\\kumiko")).toBe("kumiko");
+    expect(baseName("/home/me/proj/")).toBe("proj");
+  });
+  it("remoteUrlError 接受常見遠端網址", () => {
+    for (const u of ["https://github.com/a/b.git", "ssh://git@host/a/b", "git@github.com:a/b.git", "D:\\repos\\b.git", "/srv/git/b.git", "file:///srv/b"]) {
+      expect(remoteUrlError(u)).toBeNull();
+    }
+  });
+  it("remoteUrlError 擋空白、空字串、亂打", () => {
+    expect(remoteUrlError("")).not.toBeNull();
+    expect(remoteUrlError("https://github.com/a b")).not.toBeNull();
+    expect(remoteUrlError("my-repo")).not.toBeNull();
   });
 });

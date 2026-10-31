@@ -35,3 +35,4 @@
 .nr-prog .wait { color: var(--muted); }
 .nr-err { border: 1px solid color-mix(in srgb, var(--del) 50%, transparent); background: color-mix(in srgb, var(--del) 8%, transparent); border-radius: 8px; padding: 9px 12px; font-size: 12.5px; line-height: 1.6; }
 .welcome .acts .btn.hl { border-color: var(--accent); color: var(--accent); }
+.nr .nr-mode { align-self: flex-start; }
