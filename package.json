@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "test": "vitest run",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "release": "node scripts/release.ts"
+    "release": "node scripts/release.ts",
+    "e2e": "node e2e/run.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans-tc": "^5.3.1",

@@ -9,6 +9,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - TDD：先寫會失敗的測試，再實作到通過。後端指令用 `pnpm test:rust`（src-tauri/src/commands_tests.rs，在暫存目錄建真的 git 儲存庫）；前端純邏輯用 `pnpm test`（vitest，`*.test.ts`）
 - 每個功能從 main 切 `feat/<名稱>`，完成後 `--no-ff` 合回 main
 - 觀感相關的改動仍要截圖給 user 確認
+- 實測自動化（10/31 起）：每個功能在 `e2e/flows/` 加流程，`pnpm e2e` 在真的 app 裡跑過、看過截圖才合回 main；user 不再逐個功能實測，累積幾個功能後照驗收清單一次驗完（要真帳號的流程除外）
 
 ## 技術路線
 - Tauri 2（Rust 後端）＋ React + TypeScript 前端
