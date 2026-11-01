@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MergePreview, Refs } from "./api";
-import { canDrop, loadMergeView, mergeCopy, saveMergeView, type Rich } from "./merge";
+import { canDrop, defaultMergeMsg, loadMergeView, makesCommit, mergeCopy, mergeMessageArg, saveMergeView, type Rich } from "./merge";
 
 const ref = (name: string, kind: "local" | "remote" | "tag") =>
   ({ name, kind, remote: kind === "remote" ? "origin" : null, hash: "a", upstream: null, ahead: 0, behind: 0, gone: false, remoteHead: false });
@@ -70,5 +70,26 @@ describe("確認方式設定", () => {
     m.set("kumiko.mergeView", "Z");
     expect(loadMergeView(s)).toBe("A");
     expect(loadMergeView(undefined)).toBe("A");
+  });
+});
+
+describe("合併訊息", () => {
+  const pv = (kind: MergePreview["kind"]): MergePreview => ({ kind, sourceOnly: 1, targetOnly: 1, needSwitch: false, dirty: false });
+  it("只有會產生合併提交時才要訊息", () => {
+    expect(makesCommit(pv("merge"), false)).toBe(true);
+    expect(makesCommit(pv("ff"), false)).toBe(false);
+    expect(makesCommit(pv("ff"), true)).toBe(true);
+    expect(makesCommit(pv("included"), true)).toBe(false);
+  });
+  it("預填和 git 一樣：main／master 不加 into，遠端分支寫 remote-tracking", () => {
+    expect(defaultMergeMsg("feat", "main", false)).toBe("Merge branch 'feat'");
+    expect(defaultMergeMsg("feat", "dev", false)).toBe("Merge branch 'feat' into dev");
+    expect(defaultMergeMsg("origin/feat", "master", true)).toBe("Merge remote-tracking branch 'origin/feat'");
+  });
+  it("沒改或清空交給 git，改過才送", () => {
+    const d = "Merge branch 'feat'";
+    expect(mergeMessageArg(d, d)).toBeNull();
+    expect(mergeMessageArg("  \n", d)).toBeNull();
+    expect(mergeMessageArg(" 合併新功能 \n", d)).toBe("合併新功能");
   });
 });

@@ -84,6 +84,16 @@ export class Session {
     ] }] });
   }
 
+  /** 按住 from 拖到 to 放開（分支拖放合併） */
+  async drag(from: string, to: string) {
+    const a = await this.wait(from), b = await this.wait(to);
+    const at = (el: El, x = 0) => ({ type: "pointerMove", duration: 100, origin: { [W3C_ELEMENT]: el.id }, x, y: 0 });
+    await this.cmd("POST", "/actions", { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
+      at(a), { type: "pointerDown", button: 0 }, at(a, 12), at(b, 4), at(b), { type: "pointerUp", button: 0 },
+    ] }] });
+    await this.cmd("DELETE", "/actions");
+  }
+
   /** 右鍵點元素 */
   async rightClick(css: string, text?: string) {
     const el = await this.wait(css, text);

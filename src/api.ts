@@ -253,8 +253,8 @@ export const api = {
   abortOperation: (repo: string) => invoke<void>("abort_operation", { repo }),
   continueOperation: (repo: string) => invoke<void>("continue_operation", { repo }),
   mergePreview: (repo: string, source: string, target: string) => invoke<MergePreview>("merge_preview", { repo, source, target }),
-  merge: (repo: string, source: string, target: string, noFf: boolean, stash: boolean) =>
-    invoke<MergeOutcome>("merge", { repo, source, target, noFf, stash }),
+  merge: (repo: string, source: string, target: string, noFf: boolean, stash: boolean, message: string | null = null) =>
+    invoke<MergeOutcome>("merge", { repo, source, target, noFf, stash, message }),
   actionPreview: (repo: string, sha: string) => invoke<ActionPreview>("action_preview", { repo, sha }),
   cherryPick: (repo: string, sha: string, stash: boolean) => invoke<ActionOutcome>("cherry_pick", { repo, sha, stash }),
   revertCommit: (repo: string, sha: string, stash: boolean) => invoke<ActionOutcome>("revert_commit", { repo, sha, stash }),
