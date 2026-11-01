@@ -101,9 +101,9 @@
 .mergebox .sp { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .mergebox.vertical { flex-direction: column; align-items: stretch; }
 .mergebox.vertical .sp { margin: 6px 0 0; }
-.split { display: inline-flex; }
-.split .btn:first-child { border-radius: 6px 0 0 6px; }
-.split .btn:last-child { border-radius: 0 6px 6px 0; border-left: 1px solid rgba(0,0,0,.25); padding-left: 8px; padding-right: 8px; }
+.btn-split { display: inline-flex; }
+.btn-split .btn:first-child { border-radius: 6px 0 0 6px; }
+.btn-split .btn:last-child { border-radius: 0 6px 6px 0; border-left: 1px solid rgba(0,0,0,.25); padding-left: 8px; padding-right: 8px; }
 .btn.ok { background: color-mix(in srgb, var(--add) 45%, #1d2b16); border-color: color-mix(in srgb, var(--add) 55%, #1d2b16); color: #f2ffe9; font-weight: 700; }
 .btn.ghost { background: none; border-color: transparent; color: var(--muted); }
 .btn.ghost:hover:not(:disabled) { color: var(--text); }

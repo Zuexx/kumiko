@@ -184,7 +184,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
         {st.actions.includes("resolve") && <button className="btn sm" disabled={busy} onClick={() => onAction("resolve")}>{tr("在本機解決")}</button>}
         {st.actions.includes("disableAuto") && <button className="btn sm" disabled={busy} onClick={() => onAction("disableAuto")}>{tr("取消自動合併")}</button>}
         {st.actions.includes("auto") && <button className="btn sm" disabled={busy} onClick={() => onAction("auto")}>{tr("檢查通過後自動合併")}</button>}
-        <span className="split">
+        <span className="btn-split">
           <button className="btn ok sm" disabled={busy || !st.actions.includes("merge")} onClick={() => onAction("merge")}>
             {MERGE_WAYS.find((w) => w.id === way)?.label}
           </button>
