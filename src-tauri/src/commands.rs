@@ -162,10 +162,10 @@ pub(crate) fn commit_of_git(c: &git2::Commit) -> Commit {
 }
 
 #[tauri::command]
-pub async fn log(repo: String, limit: u32) -> Result<Vec<Commit>, String> {
+pub async fn log(repo: String, limit: u32, hidden: Vec<String>) -> Result<Vec<Commit>, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
-        let mut walk = all_commits(&r)?;
+        let mut walk = all_commits(&r, &hidden)?;
         // 與 git log --date-order 相同：父提交一定排在子提交之後，其餘依時間
         walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME).map_err(e2s)?;
         let mut out = Vec::new();
@@ -177,11 +177,24 @@ pub async fn log(repo: String, limit: u32) -> Result<Vec<Commit>, String> {
     .await
 }
 
-/// 提交圖會列出的提交：所有分支、遠端分支、標籤和 HEAD
-fn all_commits(r: &Repository) -> Result<git2::Revwalk<'_>, String> {
+/// 提交圖會列出的提交：所有分支、遠端分支、標籤和 HEAD。
+/// hidden 是使用者在側欄藏起來的分支（完整名稱 refs/heads/x、refs/remotes/o/x）；HEAD 一律列出。
+fn all_commits<'r>(r: &'r Repository, hidden: &[String]) -> Result<git2::Revwalk<'r>, String> {
     let mut walk = r.revwalk().map_err(e2s)?;
-    for glob in ["refs/heads", "refs/remotes", "refs/tags"] {
-        walk.push_glob(glob).map_err(e2s)?;
+    for rf in r.references().map_err(e2s)? {
+        let Ok(rf) = rf else { continue };
+        let Ok(name) = rf.name() else { continue };
+        if !["refs/heads/", "refs/remotes/", "refs/tags/"].iter().any(|p| name.starts_with(p)) {
+            continue;
+        }
+        // origin/HEAD 指向藏起來的分支時也一起略過
+        let target = rf.symbolic_target().ok().flatten().unwrap_or(name);
+        if hidden.iter().any(|h| h == name || h == target) {
+            continue;
+        }
+        if let Ok(c) = rf.peel_to_commit() {
+            walk.push(c.id()).map_err(e2s)?;
+        }
     }
     let _ = walk.push_head(); // 還沒有提交或分離 HEAD 都可能失敗
     Ok(walk)
@@ -189,10 +202,10 @@ fn all_commits(r: &Repository) -> Result<git2::Revwalk<'_>, String> {
 
 /// 提交圖總共有幾筆（不排序，比 log 快）；算不出來回 None
 #[tauri::command]
-pub async fn commit_count(repo: String) -> Result<Option<u32>, String> {
+pub async fn commit_count(repo: String, hidden: Vec<String>) -> Result<Option<u32>, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
-        let n = all_commits(&r).ok().and_then(|w| w.map(|o| o.ok()).collect::<Option<Vec<_>>>()).map(|v| v.len() as u32);
+        let n = all_commits(&r, &hidden).ok().and_then(|w| w.map(|o| o.ok()).collect::<Option<Vec<_>>>()).map(|v| v.len() as u32);
         Ok(n)
     })
     .await

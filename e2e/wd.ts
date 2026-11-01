@@ -76,6 +76,14 @@ export class Session {
     await this.cmd("DELETE", "/actions");
   }
 
+  /** 滑鼠移到元素上（滑過才出現的按鈕要先這樣） */
+  async hover(css: string, text?: string) {
+    const el = await this.wait(css, text);
+    await this.cmd("POST", "/actions", { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
+      { type: "pointerMove", origin: { [W3C_ELEMENT]: el.id }, x: 0, y: 0 },
+    ] }] });
+  }
+
   /** 右鍵點元素 */
   async rightClick(css: string, text?: string) {
     const el = await this.wait(css, text);

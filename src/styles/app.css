@@ -51,6 +51,16 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .side .it .nm { overflow: hidden; text-overflow: ellipsis; }
 .side .it.head .nm { font-weight: 700; }
 .side .it .ab { margin-left: auto; display: flex; gap: 4px; font-size: 10.5px; color: var(--muted); }
+/* 眼睛：滑過才出現；藏起來的分支一直顯示劃線的眼睛，整列淡掉 */
+.side .it .eye, .side h4 .eye { display: flex; align-items: center; color: var(--muted); flex: none; opacity: 0; cursor: pointer; border-radius: 3px; }
+.side .it .eye { margin-left: auto; padding: 2px; }
+.side .it .ab + .eye { margin-left: 0; }
+.side .it .eye svg { width: 14px; height: 14px; }
+.side h4 .hn { display: flex; align-items: center; gap: 6px; }
+.side h4 .eye svg { width: 13px; height: 13px; }
+.side .it:hover .eye, .side h4:hover .eye, .side .eye.off { opacity: 1; }
+.side .eye:hover { color: var(--text); background: var(--hover); }
+.side .it.hid .dot, .side .it.hid .nm, .side .it.hid .ab, .side .it.hid .loc { opacity: .45; }
 .side .sub { padding-left: 26px; }
 .side .empty { padding: 2px 14px; color: var(--muted); font-size: 12px; }
 
