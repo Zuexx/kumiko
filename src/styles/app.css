@@ -185,7 +185,9 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .welcome .acts { display: flex; align-items: center; gap: 14px; margin-top: 28px; }
 .welcome .acts .btn { font-size: 13px; padding: 9px 14px; display: inline-flex; align-items: center; gap: 8px; }
 .welcome .acts .btn svg { width: 16px; height: 16px; }
-.welcome kbd { font: inherit; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(0, 0, 0, .18); opacity: .8; }
+.welcome kbd { font: inherit; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(0, 0, 0, .18); }
+/* 主按鈕上的快捷鍵：沿用按鈕字色，不用全域 kbd 的灰字灰框（紫底上看不清楚） */
+.welcome .btn.pri kbd { color: inherit; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); background: color-mix(in srgb, currentColor 12%, transparent); font-weight: 700; }
 .welcome .hint { color: var(--muted); font-size: 12px; }
 .welcome .rhead { display: flex; align-items: center; justify-content: space-between; margin: 34px 0 8px; }
 .welcome h4 { color: var(--muted); font-size: 11px; letter-spacing: .06em; margin: 0; font-weight: 700; }
