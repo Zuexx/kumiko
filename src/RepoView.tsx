@@ -25,6 +25,7 @@ import { ACTION_STASH_MSG, autoStashOf, isPushRejected, menuState, type ActionKi
 import { useBranchDrag } from "./components/useBranchDrag";
 import { Sidebar } from "./components/Sidebar";
 import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
+import { loadHidden, saveHidden, toggleHidden, visibleRefs } from "./hidden";
 import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./components/ui";
 import { TabFrame } from "./components/RepoTabs";
 import { checkoutToast, prByBranch, prNum, type PrView } from "./pr";
@@ -124,6 +125,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [status, setStatus] = useState<Status | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [focusTip, setFocusTip] = useState<string | null>(null);
+  // 側欄眼睛關掉的分支（完整參照名稱），不畫在提交圖上；讀取用 ref，輪詢時拿到最新的
+  const [hidden, setHidden] = useState(() => loadHidden(root));
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
+  const hid = () => [...hiddenRef.current].sort();
   const [diffTarget, setDiffTarget] = useState<DiffTarget | null>(null);
   const [diffVer, setDiffVer] = useState(0);
   const [fileView, setFileView] = useState<FileView | null>(null);
@@ -170,8 +176,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
 
   // ---------- 讀取 ----------
   const refresh = useCallback(async (root: string) => {
-    api.commitCount(root).then(setTotal).catch(() => setTotal(null));
-    const [c, r, s] = await Promise.all([api.log(root, limitRef.current), api.refs(root), api.status(root)]);
+    api.commitCount(root, hid()).then(setTotal).catch(() => setTotal(null));
+    const [c, r, s] = await Promise.all([api.log(root, limitRef.current, hid()), api.refs(root), api.status(root)]);
     sig.current = JSON.stringify([r.headHash, r.refs.map((x) => x.name + x.hash), r.stashes.length]);
     setCommits(c); setRefs(r); setStatus(s);
     api.undoHistory(root).then(setUndoSteps).catch(() => {});
@@ -189,8 +195,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       sig.current = ns;
       changed = true;
       setRefs(r);
-      api.commitCount(root).then(setTotal).catch(() => setTotal(null));
-      setCommits(await api.log(root, limitRef.current));
+      api.commitCount(root, hid()).then(setTotal).catch(() => setTotal(null));
+      setCommits(await api.log(root, limitRef.current, hid()));
     }
     // 外部操作（終端機提交、重設）也要進歷史清單
     if (changed) api.undoHistory(root).then(setUndoSteps).catch(() => {});
@@ -261,7 +267,16 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const colOf = useMemo(() => new Map(rows.map((r, i) => [r.hash, graph.rows[i].col])), [rows, graph]);
   const colorOf = useCallback((h: string) => { const c = colOf.get(h); return c === undefined ? "var(--muted)" : T.palette[c % T.palette.length]; }, [colOf, T]);
 
-  const pills = useMemo(() => groupPills(refs), [refs]);
+  const pills = useMemo(() => groupPills(visibleRefs(refs, hidden)), [refs, hidden]);
+  const hiddenFirst = useRef(true);
+  useEffect(() => {
+    if (hiddenFirst.current) { hiddenFirst.current = false; return; }
+    saveHidden(root, hidden);
+    if (!repo) return;
+    const r = repo.root;
+    api.commitCount(r, hid()).then(setTotal).catch(() => setTotal(null));
+    api.log(r, limitRef.current, hid()).then(setCommits).catch((e) => toast(errText(e), true));
+  }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   const baseTip = useMemo(() => baseTipOf(refs), [refs]);
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
@@ -279,7 +294,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     loadingRef.current = true;
     setLoadingMore(true);
     try {
-      setCommits(await api.log(repo.root, n));
+      setCommits(await api.log(repo.root, n, hid()));
       setLimit(n);
     } catch (e) {
       limitRef.current = old;
@@ -1154,6 +1169,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           <Sidebar top={tabView === "C" ? tabs : null} refs={refs} colorOf={colorOf} focusTip={focusTip}
             onClickRef={(r) => { setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
             onCheckout={checkoutRef} remoteTags={remoteTags} editing={refEdit.sideSlot}
+            hidden={hidden} onToggleHidden={(names) => setHidden((h) => toggleHidden(h, names))}
             onBranchMenu={(r, x, y) => setMenu({ x, y, items: r.kind === "tag" ? [
               { label: tr("切換到這個標籤（分離 HEAD）"), onClick: () => run("checkout", () => api.checkout(repo!.root, r.hash), tr("已切換到 {name}", { name: r.name })) },
               { label: tr("從這裡建立分支…"), onClick: () => newBranch(r.hash) },

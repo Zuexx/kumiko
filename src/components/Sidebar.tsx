@@ -3,7 +3,8 @@ import type { Ref, Refs, Stash } from "../api";
 import { cloudSlash } from "../refEdit";
 import { stashLabel } from "../stash";
 import { relTime } from "../themes";
-import { IcApply, IcCloudOff, IcPop, IcStash, IcTrash } from "./icons";
+import { IcApply, IcCloudOff, IcEye, IcEyeOff, IcPop, IcStash, IcTrash } from "./icons";
+import { isHidden, refFull } from "../hidden";
 import { tr } from "../i18n";
 
 interface Props {
@@ -33,9 +34,12 @@ interface Props {
   remoteTags: Set<string> | null;
   /** 就地編輯中的本機分支：node 取代名稱（改名的輸入框），null 時只當小卡片的錨點 */
   editing?: { name: string; node: ReactNode | null } | null;
+  /** 不畫在提交圖上的分支（完整參照名稱）；眼睛切換，可一次給整組 */
+  hidden: Set<string>;
+  onToggleHidden: (names: string[]) => void;
 }
 
-export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, stash, top, extra, undoSlot, remoteTags, editing }: Props) {
+export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBranchMenu, stash, top, extra, undoSlot, remoteTags, editing, hidden, onToggleHidden }: Props) {
   const [closed, setClosed] = useState<Set<string>>(new Set(["tags"]));
   const toggle = (k: string) => setClosed((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
 
@@ -50,8 +54,12 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
 
   const item = (r: Ref, label: string, cls = "") => {
     const ed = r.kind === "local" && editing?.name === r.name ? editing : null;
+    const full = refFull(r);
+    const off = isHidden(r, hidden, refs.headBranch);
+    // 目前分支一律畫在圖上，不給眼睛
+    const canHide = !!full && !(r.kind === "local" && r.name === refs.headBranch);
     return (
-    <div key={r.kind + r.name} className={`it ${cls}${focusTip === r.hash || ed ? " on" : ""}`} title={r.name} data-inline-edit={ed ? "" : undefined}
+    <div key={r.kind + r.name} className={`it ${cls}${focusTip === r.hash || ed ? " on" : ""}${off ? " hid" : ""}`} title={r.name} data-inline-edit={ed ? "" : undefined}
       data-branch={r.kind === "tag" ? undefined : r.name} data-drop={r.kind === "local" ? r.name : undefined}
       onClick={() => onClickRef(r)}
       onDoubleClick={() => r.kind !== "tag" && onCheckout(r)}
@@ -68,23 +76,41 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
           {r.behind > 0 && <span title={tr("落後 {upstream} {behind} 個提交", { upstream: r.upstream, behind: r.behind })}>↓{r.behind}</span>}
         </span>
       )}
+      {canHide && (
+        <span className={`eye${off ? " off" : ""}`} title={off ? tr("在提交圖上顯示") : tr("在提交圖上隱藏")}
+          onClick={(e) => { e.stopPropagation(); onToggleHidden([full!]); }} onDoubleClick={(e) => e.stopPropagation()}>
+          {off ? <IcEyeOff /> : <IcEye />}
+        </span>
+      )}
     </div>
     );
   };
 
-  const head = (key: string, title: string, n: number) => (
-    <h4 onClick={() => toggle(key)}><span>{closed.has(key) ? "▸" : "▾"} {title}</span><span>{n}</span></h4>
+  // 整組的眼睛：全都藏著才全部顯示，否則全部藏起來
+  const groupEye = (list: Ref[]) => {
+    const names = list.filter((r) => !(r.kind === "local" && r.name === refs.headBranch)).map(refFull).filter((x): x is string => !!x);
+    if (!names.length) return null;
+    const all = names.every((x) => hidden.has(x));
+    return (
+      <span className={`eye${all ? " off" : ""}`} title={all ? tr("整組在提交圖上顯示") : tr("整組在提交圖上隱藏")}
+        onClick={(e) => { e.stopPropagation(); onToggleHidden(names); }}>
+        {all ? <IcEyeOff /> : <IcEye />}
+      </span>
+    );
+  };
+  const head = (key: string, title: string, n: number, eye?: ReactNode) => (
+    <h4 onClick={() => toggle(key)}><span>{closed.has(key) ? "▸" : "▾"} {title}</span><span className="hn">{eye}{n}</span></h4>
   );
 
   return (
     <div className="side">
       {top}
-      {head("local", tr("本機"), locals.length)}
+      {head("local", tr("本機"), locals.length, groupEye(locals))}
       {!closed.has("local") && (locals.length ? locals.map((r) => item(r, r.name, r.name === refs.headBranch ? "head" : "")) : <div className="empty">{tr("沒有分支")}</div>)}
 
       {[...byRemote.entries()].map(([remote, list]) => (
         <div key={remote}>
-          {head("r:" + remote, tr("遠端 · {remote}", { remote }), list.length)}
+          {head("r:" + remote, tr("遠端 · {remote}", { remote }), list.length, groupEye(list))}
           {!closed.has("r:" + remote) && list.sort((a, b) => a.name.localeCompare(b.name)).map((r) => item(r, r.name.slice(remote.length + 1)))}
         </div>
       ))}

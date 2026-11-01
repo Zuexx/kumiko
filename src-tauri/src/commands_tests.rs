@@ -312,7 +312,7 @@ fn log_lists_all_branches_children_before_parents() {
     let side = head(&r);
     sh(&r, &["checkout", "-q", "main"]);
     commit_file(&r, "m.txt", "m", "主線\n\n內文第一行\n內文第二行\n");
-    let l = run(log(r.clone(), 100)).unwrap();
+    let l = run(log(r.clone(), 100, vec![])).unwrap();
     assert_eq!(l.len(), 3, "沒切過去的分支也要列出");
     let pos = |h: &str| l.iter().position(|c| c.hash == h).unwrap();
     assert!(pos(&side) < pos(&base));
@@ -333,7 +333,7 @@ fn log_includes_tags_on_dangling_commits() {
     sh(&r, &["tag", "keep"]);
     sh(&r, &["checkout", "-q", "main"]);
     sh(&r, &["branch", "-D", "tmp"]);
-    assert!(run(log(r.clone(), 100)).unwrap().iter().any(|c| c.subject == "只剩標籤指著"));
+    assert!(run(log(r.clone(), 100, vec![])).unwrap().iter().any(|c| c.subject == "只剩標籤指著"));
 }
 
 #[test]
@@ -343,7 +343,7 @@ fn log_respects_limit() {
     for i in 0..5 {
         commit_file(&r, "f.txt", &i.to_string(), &format!("c{i}"));
     }
-    let l = run(log(r.clone(), 3)).unwrap();
+    let l = run(log(r.clone(), 3, vec![])).unwrap();
     assert_eq!(l.iter().map(|c| c.subject.as_str()).collect::<Vec<_>>(), vec!["c4", "c3", "c2"]);
 }
 
@@ -359,8 +359,8 @@ fn log_with_bigger_limit_keeps_the_same_order_for_loaded_rows() {
     for i in 0..4 {
         commit_file(&r, "m.txt", &i.to_string(), &format!("m{i}"));
     }
-    let few: Vec<_> = run(log(r.clone(), 4)).unwrap().into_iter().map(|c| c.hash).collect();
-    let all: Vec<_> = run(log(r.clone(), 100)).unwrap().into_iter().map(|c| c.hash).collect();
+    let few: Vec<_> = run(log(r.clone(), 4, vec![])).unwrap().into_iter().map(|c| c.hash).collect();
+    let all: Vec<_> = run(log(r.clone(), 100, vec![])).unwrap().into_iter().map(|c| c.hash).collect();
     assert_eq!(all[..4], few[..], "往下載入更多時，已載入的列不能變動");
 }
 
@@ -377,9 +377,39 @@ fn commit_count_matches_everything_log_can_show() {
     sh(&r, &["branch", "-D", "tmp"]);
     sh(&r, &["checkout", "-q", "--detach"]);
     commit_file(&r, "d.txt", "d", "分離 HEAD");
-    let n = run(log(r.clone(), 1000)).unwrap().len() as u32;
+    let n = run(log(r.clone(), 1000, vec![])).unwrap().len() as u32;
     assert_eq!(n, 4, "初始、側枝、只剩標籤、分離 HEAD");
-    assert_eq!(run(commit_count(r.clone())).unwrap(), Some(n));
+    assert_eq!(run(commit_count(r.clone(), vec![])).unwrap(), Some(n));
+}
+
+#[test]
+fn log_skips_hidden_branches_but_keeps_shared_commits() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    with_remote(&t, &r);
+    sh(&r, &["checkout", "-q", "-b", "side"]);
+    commit_file(&r, "s.txt", "s", "側枝");
+    sh(&r, &["push", "-q", "origin", "side"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    commit_file(&r, "m.txt", "m", "主線");
+    let subjects = |hidden: Vec<String>| -> Vec<String> {
+        run(log(r.clone(), 100, hidden)).unwrap().into_iter().map(|c| c.subject).collect()
+    };
+    assert!(subjects(vec!["refs/heads/side".into()]).contains(&"側枝".to_string()), "遠端的 side 還看得到");
+    let hide = vec!["refs/heads/side".to_string(), "refs/remotes/origin/side".to_string()];
+    let s = subjects(hide.clone());
+    assert!(!s.contains(&"側枝".to_string()), "本機和遠端都藏起來就不列");
+    assert!(s.contains(&"主線".to_string()) && s.len() == 2, "共同的祖先照常列出");
+    assert_eq!(run(commit_count(r.clone(), hide)).unwrap(), Some(2), "總數也不算藏起來的");
+}
+
+#[test]
+fn log_cannot_hide_the_current_branch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "m.txt", "m", "主線");
+    let l = run(log(r.clone(), 100, vec!["refs/heads/main".into()])).unwrap();
+    assert_eq!(l.len(), 2, "HEAD 指著的提交一定列出");
 }
 
 #[test]
@@ -388,7 +418,7 @@ fn commit_count_on_empty_repo_is_zero() {
     let r = t.path("empty");
     std::fs::create_dir_all(&r).unwrap();
     sh(&r, &["init", "-q"]);
-    assert_eq!(run(commit_count(r.clone())).unwrap(), Some(0));
+    assert_eq!(run(commit_count(r.clone(), vec![])).unwrap(), Some(0));
 }
 
 #[test]
@@ -397,7 +427,7 @@ fn log_on_empty_repo_is_empty() {
     let r = t.path("empty");
     std::fs::create_dir_all(&r).unwrap();
     sh(&r, &["init", "-q"]);
-    assert!(run(log(r.clone(), 10)).unwrap().is_empty());
+    assert!(run(log(r.clone(), 10, vec![])).unwrap().is_empty());
 }
 
 #[test]
