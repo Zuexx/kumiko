@@ -188,7 +188,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
             <div className="hk">{tr("衝突 {n}", { n: i + 1 })}{pk.edit != null && <span>{tr("（已手動編輯）")}</span>}</div>
             {lines.length ? lines.map((l, k) => (
               <div key={k} className={`al c ${side}`} onClick={() => { setCur(i); setPick(i, toggleLine(pk.edit != null ? emptyPick() : pk, side, k)); }}>
-                <span className={`ck${pk.edit == null && pk[side].includes(k) ? " on" : ""}`} /><span className="ln">{++ln}</span>{code(l)}
+                <span className={`pick-ck${pk.edit == null && pk[side].includes(k) ? " on" : ""}`} /><span className="ln">{++ln}</span>{code(l)}
               </div>
             )) : <div className="none">{tr("（這邊沒有內容）")}</div>}
           </div>
