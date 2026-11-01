@@ -284,7 +284,7 @@ fn merge_conflict_is_not_recorded() {
     commit_file(&r, "README.md", "feat\n", "feat");
     sh(&r, &["checkout", "-q", "main"]);
     commit_file(&r, "README.md", "main\n", "main");
-    let o = run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false)).unwrap();
+    let o = run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false, None)).unwrap();
     assert!(format!("{o:?}").contains("conflict: true"));
     assert!(load(&r).entries.is_empty());
 }
@@ -336,7 +336,7 @@ fn undo_redo_drag_merge_with_switch() {
     sh(&r, &["checkout", "-q", "-b", "feat"]);
     commit_file(&r, "f.txt", "f\n", "功能");
     let m1 = sh(&r, &["rev-parse", "main"]);
-    run(commands::merge(r.clone(), "feat".into(), "main".into(), true, false)).unwrap();
+    run(commands::merge(r.clone(), "feat".into(), "main".into(), true, false, None)).unwrap();
     undo1(&r).unwrap();
     assert_eq!(sh(&r, &["rev-parse", "main"]), m1);
     assert_eq!(capture(&r).unwrap().head, Head::Branch("feat".into()));
@@ -503,7 +503,7 @@ fn undo_merge_blocked_by_overlapping_change() {
     sh(&r, &["checkout", "-q", "-b", "feat"]);
     commit_file(&r, "README.md", "feat\n", "feat");
     sh(&r, &["checkout", "-q", "main"]);
-    run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false)).unwrap();
+    run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false, None)).unwrap();
     write(&r, "README.md", "合併後又改\n");
     let before = head(&r);
     assert!(undo1(&r).is_err());
@@ -618,7 +618,7 @@ fn ff_merge_of_upstream_is_not_pushed() {
     commit_file(&r, "b.txt", "b\n", "已推送");
     sh(&r, &["push", "-q"]);
     sh(&r, &["reset", "-q", "--hard", "HEAD~1"]);
-    run(commands::merge(r.clone(), "origin/main".into(), "main".into(), false, false)).unwrap();
+    run(commands::merge(r.clone(), "origin/main".into(), "main".into(), false, false, None)).unwrap();
     let c = run(undo_check(r.clone())).unwrap();
     assert_eq!(c.step.unwrap().kind, "merge");
     assert!(!c.pushed && !c.can_revert);
@@ -664,7 +664,7 @@ fn merge_conflict_switch_and_abort_are_not_external() {
     commit_file(&r, "README.md", "main\n", "main");
     sh(&r, &["checkout", "-q", "feat"]);
     let top = history(&r).unwrap()[0].id.clone();
-    let o = run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false)).unwrap();
+    let o = run(commands::merge(r.clone(), "feat".into(), "main".into(), false, false, None)).unwrap();
     assert!(format!("{o:?}").contains("conflict: true"));
     assert_eq!(history(&r).unwrap()[0].id, top);
     run(commands::abort_operation(r.clone())).unwrap();

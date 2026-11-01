@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { MergePreview } from "../api";
-import { mergeCopy, type MergeView, type Rich } from "../merge";
+import { defaultMergeMsg, makesCommit, mergeCopy, mergeMessageArg, type MergeView, type Rich } from "../merge";
 import { MergeDiagram } from "./MergeDiagram";
 import { tr, trn } from "../i18n";
 
@@ -15,7 +15,10 @@ export interface MergeConfirmProps {
   sColor: string;
   tColor: string;
   busy: boolean;
-  onOk: (noff: boolean, stash: boolean) => void;
+  /** source 是遠端分支（預設訊息寫法不同） */
+  remote?: boolean;
+  /** message：使用者改過的合併提交訊息；null＝用 git 預設 */
+  onOk: (noff: boolean, stash: boolean, message: string | null) => void;
   onClose: () => void;
   /** 所在分頁是不是目前分頁；不是就不聽鍵盤與外部點擊 */
   active?: boolean;
@@ -27,12 +30,17 @@ export function MergeConfirm(props: MergeConfirmProps) {
   const { view, source: s, target: t, preview: p, sColor, tColor } = props;
   const [noff, setNoff] = useState(false);
   const c = mergeCopy(p, s, t, props.head, noff);
-  const ok = () => { if (c.ok && !props.busy) props.onOk(noff, c.stash); };
+  const def = defaultMergeMsg(s, t, !!props.remote);
+  const [msg, setMsg] = useState(def);
+  const needMsg = makesCommit(p, noff);
+  const ok = () => { if (c.ok && !props.busy) props.onOk(noff, c.stash, needMsg ? mergeMessageArg(msg, def) : null); };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (props.active === false) return;
       if (e.key === "Escape") props.onClose();
+      // 訊息框裡 Enter 換行，Ctrl+Enter 才送出
+      if (e.key === "Enter" && e.target instanceof HTMLTextAreaElement && !(e.ctrlKey || e.metaKey)) return;
       if (e.key === "Enter") { e.preventDefault(); if (c.ok) ok(); else props.onClose(); }
     };
     window.addEventListener("keydown", key);
@@ -67,9 +75,15 @@ export function MergeConfirm(props: MergeConfirmProps) {
         <label className="mopt"><input type="checkbox" checked={noff} onChange={(e) => setNoff(e.target.checked)} />
           <span>{tr("仍產生一筆合併提交")}<small>{tr("保留「這裡曾是分支」的痕跡，歷史比較好讀")}</small></span></label>
       )}
+      {needMsg && (
+        <label className="mmsg"><span>{tr("合併提交的訊息")}</span>
+          <textarea value={msg} rows={view === "B" ? 2 : 3} spellCheck={false} onChange={(e) => setMsg(e.target.value)} />
+          {msg.trim() !== def && <a onClick={() => setMsg(def)}>{tr("還原成預設")}</a>}
+        </label>
+      )}
       {c.stash && <div className="mwarn">{trn("已追蹤的檔案有還沒提交的變更，要切換到 {t} 之前得先處理。", { t: <b>{t}</b> })}<br />{tr("會先存入暫存區，合併完再自動取出。")}</div>}
       <div className="macts">
-        {view !== "B" && <span className="kbd">{tr("Enter 確定　Esc 取消")}</span>}
+        {view !== "B" && <span className="kbd">{needMsg ? tr("Ctrl+Enter 確定　Esc 取消") : tr("Enter 確定　Esc 取消")}</span>}
         {c.ok ? <>
           <button className="btn" onClick={props.onClose}>{tr("取消")}</button>
           <button className="btn pri" disabled={props.busy} onClick={ok}>{c.ok}</button>

@@ -514,13 +514,13 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       .catch((e) => toast(errText(e), true));
   };
   const dragHint = useBranchDrag({ canDrop: (s, t) => !!refs && canDrop(s, t, refs), onDrop: dropBranch, active });
-  const doMerge = (noff: boolean, stash: boolean) => {
+  const doMerge = (noff: boolean, stash: boolean, message: string | null) => {
     if (!repo || !merging) return;
     const { source, target, preview } = merging;
     setMerging(null);
     const ff = preview.kind === "ff" && !noff;
     run("merge", async () => {
-      const o = await api.merge(repo.root, source, target, noff, stash);
+      const o = await api.merge(repo.root, source, target, noff, stash, message);
       if (o.conflict) {
         toast(tr("合併 {source} 時有衝突，解決後按「完成合併」{v}", { source, v: o.stashed ? tr("\n合併前的變更已存入暫存區，完成或中止後會問你要不要取出") : "" }));
         const s = await api.status(repo.root);
@@ -1233,7 +1233,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           {merging && mergeView === "C" && (
             <MergeConfirm active={active} view="C" source={merging.source} target={merging.target} preview={merging.preview}
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
-              busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
+              busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)}
+              remote={!!refs?.refs.some((r) => r.kind === "remote" && r.name === merging.source)} />
           )}
           {prView === "B" && prPane && <PrFrame view="B" active={active} onClose={closePr}>{prPane}</PrFrame>}
         </div>
@@ -1290,7 +1291,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       {merging && mergeView !== "C" && (
         <MergeConfirm active={active} view={mergeView} source={merging.source} target={merging.target} preview={merging.preview}
               head={refs?.headBranch ?? null} anchor={merging.anchor} sColor={tipColor(merging.source)} tColor={tipColor(merging.target)}
-              busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)} />
+              busy={!!busy} onOk={doMerge} onClose={() => setMerging(null)}
+              remote={!!refs?.refs.some((r) => r.kind === "remote" && r.name === merging.source)} />
       )}
       {prView === "C" && prPane && <PrFrame view="C" active={active} onClose={closePr} list={prOpen?.kind === "create" ? undefined : prList}>{prPane}</PrFrame>}
       {dragHint}

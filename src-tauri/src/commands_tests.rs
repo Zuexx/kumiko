@@ -1263,7 +1263,7 @@ fn stash_count(r: &str) -> usize {
 }
 
 fn do_merge(r: &str, s: &str, t: &str, no_ff: bool, stash: bool) -> Result<MergeOutcome, String> {
-    run(merge(r.into(), s.into(), t.into(), no_ff, stash))
+    run(merge(r.into(), s.into(), t.into(), no_ff, stash, None))
 }
 
 #[test]
@@ -1274,6 +1274,56 @@ fn merge_creates_merge_commit() {
     assert_eq!((o.conflict, o.stashed, o.pop_failed), (false, false, false));
     assert_eq!(parents(&r), 2);
     assert!(Path::new(&r).join("feat.txt").exists());
+}
+
+#[test]
+fn merge_uses_custom_message() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    run(merge(r.clone(), "feat".into(), "main".into(), false, false, Some("合併 feat：新功能
+
+內文".into()))).unwrap();
+    assert_eq!(parents(&r), 2);
+    assert_eq!(sh(&r, &["log", "-1", "--format=%B"]).trim(), "合併 feat：新功能
+
+內文");
+}
+
+#[test]
+fn merge_blank_message_keeps_git_default() {
+    let t = Tmp::new();
+    let r = diverged(&t.path("r"));
+    run(merge(r.clone(), "feat".into(), "main".into(), false, false, Some("  
+".into()))).unwrap();
+    assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "Merge branch 'feat'");
+}
+
+#[test]
+fn merge_conflict_keeps_custom_message_for_finishing() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "f.txt", "a
+base
+z
+");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "base"]);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    write(&r, "f.txt", "a
+theirs
+z
+");
+    sh(&r, &["commit", "-q", "-am", "feat"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    write(&r, "f.txt", "a
+ours
+z
+");
+    sh(&r, &["commit", "-q", "-am", "main"]);
+    let o = run(merge(r.clone(), "feat".into(), "main".into(), false, false, Some("自訂合併訊息".into()))).unwrap();
+    assert!(o.conflict);
+    let msg = std::fs::read_to_string(Path::new(&r).join(".git/MERGE_MSG")).unwrap();
+    assert!(msg.starts_with("自訂合併訊息"), "{msg}");
 }
 
 #[test]

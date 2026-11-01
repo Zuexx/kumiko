@@ -68,3 +68,20 @@ export function mergeCopy(p: MergePreview, s: string, t: string, head: string | 
     afterLabel: ff ? tr("快轉後") : tr("合併後"),
   };
 }
+
+/** 會產生合併提交（不是快轉、也不是已包含）時才需要訊息 */
+export function makesCommit(p: MergePreview, noff: boolean): boolean {
+  return p.kind === "merge" || (p.kind === "ff" && noff);
+}
+
+/** 和 git 預設的合併訊息一樣（git 對 main／master 不加 into），預填給使用者改 */
+export function defaultMergeMsg(source: string, target: string, remote: boolean): string {
+  const into = target === "main" || target === "master" ? "" : ` into ${target}`;
+  return `Merge ${remote ? "remote-tracking branch" : "branch"} '${source}'${into}`;
+}
+
+/** 送給後端的訊息：沒改或清空就回 null，讓 git 用自己的預設 */
+export function mergeMessageArg(msg: string, def: string): string | null {
+  const m = msg.trim();
+  return !m || m === def ? null : m;
+}

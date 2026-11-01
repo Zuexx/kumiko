@@ -1310,15 +1310,16 @@ pub struct MergeOutcome {
 /// 把 source 合併進本機分支 target：需要時先存入暫存區、切換，合併成功再取出。
 /// 衝突時停在合併中，暫存區不取出，留給使用者完成或中止合併後再處理。
 #[tauri::command]
-pub async fn merge(repo: String, source: String, target: String, no_ff: bool, stash: bool) -> Result<MergeOutcome, String> {
+/// message 有字時用它當合併提交的訊息（衝突時留在 MERGE_MSG，完成合併時沿用）；空白或 None 用 git 預設
+pub async fn merge(repo: String, source: String, target: String, no_ff: bool, stash: bool, message: Option<String>) -> Result<MergeOutcome, String> {
     blocking(move || {
         let detail = Detail { source: Some(source.clone()), branch: Some(target.clone()), ..Default::default() };
-        track_if(&repo, Kind::Merge, detail, false, || merge_now(&repo, &source, &target, no_ff, stash), |o| !o.conflict)
+        track_if(&repo, Kind::Merge, detail, false, || merge_now(&repo, &source, &target, no_ff, stash, message.as_deref()), |o| !o.conflict)
     })
     .await
 }
 
-fn merge_now(repo: &str, source: &str, target: &str, no_ff: bool, stash: bool) -> Result<MergeOutcome, String> {
+fn merge_now(repo: &str, source: &str, target: &str, no_ff: bool, stash: bool, message: Option<&str>) -> Result<MergeOutcome, String> {
     {
         let stashed = stash && tracked_dirty(repo)?;
         if stashed {
@@ -1337,6 +1338,10 @@ fn merge_now(repo: &str, source: &str, target: &str, no_ff: bool, stash: bool) -
             }
         }
         let mut args = vec!["merge", "--no-edit"];
+        let message = message.map(str::trim).filter(|m| !m.is_empty());
+        if let Some(m) = message {
+            args.extend(["-m", m]);
+        }
         if no_ff {
             args.push("--no-ff");
         }
