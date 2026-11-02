@@ -59,6 +59,30 @@ impl Secrets for Keyring {
     }
 }
 
+/// 使用者填的組織轉成組織名稱：接受 `org`、`org/`、`dev.azure.com/org/...`、
+/// `https://user@dev.azure.com/org/...`、`org.visualstudio.com`；小寫
+pub fn normalize_org(input: &str) -> Option<String> {
+    let s = input.trim();
+    let s = ["https://", "http://"].iter().find_map(|p| s.get(..p.len()).filter(|h| h.eq_ignore_ascii_case(p)).map(|_| &s[p.len()..])).unwrap_or(s);
+    let mut segs = s.split('/').filter(|x| !x.is_empty());
+    let first = segs.next()?;
+    let host = first.rsplit_once('@').map_or(first, |(_, h)| h).to_ascii_lowercase();
+    let org = if host == "dev.azure.com" {
+        segs.next()?.to_ascii_lowercase()
+    } else if let Some(o) = host.strip_suffix(".visualstudio.com") {
+        o.to_string()
+    } else {
+        first.to_ascii_lowercase()
+    };
+    let ok = !org.is_empty() && org.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.');
+    ok.then_some(org)
+}
+
+/// 比對用：舊版可能存成 `org/` 之類，一律轉過再比
+fn same_org(stored: &str, org: &str) -> bool {
+    normalize_org(stored).is_some_and(|o| o == org)
+}
+
 fn secret_key(org: &str) -> String {
     format!("ado:{}", org.to_ascii_lowercase())
 }
@@ -96,41 +120,50 @@ pub fn connect(
     token: &str,
     expires: Option<String>,
 ) -> Result<Account, String> {
-    let org = org.trim().to_ascii_lowercase();
+    let org = normalize_org(org).ok_or(tr!("組織名稱不正確，請填 dev.azure.com/ 後面那一段", "Invalid organization; use the part after dev.azure.com/"))?;
     let data = call(http, "GET", &org_url(&org, "connectionData?api-version=7.1-preview.1"), None)?;
     let (id, name, email) = parse_connection(&data).ok_or(tr!("無法讀取帳號資料", "Can't read account details"))?;
     let mut accounts = read_file(dir)?;
     s.set(&secret_key(&org), token)?;
     let account = Account { service: "ado".into(), org: org.clone(), id, name, email, expires, missing: false };
-    accounts.retain(|a| a.org != org);
+    // 同組織的舊帳號（包括舊版存成 `org/` 的）換掉，舊權杖也清掉
+    for old in accounts.iter().filter(|a| a.org != org && same_org(&a.org, &org)) {
+        let _ = s.delete(&secret_key(&old.org));
+    }
+    accounts.retain(|a| !same_org(&a.org, &org));
     accounts.push(account.clone());
     write_file(dir, &accounts)?;
     Ok(account)
 }
 
 pub fn remove(dir: &Path, s: &dyn Secrets, org: &str) -> Result<(), String> {
-    let org = org.trim().to_ascii_lowercase();
-    s.delete(&secret_key(&org))?;
+    let raw = org.trim().to_ascii_lowercase();
+    let norm = normalize_org(org);
+    let hit = |a: &Account| a.org == raw || norm.as_deref().is_some_and(|n| same_org(&a.org, n));
     let mut accounts = read_file(dir)?;
-    accounts.retain(|a| a.org != org);
+    s.delete(&secret_key(&raw))?;
+    for a in accounts.iter().filter(|a| hit(a)) {
+        s.delete(&secret_key(&a.org))?;
+    }
+    accounts.retain(|a| !hit(a));
     write_file(dir, &accounts)
 }
 
 /// 取出組織的權杖；沒帳號或沒權杖都是 `ADO_NO_ACCOUNT`
 pub fn token_for(dir: &Path, s: &dyn Secrets, org: &str) -> Result<String, String> {
-    let org = org.to_ascii_lowercase();
-    if account_for(dir, &org).is_none() {
+    // 權杖用帳號實際存的名稱當鑰匙（舊版可能是 `org/`）
+    let Some(account) = account_for(dir, org) else {
         return Err("ADO_NO_ACCOUNT".into());
-    }
-    match s.get(&secret_key(&org)) {
+    };
+    match s.get(&secret_key(&account.org)) {
         Ok(Some(t)) => Ok(t),
         _ => Err("ADO_NO_ACCOUNT".into()),
     }
 }
 
 pub fn account_for(dir: &Path, org: &str) -> Option<Account> {
-    let org = org.to_ascii_lowercase();
-    read_file(dir).ok()?.into_iter().find(|a| a.org == org)
+    let org = normalize_org(org)?;
+    read_file(dir).ok()?.into_iter().find(|a| same_org(&a.org, &org))
 }
 
 pub(crate) fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {

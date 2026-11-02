@@ -198,3 +198,56 @@ fn remove_deletes_both() {
     assert!(accounts::list(&dir, &s).unwrap().is_empty());
     assert!(s.map.lock().unwrap().is_empty());
 }
+
+#[test]
+fn normalize_org_accepts_urls_and_slashes() {
+    for input in [
+        "admin-eric",
+        " Admin-Eric/ ",
+        "dev.azure.com/admin-eric",
+        "https://dev.azure.com/Admin-Eric/",
+        "https://admin-eric@dev.azure.com/admin-eric/radix/_git/radix",
+        "admin-eric.visualstudio.com",
+        "https://admin-eric.visualstudio.com/DefaultCollection",
+        "admin-eric/radix",
+    ] {
+        assert_eq!(accounts::normalize_org(input).as_deref(), Some("admin-eric"), "{input}");
+    }
+    assert_eq!(accounts::normalize_org(""), None);
+    assert_eq!(accounts::normalize_org("https://dev.azure.com/"), None);
+    assert_eq!(accounts::normalize_org("my org"), None);
+}
+
+#[test]
+fn connect_with_trailing_slash_saves_bare_org() {
+    let dir = tmp("slash");
+    let s = MemSecrets::default();
+    let http = ok_http();
+    let acc = accounts::connect(&dir, &s, &http, "admin-eric/", "t", None).unwrap();
+    assert_eq!(acc.org, "admin-eric");
+    assert!(http.last_url().starts_with("https://dev.azure.com/admin-eric/_apis/"), "{}", http.last_url());
+    assert_eq!(accounts::token_for(&dir, &s, "admin-eric").unwrap(), "t");
+}
+
+#[test]
+fn old_account_saved_with_slash_still_works() {
+    // 舊版會把 `admin-eric/` 原樣存起來
+    let dir = tmp("legacy");
+    let s = MemSecrets::default();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("accounts.json"), r#"[{"service":"ado","org":"admin-eric/","id":"u","name":"n","email":"e","expires":null}]"#).unwrap();
+    s.set("ado:admin-eric/", "old").unwrap();
+    assert_eq!(accounts::token_for(&dir, &s, "admin-eric").unwrap(), "old");
+    assert!(accounts::account_for(&dir, "Admin-Eric").is_some());
+    // 換權杖：換成乾淨的名稱，舊的清掉
+    accounts::connect(&dir, &s, &ok_http(), "admin-eric/", "new", None).unwrap();
+    let list = accounts::list(&dir, &s).unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].org, "admin-eric");
+    assert_eq!(s.get("ado:admin-eric/").unwrap(), None);
+    assert_eq!(accounts::token_for(&dir, &s, "admin-eric").unwrap(), "new");
+    // 移除用舊名稱也行
+    accounts::remove(&dir, &s, "admin-eric/").unwrap();
+    assert!(accounts::list(&dir, &s).unwrap().is_empty());
+    assert!(s.map.lock().unwrap().is_empty());
+}
