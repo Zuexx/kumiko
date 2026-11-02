@@ -2,6 +2,12 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
+## 11/02 待追：ADO 與 autofetch（beta.6）
+- 公司 Windows 電腦（beta.5）：設定頁 ADO admin-eric 顯示已連接，但 repo（dev.azure.com/admin-eric/radix/_git/radix）PR 區未連接、擷取顯示「需要登入」、pull 跳 GCM 的 SSO 並在 ADO 多一組 PAT。
+- 推測：組織存成 `admin-eric/`（ADO 對 `org/` 的 connectionData 也回 200）。v0.1.0-beta.6 加 `accounts::normalize_org`，舊帳號不用重連。尚未在 Windows 確認是不是這個原因。
+- 這台 Mac 上同一組權杖 clone／fetch radix 都正常（Mac 沒裝 GCM）。
+- user 最早回報「autofetch 後拉取按鈕數字沒更新」：git 層與前端邏輯都看不出問題，推測是 Windows 上擷取其實認證失敗。beta.6 後若還有，要問是哪個 repo。
+
 ## 現況
 - 最新版本：v0.1.0-beta.2（10/31 發布，含 17 暫存區、19 檔案右鍵、20 定時擷取、22 分批載入、21 指令面板）；上一版 v0.1.0-beta.1（10/30，23 打包安裝檔＋程式圖示）。
 - 12、13 標籤與分支 10/30 完成，user 實測正常，已合回 main。
