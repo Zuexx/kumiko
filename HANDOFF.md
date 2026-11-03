@@ -2,6 +2,18 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
+## 11/03 下一步：1 自動更新、2 推送時跑測試（user 已同意，clear 後直接做）
+1. 自動更新：目前沒有 updater。用 `tauri-plugin-updater`＋`tauri-plugin-process`，release.yml 的 tauri-action 產生 `latest.json`，需要簽章金鑰（`pnpm tauri signer generate`，私鑰放 GitHub secret `TAURI_SIGNING_PRIVATE_KEY`，設 secret 前先問 user）。
+   - **先跟 user 確認**：repo 是私有的，app 沒權杖抓不到私有 release；而且 release 都標 prerelease，`releases/latest` 不包含 prerelease。可能做法：另開公開的 releases repo、或 release 不標 prerelease＋公開 repo、或用 Kumiko 的 GitHub 帳號權杖抓（同事不一定有）。先講清楚利弊再讓 user 選。
+   - 介面照慣例先出小樣（有新版時怎麼提示、下載中、重開）。
+2. 推送時跑測試：新增 workflow（push／PR 到 main），windows-latest＋macos-latest 跑 `pnpm test` 與 `pnpm test:rust`。e2e 不放 CI（要 msedgedriver 對版本）。`pr_tests.rs` 假 gh 測試只在 Unix 跑，正常。
+- 其他（不急）：程式碼簽章（SmartScreen／Gatekeeper，要付費憑證）、`src/RepoView.tsx` 1341 行之後再拆。
+
+## 11/03 AI 產生提交訊息：不做
+- user 想要 AI 自動寫提交／PR 訊息。公司程式碼不能送雲端 AI。這台 Mac（Intel i5-1038NG7、16 GB、無 GPU）實測 Qwen2.5-Coder 1.5B（llama.cpp，CPU）：小提交 14–17 秒、14 個檔的提交 3 分半；品質差（簡繁混雜、不照格式、亂編理由）。結論不可行。
+- 不靠 AI 的預填（帶入提交訊息、常用開頭）user 不要，覺得像罐頭訊息。
+- 以後若公司電腦有獨立顯卡，可再評估 Ollama＋7B。
+
 ## 11/03 排版與審查者（beta.7，等 user 在 Windows 驗）
 - user 回報：PR 說明表格欄寬被壓成一個字、合併示意圖分支標籤超出框、歡迎頁「已在分頁中」換行、選審查者說權杖過期但送 PR 正常。
 - 審查者：vssps identities 需要 Identity（讀取），權杖缺這項回 401 → 被當成 ADO_AUTH。`ado_pr::people_from_prs` 改從儲存庫 PR 的作者／審查者找；找不到回 `ADO_IDENTITY_SCOPE`。尚未用真權杖確認（auto mode 不讓讀鑰匙圈）。
