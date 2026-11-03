@@ -189,9 +189,14 @@ export interface Account {
   service: string; org: string; id: string; name: string; email: string; expires: string | null; missing: boolean;
 }
 
+/** 檢查到的新版（app_update.rs） */
+export interface UpdateInfo { current: string; version: string; notes: string | null }
+
 export const api = {
   gitCheck: () => invoke<boolean>("git_check"),
   platformInfo: () => invoke<{ os: string; arch: string }>("platform_info"),
+  updateCheck: () => invoke<UpdateInfo | null>("update_check"),
+  updateInstall: () => invoke<void>("update_install"),
   openRepo: (path: string) => invoke<RepoInfo>("open_repo", { path }),
   repoSummary: (root: string) => invoke<RepoSummary>("repo_summary", { root }),
   log: (repo: string, limit: number, hidden: string[] = []) => invoke<Commit[]>("log", { repo, limit, hidden }),

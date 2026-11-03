@@ -65,6 +65,7 @@ pub fn rewrite_urls(mut manifest: Value, assets: &Value) -> Value {
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateInfo {
+    pub current: String,
     pub version: String,
     pub notes: Option<String>,
 }
@@ -140,7 +141,7 @@ pub async fn update_check(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, S
         .build()
         .map_err(fail)?;
     let update = updater.restore_update(manifest).map_err(fail)?;
-    let info = update.as_ref().map(|u| UpdateInfo { version: u.version.clone(), notes: u.body.clone() });
+    let info = update.as_ref().map(|u| UpdateInfo { current: u.current_version.clone(), version: u.version.clone(), notes: u.body.clone() });
     *pending().lock().unwrap() = update;
     Ok(info)
 }

@@ -6,6 +6,7 @@ import { IcBranch, IcClose, IcFolder, IcPalette, IcSearch } from "./icons";
 import { RemoteRepos } from "./RemoteRepos";
 import { useNewRepo, type NewRepoProps } from "./NewRepo";
 import { tr } from "../i18n";
+import { UpdatePill } from "./Update";
 
 interface Props {
   recent: RecentRepo[];
@@ -62,7 +63,10 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
 
   return (
     <div className={`welcome${dragging ? " dragging" : ""}`} onKeyDown={onKey}>
-      <button className="tb welcome-settings" title={tr("設定")} onClick={onSettings}><IcPalette />{tr("設定")}</button>
+      <div className="welcome-settings">
+        <UpdatePill />
+        <button className="tb" title={tr("設定")} onClick={onSettings}><IcPalette />{tr("設定")}</button>
+      </div>
       <div className="card wide">
         <div className="brand">
           <Logo />

@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "../api";
 import { ABOUT_URL, copyText, osLabel } from "../about";
 import { tr } from "../i18n";
+import { AboutUpdate } from "./Update";
 
 export interface AboutInfo { version: string; os: string; arch: string }
 
@@ -69,6 +70,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
           <CopyVersion info={info} />
           <button className="btn" onClick={() => void openUrl(ABOUT_URL).catch(() => {})}>{tr("GitHub 頁面 ↗")}</button>
         </div>
+        <AboutUpdate />
       </div>
     </div>
   );
