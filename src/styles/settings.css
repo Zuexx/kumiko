@@ -10,7 +10,7 @@
 .settings-nav a:hover { background: var(--hover); color: var(--text); }
 .settings-nav a.on { background: var(--sel); color: var(--accent); font-weight: 700; }
 .settings-nav a svg { width: 16px; height: 16px; flex: none; }
-.settings-nav .later { margin-left: auto; font-size: 10px; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.settings-nav .later { white-space: nowrap; margin-left: auto; font-size: 10px; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
 .settings-body { overflow: auto; padding: 26px 40px 80px; }
 .settings-inner { max-width: 760px; }
 .settings-sec { padding: 4px 0 18px; }
@@ -40,7 +40,7 @@
 /* 帳號：每家服務一張卡片（全部限定在 .accts 底下，避免和其他畫面的 .form／.tag 等撞名） */
 .accts .logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
 .accts .lg-gh { background: #e4e4e7; color: #14121c; } .accts .lg-az { background: #2f7bd8; color: #fff; } .accts .lg-bb { background: #2665d6; color: #fff; } .accts .lg-gl { background: #e2552f; color: #fff; }
-.accts .tag { font-size: 11px; padding: 1px 8px; border-radius: 10px; font-weight: 700; }
+.accts .tag { white-space: nowrap; flex: none; font-size: 11px; padding: 1px 8px; border-radius: 10px; font-weight: 700; }
 .accts .tag.ok { color: var(--add); background: color-mix(in srgb, var(--add) 14%, transparent); }
 .accts .tag.warn { color: var(--mod); background: color-mix(in srgb, var(--mod) 14%, transparent); }
 .accts .tag.bad { color: var(--del); background: color-mix(in srgb, var(--del) 14%, transparent); }

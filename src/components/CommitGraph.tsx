@@ -60,7 +60,7 @@ interface Props {
 
 /** 欄寬；graph 為 null 時依車道數自動 */
 export interface GraphCols { refs: number; graph: number | null; author: number; time: number }
-export const DEFAULT_COLS: GraphCols = { refs: 170, graph: null, author: 128, time: 84 };
+export const DEFAULT_COLS: GraphCols = { refs: 170, graph: null, author: 128, time: 100 };
 
 const OVERSCAN = 12;
 const failedAvatars = new Set<string>();

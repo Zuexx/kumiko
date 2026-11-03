@@ -14,12 +14,12 @@ input, textarea { font: inherit; color: var(--text); user-select: text; }
 .shell { height: 100%; display: grid; grid-template-rows: 52px 1fr; position: relative; }
 
 /* ---------- 工具列 ---------- */
-.toolbar { display: flex; align-items: center; gap: 4px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.toolbar { display: flex; align-items: center; gap: 4px; padding: 0 12px; min-width: 0; overflow: hidden; background: var(--panel); border-bottom: 1px solid var(--line); }
 .tb-group { display: flex; flex-direction: column; line-height: 1.2; padding: 4px 16px 4px 4px; margin-right: 8px; border-right: 1px solid var(--line); border-radius: 6px; cursor: pointer; min-width: 0; }
 .tb-group:hover { background: var(--hover); }
 .tb-group small { color: var(--muted); font-size: 11px; }
 .tb-group span { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
-.tb { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 10px 7px; border-radius: 6px; color: var(--muted); font-size: 11px; cursor: pointer; border: 0; background: none; }
+.tb { flex: none; white-space: nowrap; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 10px 7px; border-radius: 6px; color: var(--muted); font-size: 11px; cursor: pointer; border: 0; background: none; }
 .tb:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .acct-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
 .acct-chip:hover { background: var(--hover); color: var(--text); }
@@ -32,8 +32,8 @@ input, textarea { font: inherit; color: var(--text); user-select: text; }
 .tb.busy svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spacer { flex: 1; }
-.search { display: flex; align-items: center; gap: 6px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; height: 30px; width: 260px; color: var(--muted); }
-.search input { flex: 1; background: none; border: 0; outline: none; font-size: 12.5px; }
+.search { display: flex; align-items: center; gap: 6px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; height: 30px; width: 260px; flex: 0 1 auto; min-width: 140px; color: var(--muted); }
+.search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 12.5px; }
 .search .count { font-size: 11px; white-space: nowrap; }
 
 /* ---------- 主區 ---------- */
@@ -202,16 +202,17 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .recent .r.missing { cursor: default; opacity: .5; }
 .recent .rmain { min-width: 0; flex: 1; }
 .recent .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.recent .l1 b { font-weight: 700; font-size: 14px; white-space: nowrap; }
+.recent .l1 b { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 4em; flex: 0 1 auto; }
 .recent .rb { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--accent); background: var(--sel); padding: 1px 7px; border-radius: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent .rb svg { width: 11px; height: 11px; flex: none; }
+.recent .rb span { overflow: hidden; text-overflow: ellipsis; }
 .recent .rb.detached { color: var(--mod); }
-.recent .rc { font-size: 11px; color: var(--mod); white-space: nowrap; }
+.recent .rc { font-size: 11px; color: var(--mod); white-space: nowrap; flex: none; }
 .recent .l2 { color: var(--text); opacity: .8; font-size: 12px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent .l2 .t { color: var(--muted); }
 .recent .l3 { color: var(--muted); font-size: 11px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent .rside { display: flex; align-items: center; gap: 4px; flex: none; }
-.recent .opened { color: var(--muted); font-size: 11px; }
+.recent .opened { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .recent .x { opacity: 0; }
 .recent .r:hover .x { opacity: 1; }
 .dropzone { position: absolute; inset: 16px; border: 2px dashed var(--accent); border-radius: calc(var(--radius) + 4px); display: grid; place-content: center; justify-items: center; gap: 10px;

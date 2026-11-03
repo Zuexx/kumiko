@@ -104,7 +104,7 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
                       <div className="l1">
                         <b>{r.name}</b>{isOpen(r.root) && <span className="rin">{tr("已在分頁中")}</span>}
                         {s?.exists && (s.branch
-                          ? <span className="rb"><IcBranch />{s.branch}</span>
+                          ? <span className="rb" title={s.branch}><IcBranch /><span>{s.branch}</span></span>
                           : <span className="rb detached">{tr("分離 HEAD")}</span>)}
                         {s?.exists && s.changes > 0 && <span className="rc">{tr("{changes} 個變更", { changes: s.changes })}</span>}
                       </div>

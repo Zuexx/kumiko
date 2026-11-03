@@ -638,7 +638,11 @@ pub fn search_people_with(http: &dyn Http, id: &AdoId, query: &str) -> Result<Ve
         "https://vssps.dev.azure.com/{}/_apis/identities?searchFilter=General&filterValue={q}&queryMembership=None&api-version=7.1-preview.1",
         id.org
     );
-    let res = call(http, "GET", &url, None)?;
+    let res = match call(http, "GET", &url, None) {
+        // 權杖沒勾 Identity：vssps 回 401／203／403，但權杖本身可用（開 PR 沒問題）
+        Err(e) if e == "ADO_AUTH" || e == "ADO_SCOPE" => return people_from_prs(http, id, query.trim()),
+        r => r?,
+    };
     let prop = |e: &Value, k: &str| e["properties"][k]["$value"].as_str().unwrap_or("").to_string();
     Ok(res["value"]
         .as_array()
@@ -655,6 +659,29 @@ pub fn search_people_with(http: &dyn Http, id: &AdoId, query: &str) -> Result<Ve
             }
         })
         .collect())
+}
+
+/// 從這個儲存庫最近的 PR（作者與審查者）找人，只需要 Code 權限；都找不到時回 ADO_IDENTITY_SCOPE
+fn people_from_prs(http: &dyn Http, id: &AdoId, query: &str) -> Result<Vec<PersonHit>, String> {
+    let list = call(http, "GET", &id.api("pullrequests?searchCriteria.status=all&$top=200"), None)?;
+    let q = query.to_lowercase();
+    let mut hits: Vec<PersonHit> = vec![];
+    for pr in list["value"].as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
+        let people = std::iter::once(&pr["createdBy"]).chain(pr["reviewers"].as_array().into_iter().flatten());
+        for p in people {
+            let (pid, name, email) = (s(p, "id"), s(p, "displayName"), s(p, "uniqueName"));
+            if pid.is_empty() || p["isContainer"].as_bool() == Some(true) || hits.iter().any(|h| h.id == pid) {
+                continue;
+            }
+            if name.to_lowercase().contains(&q) || email.to_lowercase().contains(&q) {
+                hits.push(PersonHit { id: pid, name, email });
+            }
+        }
+    }
+    if hits.is_empty() {
+        return Err("ADO_IDENTITY_SCOPE".into());
+    }
+    Ok(hits)
 }
 
 /// 取出 PR 的來源分支並切換過去（沒有本機分支就建立追蹤分支，有就快轉到 PR 最新的提交）。

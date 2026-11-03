@@ -28,6 +28,7 @@ const ERR_TEXT: Record<string, string> = {
   ADO_NO_ACCOUNT: tr("還沒連接這個組織"),
   ADO_AUTH: tr("權杖錯誤或已過期，請換一組新的"),
   ADO_SCOPE: tr("權杖的權限不夠，請確認有勾選 Code（讀取與寫入）、Build（讀取）、Identity（讀取）"),
+  ADO_IDENTITY_SCOPE: tr("找不到符合的人。權杖可能沒勾 Identity（讀取），目前只能從這個儲存庫過去的 PR 裡找人；到 Azure DevOps 編輯權杖加上這項即可搜尋整個組織"),
   ADO_NOT_FOUND: tr("找不到這個組織或儲存庫，請確認名稱"),
   ADO_NET: tr("連不上 Azure DevOps，請檢查網路"),
   ADO_STALE: tr("PR 有新的提交，請重新整理後再合併"),

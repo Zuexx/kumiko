@@ -487,6 +487,7 @@ export const EN: Record<string, string> = {
   "輸入名字或 email 搜尋": "Search by name or email",
   "搜尋中…": "Searching…",
   "找不到符合的人": "No matching people",
+  "找不到符合的人。權杖可能沒勾 Identity（讀取），目前只能從這個儲存庫過去的 PR 裡找人；到 Azure DevOps 編輯權杖加上這項即可搜尋整個組織": "No matching people. Your token may be missing Identity (Read), so only people from this repository's past PRs can be found; edit the token in Azure DevOps and add it to search the whole organization",
   "建成草稿": "Create as draft",
   "還沒準備好讓人審查": "Not ready for review yet",
   "會包含的提交": "Commits included",
