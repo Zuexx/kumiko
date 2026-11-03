@@ -2,6 +2,12 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
+## 11/03 排版與審查者（beta.7，等 user 在 Windows 驗）
+- user 回報：PR 說明表格欄寬被壓成一個字、合併示意圖分支標籤超出框、歡迎頁「已在分頁中」換行、選審查者說權杖過期但送 PR 正常。
+- 審查者：vssps identities 需要 Identity（讀取），權杖缺這項回 401 → 被當成 ADO_AUTH。`ado_pr::people_from_prs` 改從儲存庫 PR 的作者／審查者找；找不到回 `ADO_IDENTITY_SCOPE`。尚未用真權杖確認（auto mode 不讓讀鑰匙圈）。
+- 排版：`.md table` 樣式、`fitLabel`（MergeDiagram／ActionDiagram 截名稱＋SVG 可縮）、歡迎頁清單不換行、工具列按鈕 flex:none、PR 分頁標籤不換行、日期欄預設 100px。
+- 這台 Mac 跑不了 e2e、Chrome 擴充未連，畫面都沒親眼看過。
+
 ## 11/02 待追：ADO 與 autofetch（beta.6）
 - 公司 Windows 電腦（beta.5）：設定頁 ADO admin-eric 顯示已連接，但 repo（dev.azure.com/admin-eric/radix/_git/radix）PR 區未連接、擷取顯示「需要登入」、pull 跳 GCM 的 SSO 並在 ADO 多一組 PAT。
 - 推測：組織存成 `admin-eric/`（ADO 對 `org/` 的 connectionData 也回 200）。v0.1.0-beta.6 加 `accounts::normalize_org`，舊帳號不用重連。尚未在 Windows 確認是不是這個原因。
