@@ -1,0 +1,38 @@
+# 推到 main 或開 PR 時，在 Windows 與 Mac 跑前端與後端測試。e2e 不在這裡跑（要對版本的 msedgedriver）。
+name: 測試
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      # 型別檢查＋產生 dist（Rust 編譯時 tauri 需要 dist 資料夾存在）
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:rust
