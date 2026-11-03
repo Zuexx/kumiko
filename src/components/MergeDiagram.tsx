@@ -7,9 +7,19 @@ const G = 24, LANE = 36;
 /** 11px 粗體的大約字寬：全形字約 11px，其餘約 6.4px */
 const textW = (s: string) => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? 11 : 6.4), 0);
 const boxW = (s: string) => textW(s) + 14;
+/** 標籤文字最寬約 120px，長分支名稱截成「開頭…」，示意圖才不會撐出對話框 */
+const LABEL_MAX = 120;
+export function fitLabel(s: string, max = LABEL_MAX): string {
+  if (textW(s) <= max) return s;
+  const chars = [...s];
+  let w = textW("…"), i = 0;
+  while (i < chars.length && w + textW(chars[i]) <= max) w += textW(chars[i++]);
+  return chars.slice(0, i).join("") + "…";
+}
 
 /** 「現在／合併後」示意圖：由下往上，底部是分岔點；目標分支標籤在車道左邊、來源在右邊。 */
-export function MergeDiagram({ p, s, t, sColor: cs, tColor: ct, after, noff }: Props) {
+export function MergeDiagram({ p, s: sFull, t: tFull, sColor: cs, tColor: ct, after, noff }: Props) {
+  const s = fitLabel(sFull), t = fitLabel(tFull);
   const n = Math.min(p.sourceOnly, 3), m = Math.min(p.targetOnly, 3);
   // 左邊放目標標籤、右邊放來源標籤，寬度跟著名稱走才不會被切掉
   const X0 = boxW(t) + 16, X1 = X0 + LANE, W = X1 + 12 + boxW(s) + 4;
@@ -28,6 +38,7 @@ export function MergeDiagram({ p, s, t, sColor: cs, tColor: ct, after, noff }: P
         <rect x={rx} y={y - 9} width={w} height={18} rx={5} fill={c}
           fillOpacity={mode === "moved" ? 0.3 : mode === "ghost" ? 0 : 0.15}
           stroke={mode ? c : "none"} strokeDasharray={mode === "ghost" ? "3 2" : undefined} />
+        <title>{text === s ? sFull : tFull}</title>
         <text x={rx + 7} y={y + 4} fontSize={11} fontWeight={700} fill={c}>{text}</text>
       </g>,
     );
@@ -63,5 +74,5 @@ export function MergeDiagram({ p, s, t, sColor: cs, tColor: ct, after, noff }: P
     else { label(X0, tipY, t, ct, -1); label(X0, 0, s, cs, 1); }
   }
   const top = minY - 16, h = 16 - top;
-  return <svg width={W} height={h} viewBox={`0 ${top} ${W} ${h}`}>{els}</svg>;
+  return <svg width={W} height={h} viewBox={`0 ${top} ${W} ${h}`} style={{ maxWidth: "100%", height: "auto" }}>{els}</svg>;
 }

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { ActionKind, ResetMode } from "../commitActions";
+import { fitLabel } from "./MergeDiagram";
 
 interface Props {
   kind: ActionKind;
@@ -17,9 +18,10 @@ const G = 30, Y0 = 58, Y1 = 30, X = 16;
 const textW = (s: string) => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? 10.5 : 6.2), 0);
 
 /** 「現在／之後」示意圖：由左到右是舊到新，目前分支在下排，別條分支在上排。 */
-export function ActionDiagram({ kind, mode, leave, join, after, branch, color }: Props) {
+export function ActionDiagram({ kind, mode, leave, join, after, branch: full, color }: Props) {
   const els: ReactElement[] = [];
-  let k = 0, maxX = 0;
+  const branch = fitLabel(full, 110);
+  let k = 0, maxX = 0, minL = 0, maxL = 0;
   const other = "var(--muted)";
   const seg = (x1: number, y1: number, x2: number, y2: number, c: string, dash?: string) => els.push(
     y1 === y2 || dash
@@ -44,7 +46,9 @@ export function ActionDiagram({ kind, mode, leave, join, after, branch, color }:
   // 下排的標籤放在節點下方，上排的放在上方，才不會蓋到另一排
   const label = (x: number, y: number) => {
     const w = textW(branch) + 12, top = y === Y1 ? y - 28 : y + 12;
-    els.push(<g key={k++}><rect x={x - w / 2} y={top} width={w} height={16} rx={4} fill={color} fillOpacity={0.2} />
+    minL = Math.min(minL, x - w / 2 - 2);
+    maxL = Math.max(maxL, x + w / 2 + 2);
+    els.push(<g key={k++}><title>{full}</title><rect x={x - w / 2} y={top} width={w} height={16} rx={4} fill={color} fillOpacity={0.2} />
       <text x={x} y={top + 12} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={color}>{branch}</text></g>);
   };
   const at = (i: number) => X + i * G;
@@ -76,6 +80,7 @@ export function ActionDiagram({ kind, mode, leave, join, after, branch, color }:
     if (after) label(back ? at(1) : at(J), back ? Y0 : Y1);
     else label(at(start + L), Y0);
   }
-  const W = maxX + 30, H = Y0 + 32;
-  return <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>{els}</svg>;
+  // 標籤比提交圖寬時把畫布撐開，標籤才不會被切掉
+  const x0 = Math.min(0, minL), W = Math.max(maxX + 30, maxL) - x0, H = Y0 + 32;
+  return <svg width={W} height={H} viewBox={`${x0} 0 ${W} ${H}`} style={{ maxWidth: "100%", height: "auto" }}>{els}</svg>;
 }

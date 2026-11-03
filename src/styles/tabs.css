@@ -30,7 +30,7 @@
 .rtabs-c .rt:hover .end > :not(.x) { display: none; }
 .rtabs-c .rt.add { height: 30px; justify-content: center; gap: 6px; font-size: 12px; }
 .rtabs-c .rt.add svg { width: 13px; height: 13px; }
-.welcome .rin { font-size: 11px; color: var(--accent); }
+.welcome .rin { font-size: 11px; color: var(--accent); white-space: nowrap; flex: none; }
 body.tab-dragging, body.tab-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 
 .rtabs .addtab { display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 6px; padding: 0; flex: none; }

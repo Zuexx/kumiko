@@ -572,6 +572,31 @@ fn search_people_users_only() {
     assert_eq!(http.calls.lock().unwrap().len(), n);
 }
 
+/// 權杖沒勾 Identity 時 vssps 回 401：改從這個儲存庫的 PR 裡出現過的人找，不說權杖過期
+#[test]
+fn search_people_falls_back_to_pr_people() {
+    let mut v = json(PR_LIST);
+    let mut group = v["value"][0]["createdBy"].clone();
+    group["id"] = "group-1".into();
+    group["displayName"] = "[contoso]\\陳組".into();
+    group["isContainer"] = true.into();
+    v["value"][0]["reviewers"] = serde_json::json!([group]);
+    let http = FakeHttp::new(&[("identities", 401, ""), ("pullrequests?", 200, &v.to_string())]);
+    let hits = ado_pr::search_people_with(&http, &kumiko(), "陳").unwrap();
+    assert_eq!(hits.len(), 1, "去重、排除群組");
+    assert_eq!(hits[0].id, "5be93d23-acf3-67a8-8e23-e02194145725");
+    assert_eq!(hits[0].email, "hua.chen@contoso.com");
+    let (_, u, _) = last_call(&http);
+    assert!(u.contains("searchCriteria.status=all"), "{u}");
+    // 用 email 也找得到，不分大小寫
+    assert_eq!(ado_pr::search_people_with(&http, &kumiko(), "HUA.chen").unwrap().len(), 1);
+    // 都找不到：說缺 Identity 權限
+    assert_eq!(ado_pr::search_people_with(&http, &kumiko(), "zzz").unwrap_err(), "ADO_IDENTITY_SCOPE");
+    // 203 登入頁、403 也一樣
+    let http = FakeHttp::new(&[("identities", 403, ""), ("pullrequests?", 200, PR_LIST)]);
+    assert_eq!(ado_pr::search_people_with(&http, &kumiko(), "陳").unwrap().len(), 1);
+}
+
 #[test]
 fn template_azuredevops_first() {
     let t = Tmp::new();
