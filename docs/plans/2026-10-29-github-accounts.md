@@ -1,6 +1,5 @@
 # GitHub 帳號與遠端儲存庫清單 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** GitHub 能在 Kumiko 裡登入（device flow）或沿用 gh 的帳號，支援多帳號並顯示目前帳號；歡迎頁右欄列出 GitHub／Azure DevOps 遠端儲存庫，點了就開或下載後開；Kumiko 自己的網路 git 指令改用 Kumiko 選定的帳號。
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Tauri 2、Rust（reqwest blocking＋rustls、keyring、git2、git CLI）、React＋TypeScript、vitest。
 
-**Spec:** `docs/superpowers/specs/2026-10-29-github-accounts-design.md`；小樣 `design/github.html`（B1）——文字、版面照小樣，小樣的 GitHub 卡片是舊版，卡片內容照 spec。
+**Spec:** `docs/specs/2026-10-29-github-accounts-design.md`；小樣 `design/github.html`（B1）——文字、版面照小樣，小樣的 GitHub 卡片是舊版，卡片內容照 spec。
 
 ## Global Constraints
 
@@ -266,4 +265,4 @@
   2. 歡迎頁切到 Azure DevOps，下載 `zuexxstudio/kumiko`。
   3. 在 Kumiko 推送一次。
 - [ ] **Step 3: 更新 HANDOFF.md 與 PLAN.md，Commit** `交接：GitHub 帳號整合`
-- [ ] **Step 4: 用 superpowers:finishing-a-development-branch 收尾**（user 確認後 `--no-ff` 合回 main）
+- [ ] **Step 4: 收尾**（user 確認後 `--no-ff` 合回 main）

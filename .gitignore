@@ -22,7 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-.superpowers/
+.decisions/
 
 # 實測：Edge WebDriver 與截圖
 e2e/.bin/

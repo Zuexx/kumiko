@@ -1,6 +1,5 @@
 # Azure DevOps 帳號與 PR Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 設定頁用 PAT 連接 Azure DevOps 組織；公司儲存庫的 PR 在 Kumiko 裡完成清單、內容、一般與逐行留言、核准／等作者修改、合併條件、合併、開新 PR（選審查者）。
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Tauri 2、Rust（reqwest blocking＋rustls、keyring、git CLI＋git2）、React＋TypeScript、vitest。
 
-**Spec:** `docs/superpowers/specs/2026-10-29-azure-devops-design.md`；小樣 `design/accounts.html`（A）、`design/line-comments.html`（A）——文字、版面照小樣。
+**Spec:** `docs/specs/2026-10-29-azure-devops-design.md`；小樣 `design/accounts.html`（A）、`design/line-comments.html`（A）——文字、版面照小樣。
 
 ## Global Constraints
 

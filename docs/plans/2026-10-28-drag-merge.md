@@ -1,6 +1,5 @@
 # 拖放合併 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 把分支拖到另一個本機分支上放開，先以白話＋示意圖確認，再執行合併（含快轉、先切換、自動存入暫存區）。
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Tauri 2、Rust（git2 + git CLI）、React 19 + TypeScript、vitest。
 
-**Spec:** `docs/superpowers/specs/2026-10-28-drag-merge-design.md`（小樣 `design/merge.html`）
+**Spec:** `docs/specs/2026-10-28-drag-merge-design.md`（小樣 `design/merge.html`）
 
 ## Global Constraints
 
@@ -1177,4 +1176,4 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 - [ ] **Step 1:** user 確認觀感後更新 `PLAN.md`：第 4 項改為 `4. ~~拖放合併~~（10/28 完成；確認窗 A/B/C 可在「設定」切換，預設 A）；重定基底、互動式重定基底延後…`，「目前進度」加 `- 10/28 拖放合併：小樣 design/merge.html 三種確認窗全保留，預設 A 中央對話框`。
 - [ ] **Step 2:** 更新 `HANDOFF.md` 的測試數與程式地圖（`src/merge.ts`、`MergeConfirm.tsx`、`MergeDiagram.tsx`、`useBranchDrag.tsx`、後端 `merge_preview`／`merge`）。
-- [ ] **Step 3:** 提交後依 superpowers:finishing-a-development-branch 以 `--no-ff` 合回 main（合併前先問 user）。
+- [ ] **Step 3:** 提交後以 `--no-ff` 合回 main（合併前先問 user）。

@@ -1,6 +1,5 @@
 # 標籤與分支 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在 Kumiko 裡建立／刪除／推送標籤、幫本機分支改名（可連遠端一起改）、設定或取消上游；側欄標出只在本機的標籤與沒有上游的分支；A 對話框／B 就地兩種樣式用設定切換。
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Tauri 2、Rust（git2、git CLI）、React＋TypeScript、vitest。
 
-**Spec:** `docs/superpowers/specs/2026-10-30-tags-branches-design.md`　**小樣:** `design/tags-branches.html`
+**Spec:** `docs/specs/2026-10-30-tags-branches-design.md`　**小樣:** `design/tags-branches.html`
 
 ## Global Constraints
 

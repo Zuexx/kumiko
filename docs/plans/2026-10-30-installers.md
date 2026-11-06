@@ -1,6 +1,5 @@
 # 23 打包安裝檔＋程式圖示 實作計畫
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 一個指令出新版：自動加 beta 版號、推 tag，GitHub Actions 做出 Mac（universal）與 Windows（x64）安裝檔放上 Releases；程式有自己的圖示、關於視窗、找不到 Git 的白話提示。
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Tauri 2、Rust、React 19、vitest、Node 24（腳本用原生 TypeScript 執行）、GitHub Actions。
 
-**Spec:** `docs/superpowers/specs/2026-10-30-installers-design.md`
+**Spec:** `docs/specs/2026-10-30-installers-design.md`
 
 ## Global Constraints
 

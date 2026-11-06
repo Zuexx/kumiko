@@ -1,6 +1,5 @@
 # PR 不靠 gh Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 有 Kumiko GitHub 帳號時，GitHub PR 的全部功能直接呼叫 GitHub API，不需要 gh；沒有帳號時照舊走 gh；帳號失效時請 user 重新登入，不改用 gh。
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Tauri 2、Rust（reqwest blocking、serde_json、git CLI）、React＋TypeScript、vitest。
 
-**Spec:** `docs/superpowers/specs/2026-10-30-pr-without-gh-design.md`
+**Spec:** `docs/specs/2026-10-30-pr-without-gh-design.md`
 
 ## Global Constraints
 
