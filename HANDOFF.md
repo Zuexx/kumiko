@@ -2,6 +2,17 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
+## 下一個 session（2026-11-06，模型：opus）
+- 目標：user 11/06 說還有事要交待，先等 user 說。
+- 現況：11/06 工作流程改動（grill-me、pstack、next-session 技能；docs/specs、docs/plans 改名；.gitignore 改 `.decisions/`）已在 `feat/workflow-skills` 提交並 `--no-ff` 合回 main。
+- 11/06 user 說 Windows 上的 ADO 審查者與 beta.6 normalize_org 已驗過，沒問題。
+- 剩下的待辦：發 beta.9 實測自動更新、`src/RepoView.tsx` 拆檔。新功能用 `/grill-me`。
+- 已定案：
+  - superpowers 外掛已從使用者層級移除（另一個專案 `~/Documents/labs/prototype` 自己裝的 6.3.0 保留）。這個專案不再用 superpowers。
+  - 規劃用 Opus、實作用 Sonnet；實作要用 Opus 先申請。**永遠禁止派子代理**，特殊情況（例如只能靠 web-fetch 子代理讀網頁）先列網址申請、核准才派。全域規則在 `~/.claude/CLAUDE.md`。
+  - 階段完成用 `/next-session` 換 session，不再請 user `/clear`。
+- 注意：next-session 腳本只在 iTerm2 實測過開分頁／依 id 關分頁；herdr、Orca 只跑過 `--dry-run`，Windows Terminal 沒試過（user 在 Windows 第一次用時要留意）。關閉失敗的紀錄在系統暫存目錄 `next-session-close.log`。
+
 ## 11/03 自動更新與 CI 測試（做完，待合併／待驗）
 - CI：`.github/workflows/test.yml`，推 main 或開 PR 時 windows＋macos 跑 `pnpm build`、`pnpm test`、`pnpm test:rust`（Rust 編譯需要 dist 存在，所以先 build）。分支 `feat/ci-tests`，PR #2。
 - 自動更新（分支 `feat/auto-update`，user 選「用 GitHub 權杖抓私有 repo」、介面選小樣 A）：
@@ -109,7 +120,7 @@
 - 已知限制（先不修）：GitHub 名稱查不到（網路錯）時先放行，建立時 GitHub 會擋；建立中不能取消；忽略清單範本只有內嵌的 9 種。
 
 ## 查歷史（14–16，10/30 完成，user 實測正常）
-- 小樣 `design/history.html`；設計 `docs/superpowers/specs/2026-10-30-history-design.md`；計畫 `docs/superpowers/plans/2026-10-30-history.md`。
+- 小樣 `design/history.html`；設計 `docs/specs/2026-10-30-history-design.md`；計畫 `docs/plans/2026-10-30-history.md`。
 - 後端 `src-tauri/src/history.rs`（測試在 `history_tests.rs`）：`file_history`（`git log --follow -M --numstat -z`，上限 1000 筆，多抓一筆判斷 `more`）、`blame`（`git blame --porcelain`；二進位回 `BLAME_BINARY`、超過 20000 行回 `BLAME_TOO_BIG`；工作目錄裡還沒提交過的檔案整份當「尚未提交」）、`commit_info`。`commands::diff` 多 `ignore_ws`（`-w`）。
 - 前端純邏輯：`src/history.ts`（版面設定存讀、`effectiveLayout`、`blameBlocks`、`ageLevels` 依名次分 6 級、`historyNote`、`gapsBetween`）、`src/wordDiff.ts`（字詞 LCS；行太長、組合太多或共同字詞不到 30% 就不標）、`src/splitDiff.ts`（並排的列配對）。
 - 畫面：`DiffView` 重寫（單欄／並排切換、忽略空白、字詞標示、標題列分頁「差異｜逐行追溯｜檔案歷史」；忽略空白時不能逐行暫存；有逐行留言時固定單欄）；`components/FileHistory.tsx`（`useFileHistory`）、`components/Blame.tsx`（`useBlame`，可一路往回追，有「回到原本的版本」），都回傳 `{center, detail}` 由 `RepoView` 放；樣式 `src/styles/history.css`。
@@ -117,7 +128,7 @@
 - 自查截圖（harness，已刪）看過歷史 A/B/C、追溯 A/B/C、並排與單欄差異；截圖後把年代色從時間比例改成名次（一個很舊的提交會把其他全擠成同色）。沒在真的 app 裡點過。
 
 ## 標籤與分支（12、13，10/30 完成，user 實測正常）
-- 小樣 `design/tags-branches.html`；設計 `docs/superpowers/specs/2026-10-30-tags-branches-design.md`；計畫 `docs/superpowers/plans/2026-10-30-tags-branches.md`。
+- 小樣 `design/tags-branches.html`；設計 `docs/specs/2026-10-30-tags-branches-design.md`；計畫 `docs/plans/2026-10-30-tags-branches.md`。
 - 後端（`commands.rs` 的「標籤與分支」段）：`pick_remote`（有上游用上游的遠端，否則 origin，否則第一個；`push` 也改用它）、`check_ref_name`、`remote_tags`（`ls-remote --tags`，連不上回 None）、`create_tag`（有說明就 `-a -F -`）、`push_tag`（推 `refs/tags/<名稱>`）、`delete_tag`、`rename_branch`（`branch -m`；遠端一起改＝`push -u` 新名稱再 `--delete` 舊名稱，上游名稱必須和舊名相同）、`set_upstream`。推送那一步失敗不回 Err，回 `RemoteStep.error`／`RenameResult.pushError`、`deleteError`，前端照實寫到哪一步。`Ref` 多 `remoteHead`（遠端預設分支）。
 - 復原：`Kind::RenameBranch`，`apply` 用 `branch -m` 改回去（上游設定跟著搬）；標籤、上游設定不進復原。
 - 前端：純邏輯 `src/refEdit.ts`（`suggestTags`、`refNameError`、`upstreamChoices`、`renamePlan`、`cloudSlash`、設定 `kumiko.refEditView`／`kumiko.tagPush`）；`src/components/RefEdit.tsx` 的 `useRefEdit` 回傳 `start`、`graphSlot`（B 的虛線標籤，畫在 `CommitGraph` 那一列）、`sideSlot`（B 的側欄改名輸入框／上游小清單的錨點）、`layer`（對話框或小卡片）；小卡片找 `[data-inline-edit]` 定位。遠端標籤集合在 `RepoView`（開儲存庫、擷取、標籤操作後重查）。樣式 `src/styles/refedit.css`。
@@ -126,7 +137,7 @@
 - 已知限制（先不修）：B 樣式要加標籤的提交不在已載入的 5000 筆內時改用對話框；本機分支區收起時 B 改名會直接取消；名稱相同但指向不同提交的標籤當作已推送。
 
 ## 打包安裝檔＋程式圖示（10/30 完成）
-- 設計 `docs/superpowers/specs/2026-10-30-installers-design.md`，計畫 `docs/superpowers/plans/2026-10-30-installers.md`。
+- 設計 `docs/specs/2026-10-30-installers-design.md`，計畫 `docs/plans/2026-10-30-installers.md`。
 - **出新版**：在 main（乾淨、和 origin 同步）執行 `pnpm release [minor|patch|major|X.Y.Z-beta.N]`，預設 beta 加一。腳本 `scripts/release.ts`（純函式在 `scripts/version.ts`，測試 `scripts/version.test.ts`）：檢查 → 跑全部測試 → 改 `package.json` 與 `src-tauri/Cargo.toml` 版號 → 提交「版本 X」→ 打 tag → `git push --atomic origin main <tag>`；中途失敗會印出補救指令。
 - 版號唯一來源 `package.json`；`tauri.conf.json` 的 `version` 是 `"../package.json"`；前端用 `getVersion()`。
 - 雲端打包：`.github/workflows/release.yml`，推 `v*` tag 觸發；Mac universal dmg、Windows x64 NSIS（`currentUser`，不需管理員；語言 English＋TradChinese，依系統語言自動選，其他語言用英文，和程式介面一致）；Releases 標 pre-release，說明開頭是 `docs/release-notes-header.md`＋上一個 tag 以來的提交標題。私有 repo 的 Mac 分鐘數算 10 倍。
@@ -140,7 +151,7 @@
 - 已完成並經 user 確認：歡迎頁、拿掉水墨線條、分支聚焦修正、逐行暫存、衝突編輯器（含取消解決）、拖放合併、復原上一步、提交右鍵選單、設定頁、Azure DevOps、GitHub 帳號（登入、下載私有庫、拉取）。
 
 ## PR 不靠 gh（10/30 完成）
-- 設計 `docs/superpowers/specs/2026-10-30-pr-without-gh-design.md`，計畫 `docs/superpowers/plans/2026-10-30-pr-without-gh.md`。
+- 設計 `docs/specs/2026-10-30-pr-without-gh-design.md`，計畫 `docs/plans/2026-10-30-pr-without-gh.md`。
 - 路線（`pr.rs` 的 `gh_route`／`route`，每次呼叫重新判斷、不快取）：主機是 github.com 且 Kumiko 有目前帳號 → API；有帳號但拿不到權杖或 401 → 請重新登入（`ghAuth`），**絕不改用 gh**；沒有帳號或 Enterprise → gh，和以前一樣。ssh 遠端的 github.com 也走 API。
 - API 這條路：`src-tauri/src/gh_pr.rs`（`*_with(http, token, …)`，讀取沿用原本的 GraphQL 查詢與解析；寫入用 REST／GraphQL）；HTTP 在 `github_http.rs` 的 `call_json`／`graphql`／`status_error`。
 - 錯誤碼：401 → `GH_AUTH_EXPIRED`；網路 → `GH_NET`；403／404 → `GH_NO_ACCESS`（流量限制的 403 改顯示 GitHub 原文）；409 → `GH_STALE`；拿不到權杖 → `GH_TOKEN_UNAVAILABLE:<login>`。白話在 `src/accounts.ts` 的 `adoErrText`，PR 清單提示在 `src/pr.ts` 的 `forgeHint`。
@@ -148,7 +159,7 @@
 - 已知限制（先不修）：路線判斷失敗一律顯示「帳號失效」（含帳號設定檔壞掉，帳號名會是空的）；GraphQL 找不到也顯示「沒有權限」；GitHub 合併沒帶 `expectHead`，「PR 已更新」提示目前不會出現（gh 也一樣）；切換帳號後「我」的判斷要重新整理才更新。
 
 ## GitHub 帳號整合（10/29 完成）
-- 設計 `docs/superpowers/specs/2026-10-29-github-accounts-design.md`，計畫 `docs/superpowers/plans/2026-10-29-github-accounts.md`，小樣 `design/github.html`（B1）。OAuth App Client ID `Ov23li173heSl5vuodER`（不是祕密，寫在 `github_http.rs` 的 `CLIENT_ID`），device flow，不需要 client secret，scope `repo read:org workflow`。
+- 設計 `docs/specs/2026-10-29-github-accounts-design.md`，計畫 `docs/plans/2026-10-29-github-accounts.md`，小樣 `design/github.html`（B1）。OAuth App Client ID `Ov23li173heSl5vuodER`（不是祕密，寫在 `github_http.rs` 的 `CLIENT_ID`），device flow，不需要 client secret，scope `repo read:org workflow`。
 - 憑證：`src-tauri/src/git_auth.rs`。Kumiko 的網路 git 指令（`git.rs` 的 `run_env_with`）用 `GIT_CONFIG_COUNT`／`GIT_CONFIG_KEY_n`／`GIT_CONFIG_VALUE_n` 臨時設定：先把 `credential.<目標>.helper` 設空（只蓋掉 user 對這個目標的協助程式），再加一個讀 `$KUMIKO_CRED_USER_n`／`$KUMIKO_CRED_TOKEN_n` 的 shell 協助程式；dev.azure.com 依組織分目標並加 `useHttpPath=true`。ssh 遠端不處理。Kumiko 沒有帳號時不設任何環境變數（和以前一樣）；**有帳號但拿不到權杖時不讓 git 改用 user 自己存的密碼**（只設空 helper，git 直接失敗），避免用錯身分推送。判斷 GitHub 網址共用 `is_https_github`（https、主機剛好 github.com，可帶 :443）。
 - 帳號：`src-tauri/src/gh_accounts.rs`，清單存 app 資料夾 `github-accounts.json`（讀改寫有鎖，先寫暫存檔再改名）。兩種來源：Kumiko 自己登入（權杖存鑰匙圈 service `dev.zuexx.kumiko`、account `gh:<login 小寫>`）、沿用 gh（不存權杖，每次 `gh auth token --hostname github.com --user <login>` 拿）。401 會標「已失效」，下次成功的呼叫會清掉；沿用 gh 的帳號按「重新登入」是重新沿用，不是改成 Kumiko 登入。
 - HTTP：`github_http.rs`（`GhHttp` 介面＋reqwest，device flow 的 `device_start`／`poll_once`／`wait_token`，輪詢時連續 3 次以內的網路錯誤會重試）。
@@ -233,7 +244,7 @@
 
 ## 下一步
 - 提交右鍵選單的小問題先不修：往前移時說明誤稱會丟提交、衝突後完成的反轉在復原清單名稱重複、可能抓到舊的自動暫存、確認窗開著時改檔會跳英文錯誤、揀選沒改動的訊息沒寫分支名。
-- Azure DevOps 已合併回 main。設計 `docs/superpowers/specs/2026-10-29-azure-devops-design.md`、計畫 `docs/superpowers/plans/2026-10-29-azure-devops.md`。
+- Azure DevOps 已合併回 main。設計 `docs/specs/2026-10-29-azure-devops-design.md`、計畫 `docs/plans/2026-10-29-azure-devops.md`。
 - 之後：26 的 Bitbucket，需另開設計與計畫。
 - 復原的小問題先不修（最終審查 M1–M9）：沒變更時「存入」也記一步、「只在本機退回」說明對合併不準、Mac 上 Ctrl+Z 也會復原等。
 - PR 詳情的 B、C 版面還沒請 user 實際看過；有空可在「設定 → PR 詳情的位置」切換看看。

@@ -1,6 +1,5 @@
 # 提交右鍵選單（揀選、反轉、重設）＋危險操作說明 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 提交圖右鍵多三個白話操作（複製到目前分支、新增抵消提交、把分支退回／移到這裡），每個先有附圖的確認窗；完全丟棄與強制推送用紅色警告窗；全部接上復原上一步。
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Tauri 2、Rust（git CLI＋git2）、React＋TypeScript、vitest。
 
-**Spec:** `docs/superpowers/specs/2026-10-29-commit-actions-design.md`；小樣 `design/commit-actions.html`（user 10/29 看過，說「看起來很好」）——文字、版面、停用原因照小樣。
+**Spec:** `docs/specs/2026-10-29-commit-actions-design.md`；小樣 `design/commit-actions.html`（user 10/29 看過，說「看起來很好」）——文字、版面、停用原因照小樣。
 
 ## Global Constraints
 

@@ -1,6 +1,5 @@
 # PR 整合（GitHub）Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 在 Kumiko 裡看 PR 清單、看 PR 內容與檢查、開新 PR、審查、合併，全部透過使用者已登入的 `gh`。
 
@@ -8,7 +7,7 @@
 
 **Tech Stack:** Tauri 2、Rust（serde_json）、React 19 + TypeScript、vitest；新增前端套件 `marked`、`dompurify`，測試用 `jsdom`。
 
-**Spec:** `docs/superpowers/specs/2026-10-28-pr-integration-design.md`
+**Spec:** `docs/specs/2026-10-28-pr-integration-design.md`
 
 ## Global Constraints
 

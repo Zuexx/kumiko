@@ -1,0 +1,42 @@
+<h2>程式圖示：哪一個？</h2>
+<p class="subtitle">都是歡迎頁那個「分岔再合流」標誌，只換底板和顏色。每張卡片右邊是 Dock／工作列的小尺寸，看小的時候還認不認得出來。點一個選它。</p>
+
+<style>
+  .ic-row { display:flex; align-items:flex-end; gap:18px; padding:18px; background:#d9dbe1; border-radius:10px; }
+  .ic-row.dark { background:#2b2b30; }
+  .ic-pair { display:flex; flex-direction:column; gap:10px; }
+</style>
+
+<div class="cards" id="cards"></div>
+
+<script>
+const V = {
+  a: { name:'A　深色底＋紫', desc:'和預設深色主題一樣（紫色重點色）。', bg:'#141417', bg2:'#1f1f25', acc:'#a78bfa', line:'#e4e4e7', lineOp:.55, dot:'#141417' },
+  b: { name:'B　白底＋藍', desc:'和淺色主題一樣，乾淨、在深色 Dock 上很顯眼。', bg:'#ffffff', bg2:'#eef0f5', acc:'#2563eb', line:'#1f2430', lineOp:.45, dot:'#ffffff' },
+  c: { name:'C　紫色漸層底＋白線', desc:'整塊顏色最搶眼，小尺寸最好認。', bg:'#8b5cf6', bg2:'#5b3fd1', acc:'#ffffff', line:'#ffffff', lineOp:.6, dot:'#6d4ae0' },
+  d: { name:'D　暖深色底＋橘', desc:'和暖色主題一樣，比較柔和、有個性。', bg:'#2a2230', bg2:'#1f1a24', acc:'#f2a07b', line:'#ece0d1', lineOp:.55, dot:'#241d29' },
+};
+function icon(v, size, id) {
+  const g = 'g'+id+size;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+    <defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${v.bg}"/><stop offset="1" stop-color="${v.bg2}"/></linearGradient></defs>
+    <rect x="6" y="6" width="88" height="88" rx="21" fill="url(#${g})"/>
+    <g transform="translate(24 18) scale(1.33)" fill="none" stroke-width="3.6" stroke-linecap="round">
+      <path d="M16 6V42" stroke="${v.acc}"/>
+      <path d="M16 13C16 21 32 17 32 25V27C32 35 16 31 16 37" stroke="${v.line}" stroke-opacity="${v.lineOp}"/>
+      <circle cx="16" cy="13" r="4.5" fill="${v.dot}" stroke="${v.acc}"/>
+      <circle cx="32" cy="26" r="4.5" fill="${v.dot}" stroke="${v.line}" stroke-opacity=".75"/>
+      <circle cx="16" cy="37" r="4.5" fill="${v.acc}" stroke="${v.acc}"/>
+    </g></svg>`;
+}
+document.getElementById('cards').innerHTML = Object.entries(V).map(([k,v]) => `
+  <div class="card" data-choice="${k}" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="ic-pair">
+        <div class="ic-row">${icon(v,160,k+'l')}${icon(v,64,k+'l')}${icon(v,32,k+'l')}${icon(v,16,k+'l')}</div>
+        <div class="ic-row dark">${icon(v,64,k+'d')}${icon(v,32,k+'d')}${icon(v,16,k+'d')}<span style="color:#aaa;font-size:12px">深色桌面</span></div>
+      </div>
+    </div>
+    <div class="card-body"><h3>${v.name}</h3><p>${v.desc}</p></div>
+  </div>`).join('');
+</script>
