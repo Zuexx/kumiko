@@ -4,6 +4,7 @@
 
 ## 下一個 session（2026-11-06，模型：opus）
 - 目標：user 11/06 說還有事要交待，先等 user 說。
+- 11/06 另開範本專案 `~/Documents/labs/ai-projects/tauri-template`（Kumiko 同技術棧的原型範本），規格與交接在那個資料夾，由那邊的 Sonnet session 實作，跟 Kumiko 的程式無關。
 - 現況：11/06 工作流程改動（grill-me、pstack、next-session 技能；docs/specs、docs/plans 改名；.gitignore 改 `.decisions/`）已在 `feat/workflow-skills` 提交並 `--no-ff` 合回 main。
 - 11/06 user 說 Windows 上的 ADO 審查者與 beta.6 normalize_org 已驗過，沒問題。
 - 剩下的待辦：發 beta.9 實測自動更新、`src/RepoView.tsx` 拆檔。新功能用 `/grill-me`。
