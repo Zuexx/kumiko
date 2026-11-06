@@ -1,4 +1,5 @@
 # 推 v* tag 時（pnpm release）做出 Mac（universal）與 Windows（x64）安裝檔，放上 Releases（預覽版）。
+# 也產生自動更新用的 latest.json 與簽章。
 name: 打包安裝檔
 
 on:
@@ -64,6 +65,9 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 自動更新的簽章（私鑰在 user 電腦 ~/.tauri/kumiko.key，沒有密碼）
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Kumiko ${{ github.ref_name }}"

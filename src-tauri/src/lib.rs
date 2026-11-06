@@ -2,6 +2,7 @@
 mod i18n;
 mod accounts;
 mod actions;
+mod app_update;
 mod ado;
 mod ado_pr;
 mod ado_http;
@@ -24,6 +25,8 @@ mod undo;
 
 #[cfg(test)]
 mod accounts_tests;
+#[cfg(test)]
+mod app_update_tests;
 #[cfg(test)]
 mod ado_tests;
 #[cfg(test)]
@@ -76,7 +79,8 @@ fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init());
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu).on_menu_event(|app, e| {
         use tauri::Emitter;
@@ -93,6 +97,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             i18n::set_locale,
+            app_update::update_check,
+            app_update::update_install,
             commands::git_check,
             history::file_history,
             history::blame,

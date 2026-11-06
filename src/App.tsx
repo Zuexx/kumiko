@@ -32,6 +32,7 @@ import { AboutDialog } from "./components/AboutDialog";
 import { listen } from "@tauri-apps/api/event";
 import { loadCloneByOwner, loadCloneRoot, saveCloneByOwner, saveCloneRoot, type SectionId, type SettingKey, type Settings } from "./settings";
 import { tr } from "./i18n";
+import { UpdateProvider } from "./components/Update";
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -212,6 +213,7 @@ export default function App() {
   const candidates = [...new Set([...recent.map((r) => r.root), ...tabs.list.flatMap((t) => (t.root ? [t.root] : []))])];
 
   return (
+    <UpdateProvider>
     <div className="app">
       <GitMissing />
       {tabView === "A" && tabBar("A")}
@@ -243,5 +245,6 @@ export default function App() {
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
     </div>
+    </UpdateProvider>
   );
 }

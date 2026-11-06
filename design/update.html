@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Kumiko 自動更新小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--del:#f7768e;--radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.app{height:100%;display:grid;grid-template-rows:52px 1fr}
+.toolbar{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);position:relative}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line)}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.tb{padding:6px 10px;border-radius:6px;color:var(--muted);font-size:12px;border:0;background:none}
+.spacer{flex:1}
+.newpill{display:none;align-items:center;gap:6px;border:0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;color:var(--accent);background:var(--sel)}
+.newpill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.body{display:grid;grid-template-columns:230px 1fr;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line)}
+.fake{padding:20px;color:var(--muted)}
+.fake div{height:28px;border-bottom:1px solid #ffffff08}
+.dim{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:50}
+.dlg{width:440px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.dlg h3{margin:0 0 4px;font-size:16px}
+.dlg .ver{color:var(--muted);font-size:12px;margin-bottom:12px}
+.notes{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 14px;max-height:160px;overflow:auto;line-height:1.7}
+.notes ul{margin:0;padding-left:18px}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:7px 14px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:14px 0 6px}
+.bar i{display:block;height:100%;width:62%;background:var(--accent)}
+.small{color:var(--muted);font-size:12px}
+.toast{position:fixed;right:16px;bottom:16px;width:340px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;display:none;z-index:40}
+.toast h4{margin:0 0 4px;font-size:14px}
+.toast .btns{margin-top:10px}
+.about{width:360px;text-align:center}
+.about .logo{width:56px;height:56px;border-radius:14px;background:var(--accent);margin:0 auto 10px}
+.about .row{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px}
+.err{color:var(--del)}
+.ok{color:var(--add)}
+.desc{position:fixed;left:16px;bottom:16px;max-width:420px;color:var(--muted);font-size:12px;line-height:1.7;z-index:30}
+</style>
+</head>
+<body>
+<div class="switch">
+  <button data-v="A" class="on">A 工具列標籤＋對話框</button>
+  <button data-v="B">B 右下角通知</button>
+  <button data-v="C">C 只在「關於」</button>
+  <span class="sep"></span>
+  <button data-s="new" class="on">有新版</button>
+  <button data-s="dl">下載中</button>
+  <button data-s="err">無法檢查</button>
+</div>
+
+<div class="app">
+  <div class="toolbar">
+    <div class="tb-group"><small>目前儲存庫</small><span>radix</span></div>
+    <button class="tb">擷取</button><button class="tb">拉取</button><button class="tb">推送</button>
+    <div class="spacer"></div>
+    <button class="newpill" id="pill">新版 0.1.0-beta.8</button>
+    <button class="tb">設定</button>
+  </div>
+  <div class="body"><div class="side"></div><div class="fake"><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+</div>
+
+<!-- A／C：對話框 -->
+<div class="dim" id="dim"><div class="dlg" id="dlg"></div></div>
+<!-- B：通知 -->
+<div class="toast" id="toast"></div>
+<div class="desc" id="desc"></div>
+
+<script>
+let v = "A", s = "new";
+const notes = `<div class="notes"><ul><li>PR 說明表格欄寬修正</li><li>合併示意圖分支標籤不再超出框</li><li>ADO 搜尋審查者不再誤報權杖過期</li></ul></div>`;
+const desc = {
+  A: "開 app 時在背景檢查（之後每 6 小時）。有新版時工具列右側出現標籤，點了才開對話框；不打擾正在做的事。「關於 Kumiko」也能手動檢查。",
+  B: "開 app 時在背景檢查。有新版時右下角跳出通知，按「稍後」收起，這次開著 app 期間不再跳。「關於 Kumiko」也能手動檢查。",
+  C: "不主動提示，只有打開「關於 Kumiko」才會檢查並顯示更新按鈕。",
+};
+function dialogNew() {
+  if (s === "dl") return `<h3>正在更新到 0.1.0-beta.8</h3><div class="bar"><i></i></div><div class="small">下載中 18.4 / 29.6 MB · 裝好後會自動重新開啟</div>`;
+  return `<h3>有新版 Kumiko</h3><div class="ver">0.1.0-beta.7 → 0.1.0-beta.8</div>${notes}
+    <div class="btns"><button class="btn" onclick="hide()">稍後</button><button class="btn pri">更新並重新開啟</button></div>`;
+}
+function about() {
+  let line;
+  if (s === "err") line = `<div class="small err" style="margin-top:14px">要先在「設定 › GitHub 帳號」登入能看到 Kumiko 的帳號，才能檢查更新</div>`;
+  else if (s === "dl") line = `<div class="bar"><i></i></div><div class="small">下載中 18.4 / 29.6 MB · 裝好後會自動重新開啟</div>`;
+  else line = `<div class="row"><span class="ok">有新版 0.1.0-beta.8</span><button class="btn pri">更新並重新開啟</button></div>`;
+  return `<div class="about"><div class="logo"></div><h3>Kumiko</h3><div class="ver">版本 0.1.0-beta.7</div>
+    ${line}<div class="row"><button class="btn">檢查更新</button><button class="btn" onclick="hide()">關閉</button></div></div>`;
+}
+function hide() { dim.style.display = "none"; toast.style.display = "none"; }
+function render() {
+  document.querySelectorAll("[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  document.querySelectorAll("[data-s]").forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  hide(); pill.style.display = "none"; desc.textContent = desc[v];
+  if (s === "err") { dlg.innerHTML = about(); dim.style.display = "grid"; desc.textContent = "三種方案都一樣：背景檢查失敗時不提示，只在「關於」手動檢查時說明原因。"; return; }
+  if (v === "A") {
+    pill.style.display = "inline-flex";
+    pill.onclick = () => { dlg.innerHTML = dialogNew(); dim.style.display = "grid"; };
+    if (s === "dl") { dlg.innerHTML = dialogNew(); dim.style.display = "grid"; }
+  } else if (v === "B") {
+    toast.innerHTML = s === "dl"
+      ? `<h4>正在更新到 0.1.0-beta.8</h4><div class="bar"><i></i></div><div class="small">裝好後會自動重新開啟</div>`
+      : `<h4>有新版 0.1.0-beta.8</h4><div class="small">PR 說明表格欄寬修正、合併示意圖標籤…</div>
+         <div class="btns"><button class="btn" onclick="hide()">稍後</button><button class="btn pri">更新並重新開啟</button></div>`;
+    toast.style.display = "block";
+  } else {
+    dlg.innerHTML = about(); dim.style.display = "grid";
+  }
+}
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { v = b.dataset.v; render(); });
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { s = b.dataset.s; render(); });
+render();
+</script>
+</body>
+</html>

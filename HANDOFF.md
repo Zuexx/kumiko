@@ -2,11 +2,14 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
-## 11/03 下一步：1 自動更新、2 推送時跑測試（user 已同意，clear 後直接做）
-1. 自動更新：目前沒有 updater。用 `tauri-plugin-updater`＋`tauri-plugin-process`，release.yml 的 tauri-action 產生 `latest.json`，需要簽章金鑰（`pnpm tauri signer generate`，私鑰放 GitHub secret `TAURI_SIGNING_PRIVATE_KEY`，設 secret 前先問 user）。
-   - **先跟 user 確認**：repo 是私有的，app 沒權杖抓不到私有 release；而且 release 都標 prerelease，`releases/latest` 不包含 prerelease。可能做法：另開公開的 releases repo、或 release 不標 prerelease＋公開 repo、或用 Kumiko 的 GitHub 帳號權杖抓（同事不一定有）。先講清楚利弊再讓 user 選。
-   - 介面照慣例先出小樣（有新版時怎麼提示、下載中、重開）。
-2. 推送時跑測試：新增 workflow（push／PR 到 main），windows-latest＋macos-latest 跑 `pnpm test` 與 `pnpm test:rust`。e2e 不放 CI（要 msedgedriver 對版本）。`pr_tests.rs` 假 gh 測試只在 Unix 跑，正常。
+## 11/03 自動更新與 CI 測試（做完，待合併／待驗）
+- CI：`.github/workflows/test.yml`，推 main 或開 PR 時 windows＋macos 跑 `pnpm build`、`pnpm test`、`pnpm test:rust`（Rust 編譯需要 dist 存在，所以先 build）。分支 `feat/ci-tests`，PR #2。
+- 自動更新（分支 `feat/auto-update`，user 選「用 GitHub 權杖抓私有 repo」、介面選小樣 A）：
+  - `src-tauri/src/app_update.rs`：用使用中 GitHub 帳號權杖列 releases（含預覽版）挑新版 → 取 latest.json → 把下載網址換成 API 網址（私有 repo 的一般下載網址帶權杖也 404，已用 curl 實測）→ `restore_update` 交給 tauri-plugin-updater 驗簽章、下載、安裝；Mac 裝完 `app.restart()`，Windows 安裝程式自己關 app（passive）。
+  - 前端 `src/components/Update.tsx`：開 app 5 秒後背景檢查、之後每 6 小時；有新版工具列（含歡迎頁）出現「新版 x.y.z」標籤，點開對話框（更新說明只取「這一版的變更」條列）；關於視窗有「檢查更新」，失敗原因只在手動檢查時顯示。
+  - 簽章金鑰：私鑰 user 電腦 `~/.tauri/kumiko.key`（無密碼，要備份），已設 GitHub secret `TAURI_SIGNING_PRIVATE_KEY`；公鑰在 tauri.conf.json。
+  - 同事要登入一個看得到 Zuexx/kumiko 的 GitHub 帳號才收得到更新。
+  - **還沒實測**：beta.7 沒有更新功能，要先發 beta.8（含更新功能）再發 beta.9，才能在 beta.8 上看到更新流程。e2e 沒加（要有真的新版才會出現介面）。
 - 其他（不急）：程式碼簽章（SmartScreen／Gatekeeper，要付費憑證）、`src/RepoView.tsx` 1341 行之後再拆。
 
 ## 11/03 AI 產生提交訊息：不做

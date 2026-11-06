@@ -52,6 +52,7 @@ import { matchShortcut, SHORTCUTS } from "./shortcuts";
 import { PaletteList, ShortcutSheet } from "./components/Palette";
 import { loadLang, tr } from "./i18n";
 import { LANG_ORDER, langLabel, localeShort, switchLang, sysLang } from "./lang";
+import { UpdatePill } from "./components/Update";
 
 const WIP = "WIP";
 
@@ -1157,6 +1158,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           { title: tr("介面語言") },
           ...LANG_ORDER.map((l) => ({ label: langLabel(l, sysLang()), on: loadLang() === l, onClick: () => switchLang(l) })),
         ] })}><IcGlobe />{localeShort()}</button>
+        <UpdatePill />
         <button className="tb" title={tr("設定")} onClick={() => onSettings()}><IcPalette />{tr("設定")}</button>
       </div>
 
