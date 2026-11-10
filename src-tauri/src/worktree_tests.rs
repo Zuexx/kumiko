@@ -187,3 +187,15 @@ fn linked_worktree_has_own_undo_journal() {
     let wt_dir = crate::undo::git_dir(&a).unwrap();
     assert_ne!(main_dir, wt_dir);
 }
+
+#[test]
+fn open_repo_names_linked_worktree_with_main_name() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("proj"));
+    let a = format!("{r}/.worktrees/feat-x");
+    add(&r, &a, "new", "feat/x", None).unwrap();
+    assert_eq!(run(crate::commands::open_repo(r.clone())).unwrap().name, "proj");
+    let info = run(crate::commands::open_repo(a.clone())).unwrap();
+    assert_eq!(info.name, "proj · feat-x");
+    assert!(same(&info.root, &a));
+}

@@ -22,8 +22,8 @@ pub(crate) async fn blocking<T: Send + 'static>(
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoInfo {
-    root: String,
-    name: String,
+    pub(crate) root: String,
+    pub(crate) name: String,
 }
 
 #[derive(serde::Serialize)]
@@ -52,13 +52,23 @@ pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
             .map_err(|_| tr!("這個資料夾不是 git 儲存庫", "This folder isn't a git repository").to_string())?
             .trim()
             .to_string();
-        let name = Path::new(&root)
-            .file_name()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| root.clone());
+        let folder = |p: &str| Path::new(p).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string());
+        let mut name = folder(&root);
+        // 連結的工作樹：分頁名稱寫「儲存庫 · 資料夾」才分得出來
+        if let Ok(common) = git(&root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]) {
+            let main_root = Path::new(common.trim()).parent().map(|p| p.to_string_lossy().into_owned());
+            if let Some(main_root) = main_root.filter(|m| !same_path(m, &root)) {
+                name = format!("{} · {}", folder(&main_root), name);
+            }
+        }
         Ok(RepoInfo { root, name })
     })
     .await
+}
+
+fn same_path(a: &str, b: &str) -> bool {
+    let c = |p: &str| std::fs::canonicalize(p).unwrap_or_else(|_| p.into());
+    c(a) == c(b)
 }
 
 /// 歡迎頁上每個最近儲存庫的摘要。資料夾不見了不算錯誤，exists 為 false。

@@ -1,6 +1,7 @@
 #[macro_use]
 mod i18n;
 mod accounts;
+mod branch_status;
 mod actions;
 mod app_update;
 mod ado;
@@ -169,6 +170,7 @@ pub fn run() {
             commands::create_branch,
             commands::delete_branch,
             commands::delete_branches,
+            branch_status::branch_status,
             worktree::worktree_list,
             worktree::worktree_add,
             worktree::worktree_remove,
