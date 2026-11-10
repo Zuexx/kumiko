@@ -51,7 +51,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - 10/30 user 指定「建立新儲存庫」要做（18 的後半），排在 14–16 之後
 - 10/30 建立新儲存庫小樣 design/new-repo.html：A 中央對話框、B 歡迎頁就地展開、C 分步驟，user 決定三種都留，預設 A（我的決定），設定頁「版面」可切換（`kumiko.newRepoView`）
 - 10/31 英文 README（README.en.md）；介面語言小樣 design/locale.html，user 選 C：工具列 🌐 切換＋設定頁選項（跟系統／繁體中文／English），前端與後端訊息都有英文
-- 11/10 多選刪除分支＋工作樹：小樣 design/branches-worktrees.html，user 選多選 A 側欄（⌘／Ctrl、Shift）＋C 整理分支視窗、工作樹 A 側欄區塊（預設放 .worktrees/）；規格 docs/specs/2026-11-10-branches-worktrees-design.md，user 已確認；做完發 beta.9 實測自動更新
+- 11/10 多選刪除分支＋工作樹：小樣 design/branches-worktrees.html，user 選多選 A 側欄（⌘／Ctrl、Shift）＋C 整理分支視窗、工作樹 A 側欄區塊（預設放 .worktrees/）；規格 docs/specs/2026-11-10-branches-worktrees-design.md，user 已確認；做完發 beta.9 實測自動更新；進度：後端＋前端已在 feat/branches-worktrees 完成，單元測試全過，e2e 流程 multi-delete、worktree 已寫但這台 Mac 沒跑過；等獨立審查後合回 main、發 beta.9
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段
