@@ -1,6 +1,6 @@
 [package]
 name = "kumiko"
-version = "0.1.0-beta.8"
+version = "0.1.0-beta.9"
 description = "Kumiko"
 authors = ["zuexx"]
 edition = "2024"
