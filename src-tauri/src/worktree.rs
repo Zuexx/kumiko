@@ -141,6 +141,23 @@ pub async fn worktree_changes(path: String) -> Result<WorktreeChanges, String> {
     .await
 }
 
+/// 新增工作樹前檢查目標資料夾：missing（不存在，可用）、empty（空資料夾，可用）、occupied（有東西或是檔案，不能用）
+#[tauri::command]
+pub async fn dir_state(path: String) -> Result<String, String> {
+    blocking(move || {
+        let p = Path::new(&path);
+        Ok(if !p.exists() {
+            "missing"
+        } else if p.is_dir() && p.read_dir().map_err(|e| e.to_string())?.next().is_none() {
+            "empty"
+        } else {
+            "occupied"
+        }
+        .to_string())
+    })
+    .await
+}
+
 #[cfg(test)]
 #[path = "worktree_tests.rs"]
 mod tests;

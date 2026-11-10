@@ -175,6 +175,7 @@ pub fn run() {
             worktree::worktree_add,
             worktree::worktree_remove,
             worktree::worktree_changes,
+            worktree::dir_state,
             commands::delete_remote_branch,
             commands::check_ref_name,
             commands::remote_tags,

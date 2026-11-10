@@ -199,3 +199,15 @@ fn open_repo_names_linked_worktree_with_main_name() {
     assert_eq!(info.name, "proj · feat-x");
     assert!(same(&info.root, &a));
 }
+
+#[test]
+fn dir_state_reports_missing_empty_occupied() {
+    let t = Tmp::new();
+    let d = t.path("d");
+    assert_eq!(run(dir_state(d.clone())).unwrap(), "missing");
+    std::fs::create_dir_all(&d).unwrap();
+    assert_eq!(run(dir_state(d.clone())).unwrap(), "empty");
+    write(&d, "f.txt", "x");
+    assert_eq!(run(dir_state(d.clone())).unwrap(), "occupied");
+    assert_eq!(run(dir_state(format!("{d}/f.txt"))).unwrap(), "occupied");
+}
