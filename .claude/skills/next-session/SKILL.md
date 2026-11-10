@@ -46,14 +46,18 @@ node .claude/skills/next-session/scripts/next-session.mjs --model <opus|sonnet>
 執行完這一步就結束回覆，不要再做別的事。
 
 ## 審查模式（給 /pstack 的獨立審查）
-實作 session 做完、合回 main 之前，開一個**沒看過實作過程**的新 session 當審查者。不關目前的 session（實作者要等報告）。
+實作 session 做完、合回 main 之前，開一個**沒看過實作過程**的新 session 當審查者。實作者交棒後**照常關掉**（不用等報告）；審查完由審查者交棒給新的實作 session 去修。
 
 1. 審查用 `opus`（和實作的 sonnet 不同模型），**先向 user 申請**並說明原因，核准才開。
-2. 寫審查交接檔 `.decisions/audit-<任務>-handoff.md`（已被 gitignore），只放：user 的目標、規格路徑、分支名稱與比較基準（`main..<分支>`）、怎麼跑測試、報告要寫到哪（`.decisions/audit-<任務>.md`）、審查規則（照 pstack SKILL.md「拷問改動」）。**不放**實作者的推論、擔心、「我覺得哪裡有風險」，避免先入為主。
+2. 寫審查交接檔 `.decisions/audit-<任務>-handoff.md`（已被 gitignore），只放：user 的目標、規格路徑、分支名稱與比較基準（`main..<分支>`）、怎麼跑測試、報告要寫到哪（`.decisions/audit-<任務>.md`）、審查規則（照 pstack SKILL.md「拷問改動」）。**不放**實作者的推論、擔心、「我覺得哪裡有風險」，避免先入為主。同時把實作者自己的狀況（分支、測試數字、沒提交的改動）寫進 HANDOFF.md 的「下一個 session」，供交棒用。
 3. 執行：
 
 ```bash
 node .claude/skills/next-session/scripts/next-session.mjs --model opus --audit .decisions/audit-<任務>-handoff.md
 ```
 
-4. 告訴 user：「審查 session 已開，報告出來後回來這個分頁說一聲。」然後結束回覆。user 回來後讀報告，逐條照 pstack 的判斷標準處理。
+4. 告訴 user：「審查 session 已開，這個 session 會關掉；審查者寫完報告會開新的 sonnet session 接手修。」然後結束回覆。
+
+**審查者**：只寫報告檔，**不改程式、測試或其他檔案**。報告寫完後，把「讀報告、逐條判斷、修站得住的並補測試、跑全部測試、合回 main」寫進 HANDOFF.md 的「下一個 session」，用 `--model sonnet` 交棒（一般模式，關掉自己）。
+
+**新的實作 session**：逐條照 pstack 的判斷標準處理報告。
