@@ -42,6 +42,7 @@ export function stepTitle(s: UndoStep): Title {
     case "checkout": return trParts("切換到 {b}", { b: c(d.to) });
     case "createBranch": return trParts("建立分支 {b}", { b: c(d.branch) });
     case "deleteBranch": return trParts("刪除分支 {b}", { b: c(d.branch) });
+    case "deleteBranches": return [tr("刪除 {n} 個分支", { n: d.files.length })];
     case "deleteRemote": return trParts("刪除遠端分支 {b}", { b: c(`${d.remote}/${d.branch}`) });
     case "renameBranch": return trParts("把分支 {from} 改名成 {to}", { from: c(d.from), to: c(d.to) });
     case "discard": return d.files.length === 1 ? trParts("捨棄 {f} 的變更", { f: c(d.files[0]) }) : [tr("捨棄 {n} 個檔案的變更", { n: d.files.length })];
@@ -76,6 +77,7 @@ export function stepEffect(s: UndoStep, undone: boolean): string {
     case "checkout": return r(tr("切回 {v}", { v: d.from ?? tr("原本的位置") }));
     case "createBranch": return r(tr("刪掉這個分支"));
     case "deleteBranch": return r(tr("在原位置重建"));
+    case "deleteBranches": return r(tr("在原位置重建這 {n} 個分支", { n: d.files.length }));
     case "deleteRemote": return r(tr("把分支推回遠端"));
     case "renameBranch": return r(tr("改回 {from}", { from: d.from }) + (d.remote ? tr("（{remote} 上的名稱不會改回來）", { remote: d.remote }) : ""));
     case "discard": return r(tr("從備份把檔案放回來"));

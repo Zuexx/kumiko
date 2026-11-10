@@ -1203,4 +1203,8 @@ export const EN: Record<string, string> = {
   "已經是最新版": "You're up to date",
   "有新版 {version}": "{version} available",
   "檢查更新": "Check for updates",
+  "目前所在的分支": "The current branch",
+  "工作樹 {path} 正在使用": "In use by worktree {path}",
+  "刪除 {n} 個分支": "Delete {n} branch|Delete {n} branches",
+  "在原位置重建這 {n} 個分支": "Recreate {n} branch where it was|Recreate these {n} branches where they were",
 };
