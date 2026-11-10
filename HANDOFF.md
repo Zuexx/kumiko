@@ -3,15 +3,19 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 下一個 session（2026-11-10，模型：sonnet）
-- 目標：發 v0.1.0-beta.9，讓 user 實測 beta.8 → beta.9 自動更新。
-- 現況：審查的 F1、F3、F4 已修並補測試，`feat/branches-worktrees` 已 `--no-ff` 合回本機 main（**尚未推送**）。測試：vitest 428、Rust 469 全過、`pnpm build` 過。e2e（`multi-delete.ts`、`worktree.ts`）Mac 跑不了，沒在真 app 驗過。
-  - F1：`undo.rs` `check_move` 先擋「要刪的分支被其他工作樹使用」（`worktree::branches_used_elsewhere`）。
-  - F3：`open_repo` 只在 git-dir ≠ common-dir（連結工作樹）時加「儲存庫 · 」前綴。
-  - F4：新 `track_with`，`delete_branches` 的 `Detail.files` 只記刪成功的。
-  - F2 不修（user 決定）；鎖住工作樹英文訊息、上游設定遺失不修。
-  - `doDelete` 失敗維持紅色 toast（列出每個失敗原因），沒改成確認窗：規格要「列出哪幾個失敗、原因」，toast 已做到；改窗是額外介面，User 若要再改。
-- 下一步（都要先問 user）：推送 main、`pnpm release` 發 beta.9；發完請 user 看工具列有沒有「新版 0.1.0-beta.9」、能不能更新成功（只給一兩個動作）。
-- 回覆 user 用繁體中文。
+- 目標：確認 v0.1.0-beta.9 雲端打包成功，請 user 驗證 beta.8 → beta.9 的自動更新。
+- 現況：main 已推送，tag `v0.1.0-beta.9` 已推（commit 63ef729「版本 0.1.0-beta.9」），雲端打包中：https://github.com/Zuexx/kumiko/actions 。工作目錄乾淨。測試：vitest 428 passed、Rust 469 passed。e2e（`e2e/flows/multi-delete.ts`、`worktree.ts`）這台 Mac 跑不了，沒在真 app 驗過。
+- 下一步：
+  1. `gh run list --repo Zuexx/kumiko --limit 3` 看打包有沒有成功；失敗就讀 log 修。
+  2. 成功後確認 release 有 `latest.json` 和各平台安裝檔（`gh release view v0.1.0-beta.9 --repo Zuexx/kumiko`）。
+  3. 只給 user 一個動作：「在裝了 beta.8 的 Mac 打開 Kumiko，看工具列有沒有『新版 0.1.0-beta.9』，點開更新，回報成不成功。」Windows 同理。
+  4. 驗收中順便請 user 在側欄試多選刪除與工作樹（e2e 沒跑過）。
+- 已定案（不要再問 user）：
+  - 獨立審查的 F1（復原/重做不刪其他工作樹用的分支）、F3（子模組／separate-git-dir 分頁名稱）、F4（刪除紀錄只記成功的）都已修並補測試，已合回 main。
+  - F2 不修（被忽略的檔跟著工作樹刪是對的）；`doDelete` 保留紅色 toast（已逐條列原因、失敗少見）；鎖住的工作樹英文訊息、復原後上游設定不見都不處理。
+- 注意：
+  - main 上有一筆 67716f6（標題與我的 704aa58 相近）我沒做過，來源不明；user 說程式碼和分支沒差別，只有 HANDOFF.md 不同。不用處理，除非 user 問。
+  - 回覆 user 用繁體中文。
 
 ## 11/10 多選刪除與工作樹（規格 `docs/specs/2026-11-10-branches-worktrees-design.md`）
 - 目標：實作「多選刪除分支＋工作樹」，做完發 v0.1.0-beta.9，讓 user 實測 beta.8 → beta.9 的自動更新。
