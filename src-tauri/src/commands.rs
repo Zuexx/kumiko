@@ -1,5 +1,5 @@
 use crate::git::{git, git_env, git_stdin, run};
-use crate::undo::{track, track_if, Detail, Kind};
+use crate::undo::{track, track_if, track_with, Detail, Kind};
 use git2::{BranchType, Delta, DiffFindOptions, Oid, Repository, Sort};
 use md5::{Digest, Md5};
 use serde::Serialize;
@@ -22,8 +22,8 @@ pub(crate) async fn blocking<T: Send + 'static>(
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoInfo {
-    root: String,
-    name: String,
+    pub(crate) root: String,
+    pub(crate) name: String,
 }
 
 #[derive(serde::Serialize)]
@@ -52,13 +52,29 @@ pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
             .map_err(|_| tr!("這個資料夾不是 git 儲存庫", "This folder isn't a git repository").to_string())?
             .trim()
             .to_string();
-        let name = Path::new(&root)
-            .file_name()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| root.clone());
+        let folder = |p: &str| Path::new(p).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string());
+        let mut name = folder(&root);
+        // 連結的工作樹（git-dir 不等於 common-dir）：分頁名稱寫「儲存庫 · 資料夾」才分得出來
+        // 子模組、--separate-git-dir 的兩者相同，維持只顯示資料夾名稱
+        let abs = |flag: &str| git(&root, &["rev-parse", "--path-format=absolute", flag]).map(|s| s.trim().to_string());
+        if let (Ok(gd), Ok(common)) = (abs("--git-dir"), abs("--git-common-dir")) {
+            if !same_path(&gd, &common) {
+                let main_root = git(&root, &["worktree", "list", "--porcelain"])
+                    .ok()
+                    .and_then(|t| t.lines().next().and_then(|l| l.strip_prefix("worktree ")).map(String::from));
+                if let Some(main_root) = main_root.filter(|m| !same_path(m, &root)) {
+                    name = format!("{} · {}", folder(&main_root), name);
+                }
+            }
+        }
         Ok(RepoInfo { root, name })
     })
     .await
+}
+
+fn same_path(a: &str, b: &str) -> bool {
+    let c = |p: &str| std::fs::canonicalize(p).unwrap_or_else(|_| p.into());
+    c(a) == c(b)
 }
 
 /// 歡迎頁上每個最近儲存庫的摘要。資料夾不見了不算錯誤，exists 為 false。
@@ -792,6 +808,42 @@ pub async fn delete_branch(repo: String, name: String, force: bool) -> Result<()
             git(&repo, &["branch", flag, &name])?;
             Ok(())
         })
+    })
+    .await
+}
+
+#[derive(serde::Deserialize)]
+pub struct BranchDeletion {
+    pub name: String,
+    pub force: bool,
+}
+
+#[derive(Serialize)]
+pub struct BranchDeleteOutcome {
+    pub name: String,
+    pub error: Option<String>,
+}
+
+/// 一次刪除多個本機分支。一個失敗不影響其他的，回傳每個的結果；至少刪成一個才記成一步復原。
+#[tauri::command]
+pub async fn delete_branches(repo: String, items: Vec<BranchDeletion>) -> Result<Vec<BranchDeleteOutcome>, String> {
+    blocking(move || {
+        track_with(
+            &repo,
+            Kind::DeleteBranches,
+            false,
+            || {
+                Ok(items
+                    .iter()
+                    .map(|i| {
+                        let flag = if i.force { "-D" } else { "-d" };
+                        BranchDeleteOutcome { name: i.name.clone(), error: git(&repo, &["branch", flag, &i.name]).err() }
+                    })
+                    .collect::<Vec<_>>())
+            },
+            |out| out.iter().any(|o| o.error.is_none()),
+            |out| Detail { files: out.iter().filter(|o| o.error.is_none()).map(|o| o.name.clone()).collect(), ..Default::default() },
+        )
     })
     .await
 }

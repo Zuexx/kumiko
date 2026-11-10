@@ -109,6 +109,55 @@ fn delete_branch_force_removes_unmerged() {
     assert_eq!(branches(&r), vec!["main"]);
 }
 
+fn mk_branch(r: &str, name: &str, unmerged: bool) {
+    if unmerged {
+        sh(r, &["checkout", "-q", "-b", name]);
+        sh(r, &["commit", "-q", "--allow-empty", "-m", "未合併"]);
+        sh(r, &["checkout", "-q", "main"]);
+    } else {
+        sh(r, &["branch", name]);
+    }
+}
+
+fn item(name: &str, force: bool) -> BranchDeletion {
+    BranchDeletion { name: name.into(), force }
+}
+
+#[test]
+fn delete_branches_mixed_reports_each_and_keeps_going() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    mk_branch(&r, "a", false);
+    mk_branch(&r, "wip", true);
+    mk_branch(&r, "b", false);
+    // wip 沒勾強制 → 失敗；其他照刪，順序保持
+    let out = run(delete_branches(r.clone(), vec![item("a", false), item("wip", false), item("b", false)])).unwrap();
+    assert_eq!(out.iter().map(|o| (o.name.as_str(), o.error.is_none())).collect::<Vec<_>>(), vec![("a", true), ("wip", false), ("b", true)]);
+    assert!(out[1].error.as_ref().unwrap().contains("not fully merged"));
+    assert_eq!(branches(&r), vec!["main", "wip"]);
+}
+
+#[test]
+fn delete_branches_force_removes_unmerged() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    mk_branch(&r, "wip", true);
+    let out = run(delete_branches(r.clone(), vec![item("wip", true)])).unwrap();
+    assert!(out[0].error.is_none());
+    assert_eq!(branches(&r), vec!["main"]);
+}
+
+#[test]
+fn delete_branches_current_branch_fails_alone() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    mk_branch(&r, "a", false);
+    let out = run(delete_branches(r.clone(), vec![item("main", true), item("a", false)])).unwrap();
+    assert!(out[0].error.is_some());
+    assert!(out[1].error.is_none());
+    assert_eq!(branches(&r), vec!["main"]);
+}
+
 #[test]
 fn delete_remote_branch_removes_it_on_remote() {
     let t = Tmp::new();

@@ -23,7 +23,7 @@ import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
 import { Menu, Toasts, type MenuItem, type Toast, type ToastAction } from "./components/ui";
 import { matchShortcut } from "./shortcuts";
-import { activate, activeTab, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
+import { activate, activeTab, closeByRoot, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
 import { RepoView, type Panes, type TabMeta } from "./RepoView";
 import { SettingsPage } from "./components/SettingsPage";
@@ -111,6 +111,8 @@ export default function App() {
   const curName = cur.root ? meta[cur.id]?.name ?? tabName(cur.root) : null;
   useEffect(() => { getCurrentWindow().setTitle(curName ? `${curName} — Kumiko` : "Kumiko").catch(() => {}); }, [curName]);
   const close = (id: string) => setTabs((s) => closeTab(s, id, newId()));
+
+  const closeRoot = (root: string) => setTabs((s) => closeByRoot(s, root, newId()));
 
   const openRepo = useCallback(async (path: string) => {
     try {
@@ -226,7 +228,7 @@ export default function App() {
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
                   conflictView={conflictView} mergeView={mergeView} refEditView={refEditView} historyView={historyView} blameView={blameView} stashView={stashView} fileMenuView={fileMenuView} fetchInterval={fetchInterval} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} onSettings={openSettings}
-                  tabView={tabView} tabs={inner} onClose={() => close(t.id)} gh={gh} reloadGh={reloadGh}
+                  tabView={tabView} tabs={inner} onClose={() => close(t.id)} onOpenPath={openRepo} onCloseRoot={closeRoot} gh={gh} reloadGh={reloadGh}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />
               ) : (
                 <TabFrame view={tabView} tabs={inner} side={panes.side}>

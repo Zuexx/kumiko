@@ -60,6 +60,12 @@ export function closeTab(s: TabState, id: string, blankId: string): TabState {
   return { list, active: (list[i] ?? list[i - 1]).id };
 }
 
+/** 關掉開著某個路徑的分頁（例如工作樹被移除）；沒開著就原樣回傳 */
+export function closeByRoot(s: TabState, root: string, blankId: string): TabState {
+  const t = s.list.find((x) => x.root !== null && sameRoot(x.root, root));
+  return t ? closeTab(s, t.id, blankId) : s;
+}
+
 export function moveTab(s: TabState, id: string, to: number): TabState {
   const i = s.list.findIndex((t) => t.id === id);
   if (i < 0) return s;

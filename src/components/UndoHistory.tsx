@@ -7,7 +7,7 @@ import { backRange, stepEffect, stepSource, stepTitle } from "../undo";
 import { tr } from "../i18n";
 
 const ICON: Record<string, string> = {
-  commit: tr("提"), amend: tr("改"), merge: tr("併"), pull: tr("拉"), checkout: tr("換"), createBranch: tr("建"), deleteBranch: tr("刪"),
+  commit: tr("提"), amend: tr("改"), merge: tr("併"), pull: tr("拉"), checkout: tr("換"), createBranch: tr("建"), deleteBranch: tr("刪"), deleteBranches: tr("刪"),
   deleteRemote: tr("刪"), discard: tr("捨"), stashPush: tr("存"), stashPop: tr("取"), stashApply: tr("套"), stashDrop: tr("刪"), stashRename: tr("名"), stashBranch: tr("分"), ignore: tr("忽"), revert: tr("反"), reset: tr("重"),
   cherryPick: tr("揀"), rebase: tr("基"), initial: tr("初"),
 };

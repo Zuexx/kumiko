@@ -8,7 +8,7 @@
 4. 畫面規格沒定的，做 `design/<名稱>.html` 小樣請 user 選；選完才寫介面。
 5. 切 `feat/<名稱>`。拆成小單位，每個單位：先寫失敗的測試 → 實作到通過 → 提交。一次一個單位。
 6. 在 `e2e/flows/` 加流程。能跑 `pnpm e2e` 就跑並看截圖；跑不了就寫明「沒在真 app 驗過」，列進驗收清單。「看不出來」或驗錯地方都不算通過。
-7. 拷問改動（SKILL.md「拷問改動」）：符合條件的，先寫審查交接檔、用 `/next-session` 審查模式開新 pane 的審查 session，等報告；收到後修掉站得住的發現並補測試。
+7. 拷問改動（SKILL.md「拷問改動」）：符合條件的，先寫審查交接檔、用 `/next-session` 審查模式開審查 session（這個實作 session 會關掉）；審查者交棒的新實作 session 收到報告後，修掉站得住的發現並補測試。
 8. `pnpm build && pnpm test && pnpm test:rust` 全過，`--no-ff` 合回 main。
 9. 更新 PLAN.md、HANDOFF.md。
 

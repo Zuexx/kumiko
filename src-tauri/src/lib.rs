@@ -1,6 +1,7 @@
 #[macro_use]
 mod i18n;
 mod accounts;
+mod branch_status;
 mod actions;
 mod app_update;
 mod ado;
@@ -22,6 +23,7 @@ mod remote_repos;
 mod files;
 mod stash;
 mod undo;
+mod worktree;
 
 #[cfg(test)]
 mod accounts_tests;
@@ -167,6 +169,13 @@ pub fn run() {
             commands::checkout_remote,
             commands::create_branch,
             commands::delete_branch,
+            commands::delete_branches,
+            branch_status::branch_status,
+            worktree::worktree_list,
+            worktree::worktree_add,
+            worktree::worktree_remove,
+            worktree::worktree_changes,
+            worktree::dir_state,
             commands::delete_remote_branch,
             commands::check_ref_name,
             commands::remote_tags,

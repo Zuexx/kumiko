@@ -57,6 +57,14 @@ export interface Status {
   resolved: string[];
 }
 
+export interface BranchStatus { name: string; kind: RefKind; merged: boolean; unique: number; time: number }
+export interface BranchDeletion { name: string; force: boolean }
+export interface BranchDeleteOutcome { name: string; error: string | null }
+export interface Worktree { path: string; branch: string | null; head: string; isMain: boolean; prunable: boolean; dirty: number }
+export interface WorktreeAdd { path: string; mode: "existing" | "new" | "remote"; branch: string; start: string | null }
+export interface WorktreeChanges { count: number; files: string[]; operation: string | null }
+export type DirState = "missing" | "empty" | "occupied";
+
 export interface FileChange { status: string; path: string; origPath: string | null }
 export interface Diff { text: string; binary: boolean; truncated: boolean }
 
@@ -232,6 +240,13 @@ export const api = {
   renameBranch: (repo: string, old: string, newName: string, remote: boolean) =>
     invoke<RenameResult>("rename_branch", { repo, old, new: newName, remote }),
   setUpstream: (repo: string, branch: string, upstream: string | null) => invoke<void>("set_upstream", { repo, branch, upstream }),
+  branchStatus: (repo: string) => invoke<BranchStatus[]>("branch_status", { repo }),
+  deleteBranches: (repo: string, items: BranchDeletion[]) => invoke<BranchDeleteOutcome[]>("delete_branches", { repo, items }),
+  worktreeList: (repo: string) => invoke<Worktree[]>("worktree_list", { repo }),
+  worktreeAdd: (repo: string, a: WorktreeAdd) => invoke<void>("worktree_add", { repo, a }),
+  worktreeRemove: (repo: string, path: string, force: boolean) => invoke<void>("worktree_remove", { repo, path, force }),
+  worktreeChanges: (path: string) => invoke<WorktreeChanges>("worktree_changes", { path }),
+  dirState: (path: string) => invoke<DirState>("dir_state", { path }),
   deleteRemoteBranch: (repo: string, remote: string, branch: string) =>
     invoke<void>("delete_remote_branch", { repo, remote, branch }),
   fetch: (repo: string) => invoke<void>("fetch", { repo }),
