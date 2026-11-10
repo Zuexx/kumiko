@@ -796,6 +796,43 @@ pub async fn delete_branch(repo: String, name: String, force: bool) -> Result<()
     .await
 }
 
+#[derive(serde::Deserialize)]
+pub struct BranchDeletion {
+    pub name: String,
+    pub force: bool,
+}
+
+#[derive(Serialize)]
+pub struct BranchDeleteOutcome {
+    pub name: String,
+    pub error: Option<String>,
+}
+
+/// 一次刪除多個本機分支。一個失敗不影響其他的，回傳每個的結果；至少刪成一個才記成一步復原。
+#[tauri::command]
+pub async fn delete_branches(repo: String, items: Vec<BranchDeletion>) -> Result<Vec<BranchDeleteOutcome>, String> {
+    blocking(move || {
+        let detail = Detail { files: items.iter().map(|i| i.name.clone()).collect(), ..Default::default() };
+        track_if(
+            &repo,
+            Kind::DeleteBranches,
+            detail,
+            false,
+            || {
+                Ok(items
+                    .iter()
+                    .map(|i| {
+                        let flag = if i.force { "-D" } else { "-d" };
+                        BranchDeleteOutcome { name: i.name.clone(), error: git(&repo, &["branch", flag, &i.name]).err() }
+                    })
+                    .collect::<Vec<_>>())
+            },
+            |out| out.iter().any(|o| o.error.is_none()),
+        )
+    })
+    .await
+}
+
 /// 刪除遠端上的分支。
 #[tauri::command]
 pub async fn delete_remote_branch(repo: String, remote: String, branch: String) -> Result<(), String> {

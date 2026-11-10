@@ -167,6 +167,7 @@ pub fn run() {
             commands::checkout_remote,
             commands::create_branch,
             commands::delete_branch,
+            commands::delete_branches,
             commands::delete_remote_branch,
             commands::check_ref_name,
             commands::remote_tags,

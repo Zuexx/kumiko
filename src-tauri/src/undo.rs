@@ -55,6 +55,8 @@ pub enum Kind {
     Checkout,
     CreateBranch,
     DeleteBranch,
+    /// 一次刪除多個本機分支（名單放在 Detail.files）
+    DeleteBranches,
     DeleteRemote,
     Discard,
     StashPush,

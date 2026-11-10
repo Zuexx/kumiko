@@ -361,6 +361,40 @@ fn undo_create_and_delete_branch() {
 }
 
 #[test]
+fn undo_delete_branches_is_one_step_and_restores_all() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["branch", "a"]);
+    sh(&r, &["checkout", "-q", "-b", "wip"]);
+    sh(&r, &["commit", "-q", "--allow-empty", "-m", "未合併"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    let wip = sh(&r, &["rev-parse", "wip"]);
+    let items = vec![
+        commands::BranchDeletion { name: "a".into(), force: false },
+        commands::BranchDeletion { name: "wip".into(), force: true },
+    ];
+    run(commands::delete_branches(r.clone(), items)).unwrap();
+    let steps = history(&r).unwrap();
+    assert_eq!(steps.iter().filter(|s| s.kind == "deleteBranches").count(), 1);
+    assert_eq!(steps.iter().find(|s| s.kind == "deleteBranches").unwrap().detail.files, vec!["a", "wip"]);
+    undo1(&r).unwrap();
+    let s = capture(&r).unwrap();
+    assert!(s.branches.contains_key("a"));
+    assert_eq!(s.branches["wip"], wip.trim());
+    redo1(&r).unwrap();
+    assert!(!capture(&r).unwrap().branches.contains_key("a"));
+}
+
+#[test]
+fn delete_branches_all_failed_records_nothing() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let before = history(&r).unwrap().len();
+    run(commands::delete_branches(r.clone(), vec![commands::BranchDeletion { name: "main".into(), force: true }])).unwrap();
+    assert_eq!(history(&r).unwrap().len(), before);
+}
+
+#[test]
 fn undo_discard_restores_files() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
