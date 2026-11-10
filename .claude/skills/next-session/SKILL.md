@@ -44,3 +44,16 @@ node .claude/skills/next-session/scripts/next-session.mjs --model <opus|sonnet>
 - 只想開新的、不關舊的：加 `--no-close`。想先看會做什麼：加 `--dry-run`。
 
 執行完這一步就結束回覆，不要再做別的事。
+
+## 審查模式（給 /pstack 的獨立審查）
+實作 session 做完、合回 main 之前，開一個**沒看過實作過程**的新 session 當審查者。不關目前的 session（實作者要等報告）。
+
+1. 審查用 `opus`（和實作的 sonnet 不同模型），**先向 user 申請**並說明原因，核准才開。
+2. 寫審查交接檔 `.decisions/audit-<任務>-handoff.md`（已被 gitignore），只放：user 的目標、規格路徑、分支名稱與比較基準（`main..<分支>`）、怎麼跑測試、報告要寫到哪（`.decisions/audit-<任務>.md`）、審查規則（照 pstack SKILL.md「拷問改動」）。**不放**實作者的推論、擔心、「我覺得哪裡有風險」，避免先入為主。
+3. 執行：
+
+```bash
+node .claude/skills/next-session/scripts/next-session.mjs --model opus --audit .decisions/audit-<任務>-handoff.md
+```
+
+4. 告訴 user：「審查 session 已開，報告出來後回來這個分頁說一聲。」然後結束回覆。user 回來後讀報告，逐條照 pstack 的判斷標準處理。

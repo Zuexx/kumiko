@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 開一個新的 Claude Code session 接手 HANDOFF.md，然後關掉目前這個。
 // 用法：node next-session.mjs --model <opus|sonnet> [--no-close] [--dry-run]
+// 審查模式：node next-session.mjs --model opus --audit <審查交接檔>（開新分頁當審查者，不關目前的 session）
 import { spawn, spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,9 +20,16 @@ if (!["opus", "sonnet"].includes(model)) {
   process.exit(2);
 }
 const dryRun = flag("--dry-run");
-const close = !flag("--no-close");
+const auditFile = opt("--audit");
+if (flag("--audit") && !auditFile) {
+  console.error("--audit 後面要接審查交接檔的路徑");
+  process.exit(2);
+}
+const close = !flag("--no-close") && !auditFile;
 const cwd = process.cwd();
-const prompt = "讀 HANDOFF.md 最上面的「下一個 session」段落，照著做。";
+const prompt = auditFile
+  ? `你是獨立的審查者，沒看過實作過程。讀 ${auditFile}，照裡面的指示審查。只回報、不修改程式。`
+  : "讀 HANDOFF.md 最上面的「下一個 session」段落，照著做。";
 const env = process.env;
 const isWin = process.platform === "win32";
 
