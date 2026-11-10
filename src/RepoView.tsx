@@ -42,6 +42,7 @@ import { isMac, type TabView } from "./tabs";
 import { IcBranch, IcFetch, IcGlobe, IcHistory, IcPalette, IcPop, IcPull, IcPush, IcRedo, IcSearch, IcStash, IcUndo } from "./components/icons";
 import { afterPick, backRange, isTypingTarget, remoteConfirm, stepPlain, type UndoView } from "./undo";
 import { UndoHistory } from "./components/UndoHistory";
+import { useBranchOps } from "./components/useBranchOps";
 import { BackConfirm, PushedChoice } from "./components/UndoDialogs";
 import type { ToastAction } from "./components/ui";
 import { useRefEdit } from "./components/RefEdit";
@@ -112,6 +113,9 @@ export interface RepoViewProps {
   onMeta: (m: TabMeta) => void;
   /** 關掉這個分頁 */
   onClose: () => void;
+  /** 開（或切到）某個路徑的分頁／關掉開著某個路徑的分頁；工作樹用 */
+  onOpenPath: (path: string) => Promise<boolean>;
+  onCloseRoot: (path: string) => void;
   /** GitHub 帳號狀態與重讀；兩個以上帳號時工具列顯示目前帳號 */
   gh: GhState | null; reloadGh: () => void | Promise<void>;
 }
@@ -119,7 +123,7 @@ export interface RepoViewProps {
 const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, fetchInterval, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, gh, reloadGh }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, fetchInterval, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, onOpenPath, onCloseRoot, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -346,8 +350,13 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     }
   }, [repo, refresh, toast, prs.refresh, loadRemoteTags]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const ops = useBranchOps({ root, refs, busy: !!busy, run, toast, onOpenPath, onCloseRoot, onToggleHidden: (names) => setHidden((h) => toggleHidden(h, names)) });
+
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
+    // 分支已在別的工作樹裡，切換不了：改開那個工作樹的分頁
+    const shortName = r.kind === "remote" && r.remote ? r.name.slice(r.remote.length + 1) : r.name;
+    if (r.kind !== "tag" && ops.openIfUsed(shortName)) return;
     if (r.kind === "local") return run("checkout", () => api.checkout(repo.root, r.name), tr("已切換到 {name}", { name: r.name }));
     if (r.kind === "remote") {
       const short = r.remote ? r.name.slice(r.remote.length + 1) : r.name;
@@ -1169,10 +1178,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           onChange={(v) => setPanes({ ...panes, detail: v })} onReset={() => setPanes({ ...panes, detail: 360 })} />
         {refs ? (
           <Sidebar top={tabView === "C" ? tabs : null} refs={refs} colorOf={colorOf} focusTip={focusTip}
-            onClickRef={(r) => { setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
+            selected={ops.selected} onMultiClick={ops.multiClick} usedBy={ops.usedBy}
+            worktrees={{ ...ops.worktreeProps, onMenu: (w, x, y) => setMenu(ops.worktreeProps.onMenu(w, x, y)) }}
+            onClickRef={(r) => { ops.plainClick(r); setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
             onCheckout={checkoutRef} remoteTags={remoteTags} editing={refEdit.sideSlot}
             hidden={hidden} onToggleHidden={(names) => setHidden((h) => toggleHidden(h, names))}
-            onBranchMenu={(r, x, y) => setMenu({ x, y, items: r.kind === "tag" ? [
+            onBranchMenu={(r, x, y) => setMenu({ x, y, items: ops.multiMenu(r) ?? (r.kind === "tag" ? [
               { label: tr("切換到這個標籤（分離 HEAD）"), onClick: () => run("checkout", () => api.checkout(repo!.root, r.hash), tr("已切換到 {name}", { name: r.name })) },
               { label: tr("從這裡建立分支…"), onClick: () => newBranch(r.hash) },
               { sep: true },
@@ -1199,7 +1210,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               { label: tr("複製名稱"), onClick: () => copy(r.name) },
               ...(r.kind === "remote" || (r.kind === "local" && r.name !== refs.headBranch)
                 ? [{ sep: true } as MenuItem, { label: tr("刪除分支…"), onClick: () => deleteRef(r) }] : []),
-            ] })}
+              ...ops.extraBranchItems(r),
+            ]) })}
             undoSlot={undoView === "B" ? { count: undoSteps.length, body: <>
               {undoHist(true)}
               {undoSteps.length > 8 && <div className="undo-more" onClick={() => setUndoAll(!undoAll)}>{undoAll ? tr("收起") : tr("顯示全部（最多 50 步）")}</div>}
@@ -1332,6 +1344,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           }} />
       )}
       {dialog && <Dialog spec={dialog} onClose={closeDialog} />}
+      {ops.nodes}
       {sheet && <ShortcutSheet mac={mac} onClose={() => setSheet(false)} />}
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
       {ignoreUI && repo && (fileMenuView === "C"

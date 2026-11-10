@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  activate, activeTab, blank, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs,
+  activate, activeTab, blank, closeByRoot, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs,
   moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type TabState,
 } from "./tabs";
 
@@ -204,5 +204,16 @@ describe("pageAttrs", () => {
   });
   it("目前分頁可操作", () => {
     expect(pageAttrs(true)).toEqual({ className: "page", inert: false });
+  });
+});
+
+describe("closeByRoot", () => {
+  it("關掉開著那個路徑的分頁", () => {
+    expect(roots(closeByRoot(st(["/a", "/b", "/c"], 0), "/b", "x"))).toEqual(["/a", "/c"]);
+  });
+  it("路徑尾端斜線不影響；沒開著就不動", () => {
+    expect(roots(closeByRoot(st(["/a", "/b"], 0), "/b/", "x"))).toEqual(["/a"]);
+    const s = st(["/a"], 0);
+    expect(closeByRoot(s, "/zzz", "x")).toBe(s);
   });
 });
