@@ -3,22 +3,15 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 下一個 session（2026-11-10，模型：sonnet）
-- 目標：修好獨立審查找到的問題，然後把 `feat/branches-worktrees` 合回 main，發 v0.1.0-beta.9。
-- 現況：分支 `feat/branches-worktrees`，工作目錄乾淨（最新一筆 a35cc3a「PLAN：多選刪除與工作樹進度」），還沒合回 main。測試數字：vitest 全過、Rust 464 passed。e2e（`e2e/flows/multi-delete.ts`、`worktree.ts`）在 Mac 跑不了，沒跑過。
-- 下一步：讀審查報告 `/Users/zuexx/Documents/labs/ai-projects/kumiko/.decisions/audit-branches-worktrees.md`，照 `/pstack` 修下面三條，每條都要補測試：
-  - **F1**：`src-tauri/src/undo.rs` 的 `exec`，`Action::Delete` 用 `git update-ref -d`，會刪掉其他工作樹正在用的分支。復原「建分支」或重做「刪多個分支」時都會發生。要先檢查（`git worktree list --porcelain`）或改用會拒絕的方式，並讓 `check`／`check_move` 事先擋下來、說明原因。測試：把報告裡的 a1、a2 改成正式測試。
-  - **F3**：`src-tauri/src/commands.rs` 的 `open_repo`，把 `--git-common-dir` 的上一層當成主工作樹，結果子模組顯示成 `modules · lib`、separate-git-dir 顯示成 `store · work`（main 上分別是 `lib`、`work`）。只有連結的工作樹才加「儲存庫 · 」前綴。可以比 `--git-dir` 和 `--git-common-dir`，或用 `git worktree list --porcelain` 的第一筆。測試：a7、a8。
-  - **F4**：`commands.rs` 的 `delete_branches`，`Detail.files` 要只記刪成功的分支（在 `f` 裡算出來，或先記下再改）。測試：a3（請求 a、main、nope，只有 a 成功 → files 應該是 ["a"]）。
-  - 審查用的測試原始碼在暫存 clone：`/private/tmp/claude-501/-Users-zuexx-Documents-labs-ai-projects-kumiko/02347cf9-c6e2-4936-8726-e998f4bf1b00/scratchpad/k/src-tauri/src/worktree_tests.rs` 尾端的 `mod audit`（不一定還在，不在就照報告重寫）。
-  - 最後跑 `pnpm build && pnpm test && pnpm test:rust`，全過並貼數字，再照 pstack 合回 main。
-- 已定案（不要再問 user）：
-  - **F2 不修**：移除乾淨的工作樹時，被忽略的檔案（例如 `.env`）跟著被刪是對的。user 的說法：「工作樹作完工作本來就不會留，ignore 的檔案自然表示不需要留」。
-  - 報告裡「鎖住的工作樹錯誤訊息是英文」、「復原後上游設定不見」都不是這次要修的（lock 不做；上游問題 main 本來就有）。
-  - 規格的其他決定見下方「11/10 多選刪除與工作樹」。
-- 注意：
-  - 報告寫「沒驗證」的一條：規格要求刪除失敗時用確認窗列出，`src/components/useBranchOps.tsx` 的 `doDelete` 用的是紅色 toast。自己判斷要照規格改，還是保留並寫明理由。
-  - 修 F1 後，原本的 `undo_create_and_delete_branch` 等測試要照樣通過。
-  - 回覆 user 用繁體中文。
+- 目標：發 v0.1.0-beta.9，讓 user 實測 beta.8 → beta.9 自動更新。
+- 現況：審查的 F1、F3、F4 已修並補測試，`feat/branches-worktrees` 已 `--no-ff` 合回本機 main（**尚未推送**）。測試：vitest 428、Rust 469 全過、`pnpm build` 過。e2e（`multi-delete.ts`、`worktree.ts`）Mac 跑不了，沒在真 app 驗過。
+  - F1：`undo.rs` `check_move` 先擋「要刪的分支被其他工作樹使用」（`worktree::branches_used_elsewhere`）。
+  - F3：`open_repo` 只在 git-dir ≠ common-dir（連結工作樹）時加「儲存庫 · 」前綴。
+  - F4：新 `track_with`，`delete_branches` 的 `Detail.files` 只記刪成功的。
+  - F2 不修（user 決定）；鎖住工作樹英文訊息、上游設定遺失不修。
+  - `doDelete` 失敗維持紅色 toast（列出每個失敗原因），沒改成確認窗：規格要「列出哪幾個失敗、原因」，toast 已做到；改窗是額外介面，User 若要再改。
+- 下一步（都要先問 user）：推送 main、`pnpm release` 發 beta.9；發完請 user 看工具列有沒有「新版 0.1.0-beta.9」、能不能更新成功（只給一兩個動作）。
+- 回覆 user 用繁體中文。
 
 ## 11/10 多選刪除與工作樹（規格 `docs/specs/2026-11-10-branches-worktrees-design.md`）
 - 目標：實作「多選刪除分支＋工作樹」，做完發 v0.1.0-beta.9，讓 user 實測 beta.8 → beta.9 的自動更新。
