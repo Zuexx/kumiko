@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 多選刪除與工作樹小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.14);
+  --danger:#f87171;--ok:#9ece6a;--warn:#e0af68;--wt:#7dcfff;
+  --l0:#7aa2f7;--l1:#bb9af7;--l2:#e0af68;--l3:#9ece6a;--l4:#f7768e;
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch b{color:var(--muted);font-size:11px;padding:0 6px}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.switch .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:var(--text);font-size:12.5px;background:#000d;border:1px solid var(--line);border-radius:8px;padding:8px 14px;max-width:760px;line-height:1.7}
+.note em{font-style:normal;color:var(--accent)}
+
+.app{height:100%;display:grid;grid-template-rows:56px 1fr}
+.toolbar{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line);position:relative;border-radius:6px}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.tb-group.dd{cursor:pointer}
+.tb-group.dd:hover{background:var(--hover)}
+.tb-group .wtb{font-size:10px;color:var(--wt);border:1px solid var(--wt);border-radius:4px;padding:0 4px;margin-left:6px;font-weight:700}
+.main{display:grid;grid-template-columns:270px 1fr;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line);padding-bottom:70px;position:relative;overflow:hidden}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.side h4 .hb{display:flex;gap:4px;align-items:center}
+.side h4 .ib{width:20px;height:20px;display:grid;place-items:center;border-radius:5px;cursor:pointer;color:var(--muted);font-size:13px}
+.side h4 .ib:hover,.side h4 .ib.on{background:var(--hover);color:var(--text)}
+.side h4 .ib.on{color:var(--accent)}
+.it{display:flex;align-items:center;gap:8px;padding:0 10px;height:28px;border-radius:6px;margin:0 6px;position:relative;cursor:default}
+.it:hover{background:var(--hover)}
+.it.on{background:var(--sel)}
+.it.head .nm{font-weight:700}
+.it .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.it .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .ab{color:var(--muted);font-size:11px}
+.it .tg{font-size:10px;padding:0 5px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.it .tg.m{color:var(--ok);border-color:#9ece6a55}
+.it .wt{color:var(--wt);font-size:12px}
+.it .path{color:var(--muted);font-size:11px;font-family:var(--mono);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb{width:14px;height:14px;border:1.5px solid var(--muted);border-radius:3px;flex:none;display:grid;place-items:center;font-size:10px;color:var(--accent-fg)}
+.cb.x{background:var(--accent);border-color:var(--accent)}
+.cb.dis{opacity:.3}
+.selbar{position:absolute;left:8px;right:8px;bottom:10px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px #0007}
+.selbar .n{flex:1;font-size:12px}
+.btn{border:1px solid var(--line);background:var(--panel2);padding:5px 12px;border-radius:7px;cursor:pointer;font-size:12px}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
+.btn.dg{background:var(--danger);border-color:var(--danger);color:#1a0d0d;font-weight:700}
+.btn.sm{padding:3px 9px}
+
+.graph{position:relative;padding:8px 0;overflow:hidden}
+.row{display:flex;align-items:center;height:30px;padding-left:24px;gap:10px}
+.row i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c);flex:none;background:var(--bg)}
+.row .lane{width:80px;display:flex;align-items:center}
+.row .msg{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .ref{font-size:11px;padding:1px 6px;border-radius:4px;background:#ffffff10;margin-right:6px;color:var(--c)}
+.row .who{color:var(--muted);width:120px;font-size:12px}
+
+.menu{position:absolute;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px;min-width:200px;box-shadow:0 12px 40px #0009;z-index:20}
+.menu div{padding:6px 10px;border-radius:5px;display:flex;justify-content:space-between;gap:16px}
+.menu div:hover{background:var(--hover)}
+.menu div.dg{color:var(--danger)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu kbd{color:var(--muted);font-size:11px;font-family:var(--font)}
+
+.ov{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:50}
+.dlg{width:520px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px #000a;padding:18px 20px}
+.dlg.wide{width:680px}
+.dlg h3{margin:0 0 4px;font-size:15px}
+.dlg p{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.6}
+.grp{margin:10px 0}
+.grp .gh{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin-bottom:4px;display:flex;justify-content:space-between}
+.grp .r{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px}
+.grp .r:hover{background:var(--hover)}
+.grp .r .nm{flex:1}
+.grp .r .why{color:var(--muted);font-size:11.5px}
+.grp.warn .gh{color:var(--warn)}
+.grp.no .r{opacity:.5}
+.opt{display:flex;align-items:center;gap:8px;margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.fld{margin:10px 0}
+.fld label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.fld .in{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center}
+.fld .in.mono{font-family:var(--mono);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg span{padding:5px 12px;font-size:12px;cursor:pointer}
+.seg span.on{background:var(--sel);color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--muted);font-size:11px;font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:5px 8px;border-bottom:1px solid #ffffff08}
+.chips{display:flex;gap:6px;margin-bottom:10px}
+.chip{border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:11.5px;cursor:pointer;color:var(--muted)}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--sel)}
+.ddm{position:absolute;top:52px;left:12px;width:340px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 40px #0009;padding:6px;z-index:30}
+.ddm .t{font-size:11px;color:var(--muted);padding:6px 8px;font-weight:700}
+.ddm .w{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px}
+.ddm .w:hover{background:var(--hover)}
+.ddm .w.cur{background:var(--sel)}
+.ddm .w .nm{flex:1}
+.ddm .w small{color:var(--muted);font-family:var(--mono);font-size:11px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="switch">
+  <b>多選</b><button data-ms="A" class="on">A 側欄直接多選</button><button data-ms="B">B 勾選模式</button><button data-ms="C">C 整理分支視窗</button>
+  <span class="sep"></span>
+  <b>工作樹</b><button data-wt="A" class="on">A 側欄區塊</button><button data-wt="B">B 工具列下拉</button><button data-wt="C">C 標在分支上</button>
+  <span class="sep"></span>
+  <button id="showDel">看刪除確認窗</button><button id="showAdd">看新增工作樹</button>
+</div>
+
+<div class="app">
+  <div class="toolbar">
+    <div class="tb-group" id="repoBox"><small>儲存庫</small><span id="repoName">kumiko</span></div>
+    <div class="tb-group"><small>分支</small><span>main</span></div>
+  </div>
+  <div class="main">
+    <div class="side" id="side"></div>
+    <div class="graph" id="graph"></div>
+  </div>
+</div>
+<div class="note" id="note"></div>
+<div id="layer"></div>
+
+<script>
+const B = [
+  {n:"main",c:"--l0",head:true,ab:"↑1"},
+  {n:"feat/auto-update",c:"--l1",merged:true},
+  {n:"feat/ci-tests",c:"--l2",merged:true},
+  {n:"feat/layout-fix",c:"--l3",merged:true,gone:true},
+  {n:"feat/repo-split",c:"--l4",ahead:4,wt:"../kumiko-repo-split"},
+  {n:"spike/ollama",c:"--l2",ahead:2},
+  {n:"fix/reviewers",c:"--l3",merged:true,wt:"../kumiko-hotfix"},
+];
+const R = ["feat/auto-update","feat/ci-tests","feat/layout-fix","main"];
+const W = [
+  {p:"~/labs/kumiko",b:"main",cur:true},
+  {p:"../kumiko-repo-split",b:"feat/repo-split",dirty:3},
+  {p:"../kumiko-hotfix",b:"fix/reviewers"},
+];
+let ms="A", wt="A";
+const sel = new Set(["feat/auto-update","feat/ci-tests","spike/ollama"]);
+const $=s=>document.querySelector(s);
+
+function side(){
+  const showCb = ms==="B";
+  let h = `<h4><span>▾ 本機</span><span class="hb">${ms==="B"?`<span class="ib on" title="結束勾選">☑</span>`:ms==="A"?"":""}${ms==="B"?"":`<span class="ib" title="${ms==="A"?"⌘／Ctrl＋點多選，Shift＋點選一段":"整理分支…"}">${ms==="C"?"⋯":""}</span>`}7</span></h4>`;
+  if(ms==="B") h += `<div style="display:flex;gap:6px;margin:0 14px 6px"><span class="chip">全選</span><span class="chip on">只選已合併</span><span class="chip">上游已刪除</span></div>`;
+  for(const b of B){
+    const on = (ms!=="C") && sel.has(b.n);
+    const cb = showCb ? `<span class="cb ${on?"x":""} ${b.head?"dis":""}">${on?"✓":""}</span>` : "";
+    const wtic = (wt==="C" && b.wt) ? `<span class="wt" title="在工作樹 ${b.wt} 使用中">⌂</span>` : "";
+    h += `<div class="it ${b.head?"head":""} ${on?"on":""}">${cb}<span class="dot" style="background:var(${b.c})"></span><span class="nm">${b.n}</span>${wtic}${b.gone?`<span class="ab" title="上游分支已刪除">⊘</span>`:""}${b.ahead?`<span class="ab">↑${b.ahead}</span>`:""}${b.ab?`<span class="ab">${b.ab}</span>`:""}</div>`;
+  }
+  if(wt==="A"){
+    h += `<h4><span>▾ 工作樹</span><span class="hb"><span class="ib" title="新增工作樹…">＋</span>3</span></h4>`;
+    for(const w of W) h += `<div class="it ${w.cur?"head":""}"><span class="wt">⌂</span><span class="nm">${w.b}</span>${w.dirty?`<span class="ab" title="${w.dirty} 個檔案有變更">●${w.dirty}</span>`:""}<span class="path" title="${w.p}">${w.cur?"目前":w.p.replace("../","")}</span></div>`;
+  }
+  h += `<h4><span>▾ 遠端 · origin</span><span class="hb">4</span></h4>`;
+  for(const r of R){ const on = ms!=="C" && sel.has("o/"+r); h += `<div class="it ${on?"on":""}">${showCb?`<span class="cb ${on?"x":""}">${on?"✓":""}</span>`:""}<span class="dot" style="background:var(--muted)"></span><span class="nm">${r}</span></div>`; }
+  h += `<h4><span>▸ 標籤</span><span class="hb">9</span></h4><h4><span>▸ 暫存</span><span class="hb">2</span></h4>`;
+  if(ms!=="C") h += `<div class="selbar"><span class="n">已選 <b>3</b> 個分支</span><button class="btn sm" onclick="x()">取消</button><button class="btn sm dg" onclick="del()">刪除…</button></div>`;
+  $("#side").innerHTML = h;
+}
+function graph(){
+  const rows=[["--l0","HANDOFF：記下 tauri-template 範本","main"],["--l4","RepoView 拆檔：側欄抽出","feat/repo-split"],["--l0","合併 feat/workflow-skills",""],["--l2","Ollama 實驗","spike/ollama"],["--l0","版本 0.1.0-beta.8",""],["--l1","自動更新介面","feat/auto-update"],["--l2","CI：推到 main 時跑測試","feat/ci-tests"],["--l3","修 PR 表格","fix/reviewers"]];
+  $("#graph").innerHTML = rows.map(([c,m,r])=>`<div class="row" style="--c:var(${c})"><span class="lane"><i></i></span><span class="msg">${r?`<span class="ref">${r}</span>`:""}${m}</span><span class="who">zuexx</span></div>`).join("");
+}
+function toolbar(){
+  const box=$("#repoBox");
+  box.classList.toggle("dd", wt==="B");
+  $("#repoName").innerHTML = wt==="B" ? `kumiko ▾<span class="wtb">3 個工作樹</span>` : "kumiko";
+}
+function layer(html){ $("#layer").innerHTML = html; }
+function x(){ layer(""); }
+function menuA(){
+  if(ms!=="A") return "";
+  return `<div class="menu" style="left:200px;top:150px"><div class="dg">刪除 3 個分支…</div><hr><div>在提交圖上隱藏這 3 個</div></div>`;
+}
+function wtDrop(){
+  if(wt!=="B") return "";
+  return `<div class="ddm"><div class="t">這個儲存庫的工作樹</div>${W.map(w=>`<div class="w ${w.cur?"cur":""}"><span class="wt" style="color:var(--wt)">⌂</span><span class="nm">${w.b}${w.dirty?` <span style="color:var(--muted);font-size:11px">●${w.dirty}</span>`:""}</span><small>${w.cur?"目前":w.p}</small></div>`).join("")}<div class="w" style="border-top:1px solid var(--line);margin-top:4px;border-radius:0 0 6px 6px"><span class="nm" style="color:var(--accent)">＋ 新增工作樹…</span></div></div>`;
+}
+function wtMenuC(){
+  if(wt!=="C") return "";
+  return `<div class="menu" style="left:220px;top:238px"><div>在新分頁開啟工作樹 <kbd>雙擊</kbd></div><div>在檔案總管中顯示</div><hr><div class="dg">移除工作樹…</div><hr><div>在新工作樹開啟…</div></div>`;
+}
+function del(){
+  layer(`<div class="ov" onclick="if(event.target===this)x()"><div class="dlg">
+    <h3>刪除 4 個分支？</h3><p>只刪本機分支；刪掉的分支可以用「復原上一步」救回。</p>
+    <div class="grp"><div class="gh"><span>已合併，可以安全刪除</span><span>2</span></div>
+      <div class="r"><span class="cb x">✓</span><span class="nm">feat/auto-update</span><span class="why">已合進 main</span></div>
+      <div class="r"><span class="cb x">✓</span><span class="nm">feat/ci-tests</span><span class="why">已合進 main</span></div></div>
+    <div class="grp warn"><div class="gh"><span>還沒合併：勾了才會強制刪除</span><span>1</span></div>
+      <div class="r"><span class="cb"></span><span class="nm">spike/ollama</span><span class="why">有 2 個提交只在這裡</span></div></div>
+    <div class="grp no"><div class="gh"><span>不能刪</span><span>1</span></div>
+      <div class="r"><span class="cb dis"></span><span class="nm">fix/reviewers</span><span class="why">在工作樹 ../kumiko-hotfix 使用中</span></div></div>
+    <div class="opt"><span class="cb"></span>一併刪除遠端分支（2 個有上游：origin/feat/auto-update、origin/feat/ci-tests）</div>
+    <div class="foot"><button class="btn" onclick="x()">取消</button><button class="btn dg">刪除 2 個</button></div>
+  </div></div>`);
+}
+function tidy(){
+  const rows=[["feat/auto-update","3 天前","已合併",1,""],["feat/ci-tests","3 天前","已合併",1,""],["feat/layout-fix","1 週前","已合併・上游已刪除",1,""],["fix/reviewers","1 週前","已合併",0,"工作樹使用中"],["feat/repo-split","今天","↑4 未合併",0,"工作樹使用中"],["spike/ollama","1 週前","↑2 未合併",0,""],["main","今天","目前分支",0,"目前分支"]];
+  layer(`<div class="ov" onclick="if(event.target===this)x()"><div class="dlg wide">
+    <h3>整理分支</h3><p>從右鍵選單或指令面板打開。勾好要刪的，按刪除後一樣會出現確認窗。</p>
+    <div class="chips"><span class="chip on">已合併</span><span class="chip">上游已刪除</span><span class="chip">超過 3 個月沒動</span><span class="chip">遠端分支</span></div>
+    <table><tr><th></th><th>分支</th><th>最後提交</th><th>狀態</th><th></th></tr>
+    ${rows.map(([n,t,s,c,no])=>`<tr style="${no?"opacity:.45":""}"><td><span class="cb ${c?"x":""} ${no?"dis":""}">${c?"✓":""}</span></td><td>${n}</td><td style="color:var(--muted)">${t}</td><td style="color:${s.includes("未")?"var(--warn)":s.includes("已")?"var(--ok)":"var(--muted)"}">${s}</td><td style="color:var(--muted);font-size:11.5px">${no}</td></tr>`).join("")}</table>
+    <div class="foot"><span style="flex:1;color:var(--muted);font-size:12px;align-self:center">已選 3 個</span><button class="btn" onclick="x()">關閉</button><button class="btn dg" onclick="del()">刪除 3 個…</button></div>
+  </div></div>`);
+}
+function add(){
+  layer(`<div class="ov" onclick="if(event.target===this)x()"><div class="dlg">
+    <h3>新增工作樹</h3><p>在另一個資料夾取出一個分支，兩邊可以同時改、互不干擾。</p>
+    <div class="fld"><label>分支</label><div class="seg"><span class="on">現有分支</span><span>新分支</span></div></div>
+    <div class="fld"><div class="in">spike/ollama <span style="color:var(--muted)">▾</span></div></div>
+    <div class="fld"><label>資料夾（預設放在儲存庫旁邊）</label><div class="in mono">~/labs/kumiko-spike-ollama <span class="btn sm">選擇…</span></div></div>
+    <div class="opt" style="border:0;padding-top:0"><span class="cb x">✓</span>建立後在新分頁開啟</div>
+    <div class="foot"><button class="btn" onclick="x()">取消</button><button class="btn pri">建立</button></div>
+  </div></div>`);
+}
+const notes = {
+  A:"<em>多選 A</em>：跟檔案總管一樣，⌘／Ctrl＋點加選、Shift＋點選一段。選了兩個以上，側欄底部出現「已選 N 個 · 刪除…」，右鍵也有「刪除 N 個分支…」。平常看不出差別，最不佔位置。",
+  B:"<em>多選 B</em>：本機區塊標題的 ☑ 進入勾選模式，每列前出現勾選框，上方有「全選／只選已合併／上游已刪除」快選；底部同樣出現刪除列。比較好發現，但要多一步切模式。",
+  C:"<em>多選 C</em>：側欄不變，另開「整理分支」視窗（按「看刪除確認窗」左邊的 C 會打開）：表格列出最後提交時間與合併狀態，用篩選一次勾一批。適合久久清一次。",
+};
+const wnotes = {
+  A:"<em>工作樹 A</em>：側欄「本機」下方多一個「工作樹」區塊，每列是分支＋資料夾，● 是有幾個檔案改過。雙擊在新分頁開啟、右鍵有移除，標題的 ＋ 新增。",
+  B:"<em>工作樹 B</em>：工具列的儲存庫名稱變成下拉選單，列出所有工作樹，點了在新分頁開啟（已開就切過去）。側欄不多東西。",
+  C:"<em>工作樹 C</em>：沒有獨立區塊，分支旁的 ⌂ 表示它在別的工作樹使用中。雙擊那個分支就開那個工作樹；新增從分支右鍵「在新工作樹開啟…」。",
+};
+function render(){
+  side(); graph(); toolbar();
+  $("#note").innerHTML = notes[ms] + "<br>" + wnotes[wt];
+  layer(menuA() + wtDrop() + wtMenuC());
+  if(ms==="C") tidy();
+}
+document.querySelectorAll("[data-ms]").forEach(b=>b.onclick=()=>{ms=b.dataset.ms;document.querySelectorAll("[data-ms]").forEach(y=>y.classList.toggle("on",y===b));render();});
+document.querySelectorAll("[data-wt]").forEach(b=>b.onclick=()=>{wt=b.dataset.wt;document.querySelectorAll("[data-wt]").forEach(y=>y.classList.toggle("on",y===b));render();});
+$("#showDel").onclick=del; $("#showAdd").onclick=add;
+render();
+</script>
+</body>
+</html>
