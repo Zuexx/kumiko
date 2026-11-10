@@ -1,5 +1,5 @@
 use crate::git::{git, git_env, git_stdin, run};
-use crate::undo::{track, track_if, Detail, Kind};
+use crate::undo::{track, track_if, track_with, Detail, Kind};
 use git2::{BranchType, Delta, DiffFindOptions, Oid, Repository, Sort};
 use md5::{Digest, Md5};
 use serde::Serialize;
@@ -54,11 +54,17 @@ pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
             .to_string();
         let folder = |p: &str| Path::new(p).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string());
         let mut name = folder(&root);
-        // 連結的工作樹：分頁名稱寫「儲存庫 · 資料夾」才分得出來
-        if let Ok(common) = git(&root, &["rev-parse", "--path-format=absolute", "--git-common-dir"]) {
-            let main_root = Path::new(common.trim()).parent().map(|p| p.to_string_lossy().into_owned());
-            if let Some(main_root) = main_root.filter(|m| !same_path(m, &root)) {
-                name = format!("{} · {}", folder(&main_root), name);
+        // 連結的工作樹（git-dir 不等於 common-dir）：分頁名稱寫「儲存庫 · 資料夾」才分得出來
+        // 子模組、--separate-git-dir 的兩者相同，維持只顯示資料夾名稱
+        let abs = |flag: &str| git(&root, &["rev-parse", "--path-format=absolute", flag]).map(|s| s.trim().to_string());
+        if let (Ok(gd), Ok(common)) = (abs("--git-dir"), abs("--git-common-dir")) {
+            if !same_path(&gd, &common) {
+                let main_root = git(&root, &["worktree", "list", "--porcelain"])
+                    .ok()
+                    .and_then(|t| t.lines().next().and_then(|l| l.strip_prefix("worktree ")).map(String::from));
+                if let Some(main_root) = main_root.filter(|m| !same_path(m, &root)) {
+                    name = format!("{} · {}", folder(&main_root), name);
+                }
             }
         }
         Ok(RepoInfo { root, name })
@@ -822,11 +828,9 @@ pub struct BranchDeleteOutcome {
 #[tauri::command]
 pub async fn delete_branches(repo: String, items: Vec<BranchDeletion>) -> Result<Vec<BranchDeleteOutcome>, String> {
     blocking(move || {
-        let detail = Detail { files: items.iter().map(|i| i.name.clone()).collect(), ..Default::default() };
-        track_if(
+        track_with(
             &repo,
             Kind::DeleteBranches,
-            detail,
             false,
             || {
                 Ok(items
@@ -838,6 +842,7 @@ pub async fn delete_branches(repo: String, items: Vec<BranchDeletion>) -> Result
                     .collect::<Vec<_>>())
             },
             |out| out.iter().any(|o| o.error.is_none()),
+            |out| Detail { files: out.iter().filter(|o| o.error.is_none()).map(|o| o.name.clone()).collect(), ..Default::default() },
         )
     })
     .await

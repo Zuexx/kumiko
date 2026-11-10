@@ -546,6 +546,18 @@ pub fn track_if<T>(
     f: impl FnOnce() -> Result<T, String>,
     keep: impl Fn(&T) -> bool,
 ) -> Result<T, String> {
+    track_with(repo, kind, wip, f, keep, move |_| detail)
+}
+
+/// 同 track_if，但紀錄的 detail 由結果算出（例如只記刪成功的分支）
+pub fn track_with<T>(
+    repo: &str,
+    kind: Kind,
+    wip: bool,
+    f: impl FnOnce() -> Result<T, String>,
+    keep: impl Fn(&T) -> bool,
+    detail: impl FnOnce(&T) -> Detail,
+) -> Result<T, String> {
     let before = capture_with(repo, wip);
     let m0 = top(repo);
     let out = f()?;
@@ -560,7 +572,7 @@ pub fn track_if<T>(
     if let Ok(before) = before {
         if let Ok(after) = capture_with(repo, wip) {
             let mut j = load(repo);
-            record(repo, &mut j, kind, detail, before, after, m0);
+            record(repo, &mut j, kind, detail(&out), before, after, m0);
             let _ = save(repo, &j);
         }
     }
@@ -788,6 +800,14 @@ fn check_move(repo: &str, src: &Source, from: &State, want: &State, back: bool) 
     let (b, h) = touched(from, want);
     if !matches(&cur, from, &b, h) {
         return Ok(Some(tr!("這之後狀態又變了，無法安全復原", "Things changed since then, so it can't be undone safely").into()));
+    }
+    // update-ref -d 不檢查工作樹；要刪的分支若被其他工作樹佔用，先擋下來
+    let doomed: Vec<&String> = b.iter().filter(|n| from.branches.contains_key(*n) && !want.branches.contains_key(*n)).collect();
+    if !doomed.is_empty() {
+        let used = crate::worktree::branches_used_elsewhere(repo)?;
+        if let Some(n) = doomed.into_iter().find(|n| used.contains(n)) {
+            return Ok(Some(trf!("分支 {n} 正被其他工作樹使用，無法刪除", "Branch {n} is in use by another worktree, so it can't be deleted")));
+        }
     }
     match src {
         Source::Entry(e) if e.kind == Kind::StashPush && cur.stash != from.stash => {

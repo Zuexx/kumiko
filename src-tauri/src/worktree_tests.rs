@@ -211,3 +211,71 @@ fn dir_state_reports_missing_empty_occupied() {
     assert_eq!(run(dir_state(d.clone())).unwrap(), "occupied");
     assert_eq!(run(dir_state(format!("{d}/f.txt"))).unwrap(), "occupied");
 }
+
+// ---------- 審查後補的回歸測試 ----------
+
+fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(crate::undo::undo(r.into(), "local".into(), None)) }
+fn redo1(r: &str) -> Result<crate::undo::Step, String> { run(crate::undo::redo(r.into(), None)) }
+
+#[test]
+fn undo_create_branch_is_blocked_while_another_worktree_uses_it() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(crate::commands::create_branch(r.clone(), "feat".into(), None, false)).unwrap();
+    add(&r, &t.path("wa"), "existing", "feat", None).unwrap();
+    let c = run(crate::undo::undo_check(r.clone())).unwrap();
+    assert!(c.blocked.as_deref().unwrap_or("").contains("feat"), "{:?}", c.blocked);
+    assert!(undo1(&r).is_err());
+    assert!(branches(&r).contains(&"feat".to_string()));
+}
+
+#[test]
+fn redo_delete_branches_is_blocked_while_another_worktree_uses_it() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["branch", "feat"]);
+    run(delete_branches(r.clone(), vec![BranchDeletion { name: "feat".into(), force: false }])).unwrap();
+    undo1(&r).unwrap();
+    add(&r, &t.path("wa"), "existing", "feat", None).unwrap();
+    let e = redo1(&r).unwrap_err();
+    assert!(e.contains("feat"), "{e}");
+    assert!(branches(&r).contains(&"feat".to_string()));
+}
+
+#[test]
+fn undo_still_works_when_the_branch_is_checked_out_here() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(crate::commands::create_branch(r.clone(), "x".into(), None, true)).unwrap();
+    undo1(&r).unwrap();
+    assert!(!branches(&r).contains(&"x".to_string()));
+}
+
+#[test]
+fn open_repo_names_submodule_and_separate_git_dir_by_folder() {
+    let t = Tmp::new();
+    // 子模組
+    let lib = init_repo(&t.path("libsrc"));
+    let sup = init_repo(&t.path("super"));
+    sh(&sup, &["-c", "protocol.file.allow=always", "submodule", "add", "-q", &lib, "modules/lib"]);
+    let sub = format!("{sup}/modules/lib");
+    assert_eq!(run(crate::commands::open_repo(sub)).unwrap().name, "lib");
+    // --separate-git-dir
+    std::fs::create_dir_all(t.path("store")).unwrap();
+    let work = t.path("store/work");
+    std::fs::create_dir_all(&work).unwrap();
+    sh(&work, &["init", "-q", "-b", "main", "--separate-git-dir", &t.path("store/dotgit")]);
+    assert_eq!(run(crate::commands::open_repo(work)).unwrap().name, "work");
+}
+
+#[test]
+fn delete_branches_detail_lists_only_deleted() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["branch", "a"]);
+    let items = ["a", "main", "nope"].into_iter().map(|n| BranchDeletion { name: n.into(), force: false }).collect::<Vec<_>>();
+    let out = run(delete_branches(r.clone(), items)).unwrap();
+    assert_eq!(out.iter().filter(|o| o.error.is_none()).count(), 1);
+    let h = run(crate::undo::undo_history(r.clone())).unwrap();
+    assert_eq!(h[0].detail.files, vec!["a".to_string()]);
+}

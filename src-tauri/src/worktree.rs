@@ -59,6 +59,18 @@ fn parse(text: &str) -> Vec<Worktree> {
     out
 }
 
+/// 其他工作樹（不含 repo 自己這一個）正在使用的分支
+pub fn branches_used_elsewhere(repo: &str) -> Result<Vec<String>, String> {
+    let me = git(repo, &["rev-parse", "--show-toplevel"])?.trim().to_string();
+    let canon = |p: &str| std::fs::canonicalize(p).unwrap_or_else(|_| p.into());
+    let me = canon(&me);
+    Ok(parse(&git(repo, &["worktree", "list", "--porcelain"])?)
+        .into_iter()
+        .filter(|w| canon(&w.path) != me)
+        .filter_map(|w| w.branch)
+        .collect())
+}
+
 #[tauri::command]
 pub async fn worktree_list(repo: String) -> Result<Vec<Worktree>, String> {
     blocking(move || {
