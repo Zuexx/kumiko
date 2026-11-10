@@ -1,0 +1,39 @@
+// 整理分支：篩出已合併的分支 → 勾選 → 確認窗（未合併的不預設勾）→ 刪除 → 一步復原全部回來
+import type { Ctx } from "../run.ts";
+import { Repo } from "../repo.ts";
+import { expect } from "../expect.ts";
+
+const has = (r: Repo, b: string) => r.git("branch", "--list", b).trim() !== "";
+
+export default async ({ s, shot, open, log }: Ctx) => {
+  const r = Repo.basic("multi-delete");
+  r.git("branch", "old-a");
+  r.git("branch", "old-b");
+  await open(r.dir);
+  await s.wait(".rows .msg", "main 再一筆");
+
+  await s.keys("Control", "p");
+  await s.type(".search input", ">整理分支");
+  await s.keys("Enter");
+  await s.wait(".modal h3", "整理分支");
+  await s.wait(".bd-row .nm", "old-a");
+  expect(!!(await s.find(".bd-row .nm", "feature")), false, "預設只列已合併的，feature 沒合併不在裡面");
+  await shot("整理分支視窗");
+
+  await s.click(".bd-row.head input");
+  await s.click(".modal .btn.danger");
+  await s.wait(".modal h3", "刪除 2 個分支");
+  await shot("刪除確認");
+  await s.click(".modal .btn.danger");
+  await s.gone(".modal");
+  expect(has(r, "old-a") || has(r, "old-b"), false, "兩個分支都刪了");
+  expect(has(r, "feature"), true, "feature 還在");
+  log("整理分支：勾選已合併的兩個，確認後刪除，沒合併的 feature 還在");
+
+  // 一批算一步復原
+  await s.keys("Control", "z");
+  for (let i = 0; i < 50 && !(has(r, "old-a") && has(r, "old-b")); i++) await new Promise((ok) => setTimeout(ok, 100));
+  expect(has(r, "old-a") && has(r, "old-b"), true, "一次復原就把兩個分支都放回來");
+  log("復原：一步把兩個分支都重建");
+  await shot("復原後");
+};

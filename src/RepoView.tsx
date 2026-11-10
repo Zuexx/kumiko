@@ -989,6 +989,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     { id: "push", label: tr("推送"), keys: SHORTCUTS.push, run: push, off: !refs?.headBranch },
     { id: "commit", label: tr("提交…"), run: startCommit, off: wipCount === 0 },
     { id: "branch", label: tr("建立分支…"), keys: SHORTCUTS.branch, run: () => newBranch(selected && selected !== WIP ? selected : null) },
+    { id: "tidy", label: tr("整理分支…"), run: ops.openTidy, off: !refs },
+    { id: "worktree", label: tr("新增工作樹…"), run: ops.openAdd, off: !refs },
     { id: "stash", label: tr("暫存目前的變更…"), keys: SHORTCUTS.stash, run: stashAsk, off: wipCount === 0 },
     { id: "pop", label: tr("取出最新的暫存"), run: () => refs?.stashes[0] && applyStash(refs.stashes[0], false), off: !refs?.stashes.length },
     { id: "undo", label: tr("復原上一步"), keys: "Ctrl+Z", run: () => undoSteps_(1), off: !nextUndo },
