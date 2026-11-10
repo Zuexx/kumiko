@@ -2,17 +2,31 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
-## 下一個 session（2026-11-06，模型：opus）
-- 目標：user 11/06 說還有事要交待，先等 user 說。
-- 11/06 另開範本專案 `~/Documents/labs/ai-projects/tauri-template`（Kumiko 同技術棧的原型範本），規格與交接在那個資料夾，由那邊的 Sonnet session 實作，跟 Kumiko 的程式無關。
-- 現況：11/06 工作流程改動（grill-me、pstack、next-session 技能；docs/specs、docs/plans 改名；.gitignore 改 `.decisions/`）已在 `feat/workflow-skills` 提交並 `--no-ff` 合回 main。
-- 11/06 user 說 Windows 上的 ADO 審查者與 beta.6 normalize_org 已驗過，沒問題。
-- 剩下的待辦：發 beta.9 實測自動更新、`src/RepoView.tsx` 拆檔。新功能用 `/grill-me`。
-- 已定案：
-  - superpowers 外掛已從使用者層級移除（另一個專案 `~/Documents/labs/prototype` 自己裝的 6.3.0 保留）。這個專案不再用 superpowers。
-  - 規劃用 Opus、實作用 Sonnet；實作要用 Opus 先申請。**永遠禁止派子代理**，特殊情況（例如只能靠 web-fetch 子代理讀網頁）先列網址申請、核准才派。全域規則在 `~/.claude/CLAUDE.md`。
-  - 階段完成用 `/next-session` 換 session，不再請 user `/clear`。
-- 注意：next-session 腳本只在 iTerm2 實測過開分頁／依 id 關分頁；herdr、Orca 只跑過 `--dry-run`，Windows Terminal 沒試過（user 在 Windows 第一次用時要留意）。關閉失敗的紀錄在系統暫存目錄 `next-session-close.log`。
+## 下一個 session（2026-11-10，模型：sonnet）
+- 目標：實作「多選刪除分支＋工作樹」，做完發 v0.1.0-beta.9，讓 user 實測 beta.8 → beta.9 的自動更新。
+- 下一步：`/pstack 實作 docs/specs/2026-11-10-branches-worktrees-design.md`（從 main 切 `feat/branches-worktrees`）。
+- 現況：main 乾淨、已推到 origin（最新一筆「規格：多選刪除分支與工作樹」）。規格與小樣 `design/branches-worktrees.html` user 已確認，程式還沒動。測試數字沿用下方紀錄（前端 vitest 378、Rust 414，10/31 Windows）。
+- 已定案（不要再問 user）：
+  - 多選 = A 側欄 ⌘／Ctrl＋點、Shift＋點（本機＋遠端分支）＋ C「整理分支」視窗；兩種都在，不加設定頁選項。
+  - 確認窗：已合併預設勾、未合併預設不勾（勾了才 -D）、不能刪（目前分支／其他工作樹在用）灰掉寫原因；「一併刪除遠端」預設不勾。
+  - 復原：本機一批算一步（新 `Kind::DeleteBranches`），遠端每個仍各自一步 `DeleteRemote`。
+  - 工作樹 = A 側欄區塊（本機下方）：列出、＋新增、雙擊開新分頁、右鍵移除；有變更時紅色警告才 `--force`。預設資料夾 `<主工作樹>/.worktrees/<分支名 / 換 ->`，寫進 `.git/info/exclude`。
+  - 雙擊被其他工作樹佔用的分支 → 直接開那個工作樹的分頁。
+  - 標籤多選、lock／prune 不做。
+- 發版：功能合回 main、e2e 過了之後發 beta.9（照之前的出版腳本）。user 會先在 Mac 和 Windows 裝好 beta.8；發完請 user 看工具列有沒有「新版 0.1.0-beta.9」、能不能更新成功（只給一兩個動作）。
+- 注意：
+  - 已實測：`git branch -d` 刪被工作樹用的分支會失敗（"used by worktree at"）；資料夾被手動刪掉的工作樹，一般 `git worktree remove` 就能清掉紀錄；連結工作樹的 `--absolute-git-dir` 是 `.git/worktrees/<名稱>`，復原紀錄各自一份。
+  - 新介面文字一定要包 `tr` 並在 `src/locales/en.ts` 加英文，否則 `i18n.coverage.test.ts` 會失敗。
+  - `src/RepoView.tsx` 已 1343 行，新邏輯盡量放新檔（例如 `src/branchSelect.ts`、`src/worktree.ts`、`components/WorktreeSection.tsx`）。
+
+## 11/06 工作流程與其他
+- 另開範本專案 `~/Documents/labs/ai-projects/tauri-template`（Kumiko 同技術棧的原型範本），跟 Kumiko 的程式無關。
+- 工作流程改動（grill-me、pstack、next-session 技能；docs/specs、docs/plans 改名；.gitignore 改 `.decisions/`）已合回 main 並推送。
+- user 說 Windows 上的 ADO 審查者與 beta.6 normalize_org 已驗過，沒問題。
+- 剩下的待辦：`src/RepoView.tsx` 拆檔。新功能用 `/grill-me`。
+- superpowers 外掛已從使用者層級移除，這個專案不再用 superpowers。
+- 規劃用 Opus、實作用 Sonnet；實作要用 Opus 先申請。**永遠禁止派子代理**（全域規則在 `~/.claude/CLAUDE.md`）。階段完成用 `/next-session` 換 session。
+- next-session 腳本只在 iTerm2 實測過開分頁／依 id 關分頁；herdr、Orca 只跑過 `--dry-run`，Windows Terminal 沒試過。關閉失敗的紀錄在系統暫存目錄 `next-session-close.log`。
 
 ## 11/03 自動更新與 CI 測試（做完，待合併／待驗）
 - CI：`.github/workflows/test.yml`，推 main 或開 PR 時 windows＋macos 跑 `pnpm build`、`pnpm test`、`pnpm test:rust`（Rust 編譯需要 dist 存在，所以先 build）。分支 `feat/ci-tests`，PR #2。
