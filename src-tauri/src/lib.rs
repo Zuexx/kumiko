@@ -22,6 +22,7 @@ mod remote_repos;
 mod files;
 mod stash;
 mod undo;
+mod worktree;
 
 #[cfg(test)]
 mod accounts_tests;
@@ -168,6 +169,10 @@ pub fn run() {
             commands::create_branch,
             commands::delete_branch,
             commands::delete_branches,
+            worktree::worktree_list,
+            worktree::worktree_add,
+            worktree::worktree_remove,
+            worktree::worktree_changes,
             commands::delete_remote_branch,
             commands::check_ref_name,
             commands::remote_tags,
