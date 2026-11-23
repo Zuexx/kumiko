@@ -9,14 +9,13 @@ Claude 不能自己下 `/clear`，所以改成：寫交接 → 開新 session �
 
 ## 1. 選下一個 session 的模型
 - **規劃**（`/grill-me`、寫規格、調查、做小樣讓 user 選）→ `opus`
-- **實作**（`/pstack` 照規格寫程式、修錯、跑測試）→ `sonnet`
-- 實作需要 Opus（跨很多模組的設計、難纏的並行或 git 狀態問題、Sonnet 已經失敗兩次）→ **先停下來向 user 申請**，講清楚原因，user 核准才用 `opus`。
+- **實作**（`/pstack` 照規格寫程式、修錯、跑測試）→ `opus`（11/23 user：實作也用 Opus）
 
 ## 2. 寫交接
 在 HANDOFF.md 最上面（`# Kumiko 交接` 標題下）維持**唯一一段** `## 下一個 session`，有舊的就整段換掉。舊段落裡還有用的內容，先併進下面的日期段落再換。格式：
 
 ```markdown
-## 下一個 session（YYYY-MM-DD，模型：sonnet）
+## 下一個 session（YYYY-MM-DD，模型：opus）
 - 目標：user 要的是什麼（一句話）
 - 現況：分支、有沒有沒提交的改動、測試結果（數字）
 - 下一步：要跑的指令，例如 `/pstack 實作 docs/specs/2026-11-06-xxx-design.md`
@@ -48,7 +47,7 @@ node .claude/skills/next-session/scripts/next-session.mjs --model <opus|sonnet>
 ## 審查模式（給 /pstack 的獨立審查）
 實作 session 做完、合回 main 之前，開一個**沒看過實作過程**的新 session 當審查者。實作者交棒後**照常關掉**（不用等報告）；審查完由審查者交棒給新的實作 session 去修。
 
-1. 審查用 `opus`（和實作的 sonnet 不同模型），**先向 user 申請**並說明原因，核准才開。
+1. 審查用 `opus`，**先向 user 申請**並說明原因，核准才開。
 2. 寫審查交接檔 `.decisions/audit-<任務>-handoff.md`（已被 gitignore），只放：user 的目標、規格路徑、分支名稱與比較基準（`main..<分支>`）、怎麼跑測試、報告要寫到哪（`.decisions/audit-<任務>.md`）、審查規則（照 pstack SKILL.md「拷問改動」）。**不放**實作者的推論、擔心、「我覺得哪裡有風險」，避免先入為主。同時把實作者自己的狀況（分支、測試數字、沒提交的改動）寫進 HANDOFF.md 的「下一個 session」，供交棒用。
 3. 執行：
 
@@ -56,8 +55,8 @@ node .claude/skills/next-session/scripts/next-session.mjs --model <opus|sonnet>
 node .claude/skills/next-session/scripts/next-session.mjs --model opus --audit .decisions/audit-<任務>-handoff.md
 ```
 
-4. 告訴 user：「審查 session 已開，這個 session 會關掉；審查者寫完報告會開新的 sonnet session 接手修。」然後結束回覆。
+4. 告訴 user：「審查 session 已開，這個 session 會關掉；審查者寫完報告會開新的 session 接手修。」然後結束回覆。
 
-**審查者**：只寫報告檔，**不改程式、測試或其他檔案**。報告寫完後，把「讀報告、逐條判斷、修站得住的並補測試、跑全部測試、合回 main」寫進 HANDOFF.md 的「下一個 session」，用 `--model sonnet` 交棒（一般模式，關掉自己）。
+**審查者**：只寫報告檔，**不改程式、測試或其他檔案**。報告寫完後，把「讀報告、逐條判斷、修站得住的並補測試、跑全部測試、合回 main」寫進 HANDOFF.md 的「下一個 session」，用 `--model opus` 交棒（一般模式，關掉自己）。
 
 **新的實作 session**：逐條照 pstack 的判斷標準處理報告。
