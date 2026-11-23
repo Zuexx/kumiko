@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 語法上色小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root,[data-theme="B"]{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;
+  --add:#9ece6a;--del:#f7768e;
+  --diff-add:rgba(158,206,106,.10);--diff-del:rgba(247,118,142,.10);--diff-add-strong:rgba(158,206,106,.22);--diff-del-strong:rgba(247,118,142,.22);
+  --word-add:rgba(158,206,106,.32);--word-del:rgba(247,118,142,.34);
+  --kw:#bb9af7;--str:#c3e88d;--num:#ff9e64;--fn:#7aa2f7;--type:#2ac3de;--com:#5f6580;--prop:#73daca;
+}
+[data-theme="A"]{
+  --bg:#1e2230;--panel:#252a3a;--panel2:#2a3043;--line:#343b52;--text:#d6dbe8;--muted:#8a93a8;--accent:#2bb3ff;--accent-fg:#06121c;
+  --add:#4ade80;--del:#f87171;
+  --diff-add:rgba(74,222,128,.10);--diff-del:rgba(248,113,113,.10);--diff-add-strong:rgba(74,222,128,.24);--diff-del-strong:rgba(248,113,113,.24);
+  --word-add:rgba(74,222,128,.32);--word-del:rgba(248,113,113,.34);
+  --kw:#c792ea;--str:#c3e88d;--num:#f78c6c;--fn:#82aaff;--type:#ffcb6b;--com:#6a7395;--prop:#89ddff;
+}
+[data-theme="C"]{
+  --bg:#eef0f5;--panel:#ffffff;--panel2:#f7f8fb;--line:#e3e6ee;--text:#1f2430;--muted:#6b7280;--accent:#2563eb;--accent-fg:#fff;
+  --add:#059669;--del:#dc2626;
+  --diff-add:rgba(5,150,105,.08);--diff-del:rgba(220,38,38,.07);--diff-add-strong:rgba(5,150,105,.18);--diff-del-strong:rgba(220,38,38,.16);
+  --word-add:rgba(5,150,105,.22);--word-del:rgba(220,38,38,.2);
+  --kw:#7c3aed;--str:#0b7a5c;--num:#b45309;--fn:#1d4ed8;--type:#0e7490;--com:#8b93a1;--prop:#9d174d;
+}
+[data-theme="E"]{
+  --bg:#1f1a24;--panel:#262029;--panel2:#2d2631;--line:#3a3140;--text:#ece0d1;--muted:#9a8c99;--accent:#f2a07b;--accent-fg:#2a1d18;
+  --add:#a3be8c;--del:#eb6f92;
+  --diff-add:rgba(163,190,140,.1);--diff-del:rgba(235,111,146,.1);--diff-add-strong:rgba(163,190,140,.22);--diff-del-strong:rgba(235,111,146,.22);
+  --word-add:rgba(163,190,140,.3);--word-del:rgba(235,111,146,.3);
+  --kw:#c4a7e7;--str:#f6c177;--num:#ebbcba;--fn:#9ccfd8;--type:#7fb4ca;--com:#6e6a86;--prop:#ea9a97;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font-family:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;padding:64px 24px 90px}
+button{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid #2a2a30;border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap;color:#c4c4cc}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:#9a9aa4}
+.switch button.on{background:#a78bfa;color:#14121c;font-weight:700}
+.switch .sep{width:1px;height:20px;background:#2a2a30;margin:0 6px}
+.switch small{color:#71717a;margin:0 4px}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:#c4c4cc;font-size:12px;background:#000d;border:1px solid #2a2a30;border-radius:8px;padding:8px 14px;max-width:min(900px,92vw);line-height:1.6}
+.note b{color:#a78bfa}
+.wrap{max-width:980px;margin:0 auto;display:grid;gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card h3{margin:0;padding:10px 14px;font-size:12.5px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;background:var(--panel2)}
+.card h3 .cnt{margin-left:auto;font-weight:500}
+.card h3 .cnt .a{color:var(--add)} .card h3 .cnt .d{color:var(--del)}
+.body{overflow:auto;padding:4px 0;line-height:1.65}
+.dl{display:grid;grid-template-columns:52px 52px 18px 1fr;white-space:pre;min-width:max-content}
+.dl .ln{color:var(--muted);text-align:right;padding-right:8px;opacity:.7}
+.dl .sg{text-align:center;color:var(--muted)}
+.dl.add{background:var(--diff-add)} .dl.add .sg{color:var(--add)} .dl.add .ln{background:var(--diff-add-strong)}
+.dl.del{background:var(--diff-del)} .dl.del .sg{color:var(--del)} .dl.del .ln{background:var(--diff-del-strong)}
+.hunk{color:var(--muted);padding:4px 14px;background:var(--panel2);font-size:12px}
+.w-add{background:var(--word-add);border-radius:3px} .w-del{background:var(--word-del);border-radius:3px}
+.bl{display:grid;grid-template-columns:150px 40px 1fr;white-space:pre}
+.bl .who{color:var(--muted);padding:0 10px;font-size:12px;border-right:1px solid var(--line);overflow:hidden;text-overflow:ellipsis}
+.bl .ln{color:var(--muted);text-align:right;padding-right:10px;opacity:.7}
+
+/* 上色方案 */
+.t-kw{color:var(--kw)} .t-str{color:var(--str)} .t-num{color:var(--num)} .t-fn{color:var(--fn)}
+.t-type{color:var(--type)} .t-com{color:var(--com)} .t-prop{color:var(--prop)}
+/* A 柔和：顏色和內文混一半，整體不搶差異的紅綠 */
+[data-scheme="A"] .t-kw{color:color-mix(in srgb,var(--kw) 62%,var(--text))}
+[data-scheme="A"] .t-str{color:color-mix(in srgb,var(--str) 58%,var(--text))}
+[data-scheme="A"] .t-num{color:color-mix(in srgb,var(--num) 58%,var(--text))}
+[data-scheme="A"] .t-fn{color:color-mix(in srgb,var(--fn) 58%,var(--text))}
+[data-scheme="A"] .t-type{color:color-mix(in srgb,var(--type) 55%,var(--text))}
+[data-scheme="A"] .t-prop{color:var(--text)}
+[data-scheme="A"] .t-com{color:var(--com)}
+/* C 極簡：只有關鍵字、字串、註解有差別，其他維持內文色 */
+[data-scheme="C"] .t-fn,[data-scheme="C"] .t-type,[data-scheme="C"] .t-prop,[data-scheme="C"] .t-num{color:inherit}
+[data-scheme="C"] .t-kw{color:var(--kw);font-weight:700}
+[data-scheme="C"] .t-str{color:color-mix(in srgb,var(--str) 70%,var(--text))}
+/* 關閉 */
+[data-scheme="off"] [class^="t-"]{color:inherit;font-weight:inherit}
+</style>
+</head>
+<body data-theme="B" data-scheme="A">
+<div class="switch">
+  <small>上色</small>
+  <button data-s="A" class="on">A 柔和</button><button data-s="B">B 鮮明</button><button data-s="C">C 極簡</button><button data-s="off">關閉（現在）</button>
+  <span class="sep"></span><small>主題</small>
+  <button data-t="B" class="on">B 石墨</button><button data-t="A">A</button><button data-t="C">C 淺色</button><button data-t="E">E Lofi</button>
+</div>
+<div class="note" id="note"></div>
+
+<div class="wrap">
+  <div class="card"><h3>src/autoFetch.ts<span class="cnt"><span class="a">+6</span> <span class="d">−3</span></span></h3><div class="body" id="diff"></div></div>
+  <div class="card"><h3>逐行追溯 · src/autoFetch.ts</h3><div class="body" id="blame"></div></div>
+</div>
+
+<script>
+const KW = new Set("import export from const let var function return if else for of in while new await async type interface extends implements class null undefined true false this throw try catch default".split(" "));
+const TYPES = new Set("number string boolean void Promise Date Settings".split(" "));
+function tok(s){
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(\b\d[\d_.]*\b)|([A-Za-z_$][\w$]*)|(\s+|.)/g;
+  let out = "", m;
+  while ((m = re.exec(s))) {
+    const [t, com, str, num, id] = m;
+    const esc = t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+    if (com) out += `<span class="t-com">${esc}</span>`;
+    else if (str) out += `<span class="t-str">${esc}</span>`;
+    else if (num) out += `<span class="t-num">${esc}</span>`;
+    else if (id) {
+      const next = s.slice(re.lastIndex).trimStart()[0];
+      const prev = s.slice(0, m.index).trimEnd().slice(-1);
+      if (KW.has(id)) out += `<span class="t-kw">${esc}</span>`;
+      else if (TYPES.has(id) || /^[A-Z]/.test(id)) out += `<span class="t-type">${esc}</span>`;
+      else if (next === "(") out += `<span class="t-fn">${esc}</span>`;
+      else if (prev === ".") out += `<span class="t-prop">${esc}</span>`;
+      else out += esc;
+    } else out += esc;
+  }
+  return out;
+}
+// 字詞標示：把 [+…+]／[-…-] 包起來的部分加底色（上色在底色之上照樣保留）
+function line(s){
+  return tok(s.replace(/\[\+|\+\]|\[-|-\]/g, "\u0000$&\u0000"))
+    .replace(/\u0000\[\+\u0000/g,'<span class="w-add">').replace(/\u0000\[-\u0000/g,'<span class="w-del">')
+    .replace(/\u0000(\+\]|-\])\u0000/g,"</span>");
+}
+const D = [
+  ["h","@@ -12,14 +12,17 @@ export function nextFetch(s: Settings, last: number): number"],
+  [" ",12,12,'import { loadSettings } from "./settings";'],
+  [" ",13,13,""],
+  [" ",14,14,"/** 下次自動擷取的時間（毫秒）；0 表示關閉 */"],
+  ["-",15,null,"export function nextFetch(s: Settings, last: number): number {"],
+  ["+",null,15,"export function nextFetch(s: Settings, last: number, [+now = Date.now()+]): number {"],
+  [" ",16,16,"  if (!s.autoFetch) return 0;"],
+  ["-",17,null,"  const gap = s.interval * [-60000-];"],
+  ["+",null,17,"  const gap = s.interval * [+60_000+]; // 分鐘換成毫秒"],
+  ["-",18,null,"  return last + gap;"],
+  ["+",null,18,"  const due = last + gap;"],
+  ["+",null,19,"  // 錯過的就馬上擷取，不要等下一輪"],
+  ["+",null,20,"  return due < now ? now : due;"],
+  [" ",19,21,"}"],
+  [" ",20,22,""],
+  ["+",null,23,'export const LABEL = `上次擷取：${"剛剛"}`;'],
+];
+document.getElementById("diff").innerHTML = D.map(([k,o,n,t]) => k === "h"
+  ? `<div class="hunk">${o}</div>`
+  : `<div class="dl ${k==="+"?"add":k==="-"?"del":""}"><span class="ln">${o??""}</span><span class="ln">${n??""}</span><span class="sg">${k==="+"?"+":k==="-"?"−":""}</span><span>${line(t)||" "}</span></div>`).join("");
+const B = [
+  ["zuexx · 3 週前",1,'import { loadSettings } from "./settings";'],
+  ["zuexx · 3 週前",2,""],
+  ["zuexx · 2 天前",3,"/** 下次自動擷取的時間（毫秒）；0 表示關閉 */"],
+  ["zuexx · 今天",4,"export function nextFetch(s: Settings, last: number, now = Date.now()): number {"],
+  ["zuexx · 3 週前",5,"  if (!s.autoFetch) return 0;"],
+  ["zuexx · 今天",6,"  const gap = s.interval * 60_000; // 分鐘換成毫秒"],
+];
+document.getElementById("blame").innerHTML = B.map(([w,n,t]) => `<div class="bl"><span class="who">${w}</span><span class="ln">${n}</span><span>${tok(t)||" "}</span></div>`).join("");
+
+const NOTES = {
+  A:"<b>A 柔和</b>：顏色和內文色混一半，看得出結構又不搶差異的紅綠底色。物件屬性維持內文色。",
+  B:"<b>B 鮮明</b>：接近 VS Code 的完整上色，關鍵字、字串、數字、函式、型別、屬性各一色。資訊最多，但跟紅綠底色疊在一起比較花。",
+  C:"<b>C 極簡</b>：只有關鍵字（加粗）、字串、註解跟一般文字不同，其他維持內文色。最安靜。",
+  off:"<b>關閉</b>：現在的樣子，給你對照。"
+};
+const note = document.getElementById("note");
+function sync(){ note.innerHTML = NOTES[document.body.dataset.scheme] + "　切換主題看四款配色。字詞標示（淡色底）照樣保留。"; }
+document.querySelectorAll(".switch button").forEach(b => b.onclick = () => {
+  const key = b.dataset.s ? "s" : "t";
+  document.querySelectorAll(`.switch button[data-${key}]`).forEach(x => x.classList.toggle("on", x === b));
+  if (b.dataset.s) document.body.dataset.scheme = b.dataset.s; else document.body.dataset.theme = b.dataset.t;
+  sync();
+});
+sync();
+</script>
+</body>
+</html>

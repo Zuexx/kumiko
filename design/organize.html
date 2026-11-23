@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kumiko 整理提交小樣</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141417;--panel:#1b1b1f;--panel2:#202025;--line:#2a2a30;--hover:#232329;
+  --text:#e4e4e7;--muted:#71717a;--accent:#a78bfa;--accent-fg:#14121c;--sel:rgba(167,139,250,.12);
+  --add:#9ece6a;--del:#f7768e;--mod:#e0af68;--ren:#7aa2f7;
+  --l0:#7aa2f7;--l1:#bb9af7;
+  --radius:10px;--shadow:0 12px 40px rgba(0,0,0,.45);
+  --font:"Noto Sans TC","Microsoft JhengHei UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;font-weight:500;-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none}
+button,input{font:inherit;color:inherit}
+.switch{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:flex;align-items:center;gap:4px;background:#000c;border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 30px #0008;white-space:nowrap}
+.switch button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.switch button.on{background:var(--accent);color:var(--accent-fg);font-weight:700}
+.note{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:99;color:#c4c4cc;font-size:12px;background:#000d;border:1px solid var(--line);border-radius:8px;padding:8px 14px;max-width:min(940px,94vw);line-height:1.6}
+.note b{color:var(--accent)}
+
+.app{height:100%;display:grid;grid-template-rows:56px auto 1fr}
+.toolbar{display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tb-group{display:flex;flex-direction:column;line-height:1.2;padding:4px 16px 4px 4px;border-right:1px solid var(--line);margin-right:6px}
+.tb-group small{color:var(--muted);font-size:11px}
+.tb-group span{font-weight:700;font-size:14px}
+.tbtn{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 12px;cursor:pointer}
+.tbtn.hl{border-color:var(--accent);color:var(--accent)}
+.main{display:grid;grid-template-columns:200px minmax(0,1fr) 340px;min-height:0}
+.side{background:var(--panel);border-right:1px solid var(--line)}
+.side h4{margin:14px 14px 6px;font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.it{display:flex;align-items:center;gap:8px;padding:0 10px;height:28px;border-radius:6px;margin:0 6px}
+.it.on{background:var(--sel)}
+.it .dot{width:8px;height:8px;border-radius:50%}
+.center{position:relative;min-width:0;overflow:auto}
+.detail{background:var(--panel);border-left:1px solid var(--line);min-height:0;overflow:auto;position:relative}
+
+/* 提交圖（簡化） */
+.row{display:flex;align-items:center;height:32px;padding:0 14px 0 20px;gap:10px;position:relative}
+.row .lane{width:30px;display:flex;justify-content:center;position:relative;align-self:stretch;align-items:center}
+.row .lane::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--c)}
+.row .lane i{width:11px;height:11px;border-radius:50%;border:2px solid var(--c);background:var(--bg);position:relative}
+.row .msg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .who,.row .sha{color:var(--muted);font-size:12px}
+.row .sha{width:60px}
+.row.dim{opacity:.3}
+.tag{font-size:11px;padding:1px 7px;border-radius:5px;border:1px solid currentColor;margin-right:6px}
+.ctx-menu{position:absolute;left:330px;top:70px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);padding:5px;width:230px;z-index:5}
+.ctx-menu div{padding:6px 10px;border-radius:6px;color:var(--muted)}
+.ctx-menu div.on{background:var(--sel);color:var(--text)}
+.ctx-menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+
+/* 整理清單（三種版面共用） */
+.org{display:flex;flex-direction:column;gap:10px}
+.org h2{margin:0;font-size:15px}
+.org .sub{color:var(--muted);font-size:12px;line-height:1.6}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:4px 10px;cursor:pointer;font-size:12px}
+.tools button:disabled{opacity:.4;cursor:default}
+.tools button.danger{color:var(--del)}
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.ci{display:grid;grid-template-columns:18px 18px 1fr auto;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+.ci:last-child{border-bottom:0}
+.ci.sel{background:var(--sel)}
+.ci.drag{opacity:.4}
+.ci.over{box-shadow:inset 0 2px 0 var(--accent)}
+.ci .hd{color:var(--muted);cursor:grab;text-align:center}
+.ci input[type=checkbox]{margin:0;accent-color:var(--accent)}
+.ci .m{min-width:0}
+.ci .m .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci .m .t input{width:100%;background:var(--bg);border:1px solid var(--accent);border-radius:5px;padding:2px 6px}
+.ci .m .s{color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci .chip{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.sq{color:var(--l1);border-color:var(--l1)} .chip.rw{color:var(--mod);border-color:var(--mod)} .chip.dr{color:var(--del);border-color:var(--del)} .chip.mv{color:var(--ren);border-color:var(--ren)}
+.ci.dropped .t{text-decoration:line-through;color:var(--muted)}
+.ci.locked{opacity:.45}
+.ci.locked .hd{cursor:default}
+.lockline{padding:6px 10px;font-size:11.5px;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line)}
+.summary{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;line-height:1.7}
+.summary .w{color:var(--del)}
+.actions{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.actions .tip{margin-right:auto;color:var(--muted);font-size:11.5px}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:7px 14px;cursor:pointer}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+
+/* 前後圖解 */
+.diag{display:grid;grid-template-columns:1fr 26px 1fr;gap:6px;align-items:start}
+.diag h5{margin:0 0 6px;font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.04em}
+.diag .arrow{align-self:center;color:var(--muted);text-align:center;font-size:16px}
+.col{display:flex;flex-direction:column}
+.dn{display:flex;align-items:center;gap:7px;height:24px;font-size:11.5px;position:relative;padding-left:4px}
+.dn::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:2px;background:var(--c,var(--l0));opacity:.6}
+.dn i{width:9px;height:9px;border-radius:50%;border:2px solid var(--c,var(--l0));background:var(--bg);position:relative;flex:none;margin-left:1px}
+.dn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dn.gone{opacity:.35;text-decoration:line-through}
+.dn.base i{border-color:var(--muted)} .dn.base{color:var(--muted)}
+.dn.sq i{border-color:var(--l1);background:var(--l1)}
+
+/* A：中央對話框 */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:20}
+.dialog{width:min(880px,94vw);max-height:84vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px 20px;display:grid;grid-template-columns:1fr 280px;gap:18px}
+.dialog .org{grid-column:1}
+.dialog .side2{grid-column:2;display:flex;flex-direction:column;gap:10px}
+/* B：提交圖就地 */
+.banner{display:flex;align-items:center;gap:12px;padding:8px 14px;background:color-mix(in srgb,var(--accent) 14%,var(--panel));border-bottom:1px solid var(--accent)}
+.banner b{color:var(--accent)}
+.banner .grow{flex:1;color:var(--muted);font-size:12px}
+.inplace{padding:10px 14px 30px}
+/* C：右側面板 */
+.detail .pad{padding:14px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="switch">
+  <button data-v="A" class="on">A 中央對話框</button>
+  <button data-v="B">B 提交圖就地整理</button>
+  <button data-v="C">C 右側面板</button>
+</div>
+<div class="note" id="note"></div>
+
+<div class="app">
+  <div class="toolbar">
+    <div class="tb-group"><small>儲存庫</small><span>kumiko</span></div>
+    <div class="tb-group"><small>分支</small><span>feat/auto-fetch</span></div>
+    <button class="tbtn">擷取</button><button class="tbtn">拉取</button><button class="tbtn">推送 ↑6</button>
+    <button class="tbtn hl" id="tbOrganize">整理提交 6</button>
+  </div>
+  <div id="bannerSlot"></div>
+  <div class="main">
+    <div class="side">
+      <h4>本機</h4>
+      <div class="it"><span class="dot" style="background:var(--l0)"></span>main</div>
+      <div class="it on"><span class="dot" style="background:var(--l1)"></span>feat/auto-fetch</div>
+      <h4>遠端</h4>
+      <div class="it"><span class="dot" style="background:var(--muted)"></span>origin/main</div>
+      <div class="it"><span class="dot" style="background:var(--muted)"></span>origin/feat/auto-fetch</div>
+    </div>
+    <div class="center" id="center"></div>
+    <div class="detail" id="detail"></div>
+  </div>
+</div>
+<div id="dialogSlot"></div>
+
+<script>
+// 資料：新的在上面（跟提交圖一樣）。pushed＝已推送，不能動
+const START = [
+  { id: "a6", msg: "修錯字", sub: "src/autoFetch.ts" },
+  { id: "a5", msg: "wip", sub: "src/autoFetch.ts, src/RepoView.tsx" },
+  { id: "a4", msg: "補自動擷取的測試", sub: "src/autoFetch.test.ts" },
+  { id: "a3", msg: "暫時加的 console.log", sub: "src/RepoView.tsx" },
+  { id: "a2", msg: "擷取失敗時顯示原因", sub: "src/components/FetchStatus.tsx" },
+  { id: "a1", msg: "自動擷取：設定間隔", sub: "src/settings.ts, src/autoFetch.ts" },
+];
+const PUSHED = [
+  { id: "p2", msg: "合併 main 到 feat/auto-fetch", merge: true },
+  { id: "p1", msg: "自動擷取：骨架" },
+];
+let items, sel, editing, dragId;
+function reset() {
+  items = START.map(c => ({ ...c, ids: [c.id], orig: c.msg, drop: false }));
+  sel = new Set(); editing = null;
+}
+reset();
+
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const moved = () => items.filter(i => !i.drop).map(i => i.ids[0]).join() !== START.map(c => c.id).filter(id => items.some(i => !i.drop && i.ids[0] === id)).join();
+function chip(i) {
+  if (i.drop) return `<span class="chip dr">丟掉</span>`;
+  if (i.ids.length > 1) return `<span class="chip sq">${i.ids.length} 筆合一</span>`;
+  if (i.msg !== i.orig) return `<span class="chip rw">改訊息</span>`;
+  const origPos = START.findIndex(c => c.id === i.id), now = items.indexOf(i);
+  if (origPos !== now) return `<span class="chip mv">換位置</span>`;
+  return `<span class="chip">保留</span>`;
+}
+function summary() {
+  const kept = items.filter(i => !i.drop);
+  const sq = items.filter(i => i.ids.length > 1 && !i.drop).length;
+  const rw = items.filter(i => i.ids.length === 1 && i.msg !== i.orig && !i.drop).length;
+  const dr = items.filter(i => i.drop).length;
+  const parts = [];
+  if (sq) parts.push(`合併 ${sq} 組`);
+  if (rw) parts.push(`改 ${rw} 則訊息`);
+  if (dr) parts.push(`丟掉 ${dr} 筆`);
+  if (moved()) parts.push("調整順序");
+  const changed = parts.length > 0;
+  return { changed, html: changed
+    ? `<b>${START.length} 筆 → ${kept.length} 筆</b>：${parts.join("、")}。` +
+      (dr ? `<br><span class="w">丟掉的提交裡的改動會從分支上拿掉。</span>` : "") +
+      (moved() || dr ? `<br>調順序或丟掉可能會衝突，衝突時會進衝突編輯器，可以繼續或整個放棄。` : "") +
+      `<br>套用後可以用「復原上一步」一次退回。`
+    : "還沒有任何改變。勾選幾筆按「合併成一筆」、雙擊訊息改字、拖曳左邊的 ⋮⋮ 調順序。" };
+}
+function diagram() {
+  const before = START.map(c => `<div class="dn"><i></i><span>${esc(c.msg)}</span></div>`).join("");
+  const after = items.map(i => i.drop
+    ? `<div class="dn gone"><i></i><span>${esc(i.orig)}</span></div>`
+    : `<div class="dn${i.ids.length > 1 ? " sq" : ""}"><i></i><span>${esc(i.msg)}</span></div>`).join("");
+  const base = `<div class="dn base"><i></i><span>origin/feat/auto-fetch</span></div>`;
+  return `<div class="diag"><div><h5>現在</h5><div class="col">${before}${base}</div></div><div class="arrow">→</div><div><h5>整理後</h5><div class="col">${after}${base}</div></div></div>`;
+}
+function listHtml() {
+  const rows = items.map(i => {
+    const t = editing === i.ids[0]
+      ? `<input data-edit value="${esc(i.msg)}">`
+      : esc(i.msg);
+    return `<div class="ci${sel.has(i.ids[0]) ? " sel" : ""}${i.drop ? " dropped" : ""}" draggable="true" data-id="${i.ids[0]}">
+      <span class="hd" title="拖曳調整順序">⋮⋮</span>
+      <input type="checkbox" data-ck ${sel.has(i.ids[0]) ? "checked" : ""}>
+      <div class="m"><div class="t" data-dbl title="雙擊修改訊息">${t}</div><div class="s">${i.ids.length > 1 ? i.ids.length + " 筆的改動 · " : ""}${esc(i.sub)}</div></div>
+      ${chip(i)}</div>`;
+  }).join("");
+  const locked = `<div class="lockline">以下已推送到 origin，不能整理</div>` + PUSHED.map(p =>
+    `<div class="ci locked"><span class="hd">🔒</span><span></span><div class="m"><div class="t">${esc(p.msg)}</div><div class="s">${p.merge ? "合併提交：它和更早的提交不能整理" : "已推送"}</div></div><span class="chip">已推送</span></div>`).join("");
+  return `<div class="list" id="list">${rows}${locked}</div>`;
+}
+function toolsHtml() {
+  const n = sel.size;
+  const allDrop = n && [...sel].every(id => items.find(i => i.ids[0] === id).drop);
+  const canSplit = n === 1 && items.find(i => i.ids[0] === [...sel][0]).ids.length > 1;
+  return `<div class="tools">
+    <button data-act="squash" ${n >= 2 ? "" : "disabled"}>合併成一筆${n >= 2 ? `（${n}）` : ""}</button>
+    <button data-act="reword" ${n === 1 ? "" : "disabled"}>改訊息</button>
+    <button data-act="up" ${n === 1 ? "" : "disabled"}>上移</button>
+    <button data-act="down" ${n === 1 ? "" : "disabled"}>下移</button>
+    <button data-act="drop" class="danger" ${n ? "" : "disabled"}>${allDrop ? "取消丟掉" : "丟掉"}</button>
+    ${canSplit ? `<button data-act="unsquash">拆回原本的</button>` : ""}
+    <button data-act="reset" style="margin-left:auto">全部還原</button>
+  </div>`;
+}
+function orgHtml(layout) {
+  const s = summary();
+  const head = `<div><h2>整理 feat/auto-fetch 的提交</h2><div class="sub">只列出還沒推送的 6 筆。新的在上面，跟提交圖同一個方向。</div></div>`;
+  const acts = `<div class="actions"><span class="tip">⌘Z 復原整理中的上一步</span><button class="btn" data-act="cancel">取消</button><button class="btn pri" data-act="apply" ${s.changed ? "" : "disabled"}>套用整理</button></div>`;
+  if (layout === "A") return `<div class="org">${head}${toolsHtml()}${listHtml()}</div>
+    <div class="side2"><div class="summary">${s.html}</div>${diagram()}${acts}</div>`;
+  if (layout === "C") return `<div class="org">${head}${toolsHtml()}${listHtml()}<div class="summary">${s.html}</div>${diagram()}${acts}</div>`;
+  return `<div class="org">${toolsHtml()}${listHtml()}</div>`;
+}
+
+function graphHtml(dimAll, withMenu) {
+  const unp = START.map((c, k) => `<div class="row${dimAll ? " dim" : ""}" style="--c:var(--l1)"><span class="sha">${c.id}f3e9</span><span class="lane"><i></i></span><span class="msg">${k === 0 ? '<span class="tag" style="color:var(--l1)">feat/auto-fetch</span>' : ""}${esc(c.msg)}</span><span class="who">zuexx</span></div>`).join("");
+  const rest = [...PUSHED.map((p, k) => ({ ...p, t: k === 0 ? "origin/feat/auto-fetch" : "" })), { msg: "版本 0.1.0-beta.9", t: "main" }, { msg: "HANDOFF：beta.9 已發" }]
+    .map(p => `<div class="row${dimAll ? " dim" : ""}" style="--c:${p.t === "main" || !p.t && !p.id ? "var(--l0)" : "var(--l1)"}"><span class="sha">${(p.id || "c0") + "a17b"}</span><span class="lane"><i></i></span><span class="msg">${p.t ? `<span class="tag" style="color:var(--muted)">${p.t}</span>` : ""}${esc(p.msg)}</span><span class="who">zuexx</span></div>`).join("");
+  const menu = withMenu ? `<div class="ctx-menu"><div>複製到目前分支</div><div>新增提交來抵消</div><div>把分支退回這裡…</div><hr><div class="on">從這裡開始整理提交…</div><hr><div>複製提交編號</div></div>` : "";
+  return `<div style="padding:6px 0;position:relative">${unp}${rest}${menu}</div>`;
+}
+
+let view = "A";
+const NOTES = {
+  A: "<b>A 中央對話框</b>：工具列「整理提交 6」（只在有未推送提交時出現）、提交圖右鍵、指令面板都能打開。左邊整理、右邊即時圖解前後，按套用才動到 git。",
+  B: "<b>B 提交圖就地整理</b>：提交圖上方出現整理橫幅，未推送的那幾列變成可拖曳、可勾選的清單，其他提交變淡；右欄放圖解。最直覺，但整理時看不到原本的提交圖。",
+  C: "<b>C 右側面板</b>：右欄（原本放提交詳情）換成整理面板，提交圖照常顯示、範圍以外變淡。版面不跳動，但右欄比較窄，長訊息會被截斷。",
+};
+function render() {
+  document.getElementById("note").innerHTML = NOTES[view] + "　<b>可以操作</b>：勾選後合併、雙擊改訊息、拖曳 ⋮⋮ 調順序。";
+  const center = document.getElementById("center"), detail = document.getElementById("detail");
+  const bslot = document.getElementById("bannerSlot"), dslot = document.getElementById("dialogSlot");
+  bslot.innerHTML = ""; dslot.innerHTML = "";
+  const s = summary();
+  if (view === "A") {
+    center.innerHTML = graphHtml(false, false);
+    detail.innerHTML = `<div class="pad" style="padding:14px;color:var(--muted)">提交詳情</div>`;
+    dslot.innerHTML = `<div class="overlay"><div class="dialog">${orgHtml("A")}</div></div>`;
+  } else if (view === "B") {
+    bslot.innerHTML = `<div class="banner"><b>整理提交中</b><span class="grow">${s.changed ? s.html.split("<br>")[0] : "拖曳、勾選下面未推送的提交"}</span><button class="btn" data-act="cancel">取消</button><button class="btn pri" data-act="apply" ${s.changed ? "" : "disabled"}>套用整理</button></div>`;
+    center.innerHTML = `<div class="inplace">${orgHtml("B")}</div><div id="restGraph" style="opacity:.3;padding:0 0 40px">${graphHtml(false, false)}</div>`;
+    center.querySelectorAll("#restGraph .row").forEach((r, k) => { if (k < START.length) r.remove(); });
+    detail.innerHTML = `<div class="pad" style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="summary">${s.html}</div>${diagram()}</div>`;
+  } else {
+    center.innerHTML = graphHtml(false, false).replace(/class="row"/g, 'class="row"');
+    center.querySelectorAll(".row").forEach((r, k) => { if (k >= START.length) r.classList.add("dim"); });
+    detail.innerHTML = `<div class="pad" style="padding:14px">${orgHtml("C")}</div>`;
+  }
+  bind();
+}
+// 提交圖依目前清單的結果即時更新（C 版看得到）
+function bind() {
+  document.querySelectorAll("[data-ck]").forEach(cb => cb.onchange = e => {
+    const id = cb.closest(".ci").dataset.id; cb.checked ? sel.add(id) : sel.delete(id); render();
+  });
+  document.querySelectorAll(".ci[data-id]").forEach(row => {
+    row.onclick = e => {
+      if (e.target.closest("[data-ck],input")) return;
+      const id = row.dataset.id;
+      if (e.metaKey || e.ctrlKey) sel.has(id) ? sel.delete(id) : sel.add(id); else { sel = new Set([id]); }
+      render();
+    };
+    row.querySelector("[data-dbl]").ondblclick = () => { editing = row.dataset.id; render(); };
+    row.ondragstart = () => { dragId = row.dataset.id; row.classList.add("drag"); };
+    row.ondragend = () => row.classList.remove("drag");
+    row.ondragover = e => { e.preventDefault(); row.classList.add("over"); };
+    row.ondragleave = () => row.classList.remove("over");
+    row.ondrop = e => {
+      e.preventDefault();
+      const from = items.findIndex(i => i.ids[0] === dragId), to = items.findIndex(i => i.ids[0] === row.dataset.id);
+      if (from < 0 || to < 0 || from === to) return render();
+      const [m] = items.splice(from, 1); items.splice(to, 0, m); render();
+    };
+  });
+  const inp = document.querySelector("[data-edit]");
+  if (inp) {
+    inp.focus(); inp.select();
+    const done = ok => { const it = items.find(i => i.ids[0] === editing); if (ok && inp.value.trim()) it.msg = inp.value.trim(); editing = null; render(); };
+    inp.onkeydown = e => { if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); };
+    inp.onblur = () => editing && done(true);
+  }
+  document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act));
+}
+function act(a) {
+  const ids = [...sel];
+  if (a === "squash") {
+    const group = items.filter(i => sel.has(i.ids[0]));
+    const at = items.indexOf(group[group.length - 1]); // 合到最舊那筆的位置
+    const merged = { id: group[group.length - 1].id, ids: group.flatMap(g => g.ids), msg: group[group.length - 1].msg,
+      orig: "", sub: [...new Set(group.flatMap(g => g.sub.split(", ")))].join(", "), drop: false };
+    const rest = items.filter(i => !sel.has(i.ids[0]));
+    rest.splice(Math.min(at - group.length + 1, rest.length), 0, merged);
+    items = rest; sel = new Set([merged.ids[0]]);
+  } else if (a === "unsquash") {
+    const g = items.find(i => i.ids[0] === ids[0]); const at = items.indexOf(g);
+    const back = START.filter(c => g.ids.includes(c.id)).map(c => ({ ...c, ids: [c.id], orig: c.msg, drop: false }));
+    items.splice(at, 1, ...back); sel = new Set();
+  } else if (a === "reword") { editing = ids[0]; }
+  else if (a === "up" || a === "down") {
+    const k = items.findIndex(i => i.ids[0] === ids[0]), j = a === "up" ? k - 1 : k + 1;
+    if (j >= 0 && j < items.length) [items[k], items[j]] = [items[j], items[k]];
+  } else if (a === "drop") {
+    const all = ids.every(id => items.find(i => i.ids[0] === id).drop);
+    ids.forEach(id => items.find(i => i.ids[0] === id).drop = !all);
+  } else if (a === "reset" || a === "cancel") reset();
+  else if (a === "apply") { alert("（小樣）套用：交給 git rebase 依序重做，完成後提交圖更新，可用「復原上一步」退回。"); return; }
+  render();
+}
+document.querySelectorAll(".switch button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".switch button").forEach(x => x.classList.toggle("on", x === b));
+  view = b.dataset.v; render();
+});
+document.getElementById("tbOrganize").onclick = () => render();
+render();
+</script>
+</body>
+</html>
