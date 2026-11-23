@@ -1,8 +1,11 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { homeDir } from "@tauri-apps/api/path";
 import type { GhState } from "../api";
 import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
+import { SYNTAX_SCHEMES, type SyntaxScheme } from "../syntaxScheme";
+import { highlightLines } from "../syntax";
+import { Code } from "./Code";
 import { LAYOUT_SETTINGS, SECTIONS, SETTING_DEFAULTS, currentSection, type LayoutKey, type Rect, type SectionId, type SettingKey, type Settings } from "../settings";
 import { defaultCloneRoot } from "../remoteRepos";
 import { AccountsSection } from "./AccountsSection";
@@ -87,6 +90,8 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh,
                 <>
                   {s.keys.map((k) => k === "cloneRoot" || k === "cloneByOwner" ? null : k === "fetchInterval"
                     ? <FetchSetting key={k} value={values.fetchInterval} onChange={(v) => onChange("fetchInterval", v)} />
+                    : k === "syntax"
+                    ? <SyntaxSetting key={k} value={values.syntax} onChange={(v) => onChange("syntax", v)} />
                     : k === "theme"
                     ? <Fragment key={k}><LangSetting /><ThemeSetting value={values.theme} onChange={(v) => onChange("theme", v)} /></Fragment>
                     : <LayoutSetting key={k} k={k} value={values[k]} onChange={(v) => onChange(k, v as never)} />)}
@@ -190,6 +195,34 @@ function ThemeSetting({ value, onChange }: { value: ThemeId; onChange: (v: Theme
         {THEME_ORDER.map((id) => (
           <Option key={id} on={value === id} label={THEMES[id].label} isDefault={id === SETTING_DEFAULTS.theme} onClick={() => onChange(id)}>
             <ThemeThumb id={id} />
+          </Option>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const SYNTAX_SAMPLE = [
+  "// next fetch time",
+  "export function next(n: number) {",
+  "  const ms = n * 60_000;",
+  '  return { at: ms, unit: "ms" };',
+  "}",
+];
+
+function SyntaxSetting({ value, onChange }: { value: SyntaxScheme; onChange: (v: SyntaxScheme) => void }) {
+  const toks = useMemo(() => highlightLines(SYNTAX_SAMPLE, "typescript"), []);
+  const cur = SYNTAX_SCHEMES.find((s) => s.id === value);
+  return (
+    <div className="settings-set">
+      <h3>{tr("語法上色")}</h3>
+      <div className="hint">{tr("差異、PR、逐行追溯、檔案歷史、衝突編輯器裡的程式碼依檔案類型上色。")}{cur && " " + cur.hint}</div>
+      <div className="settings-opts four">
+        {SYNTAX_SCHEMES.map((s) => (
+          <Option key={s.id} on={value === s.id} label={s.label} isDefault={s.id === SETTING_DEFAULTS.syntax} onClick={() => onChange(s.id)}>
+            <span className="syn-thumb" data-syntax={s.id}>
+              {SYNTAX_SAMPLE.map((l, i) => <span key={i} className="sl"><Code text={l} toks={toks?.[i]} /></span>)}
+            </span>
           </Option>
         ))}
       </div>

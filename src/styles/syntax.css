@@ -1,0 +1,28 @@
+/* 語法上色：顏色變數在 themes.css（--syn-*），方案由 data-syntax 切換（A 柔和預設、B 鮮明、C 極簡、off 關閉）。
+   方案只設定 --sk-* 變數，最近的 data-syntax 生效（設定頁的縮圖各自帶一個）。
+   只改字的顏色，字詞標示（.wa／.wd）的底色照樣看得到。 */
+:root, [data-syntax="B"] {
+  --sk-kw: var(--syn-kw); --sk-str: var(--syn-str); --sk-num: var(--syn-num); --sk-fn: var(--syn-fn);
+  --sk-type: var(--syn-type); --sk-com: var(--syn-com); --sk-prop: var(--syn-prop); --sk-kw-w: initial;
+}
+/* A 柔和：顏色和內文混一半，不搶差異的紅綠；屬性維持內文色 */
+[data-syntax="A"] {
+  --sk-kw: color-mix(in srgb, var(--syn-kw) 62%, var(--text));
+  --sk-str: color-mix(in srgb, var(--syn-str) 58%, var(--text));
+  --sk-num: color-mix(in srgb, var(--syn-num) 58%, var(--text));
+  --sk-fn: color-mix(in srgb, var(--syn-fn) 58%, var(--text));
+  --sk-type: color-mix(in srgb, var(--syn-type) 55%, var(--text));
+  --sk-com: var(--syn-com); --sk-prop: initial; --sk-kw-w: initial;
+}
+/* C 極簡：只有關鍵字（加粗）、字串、註解跟一般文字不同 */
+[data-syntax="C"] {
+  --sk-kw: var(--syn-kw); --sk-str: color-mix(in srgb, var(--syn-str) 70%, var(--text)); --sk-com: var(--syn-com);
+  --sk-num: initial; --sk-fn: initial; --sk-type: initial; --sk-prop: initial; --sk-kw-w: 700;
+}
+[data-syntax="off"] {
+  --sk-kw: initial; --sk-str: initial; --sk-num: initial; --sk-fn: initial;
+  --sk-type: initial; --sk-com: initial; --sk-prop: initial; --sk-kw-w: initial;
+}
+.t-kw { color: var(--sk-kw); font-weight: var(--sk-kw-w); }
+.t-str { color: var(--sk-str); } .t-num { color: var(--sk-num); } .t-fn { color: var(--sk-fn); }
+.t-type { color: var(--sk-type); } .t-com { color: var(--sk-com); } .t-prop { color: var(--sk-prop); }

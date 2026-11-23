@@ -1,5 +1,6 @@
 // 設定頁的純邏輯：分類、預設值、版面選項的縮圖、捲動時亮起哪個分類。
 import type { ThemeId } from "./themes";
+import type { SyntaxScheme } from "./syntaxScheme";
 import { CONFLICT_VIEWS, type ConflictView } from "./conflict";
 import { MERGE_VIEWS, type MergeView } from "./merge";
 import { PR_VIEWS, type PrView } from "./pr";
@@ -15,6 +16,8 @@ import { tr } from "./i18n";
 
 export interface Settings {
   theme: ThemeId;
+  /** 程式碼的語法上色方案 */
+  syntax: SyntaxScheme;
   tabView: TabView;
   undoView: UndoView;
   prView: PrView;
@@ -35,10 +38,10 @@ export interface Settings {
   cloneByOwner: boolean;
 }
 export type SettingKey = keyof Settings;
-export type LayoutKey = Exclude<SettingKey, "theme" | "cloneRoot" | "cloneByOwner" | "fetchInterval">;
+export type LayoutKey = Exclude<SettingKey, "theme" | "syntax" | "cloneRoot" | "cloneByOwner" | "fetchInterval">;
 
 export const SETTING_DEFAULTS: Settings = {
-  theme: "B", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A", refEditView: "A",
+  theme: "B", syntax: "A", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A", refEditView: "A",
   historyView: "A", blameView: "A", diffLayout: "auto", newRepoView: "A", stashView: "A", fileMenuView: "B", fetchInterval: 10,
   cloneRoot: "", cloneByOwner: true,
 };
@@ -61,7 +64,7 @@ export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
 
 export type SectionId = "look" | "layout" | "confirm" | "sync" | "acct" | "about";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
-  { id: "look", label: tr("外觀"), lead: tr("整個介面的配色與提交圖的線條樣式。"), keys: ["theme"] },
+  { id: "look", label: tr("外觀"), lead: tr("整個介面的配色與程式碼的語法上色。"), keys: ["theme", "syntax"] },
   { id: "layout", label: tr("版面"), lead: tr("各個面板出現的位置。"), keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout", "newRepoView", "stashView", "fileMenuView"] },
   { id: "confirm", label: tr("編輯與確認"), lead: tr("衝突編輯器與操作前確認窗的樣式。"), keys: ["conflictView", "mergeView", "refEditView"] },
   { id: "sync", label: tr("同步"), lead: tr("和遠端保持同步的方式。"), keys: ["fetchInterval"] },
