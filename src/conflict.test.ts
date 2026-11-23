@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildText, emptyPick, isResolved, loadConflictView, modeOf, parseConflicts, pickMode, resultOf, saveConflictView, toggleLine, type ConflictSeg } from "./conflict";
+import { buildText, emptyPick, isResolved, loadConflictView, modeOf, parseConflicts, pickMode, resultOf, saveConflictView, sideDoc, toggleLine, type ConflictSeg } from "./conflict";
 
 const MERGE = [
   "a",
@@ -124,5 +124,27 @@ describe("預設版面設定", () => {
     m.set("kumiko.conflictView", "Z");
     expect(loadConflictView(s)).toBe("C");
     expect(loadConflictView(undefined)).toBe("C");
+  });
+});
+
+describe("上色用的整份文件", () => {
+  it("每段的起始位置對得回原本的行", () => {
+    const p = parseConflicts(MERGE);
+    const o = sideDoc(p, (c) => c.ours);
+    expect(o.lines).toEqual(["a", "ours 1", "ours 2", "b"]);
+    const t = sideDoc(p, (c) => c.theirs);
+    expect(t.lines).toEqual(["a", "theirs 1", "b", "only theirs"]);
+    p.segs.forEach((s, si) => {
+      const own = s.kind === "ctx" ? s.lines : s.theirs;
+      own.forEach((l, k) => expect(t.lines[t.start[si] + k]).toBe(l));
+    });
+  });
+  it("結果文件只放已解決的衝突，第幾處衝突照順序給", () => {
+    const p = parseConflicts(MERGE);
+    const seen: number[] = [];
+    const r = sideDoc(p, (_c, n) => { seen.push(n); return n === 0 ? ["x"] : []; });
+    expect(seen).toEqual([0, 1]);
+    expect(r.lines).toEqual(["a", "x", "b"]);
+    expect(r.start).toEqual([0, 1, 2, 3]);
   });
 });
