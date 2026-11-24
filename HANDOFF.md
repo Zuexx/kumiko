@@ -3,22 +3,18 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 下一個 session（2026-11-24，模型：sonnet）
-- 目標：語法上色修掉審查發現後合回 main、單獨發一版；之後實作「整理提交」（另一版）。
-- 現況：分支 `feat/syntax-highlight`，只有本檔（HANDOFF.md）是沒提交的改動（審查報告在 gitignore 的 `.decisions/`），合回前一起提交，`main..HEAD` 有語法上色提交 7d0e7c7、84253e3、db055de、8f55e21、e75259b。測試（審查者 11/24 實測）：`pnpm build` 通過、vitest 445 passed、Rust 469 passed。**獨立審查已完成**，報告 `.decisions/audit-syntax-highlight.md` 有 3 條發現（F1 超長行讓後面顏色錯掉、F2 同步門檻只看行數會卡主執行緒、F3 並排左欄前後文用新版上色），每條附重現碼。
+- 目標：語法上色單獨發一版；之後實作「整理提交」（另一版）。
+- 現況：語法上色已合回 main（merge 784bda0，本機未推送）。審查 F1／F2／F3 都成立並已修、補測試，處理紀錄在 `.decisions/audit-syntax-highlight.md`。測試：`pnpm build` 通過、vitest 448 passed、Rust 469 passed。
 - 下一步：
-  1. 讀 `.decisions/audit-syntax-highlight.md`，照 `.claude/skills/pstack/SKILL.md`「拷問改動」的判斷標準逐條處理：輸出確實顯示失敗、且違反規格目標／反目標的才修，修掉並先補會失敗的測試；不成立的在報告後面寫明理由。跑 `pnpm build && pnpm test && pnpm test:rust`，貼出數字。
-  2. `git checkout main && git merge --no-ff feat/syntax-highlight`，更新 PLAN.md 進度與本檔。
-  3. 問 user 後才推送與發版（`pnpm release`）。
-  4. 再 `/pstack 實作 docs/specs/2026-11-23-organize-commits-design.md`（從 main 切 `feat/organize-commits`）。
+  1. 問 user 後才推送與發版（`pnpm release`）；發版說明寫「語法上色沒在真 app 驗過」，請 user 實測時看上色與設定頁縮圖。
+  2. 再 `/pstack 實作 docs/specs/2026-11-23-organize-commits-design.md`（從 main 切 `feat/organize-commits`）。
 - 已定案（不要再問 user）：
-  - 語法上色：A 柔和／B 鮮明／C 極簡／關閉，預設 A，`kumiko.syntax`（存純字串）；方案由根元素 `data-syntax` 切換，只改 CSS（`src/styles/syntax.css`，各主題的 `--syn-*` 在 `src/styles/themes.css`）。手改文字框不上色。
-  - 超過 300 行改由背景執行緒上色（`src/syntax.worker.ts`、`src/useSyntax.ts`），先純文字、算好再補色；取代規格寫的 requestIdleCallback，因為這台 Intel i5 上 1359 行約 90ms、5242 列差異曾到 749ms。已告知 user。
+  - 語法上色：A 柔和／B 鮮明／C 極簡／關閉，預設 A，`kumiko.syntax`；手改文字框不上色。超過 300 行或 20000 字改由背景執行緒上色；超長行（>1000 字）不上色並把上色切成前後兩段；並排左欄前後文用舊版上色（`tokAt`，舊版結果存在負索引 -1-i）。
   - 整理提交：三種版面都留、預設 A 中央對話框（`kumiko.organizeView`）；只整理未推送、合併提交之後的；合併成一筆／改舊訊息／調順序／丟掉；有改動自動 autostash；衝突進衝突編輯器可繼續或放棄；合併訊息預設用最早那筆。user 已確認整份規格。
 - 注意：
-  - `e2e/flows/syntax.ts` 沒在真 app 跑過（這台跑不了 e2e），發版時要寫「沒在真 app 驗過」，請 user 實測時順便看上色與設定頁縮圖。
+  - `e2e/flows/syntax.ts` 沒在真 app 跑過（這台跑不了 e2e）。
   - user 還沒回報 beta.9 自動更新（beta.8 的 Mac 工具列有沒有「新版 0.1.0-beta.9」、能否更新成功）。
   - 新介面文字要包 `tr` 並在 `src/locales/en.ts` 加英文；`src/RepoView.tsx` 已約 1358 行，新邏輯放新檔。
-  - 小樣用 `open` 在這台 Mac 打不開瀏覽器，要請 user 自己開檔案路徑。
   - README 寫拖放可以「變基」但其實停用、版本徽章停在 beta.2，之後順手修（user 還沒要求）。
   - 回覆 user 用繁體中文；不派子代理。
 
