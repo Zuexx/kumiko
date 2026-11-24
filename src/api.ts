@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Group, OrgCommit } from "./organize";
 
 export interface RepoInfo { root: string; name: string }
 export interface RepoSummary { exists: boolean; branch: string | null; changes: number; lastSubject: string | null; lastTime: number | null }
@@ -55,7 +56,16 @@ export interface Status {
   operation: string | null;
   /** 這次操作中已解決、可以取消解決的檔案 */
   resolved: string[];
+  /** 整理提交停在衝突時的進度（第幾筆、共幾筆） */
+  organize?: [number, number] | null;
 }
+
+export interface OrgLocked { sha: string; subject: string; reason: "pushed" | "base" | "merge" }
+export interface OrgRange {
+  branch: string; head: string; base: string | null; baseLabel: string;
+  commits: OrgCommit[]; older: number; locked: OrgLocked[]; shared: [string, number][]; blocked: string | null;
+}
+export interface OrgResult { before: number; after: number; emptied: number; stopped: boolean; stashKept: boolean }
 
 export interface BranchStatus { name: string; kind: RefKind; merged: boolean; unique: number; time: number }
 export interface BranchDeletion { name: string; force: boolean }
@@ -270,6 +280,9 @@ export const api = {
   resolveConflict: (repo: string, path: string, content: string) => invoke<void>("resolve_conflict", { repo, path, content }),
   resolveSide: (repo: string, path: string, side: "ours" | "theirs") => invoke<void>("resolve_side", { repo, path, side }),
   unresolve: (repo: string, paths: string[]) => invoke<void>("unresolve", { repo, paths }),
+  organizeRange: (repo: string) => invoke<OrgRange>("organize_range", { repo }),
+  organizeCount: (repo: string) => invoke<number>("organize_count", { repo }),
+  organizeCommits: (repo: string, head: string, base: string | null, groups: Group[]) => invoke<OrgResult>("organize_commits", { repo, head, base, groups }),
   abortOperation: (repo: string) => invoke<void>("abort_operation", { repo }),
   continueOperation: (repo: string) => invoke<void>("continue_operation", { repo }),
   mergePreview: (repo: string, source: string, target: string) => invoke<MergePreview>("merge_preview", { repo, source, target }),

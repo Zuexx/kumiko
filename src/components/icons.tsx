@@ -8,6 +8,7 @@ export const IcPull = (p: P) => <svg {...base} {...p}><path d="M12 4v12" /><path
 export const IcPush = (p: P) => <svg {...base} {...p}><path d="M12 20V8" /><path d="m6 14 6-6 6 6" /><path d="M4 4h16" /></svg>;
 export const IcFetch = (p: P) => <svg {...base} {...p}><path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></svg>;
 export const IcBranch = (p: P) => <svg {...base} {...p}><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="8" r="2" /><path d="M6 7v10" /><path d="M18 10c0 5-12 3-12 7" /></svg>;
+export const IcOrganize = (p: P) => <svg {...base} {...p}><path d="M4 6h9M4 12h9M4 18h5" /><path d="m16 9 3 3-3 3" /><path d="M19 12h-6" /></svg>;
 export const IcStash = (p: P) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9" /><path d="M10 13h4" /></svg>;
 export const IcPop = (p: P) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9" /><path d="m10 15 2-2 2 2" /></svg>;
 export const IcApply = (p: P) => <svg {...base} {...p}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M4 15V6a2 2 0 0 1 2-2h9" /></svg>;

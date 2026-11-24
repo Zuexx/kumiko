@@ -322,7 +322,7 @@ const MARK: &str = "kumiko-organize";
 
 fn editor_script(d: &Path, gitdir: &Path) -> String {
     format!(
-        "#!/bin/sh\n# Kumiko 整理提交：換上準備好的訊息，沒有就不動\nd={}\nid=$(tail -n 1 {}/done | cut -d ' ' -f 2)\nif [ -n \"$id\" ] && [ -f \"$d/msgs/$id\" ]; then cat \"$d/msgs/$id\" > \"$1\"; fi\n",
+        "#!/bin/sh\n# Kumiko organize: use the prepared message if there is one\nd={}\nid=$(tail -n 1 {}/done | cut -d ' ' -f 2)\nif [ -n \"$id\" ] && [ -f \"$d/msgs/$id\" ]; then cat \"$d/msgs/$id\" > \"$1\"; fi\n",
         quote(d),
         quote(&gitdir.join("rebase-merge")),
     )

@@ -21,6 +21,7 @@ import "./styles/newrepo.css";
 import "./styles/stash.css";
 import "./styles/branches.css";
 import "./styles/ignore.css";
+import "./styles/organize.css";
 import App from "./App";
 import { migrateKeys } from "./storage";
 

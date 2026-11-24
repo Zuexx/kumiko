@@ -1,6 +1,29 @@
 // 整理提交的清單（純函式、不可變）：合併、拆回、上下移、丟掉、改訊息、視窗內復原，
 // 最後轉成後端要的由舊到新的 Group[]。清單新的在前，跟提交圖同方向。
 
+import { tr } from "./i18n";
+
+export type OrganizeView = "A" | "B" | "C";
+export const ORGANIZE_VIEWS: { id: OrganizeView; label: string }[] = [
+  { id: "A", label: tr("對話框") },
+  { id: "B", label: tr("提交圖上方") },
+  { id: "C", label: tr("右側面板") },
+];
+
+type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
+
+export function loadOrganizeView(s: KV | undefined = ls()): OrganizeView {
+  try {
+    const v = s?.getItem("kumiko.organizeView");
+    if (v === "A" || v === "B" || v === "C") return v;
+  } catch { /* 無法存取時用預設 */ }
+  return "A";
+}
+export function saveOrganizeView(v: OrganizeView, s: KV | undefined = ls()) {
+  try { s?.setItem("kumiko.organizeView", v); } catch { /* 忽略 */ }
+}
+
 /** 後端 organize_range 的一筆 */
 export interface OrgCommit { sha: string; subject: string; body: string; files: string[]; moreFiles: number }
 
@@ -159,4 +182,11 @@ export function toGroups(s: OrgState): Group[] {
     message: i.msg !== i.orig ? (i.body ? `${i.msg}\n\n${i.body}` : i.msg) : null,
     drop: i.drop,
   }));
+}
+
+/** 從 HEAD 沿第一個父提交走 n 步的提交（提交圖右鍵判斷在不在可整理範圍內）；中途沒載入就停 */
+export function firstParents(head: string | null, n: number, parentOf: (hash: string) => string | undefined): Set<string> {
+  const out = new Set<string>();
+  for (let h = head ?? undefined; h && out.size < n; h = parentOf(h)) out.add(h);
+  return out;
 }

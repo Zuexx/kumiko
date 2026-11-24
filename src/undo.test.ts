@@ -38,6 +38,8 @@ describe("說明文字", () => {
     expect(stepSource(s("commit"))).toBeNull();
     expect(stepPlain(s("reset", { branch: "main", to: "HEAD~1" }, { external: true }))).toBe("重設 main 到 HEAD~1");
     expect(stepPlain(s("rebase", { branch: "feat" }, { external: true }))).toBe("重定基底 feat");
+    expect(stepPlain(s("organize", { branch: "feat", subject: "6 → 4" }))).toBe("整理提交（6 → 4）");
+    expect(stepEffect(s("organize", { branch: "feat", subject: "6 → 4" }), false)).toBe("復原後：feat 回到整理前");
   });
   it("暫存的步驟只顯示訊息，不帶 On 分支前綴", () => {
     expect(stepPlain(s("stashDrop", { subject: "On main: 登入頁" }))).toBe("刪除暫存「登入頁」");

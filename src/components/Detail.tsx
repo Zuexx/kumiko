@@ -127,6 +127,7 @@ export function WipDetail(p: WipProps) {
   const canCommit = !p.busy && !!p.summary.trim() && conflicts.length === 0 && (staged.length > 0 || unstaged.length > 0 || p.amend);
   const opName: Record<string, string> = { merge: tr("合併"), rebase: "rebase", "cherry-pick": "cherry-pick", revert: tr("還原") };
   const op = opName[p.status.operation ?? ""] ?? p.status.operation ?? "";
+  const org = p.status.organize;
 
   return (
     <>
@@ -136,11 +137,11 @@ export function WipDetail(p: WipProps) {
       </div>
       {p.status.operation && (
         <div className="opbanner">
-          {tr("正在進行{op}", { op })}{conflicts.length ? tr("，還有 {length} 個衝突要解決，點檔案開啟衝突編輯器", { length: conflicts.length }) : tr("，衝突都解決了")}
+          {org ? tr("整理提交中：第 {a}／{b} 筆", { a: org[0], b: org[1] }) : tr("正在進行{op}", { op })}{conflicts.length ? tr("，還有 {length} 個衝突要解決，點檔案開啟衝突編輯器", { length: conflicts.length }) : tr("，衝突都解決了")}
           {p.note && <div className="opnote">{p.note}</div>}
           <div className="acts">
-            <button className="btn danger" disabled={p.busy} onClick={p.onAbort}>{tr("中止{op}", { op })}</button>
-            {!conflicts.length && <button className="btn pri" disabled={p.busy} onClick={p.onContinue}>{p.status.operation === "merge" ? tr("完成合併") : tr("繼續{op}", { op })}</button>}
+            <button className="btn danger" disabled={p.busy} onClick={p.onAbort}>{org ? tr("放棄整理") : tr("中止{op}", { op })}</button>
+            {!conflicts.length && <button className="btn pri" disabled={p.busy} onClick={p.onContinue}>{p.status.operation === "merge" ? tr("完成合併") : org ? tr("繼續整理") : tr("繼續{op}", { op })}</button>}
           </div>
         </div>
       )}

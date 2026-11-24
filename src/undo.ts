@@ -57,6 +57,7 @@ export function stepTitle(s: UndoStep): Title {
     case "reset": return trParts("重設 {b} 到 {to}", { b: c(d.branch ?? "HEAD"), to: c(d.to) });
     case "cherryPick": return [tr("揀選「{v}」", { v: d.subject ?? "" })];
     case "rebase": return trParts("重定基底 {b}", { b: c(d.branch ?? "HEAD") });
+    case "organize": return [tr("整理提交（{v}）", { v: d.subject ?? "" })];
     case "initial": return [tr("第一筆提交")];
     default: return [s.message ?? tr("其他操作")];
   }
@@ -90,6 +91,7 @@ export function stepEffect(s: UndoStep, undone: boolean): string {
     case "ignore": return r(d.files.length ? tr("從 .gitignore 拿掉這條規則，{length} 個檔案恢復追蹤", { length: d.files.length }) : tr("從 .gitignore 拿掉這條規則"));
     case "revert": return r(tr("拿掉反轉提交"));
     case "reset": case "cherryPick": case "rebase": return r(tr("{v} 退回之前的位置", { v: d.branch ?? tr("分支") }));
+    case "organize": return r(tr("{v} 回到整理前", { v: d.branch ?? tr("分支") }));
     case "initial": return tr("第一筆提交無法復原");
     default: return r(tr("退回之前的位置"));
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chip, init, move, moveTo, reset, reword, squash, summary, toGroups, toggleDrop, undo, unsquash, type OrgCommit } from "./organize";
+import { chip, firstParents, init, move, moveTo, reset, reword, squash, summary, toGroups, toggleDrop, undo, unsquash, type OrgCommit } from "./organize";
 
 // 新的在前：d c b a
 const C = (sha: string, body = ""): OrgCommit => ({ sha, subject: `加 ${sha}`, body, files: [`${sha}.txt`], moreFiles: 0 });
@@ -103,5 +103,12 @@ describe("organize", () => {
     s = reset(squash(s, ["d", "a"]));
     expect(keys(s)).toEqual(["d", "c", "b", "a"]);
     expect(keys(undo(s))).toEqual(["c", "b", "a+d"]);
+  });
+
+  it("範圍內的提交：沿第一個父提交走 n 步", () => {
+    const parent: Record<string, string> = { d: "c", c: "b", b: "a" };
+    expect([...firstParents("d", 3, (h) => parent[h])]).toEqual(["d", "c", "b"]);
+    expect([...firstParents("d", 9, (h) => parent[h])]).toEqual(["d", "c", "b", "a"]);
+    expect(firstParents(null, 3, (h) => parent[h]).size).toBe(0);
   });
 });
