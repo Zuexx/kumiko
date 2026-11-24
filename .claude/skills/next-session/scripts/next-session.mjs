@@ -28,13 +28,16 @@ if (flag("--audit") && !auditFile) {
 const close = !flag("--no-close");
 const cwd = process.cwd();
 const prompt = auditFile
-  ? `你是獨立的審查者，沒看過實作過程。讀 ${auditFile}，照裡面的指示審查。只回報、不修改程式與測試（只能寫報告檔）。報告寫完後，照 .claude/skills/next-session/SKILL.md 寫 HANDOFF.md 並用 --model sonnet 交棒給新的實作 session，不要自己修。`
+  ? `你是獨立的審查者，沒看過實作過程。讀 ${auditFile}，照裡面的指示審查。只回報、不修改程式與測試（只能寫報告檔）。報告寫完後，照 .claude/skills/next-session/SKILL.md 寫 HANDOFF.md 並用 --model opus 交棒給新的實作 session，不要自己修。`
   : "讀 HANDOFF.md 最上面的「下一個 session」段落，照著做。";
 const env = process.env;
 const isWin = process.platform === "win32";
 
 const sq = (s) => `'${s.replace(/'/g, isWin ? "''" : `'\\''`)}'`;
-const claudeCmd = `claude --model ${model} ${sq(prompt)}`;
+// cswitch 依 CSWITCH_ACCOUNT 決定帳號；新分頁是新的 shell 不會繼承，沒帶就會回到 main
+const account = /^[\w.-]+$/.test(env.CSWITCH_ACCOUNT ?? "") ? env.CSWITCH_ACCOUNT : null;
+const setAccount = !account ? "" : isWin ? `$env:CSWITCH_ACCOUNT=${sq(account)}; ` : `export CSWITCH_ACCOUNT=${sq(account)} && `;
+const claudeCmd = `${setAccount}claude --model ${model} ${sq(prompt)}`;
 const posixCmd = `cd ${sq(cwd)} && ${claudeCmd}`;
 
 function detect() {

@@ -38,6 +38,7 @@ node .claude/skills/next-session/scripts/next-session.mjs --model <opus|sonnet>
 
 - 依環境變數認出終端機，順序：herdr（`HERDR_ENV`）→ Orca（`ORCA_TERMINAL_HANDLE`）→ iTerm2（`ITERM_SESSION_ID`）→ Windows Terminal（`WT_SESSION`）。
 - 新分頁執行 `claude --model <模型> "讀 HANDOFF.md 最上面的「下一個 session」段落，照著做。"`
+- 用 cswitch 時沿用目前的帳號：指令前面會帶 `CSWITCH_ACCOUNT=<目前帳號>`（新分頁是新的 shell，不帶就會回到 main）。
 - 開成功才會關掉這個 session：約 4 秒後結束 claude（對話紀錄會留著，可用 `claude --resume` 找回），再關掉原本的分頁或窗格。Windows Terminal 會結束外層的 shell，分頁可能留下「程序已結束」的字樣。
 - 開失敗或認不出終端機時，目前的 session **不會關**，腳本會印出指令，把它給 user 自己貼。
 - 只想開新的、不關舊的：加 `--no-close`。想先看會做什麼：加 `--dry-run`。
