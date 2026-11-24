@@ -416,8 +416,95 @@ fn stale_marker_does_not_hijack_a_terminal_rebase() {
     let v = serde_json::to_value(run(crate::commands::status(r.clone())).unwrap()).unwrap();
     assert_eq!(v["organize"], serde_json::Value::Null);
     sh(&r, &["rebase", "--abort"]);
-    assert!(!dir(&r).unwrap().exists());
     assert_ne!(kinds(&r).last(), Some(&Kind::Organize));
+}
+
+// ---------- 審查發現 ----------
+
+/// 審查 1：套用中剛好有狀態輪詢（status 在有 rebase 時讀進度），不能把整理用的檔案刪掉
+#[test]
+fn status_polling_during_apply_does_not_break_it() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::sync::Arc;
+    for _ in 0..8 {
+        let t = Tmp::new();
+        let (r, s) = feat3(&t);
+        let stop = Arc::new(AtomicBool::new(false));
+        let (r2, stop2) = (r.clone(), stop.clone());
+        let h = std::thread::spawn(move || {
+            while !stop2.load(Relaxed) {
+                if rebasing(&r2) {
+                    let _ = progress(&r2);
+                }
+            }
+        });
+        let res = apply_now(&r, vec![g(&[&s[0]], Some("新的 a")), g(&[&s[1]], None), g(&[&s[2]], Some("新的 c"))]);
+        stop.store(true, Relaxed);
+        h.join().unwrap();
+        assert_eq!(res.map(|o| o.stopped), Ok(false));
+        assert_eq!(subjects(&r, "main..feat"), vec!["新的 c", "加 b", "新的 a"]);
+        assert_eq!(kinds(&r).last(), Some(&Kind::Organize));
+    }
+}
+
+/// 審查 2：# 開頭的行（議題編號、Markdown 標題）不能被當成註解刪掉
+#[test]
+fn hash_lines_in_message_are_kept() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    write(&r, "a.txt", "a\n");
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "加 a"]);
+    let a = sh(&r, &["rev-parse", "HEAD"]).trim().to_string();
+    let b = commit(&r, "b.txt", "b\n", "加 b");
+    let msg = "#42 修正登入\n\n# 背景\n說明文字\n#123 相關議題";
+    let out = apply_now(&r, vec![g(&[&a], Some(msg)), g(&[&b], None)]).unwrap();
+    assert!(!out.stopped);
+    assert_eq!(sh(&r, &["log", "-1", "--format=%B", "HEAD~1"]).trim_end(), msg);
+}
+
+/// 審查 2：衝突停在改訊息那筆、繼續後，# 開頭的行也要在，git 自己的註解不能混進來
+#[test]
+fn hash_lines_survive_conflict_and_continue() {
+    let t = Tmp::new();
+    let (r, s) = conflicting(&t);
+    let out = apply_now(&r, vec![dropped(&[&s[0]]), g(&[&s[1]], None), g(&[&s[2]], Some("#7 新的 c"))]).unwrap();
+    assert!(out.stopped);
+    write(&r, "x.txt", "2\n");
+    sh(&r, &["add", "x.txt"]);
+    run(crate::commands::continue_operation(r.clone())).unwrap();
+    assert_eq!(sh(&r, &["log", "-1", "--format=%B", "HEAD"]).trim_end(), "#7 新的 c");
+    assert_eq!(sh(&r, &["log", "-1", "--format=%B", "HEAD~1"]).trim_end(), "加 y");
+}
+
+/// 審查 3：commit-msg hook 擋下改訊息：不能說成衝突、停在半套；要原封不動並把 hook 的話給 user
+#[test]
+fn rejected_message_restores_branch_and_reports_why() {
+    let t = Tmp::new();
+    let (r, s) = feat3(&t);
+    write(&r, "README.md", "還沒提交\n");
+    let hook = Path::new(&r).join(".git/hooks/commit-msg");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, "#!/bin/sh\ngrep -q '^JIRA-' \"$1\" || { echo 'need JIRA-' >&2; exit 1; }\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let pre = steps(&r);
+    let err = apply_now(&r, vec![g(&[&s[0]], Some("沒有前綴")), g(&[&s[1]], None), g(&[&s[2]], None)]).unwrap_err();
+    assert!(err.contains("need JIRA-"), "{err}");
+    assert!(!err.contains("--continue") && !err.contains("Rebasing ("), "{err}");
+    assert!(!rebasing(&r));
+    assert_eq!(sh(&r, &["rev-parse", "HEAD"]).trim(), s[2]);
+    assert_eq!(sh(&r, &["symbolic-ref", "--short", "HEAD"]).trim(), "feat");
+    assert_eq!(read(&r, "README.md").as_deref(), Some("還沒提交\n"));
+    assert!(sh(&r, &["stash", "list"]).trim().is_empty());
+    assert_eq!(steps(&r), pre);
+    // 照 hook 的規矩改就能套用
+    apply_now(&r, vec![g(&[&s[0]], Some("JIRA-1 有前綴")), g(&[&s[1]], None), g(&[&s[2]], None)]).unwrap();
+    assert_eq!(subjects(&r, "main..feat"), vec!["加 c", "加 b", "JIRA-1 有前綴"]);
 }
 
 #[test]

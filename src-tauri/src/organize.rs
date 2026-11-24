@@ -284,10 +284,15 @@ fn env_for(d: &Path) -> Vec<(String, String)> {
     ]
 }
 
+/// git 預設把 `#` 開頭的行當註解刪掉，議題編號、Markdown 標題會不見。
+/// 換成訊息裡不會出現的控制字元：git 自己的註解（衝突清單等）照樣用它寫、照樣被刪。
+const COMMENT: &str = "core.commentChar=\u{1}";
+
 fn run_rebase(repo: &str, d: &Path, args: &[&str]) -> Result<crate::git::Output, String> {
     let env = env_for(d);
     let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    run_env(repo, args, None, &env)
+    let args: Vec<&str> = ["-c", COMMENT].into_iter().chain(args.iter().copied()).collect();
+    run_env(repo, &args, None, &env)
 }
 
 /// 由舊到新的待辦清單；msgs 是要換上的訊息（提交編號 → 訊息）
@@ -355,6 +360,31 @@ fn rebasing(repo: &str) -> bool {
     crate::commands::operation_of(repo).ok().flatten() == Some("rebase")
 }
 
+/// git 停下來的原因：去掉進度「Rebasing (1/3)」和教人下指令的提示（這裡已經放棄了，提示不適用）
+fn reason(stderr: &str) -> String {
+    let head = stderr.trim().split("\n\n").next().unwrap_or("");
+    let lines: Vec<&str> = head.lines().map(|l| l.rsplit('\r').next().unwrap_or(l).trim()).filter(|l| !l.is_empty() && !l.starts_with("You can amend")).collect();
+    lines.join("\n")
+}
+
+/// rebase 停下來了。有衝突檔案就等 user 解決；其他原因（例如 hook 擋下新訊息）
+/// 繼續下去新訊息會默默不見，所以放棄整理、回到原樣，把 git 的話給 user。
+fn on_stop(repo: &str, p: &Pending, out: &crate::git::Output, m: Option<Mark>, fail_on_error: bool) -> Result<OrgResult, String> {
+    let conflicted = git(repo, &["ls-files", "-u"]).map_or(true, |s| !s.trim().is_empty());
+    if !conflicted {
+        let _ = git(repo, &["rebase", "--abort"]);
+        clear(repo);
+        undo::cover(repo, m);
+        let why = reason(&out.stderr);
+        return Err(trf!("整理沒有套用，分支維持原樣。git 停下來的原因：\n{why}", "Nothing was changed. Git stopped because:\n{why}"));
+    }
+    undo::cover(repo, m);
+    if fail_on_error && out.code != 0 {
+        return Err(out.stderr.trim().to_string());
+    }
+    Ok(OrgResult { before: p.before_count, after: 0, emptied: 0, stopped: true, stash_kept: false })
+}
+
 pub fn apply(repo: &str, head: &str, base: Option<&str>, groups: &[Group]) -> Result<OrgResult, String> {
     let o = range_of(repo)?;
     if let Some(b) = o.blocked {
@@ -405,8 +435,7 @@ pub fn apply(repo: &str, head: &str, base: Option<&str>, groups: &[Group]) -> Re
     args.push(base.unwrap_or("--root"));
     let out = run_rebase(repo, &d, &args)?;
     if rebasing(repo) {
-        undo::cover(repo, p.m0.clone());
-        return Ok(OrgResult { before: p.before_count, after: 0, emptied: 0, stopped: true, stash_kept: false });
+        return on_stop(repo, &p, &out, p.m0.clone(), false);
     }
     if out.code != 0 {
         clear(repo);
@@ -423,17 +452,14 @@ fn load(repo: &str) -> Option<Pending> {
     serde_json::from_str(&text).ok()
 }
 
-/// 進行中的 rebase 是 Kumiko 開始的整理提交才回傳標記；對不上的舊標記刪掉
+/// 進行中的 rebase 是 Kumiko 開始的整理提交才回傳標記。
+/// 對不上時不刪：剛開始套用、記號還沒寫下時狀態輪詢也會走到這裡，刪了整理就壞了。
+/// 留下的舊標記無害（記號在 rebase-merge 裡，git 結束時會一起刪），下次套用前會清掉。
 fn pending(repo: &str) -> Option<Pending> {
     let p = load(repo)?;
     let rm = PathBuf::from(undo::git_dir(repo).ok()?).join("rebase-merge");
     let orig = std::fs::read_to_string(rm.join("orig-head")).ok();
-    if rm.join(MARK).exists() && orig.as_deref().map(str::trim) == Some(p.orig_head.as_str()) {
-        Some(p)
-    } else {
-        clear(repo);
-        None
-    }
+    (rm.join(MARK).exists() && orig.as_deref().map(str::trim) == Some(p.orig_head.as_str())).then_some(p)
 }
 
 pub fn clear(repo: &str) {
@@ -458,11 +484,7 @@ pub fn continue_rebase(repo: &str) -> Option<Result<OrgResult, String>> {
     Some((|| {
         let out = run_rebase(repo, &d, &["rebase", "--continue"])?;
         if rebasing(repo) {
-            undo::cover(repo, m);
-            if out.code != 0 {
-                return Err(out.stderr.trim().to_string());
-            }
-            return Ok(OrgResult { before: p.before_count, after: 0, emptied: 0, stopped: true, stash_kept: false });
+            return on_stop(repo, &p, &out, m, true);
         }
         if out.code != 0 {
             clear(repo);
