@@ -56,6 +56,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - 11/24 語法上色：實作完成、獨立審查 3 條（超長行、同步門檻、並排左欄）都修了，已合回 main（本機，尚未推送／發版；e2e 沒在真 app 跑過）
 - 11/23 整理提交（互動式 rebase）：小樣 design/organize.html，user 選 A 中央對話框／B 提交圖就地／C 右側面板三種都留、預設 A（`kumiko.organizeView`）；只整理未推送、合併提交之後的；合併／改訊息／調順序／丟掉；autostash；衝突進衝突編輯器；合併訊息預設用最早那筆；規格 docs/specs/2026-11-23-organize-commits-design.md，user 已確認；接在語法上色之後
 - 11/24 整理提交：實作計畫 docs/plans/2026-11-24-organize-commits.md（用 git rebase -i＋Kumiko 準備的待辦與訊息，編輯器做法已在 macOS 實測），分支 feat/organize-commits
+- 11/24 整理提交完成：獨立審查 3 條發現都修了並補測試（套用時遇到狀態輪詢會壞、`#` 開頭的行被刪、hook 擋下訊息被說成衝突），已合回本機 main（8d0483c，未推送）。vitest 459、Rust 496 全過；e2e 沒在真 app 跑過、Windows 靠 CI
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段
