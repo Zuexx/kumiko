@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errText, type GhState } from "./api";
 import { THEMES, loadTheme, saveTheme, type ThemeId } from "./themes";
+import { loadSyntax, saveSyntax, type SyntaxScheme } from "./syntaxScheme";
 import { DEFAULT_COLS, type GraphCols } from "./components/CommitGraph";
 import type { TreeMode } from "./components/Detail";
 import { loadConflictView, saveConflictView, type ConflictView } from "./conflict";
@@ -52,6 +53,11 @@ export default function App() {
     document.documentElement.dataset.theme = themeId;
     saveTheme(themeId);
   }, [themeId]);
+  const [syntax, setSyntax] = useState<SyntaxScheme>(loadSyntax);
+  useEffect(() => {
+    document.documentElement.dataset.syntax = syntax;
+    saveSyntax(syntax);
+  }, [syntax]);
 
   const [recent, setRecentState] = useState<RecentRepo[]>(() => store("kumiko.recent", []));
   const setRecent = (f: (l: RecentRepo[]) => RecentRepo[]) => setRecentState((l) => { const n = f(l); save("kumiko.recent", n); return n; });
@@ -166,9 +172,9 @@ export default function App() {
   const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
   useEffect(() => { void reloadGh(); }, [reloadGh]);
 
-  const settings: Settings = { theme: themeId, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, newRepoView, stashView, fileMenuView, fetchInterval, cloneRoot, cloneByOwner };
+  const settings: Settings = { theme: themeId, syntax, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, newRepoView, stashView, fileMenuView, fetchInterval, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
-    theme: setThemeId, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView, refEditView: setRefEditView,
+    theme: setThemeId, syntax: setSyntax, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView, refEditView: setRefEditView,
     historyView: setHistoryView, blameView: setBlameView, diffLayout: saveDiffLayout, newRepoView: setNewRepoView, stashView: setStashView, fileMenuView: setFileMenuView, fetchInterval: setFetchInterval,
     cloneRoot: setCloneRoot, cloneByOwner: setCloneByOwner,
   };

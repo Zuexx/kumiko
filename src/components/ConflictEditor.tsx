@@ -1,11 +1,14 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { errText, type ConflictFile } from "../api";
 import {
-  CONFLICT_VIEWS, buildText, emptyPick, isResolved, modeOf, parseConflicts, pickMode, resultOf, toggleLine,
+  CONFLICT_VIEWS, buildText, emptyPick, isResolved, modeOf, parseConflicts, pickMode, resultOf, sideDoc, toggleLine,
   type BlockMode, type ConflictSeg, type ConflictView, type ParsedConflicts, type Pick, type ResultLine,
 } from "../conflict";
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
+import { langOf, type Tok } from "../syntax";
+import { useLineTokens } from "../useSyntax";
+import { Code } from "./Code";
 
 interface Props {
   path: string;
@@ -53,6 +56,19 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
   const left = picks.filter((p) => !isResolved(p)).length;
   const output = parsed && confs.length ? buildText(parsed, picks) : null;
 
+  // 上色：我方、他方、結果各自接成一份文件整段上色（手改的文字框不上色）
+  const lang = useMemo(() => langOf(path), [path]);
+  const oDoc = useMemo(() => (parsed ? sideDoc(parsed, (c) => c.ours) : null), [parsed]);
+  const tDoc = useMemo(() => (parsed ? sideDoc(parsed, (c) => c.theirs) : null), [parsed]);
+  const rDoc = useMemo(() => (parsed ? sideDoc(parsed, (c, n) => (resultOf(c, picks[n] ?? emptyPick()) ?? []).map((l) => l.text)) : null), [parsed, picks]);
+  const oTok = useLineTokens(oDoc?.lines ?? null, lang);
+  const tTok = useLineTokens(tDoc?.lines ?? null, lang);
+  const rTok = useLineTokens(rDoc?.lines ?? null, lang);
+  const tk = (side: "o" | "t" | "r", si: number, k: number): Tok[] | undefined => {
+    const [doc, toks] = side === "o" ? [oDoc, oTok] : side === "t" ? [tDoc, tTok] : [rDoc, rTok];
+    return doc && toks ? toks[doc.start[si] + k] : undefined;
+  };
+
   const rebase = operation === "rebase";
   const oursName = rebase ? tr("基底") : tr("目前{v}", { v: headBranch ? " " + headBranch : "" });
   const theirsLabel = parsed?.theirsLabel?.replace(/^[0-9a-f]{7,40}\s*/, "") || null;
@@ -82,7 +98,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
   });
 
   // ---------- 共用片段 ----------
-  const code = (t: string) => <span className="code">{t || " "}</span>;
+  const code = (t: string, toks?: Tok[]) => <span className="code"><Code text={t} toks={toks} /></span>;
   const tag = (s: "o" | "t") => <span className={`ctag ${s}`}>{s === "o" ? oursName : theirsName}</span>;
 
   /** 依折疊狀態列出共同段落要顯示的行；null 代表折起來的那一列 */
@@ -119,8 +135,8 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     setPick(editing.n, { ...picks[editing.n], edit: editing.text === "" ? [] : editing.text.split("\n") });
     setEditing(null);
   }
-  const resLines = (rl: ResultLine[], ln: () => number) => rl.map((l, k) => (
-    <div key={k} className={`cr ${l.from}`}><span className="ln">{ln()}</span><span className="bar" />{code(l.text)}</div>
+  const resLines = (rl: ResultLine[], ln: () => number, si: number) => rl.map((l, k) => (
+    <div key={k} className={`cr ${l.from}`}><span className="ln">{ln()}</span><span className="bar" />{code(l.text, tk("r", si, k))}</div>
   ));
 
   // ---------- 三種版面 ----------
@@ -134,8 +150,8 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
             return ctxRows(si, s.lines, si === 0, si === p.segs.length - 1).map((k, j) => {
               if (k === null) { const hidden = s.lines.length - ctxRows(si, s.lines, si === 0, si === p.segs.length - 1).length + 1; on += hidden; tn += hidden; rn += hidden; return <Fragment key={`${si}f`}>{fold(si, hidden, "fold cc-fold")}</Fragment>; }
               on++; tn++; rn++;
-              const t = code(s.lines[k]);
-              return <div key={`${si}-${j}`} className="cc-row"><div className="cl"><span className="ln">{on}</span>{t}</div><div className="cg" /><div className="cl"><span className="ln">{rn}</span>{t}</div><div className="cg" /><div className="cl"><span className="ln">{tn}</span>{t}</div></div>;
+              const t = s.lines[k];
+              return <div key={`${si}-${j}`} className="cc-row"><div className="cl"><span className="ln">{on}</span>{code(t, tk("o", si, k))}</div><div className="cg" /><div className="cl"><span className="ln">{rn}</span>{code(t, tk("r", si, k))}</div><div className="cg" /><div className="cl"><span className="ln">{tn}</span>{code(t, tk("t", si, k))}</div></div>;
             });
           }
           const c = s, i = ++n, pk = picks[i] ?? emptyPick(), rl = resultOf(c, pk);
@@ -149,12 +165,12 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
           };
           return (
             <div key={si} className={`cc-row conf${i === cur ? " cur" : ""}`} data-c={i} onClick={() => setCur(i)}>
-              <div className={`side o${used("o") ? " used" : ""}`}>{c.ours.length ? c.ours.map((l, k) => <div key={k} className="cl"><span className="ln">{++on}</span>{code(l)}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
+              <div className={`side o${used("o") ? " used" : ""}`}>{c.ours.length ? c.ours.map((l, k) => <div key={k} className="cl"><span className="ln">{++on}</span>{code(l, tk("o", si, k))}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
               <div className="cg"><button className={`arw o${used("o") ? " x" : ""}`} title={used("o") ? tr("撤回") : tr("推入結果")} onClick={() => push("o")}>{used("o") ? "✕" : "»"}</button></div>
               <div className={`mid${rl ? " done" : ""}`}>
                 {editing?.n === i ? editBox(i) : rl ? (
                   <>
-                    {resLines(rl, () => ++rn)}
+                    {resLines(rl, () => ++rn, si)}
                     {!rl.length && <div className="none">{tr("（這塊刪除）")}</div>}
                     <div className="mid-acts"><button className="btn sm" onClick={() => startEdit(i)}>{tr("編輯")}</button><button className="btn sm" onClick={() => setPick(i, emptyPick())}>{tr("復原")}</button></div>
                   </>
@@ -163,7 +179,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
                 )}
               </div>
               <div className="cg"><button className={`arw t${used("t") ? " x" : ""}`} title={used("t") ? tr("撤回") : tr("推入結果")} onClick={() => push("t")}>{used("t") ? "✕" : "«"}</button></div>
-              <div className={`side t${used("t") ? " used" : ""}`}>{c.theirs.length ? c.theirs.map((l, k) => <div key={k} className="cl"><span className="ln">{++tn}</span>{code(l)}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
+              <div className={`side t${used("t") ? " used" : ""}`}>{c.theirs.length ? c.theirs.map((l, k) => <div key={k} className="cl"><span className="ln">{++tn}</span>{code(l, tk("t", si, k))}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
             </div>
           );
         })}
@@ -179,7 +195,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
           const rows = ctxRows(si, s.lines, si === 0, si === p.segs.length - 1);
           return rows.map((k) => {
             if (k === null) { const hidden = s.lines.length - rows.length + 1; ln += hidden; return <Fragment key={`${si}f`}>{fold(si, hidden)}</Fragment>; }
-            return <div key={`${si}-${k}`} className="al dim"><span /><span className="ln">{++ln}</span>{code(s.lines[k])}</div>;
+            return <div key={`${si}-${k}`} className="al dim"><span /><span className="ln">{++ln}</span>{code(s.lines[k], tk(side, si, k))}</div>;
           });
         }
         const i = ++n, pk = picks[i] ?? emptyPick(), lines = side === "o" ? s.ours : s.theirs;
@@ -188,7 +204,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
             <div className="hk">{tr("衝突 {n}", { n: i + 1 })}{pk.edit != null && <span>{tr("（已手動編輯）")}</span>}</div>
             {lines.length ? lines.map((l, k) => (
               <div key={k} className={`al c ${side}`} onClick={() => { setCur(i); setPick(i, toggleLine(pk.edit != null ? emptyPick() : pk, side, k)); }}>
-                <span className={`pick-ck${pk.edit == null && pk[side].includes(k) ? " on" : ""}`} /><span className="ln">{++ln}</span>{code(l)}
+                <span className={`pick-ck${pk.edit == null && pk[side].includes(k) ? " on" : ""}`} /><span className="ln">{++ln}</span>{code(l, tk(side, si, k))}
               </div>
             )) : <div className="none">{tr("（這邊沒有內容）")}</div>}
           </div>
@@ -211,14 +227,14 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
                 const rows = ctxRows(si, s.lines, si === 0, si === p.segs.length - 1);
                 return rows.map((k) => {
                   if (k === null) { const hidden = s.lines.length - rows.length + 1; rn += hidden; return <Fragment key={`${si}f`}>{fold(si, hidden)}</Fragment>; }
-                  return <div key={`${si}-${k}`} className="cr"><span className="ln">{++rn}</span><span className="bar" />{code(s.lines[k])}</div>;
+                  return <div key={`${si}-${k}`} className="cr"><span className="ln">{++rn}</span><span className="bar" />{code(s.lines[k], tk("r", si, k))}</div>;
                 });
               }
               const i = ++n, rl = resultOf(s, picks[i] ?? emptyPick());
               return (
                 <div key={si} className={`rblk${i === cur ? " cur" : ""}`} data-c={i}>
                   {editing?.n === i ? editBox(i) : rl ? (
-                    <>{resLines(rl, () => ++rn)}{!rl.length && <div className="none">{tr("（衝突 {n} 這塊刪除）", { n: i + 1 })}</div>}<button className="btn sm redit" onClick={() => startEdit(i)}>{tr("編輯")}</button></>
+                    <>{resLines(rl, () => ++rn, si)}{!rl.length && <div className="none">{tr("（衝突 {n} 這塊刪除）", { n: i + 1 })}</div>}<button className="btn sm redit" onClick={() => startEdit(i)}>{tr("編輯")}</button></>
                   ) : <div className="hole">{tr("衝突 {n}：在上方勾選要保留的行", { n: i + 1 })}<button className="btn sm" onClick={() => startEdit(i)}>{tr("手動編輯")}</button></div>}
                 </div>
               );
@@ -238,12 +254,12 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
             const rows = ctxRows(si, s.lines, si === 0, si === p.segs.length - 1);
             return rows.map((k) => {
               if (k === null) { const hidden = s.lines.length - rows.length + 1; ln += hidden; return <Fragment key={`${si}f`}>{fold(si, hidden)}</Fragment>; }
-              return <div key={`${si}-${k}`} className="bl"><span className="ln">{++ln}</span>{code(s.lines[k])}</div>;
+              return <div key={`${si}-${k}`} className="bl"><span className="ln">{++ln}</span>{code(s.lines[k], tk("o", si, k))}</div>;
             });
           }
           const i = ++n, pk = picks[i] ?? emptyPick(), md = modeOf(s, pk), rl = resultOf(s, pk);
           const side = (x: "o" | "t", lines: string[]) => (
-            <div className={`sd ${x}`}><div className="cap">{tag(x)}</div>{lines.length ? lines.map((l, k) => <div key={k} className="bl"><span className="ln" />{code(l)}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
+            <div className={`sd ${x}`}><div className="cap">{tag(x)}</div>{lines.length ? lines.map((l, k) => <div key={k} className="bl"><span className="ln" />{code(l, tk(x, si, k))}</div>) : <div className="none">{tr("（這邊沒有內容）")}</div>}</div>
           );
           return (
             <div key={si} className={`blk${rl ? " done" : ""}${i === cur ? " cur" : ""}`} data-c={i} onClick={() => setCur(i)}>
@@ -255,7 +271,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
                 {rl && <button className="chip" onClick={() => setPick(i, emptyPick())}>{tr("復原")}</button>}
               </div>
               {editing?.n === i ? editBox(i) : rl ? (
-                <div className="res">{resLines(rl, () => ++ln)}{!rl.length && <div className="none">{tr("（這塊刪除）")}</div>}</div>
+                <div className="res">{resLines(rl, () => ++ln, si)}{!rl.length && <div className="none">{tr("（這塊刪除）")}</div>}</div>
               ) : <div className="side2">{side("o", s.ours)}{side("t", s.theirs)}</div>}
             </div>
           );

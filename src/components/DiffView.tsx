@@ -9,6 +9,9 @@ import { anchorOf } from "../lineComments";
 import { buildPatch, changeIndices, rangeIndices } from "../patch";
 import { pairs, splitRows } from "../splitDiff";
 import { wordDiff, type Seg } from "../wordDiff";
+import { langOf, tokAt } from "../syntax";
+import { useDiffTokens } from "../useSyntax";
+import { Code } from "./Code";
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
 
@@ -53,12 +56,6 @@ export function FileTabs({ on, onTab, disabled }: FileTabsProps) {
 
 export function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return <button className={`dtgl${on ? " on" : ""}`} onClick={onClick}><span className="sw" />{children}</button>;
-}
-
-/** 字詞標示後的內容 */
-function Text({ segs, text, side }: { segs?: Seg[]; text: string; side: "a" | "b" }) {
-  if (!segs) return <>{text || " "}</>;
-  return <>{segs.map((s, i) => s.ch ? <span key={i} className={side === "a" ? "wd" : "wa"}>{s.t}</span> : s.t)}</>;
 }
 
 export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, onClose, active = true, inline, tabs, extra }: Props) {
@@ -136,6 +133,8 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     return m;
   }, [lines, words]);
   const rows = useMemo(() => (mode === "split" ? splitRows(lines) : []), [lines, mode]);
+  const lang = useMemo(() => langOf(path), [path]);
+  const toks = useDiffTokens(lines, lang);
 
   // 逐行暫存只選變更行；只有留言時，任何有行號的列（含情境行）都能選
   const keep = inline && !lineOps ? (l: DiffLine) => anchorOf(l) !== null : undefined;
@@ -203,7 +202,7 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
             )}
             <span className="ln" {...gut}>{l.o ?? ""}</span><span className="ln" {...gut}>{l.n ?? ""}</span>
             <span className="sg" {...gut}>{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span>
-            <span><Text segs={segs.get(i)} text={l.text} side={l.kind === "del" ? "a" : "b"} /></span>
+            <span><Code toks={toks.get(i)} segs={segs.get(i)} text={l.text} side={l.kind === "del" ? "a" : "b"} /></span>
           </div>
           {below && <div className="inl">{below}</div>}
         </Fragment>
@@ -220,7 +219,7 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     return (
       <div className={`sc ${l.kind}${sel.has(i) ? " sel" : ""}`} onMouseEnter={pickable ? () => extend(i) : undefined}>
         <span className="ln" {...gut}>{side === "a" ? l.o : l.n}</span>
-        <span className="tx"><Text segs={segs.get(i)} text={l.text} side={side} /></span>
+        <span className="tx"><Code toks={tokAt(toks, i, l.kind, side)} segs={segs.get(i)} text={l.text} side={side} /></span>
       </div>
     );
   };

@@ -8,6 +8,9 @@ import { CommitAvatar } from "./Detail";
 import { DiffView, FileTabs, type FileTabsProps } from "./DiffView";
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
+import { langOf } from "../syntax";
+import { useDiffTokens } from "../useSyntax";
+import { Code } from "./Code";
 
 const LIMIT = 1000;
 const MINI_LINES = 40;
@@ -36,7 +39,7 @@ function Stat({ e }: { e: HistoryEntry }) {
   return <><span className="add-c">+{e.adds}</span> <span className="del-c">−{e.dels}</span></>;
 }
 
-function MiniDiff({ load }: { load: () => Promise<{ text: string; binary: boolean }> }) {
+function MiniDiff({ path, load }: { path: string; load: () => Promise<{ text: string; binary: boolean }> }) {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -45,15 +48,17 @@ function MiniDiff({ load }: { load: () => Promise<{ text: string; binary: boolea
     load().then((d) => live && setText(d.binary ? "" : d.text)).catch((e) => live && setErr(errText(e)));
     return () => { live = false; };
   }, [load]);
+  const lines = useMemo(() => (text ? parseDiff(text) : []), [text]);
+  const shown = useMemo(() => lines.slice(0, MINI_LINES), [lines]);
+  const toks = useDiffTokens(shown, useMemo(() => langOf(path), [path]));
   if (err) return <div className="empty">{err}</div>;
   if (text === null) return <div className="empty">{tr("載入中…")}</div>;
-  const lines = parseDiff(text);
   if (!lines.length) return <div className="empty">{tr("沒有內容差異")}</div>;
   return (
     <div className="fh-mini">
-      {lines.slice(0, MINI_LINES).map((l, i) => l.kind === "hunk"
+      {shown.map((l, i) => l.kind === "hunk"
         ? <div key={i} className="hunk"><span className="ht">{l.text}</span></div>
-        : <div key={i} className={`dl ${l.kind}`}><span className="ln">{l.o ?? ""}</span><span className="ln">{l.n ?? ""}</span><span className="sg">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span><span>{l.text || " "}</span></div>)}
+        : <div key={i} className={`dl ${l.kind}`}><span className="ln">{l.o ?? ""}</span><span className="ln">{l.n ?? ""}</span><span className="sg">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span><span><Code toks={toks.get(i)} text={l.text} /></span></div>)}
       {lines.length > MINI_LINES && <div className="fh-more">{tr("還有 {n} 行", { n: lines.length - MINI_LINES })}</div>}
     </div>
   );
@@ -160,7 +165,7 @@ export function useFileHistory(p: FileHistoryProps | null): { center: ReactNode;
       detail: entry ? p.renderCommit(entry.commit, entry.path, (
         <div className="fh-extra">
           <div className="grp">{tr("{path} 在這個提交的變更", { path: entry.path })}</div>
-          <MiniDiff load={loadMini} />
+          <MiniDiff path={entry.path} load={loadMini} />
           <div className="fh-acts">
             <button className="btn" onClick={() => p.onOpenDiff(entry)}>{tr("開啟完整差異")}</button>
             <button className="btn" onClick={() => p.onBlame(entry.commit.hash, entry.path)}>{tr("逐行追溯這一版")}</button>

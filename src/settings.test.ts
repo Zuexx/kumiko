@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SECTIONS, SETTING_DEFAULTS, LAYOUT_SETTINGS, currentSection, loadCloneRoot, loadCloneByOwner } from "./settings";
 import { loadTheme } from "./themes";
+import { loadSyntax } from "./syntaxScheme";
 import { loadStashView } from "./stash";
 import { loadFileMenuView } from "./fileMenu";
 import { loadFetchInterval } from "./autoFetch";
@@ -19,6 +20,7 @@ describe("設定頁", () => {
   it("恢復預設的值和各設定沒存過時讀到的一樣", () => {
     expect(SETTING_DEFAULTS).toEqual({
       theme: loadTheme(),
+      syntax: loadSyntax(empty),
       tabView: loadTabView(empty),
       undoView: loadUndoView(empty),
       prView: loadPrView(empty),

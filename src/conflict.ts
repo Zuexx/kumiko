@@ -141,3 +141,14 @@ export function loadConflictView(s: KV | undefined = ls()): ConflictView {
 export function saveConflictView(v: ConflictView, s: KV | undefined = ls()) {
   try { s?.setItem("kumiko.conflictView", v); } catch { /* 忽略 */ }
 }
+
+/** 上色用：把共同段落和每處衝突取的行（pick 拿第 n 處衝突要放的行）接成一份文件；start[si] 是第 si 段的第一行在文件裡的位置 */
+export function sideDoc(p: ParsedConflicts, pick: (c: ConflictSeg, n: number) => string[]): { lines: string[]; start: number[] } {
+  const lines: string[] = [], start: number[] = [];
+  let n = 0;
+  for (const s of p.segs) {
+    start.push(lines.length);
+    lines.push(...(s.kind === "ctx" ? s.lines : pick(s, n++)));
+  }
+  return { lines, start };
+}

@@ -7,6 +7,9 @@ import { CommitAvatar } from "./Detail";
 import { FileTabs, type FileTabsProps } from "./DiffView";
 import { IcClose } from "./icons";
 import { dateLocale, tr } from "../i18n";
+import { langOf } from "../syntax";
+import { useLineTokens } from "../useSyntax";
+import { Code } from "./Code";
 
 export interface BlameProps {
   repo: string;
@@ -59,6 +62,8 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
 
   const firsts = useMemo(() => (data ? blameBlocks(data.lines) : []), [data]);
   const levels = useMemo(() => (data ? ageLevels(data.commits) : []), [data]);
+  const texts = useMemo(() => (data ? data.lines.map((l) => l.text) : null), [data]);
+  const toks = useLineTokens(texts, useMemo(() => (top ? langOf(top.path) : null), [top]));
   // 右欄顯示的提交：選到的行，沒選就第一行
   const cur = data && data.lines.length ? data.commits[data.lines[pick ?? 0].c] : null;
   const curHash = cur && !cur.uncommitted ? cur.hash : null;
@@ -105,7 +110,7 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
       onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => enter(i, e.currentTarget),
       onClick: () => setPick(i),
     };
-    const text = <span className="tx">{l.text || " "}{p.view === "C" && pick === i && (
+    const text = <span className="tx"><Code toks={toks?.[i]} text={l.text} />{p.view === "C" && pick === i && (
       <span className="ghost">{!c.uncommitted && <CommitAvatar name={c.author} avatar={c.avatar} size={14} />}{who(c)}{!c.uncommitted && ` · ${relTime(c.time)} · ${c.summary}`}</span>
     )}</span>;
     if (p.view === "A") {

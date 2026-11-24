@@ -52,4 +52,4 @@ disable-model-invocation: true
 前沿空了（每個分支都走過）才算問完。然後：
 1. 寫規格 `docs/specs/YYYY-MM-DD-<名稱>-design.md`，沿用現有格式：為什麼做、目標、預設（標出哪些是我的決定）、不做、反目標、行為、怎麼驗。
 2. 請 user 確認規格。**user 確認前不動手。**
-3. 確認後在 PLAN.md 記一行定案，然後用 `/next-session --model sonnet` 交接，下一步寫 `/pstack 實作 <規格檔>`。
+3. 確認後在 PLAN.md 記一行定案，然後用 `/next-session --model opus` 交接，下一步寫 `/pstack 實作 <規格檔>`。

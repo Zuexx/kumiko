@@ -8,6 +8,7 @@
   --diff-add-strong: rgba(158, 206, 106, .22); --diff-del-strong: rgba(247, 118, 142, .22);
   --radius: 10px;
   --ours: #7aa2f7; --theirs: #bb9af7;
+  --syn-kw: #bb9af7; --syn-str: #c3e88d; --syn-num: #ff9e64; --syn-fn: #7aa2f7; --syn-type: #2ac3de; --syn-com: #5f6580; --syn-prop: #73daca;
   --font: "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
   --mono: "Noto Sans TC", "Microsoft JhengHei UI", sans-serif;
   --shadow: 0 12px 40px rgba(0, 0, 0, .45);
@@ -22,6 +23,7 @@
   --diff-add-strong: rgba(74, 222, 128, .24); --diff-del-strong: rgba(248, 113, 113, .24);
   --radius: 8px;
   --ours: #60a5fa; --theirs: #f472b6;
+  --syn-kw: #c792ea; --syn-str: #c3e88d; --syn-num: #f78c6c; --syn-fn: #82aaff; --syn-type: #ffcb6b; --syn-com: #6a7395; --syn-prop: #89ddff;
 }
 
 [data-theme="C"] {
@@ -32,6 +34,7 @@
   --diff-add-strong: rgba(5, 150, 105, .18); --diff-del-strong: rgba(220, 38, 38, .16);
   --shadow: 0 12px 40px rgba(30, 40, 70, .18);
   --ours: #2563eb; --theirs: #9333ea;
+  --syn-kw: #7c3aed; --syn-str: #0b7a5c; --syn-num: #b45309; --syn-fn: #1d4ed8; --syn-type: #0e7490; --syn-com: #8b93a1; --syn-prop: #9d174d;
   color-scheme: light;
 }
 
@@ -43,6 +46,7 @@
   --diff-add-strong: rgba(163, 190, 140, .22); --diff-del-strong: rgba(235, 111, 146, .22);
   --radius: 14px;
   --ours: #7fb4ca; --theirs: #c4a7e7;
+  --syn-kw: #c4a7e7; --syn-str: #f6c177; --syn-num: #ebbcba; --syn-fn: #9ccfd8; --syn-type: #7fb4ca; --syn-com: #6e6a86; --syn-prop: #ea9a97;
 }
 
 /* Lofi：暖光暈 + 底片顆粒 */

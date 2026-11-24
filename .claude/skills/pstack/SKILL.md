@@ -41,9 +41,9 @@ disable-model-invocation: true
 - **No 是可以的答案**：被問要不要加東西，照實判斷，不值得就說不值得。
 
 ## 模型與子代理
-- 實作 session 用 **Sonnet**。如果你是 Opus 卻在實作，先停下來：寫交接後用 `/next-session` 換成 Sonnet。實作真的需要 Opus，先向 user 申請並說明原因，核准才繼續。
+- 實作 session 用 **Opus**（11/23 user：不用再強制 Sonnet）。
 - **禁止派子代理。** 特殊情況（例如要同時查很多互不相關的東西）先向 user 提出：要做什麼、為什麼不能自己做、大概多耗多少，核准才開。
-- 上游靠子代理做到的「審查者沒看過實作者的推理」，這裡改用**獨立 session**：設計探索在規劃 session（Opus），實作在 Sonnet session，審查在新 pane 的 Opus session（`/next-session` 的審查模式）。
+- 上游靠子代理做到的「審查者沒看過實作者的推理」，這裡改用**獨立 session**：設計探索在規劃 session（Opus），實作在實作 session，審查在新 pane 的 Opus session（`/next-session` 的審查模式）。
 
 ## 自主權
 - 直接做：讀寫專案檔案、本機分支、提交、跑測試、做小樣、合回本機 main。
@@ -60,7 +60,7 @@ disable-model-invocation: true
 **審查者做的事**（對照 user 的目標和規格檔）：
 - 範圍是這個分支和 main 的差異。
 - 試著把改動弄壞。**每個發現都要用實際執行證明**（測試、指令輸出、在暫存目錄建的 git 儲存庫），沒跑過的不要報。
-- 只回報、不修改程式或測試。報告寫到 `.decisions/audit-<任務>.md`：目標、發現（附重現方式）、捨棄的懷疑。寫完用 `/next-session`（sonnet）交棒給新的實作 session 去修。
+- 只回報、不修改程式或測試。報告寫到 `.decisions/audit-<任務>.md`：目標、發現（附重現方式）、捨棄的懷疑。寫完用 `/next-session`（opus）交棒給新的實作 session 去修。
 
 **新的實作 session 收到報告後：** 逐條判斷。輸出確實顯示失敗、且失敗違反目標的才算數，修掉並補測試；不成立的寫明理由。審查是第二意見，不是命令，但不能無視。
 
