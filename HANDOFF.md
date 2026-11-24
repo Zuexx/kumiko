@@ -3,6 +3,23 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 下一個 session（2026-11-24，模型：opus）
+- 目標：「整理提交」實作完成，等獨立審查後修正並合回 main。
+- 現況：分支 `feat/organize-commits`，單位 1～9 都已提交（最後一筆 f5b0867「整理提交：e2e 流程（未在真 app 跑過）」），工作目錄乾淨。測試：vitest 459 passed、Rust 492 passed，`pnpm build` 通過。審查 session 已開，報告會寫到 `.decisions/audit-organize-commits.md`。
+- 下一步（審查者交棒後）：讀報告、逐條照 pstack 標準判斷、修站得住的並補測試、跑 `pnpm build && pnpm test && pnpm test:rust`，再做計畫單位 11：`git merge --no-ff feat/organize-commits` 進 main，更新 PLAN.md 進度與這份交接。
+- 已定案（不要再問 user）：
+  - `git rebase -i --autostash --empty=drop -c rebase.updateRefs=false`；`GIT_SEQUENCE_EDITOR` 換待辦、`GIT_EDITOR` 跑 `<gitdir>/kumiko/organize/editor.sh`；合併＝pick/reword＋fixup；衝突後靠 `<gitdir>/kumiko/organize/state.json` 認出，完成記成 `Kind::Organize`。
+  - 英文名稱 "Clean up commits"。
+- 注意（要跟 user 報告的偏離與未驗證）：
+  - 工具列按鈕在沒有可整理的提交或被擋住時直接不顯示（規格是灰掉寫原因）；右鍵／指令面板打開被擋時會跳原因。
+  - C 版面不會把範圍外的提交圖列變暗（B 會整張調暗）。
+  - A 對話框有改動時點外面不關。
+  - 後端測試寫的時候沒先看到失敗那一步。
+  - e2e `e2e/flows/organize.ts` 沒在真 app 跑過；Windows 沒驗，靠 CI。
+  - Rust 測試 `commands::tests::log_with_bigger_limit_keeps_the_same_order_for_loaded_rows` 偶發失敗過，再出現就查。
+  - beta.10 更新與語法上色 user 還沒回報。README 拖放「變基」與版本徽章 beta.2 待修（user 沒要求）。
+  - 新介面文字包 `tr` 並在 `src/locales/en.ts` 加英文；回覆 user 用繁體中文；不派子代理。
+
+## 11/24 整理提交開工前
 - 目標：照實作計畫做「整理提交」（互動式 rebase，介面不提 rebase）。
 - 現況：分支 `feat/organize-commits`（從 main 切出），只有一筆提交：計畫檔 `docs/plans/2026-11-24-organize-commits.md`。還沒寫任何程式。main 上的測試數字：vitest 448 passed、Rust 469 passed。
 - 下一步：`/pstack 實作 docs/plans/2026-11-24-organize-commits.md`（規格 `docs/specs/2026-11-23-organize-commits-design.md`）。在 `feat/organize-commits` 上照計畫的「工作單位」1→11 做，每個單位先寫失敗的測試。
