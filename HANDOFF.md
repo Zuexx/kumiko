@@ -2,9 +2,18 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
-## 下一個 session（2026-11-24 整理提交已合回 main，模型：opus）
-- 目標：等 user 決定下一步（推送 main、發 beta.11 讓 user 試整理提交，或做別的）。
-- 現況：本機 main 在 8d0483c「合併：整理提交」，**還沒推送**。分支 `feat/organize-commits` 還在（合回後可刪，先問 user）。測試：`pnpm build` 過、vitest 459 passed、Rust 496 passed。
+## 下一個 session（2026-11-24 繼續路線修完，模型：opus）
+- 目標：等 user 決定推送 main／發 beta.11。
+- 現況：本機 main 在 bcaabff「合併：整理提交的繼續路線修正」（含 fbe8d56），**還沒推送**。分支 `feat/organize-commits` 還在（刪前先問 user）。測試：`pnpm build` 過、vitest 459 passed、Rust 500 passed。
+- 審查報告 `.decisions/audit-organize-fixes.md` 三條都成立、都修了（先寫失敗測試）：
+  1. `on_stop()`：沒有衝突檔案但有沒加入的已追蹤改動（git 拒絕繼續）→ 不 abort，停在原處，錯誤列出檔案。測試 `continue_refused_for_unstaged_edit_keeps_it`。順便：衝突沒解完按繼續，錯誤改用 git 在 stdout 的話（以前是空字串），測試 `continue_with_unresolved_conflict_says_why`。
+  2. 繼續後被 hook 擋下：仍放棄（停著也只能放棄，hook 會再擋），但訊息明說「解好的衝突也一併放棄」。測試 `rejected_after_continue_says_resolution_is_discarded`。
+  3. `reason()` 改吃整個 Output：逐行去掉進度、Could not apply、amend／continue 提示，保留每一段；stderr 空就用 stdout。測試 `hook_reason_keeps_every_paragraph`。
+- 注意：沒加入的「未追蹤」檔案不算（abort 不會刪未追蹤檔，但若同路徑在原分支被追蹤會被蓋掉，極少見，沒處理）。前端遇到繼續失敗而 rebase 還在的情況，沿用原本「衝突沒解完」那條路，沒在真 app 看過。其他沿用下面段落。
+
+## 11/24 afa44ce 送審時
+- 目標：afa44ce（修審查三條）送獨立審查中（user 11/24 核准），報告在 `.decisions/audit-organize-fixes.md`；審查完照報告修，再等 user 決定推送／發 beta.11。審查完成前不要推送 main。
+- 現況：本機 main 在 8d0483c「合併：整理提交」，**還沒推送**；HANDOFF.md 這段改動沒提交。分支 `feat/organize-commits` 還在（合回後可刪，先問 user）。測試：`pnpm build` 過、vitest 459 passed、Rust 496 passed。
 - 審查報告 `.decisions/audit-organize-commits.md` 3 條都成立、都修了（commit afa44ce），每條先寫失敗測試再修：
   1. `pending()` 對不上時不再刪 `<gitdir>/kumiko/organize/`（套用剛開始、記號還沒寫時被狀態輪詢刪掉）。測試 `status_polling_during_apply_does_not_break_it`。
   2. rebase 帶 `-c core.commentChar=\x01`，`#` 開頭的訊息行與內文保留；git 自己的註解用同一個字元照樣被刪。測試 `hash_lines_in_message_are_kept`、`hash_lines_survive_conflict_and_continue`。
