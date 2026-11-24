@@ -99,13 +99,38 @@ function push(line: Tok[], t: string, c: Syn | null) {
   else line.push({ t, c });
 }
 
-/** 整段上色後切回每一行；超長的行不上色（換成空行送進去，不影響前後的狀態太多）；行數超過上限或結果對不上原文時回 null */
+/** 同步上色的上限：行數與總字數都不能超過，超過交給背景執行緒（JS 這類規則多的語言，30 萬字約 0.9 秒） */
+const SYNC_LINES = 300;
+const SYNC_CHARS = 20000;
+export function syncOk(texts: { length: number }[]): boolean {
+  if (texts.length > SYNC_LINES) return false;
+  let n = 0;
+  for (const t of texts) n += t.length;
+  return n <= SYNC_CHARS;
+}
+
+/** 整段上色後切回每一行；超長的行不上色，並在那裡把上色切成前後兩段（換成空行會讓它結束的註解／字串變成沒結束，後面整片顏色錯）；行數超過上限或結果對不上原文時回 null */
 export function highlightLines(src: string[], lang: Lang): Tok[][] | null {
   if (src.length > MAX_LINES) return null;
-  const long = src.map((l) => l.length > MAX_LINE);
+  const out: Tok[][] = [];
+  let from = 0;
+  for (let i = 0; i <= src.length; i++) {
+    if (i < src.length && src[i].length <= MAX_LINE) continue;
+    if (i > from) {
+      const r = highlightRun(src.slice(from, i), lang);
+      if (!r) return null;
+      out.push(...r);
+    }
+    if (i < src.length) out.push([{ t: src[i], c: null }]);
+    from = i + 1;
+  }
+  return out;
+}
+
+function highlightRun(src: string[], lang: Lang): Tok[][] | null {
   let html: string;
   try {
-    html = hljs.highlight(src.map((l, i) => (long[i] ? "" : l)).join("\n"), { language: lang, ignoreIllegals: true }).value;
+    html = hljs.highlight(src.join("\n"), { language: lang, ignoreIllegals: true }).value;
   } catch { return null; }
   const out: Tok[][] = [[]];
   // 堆疊直接放每一層生效的分類（自己沒有就沿用外層）
@@ -130,27 +155,28 @@ export function highlightLines(src: string[], lang: Lang): Tok[][] | null {
     }
   }
   if (out.length !== src.length) return null;
-  for (let i = 0; i < src.length; i++) {
-    if (long[i]) out[i] = [{ t: src[i], c: null }];
-    else if (out[i].map((t) => t.t).join("") !== src[i]) return null;
-  }
+  for (let i = 0; i < src.length; i++) if (out[i].map((t) => t.t).join("") !== src[i]) return null;
   return out;
 }
 
-/** 差異每列的片段（索引同 lines）：每個區塊拆成舊版（前後文＋刪除）與新版（前後文＋新增）各自整段上色 */
+/** 並排左欄（舊版）的前後文行，舊版的上色存在負索引 -1-i；其他情況用 i */
+export function tokAt(m: Map<number, Tok[]>, i: number, kind: DiffLine["kind"], side?: "a" | "b"): Tok[] | undefined {
+  return side === "a" && kind === "ctx" && m.has(-1 - i) ? m.get(-1 - i) : m.get(i);
+}
+
+/** 差異每列的片段（索引同 lines）：每個區塊拆成舊版（前後文＋刪除）與新版（前後文＋新增）各自整段上色；前後文的舊版結果另存在 -1-i */
 export function diffTokens(lines: DiffLine[], lang: Lang | null): Map<number, Tok[]> {
   const m = new Map<number, Tok[]>();
   if (!lang) return m;
   if (lines.filter((l) => l.kind !== "hunk" && l.kind !== "note").length > MAX_LINES) return m;
-  const flush = (ix: number[]) => {
+  const flush = (ix: number[], old: boolean) => {
     if (!ix.length) return;
     const r = highlightLines(ix.map((i) => lines[i].text), lang);
-    if (r) ix.forEach((i, k) => m.set(i, r[k]));
+    if (r) ix.forEach((i, k) => m.set(old && lines[i].kind === "ctx" ? -1 - i : i, r[k]));
   };
   let oldIx: number[] = [], newIx: number[] = [];
   const end = () => {
-    // 前後文兩邊都有，先算舊版再算新版，新版的結果覆蓋前後文
-    flush(oldIx); flush(newIx);
+    flush(oldIx, true); flush(newIx, false);
     oldIx = []; newIx = [];
   };
   lines.forEach((l, i) => {

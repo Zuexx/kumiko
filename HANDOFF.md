@@ -2,11 +2,11 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
-## 下一個 session（2026-11-24，模型：opus）
-- 目標：語法上色合回 main、單獨發一版；之後實作「整理提交」（另一版）。
-- 現況：分支 `feat/syntax-highlight`，工作目錄乾淨，`main..HEAD` 有 4 個語法上色提交（7d0e7c7、84253e3、db055de、8f55e21）。測試：`pnpm build` 通過、vitest 445 passed、Rust 469 passed。已開獨立審查 session，報告會寫到 `.decisions/audit-syntax-highlight.md`。
+## 下一個 session（2026-11-24，模型：sonnet）
+- 目標：語法上色修掉審查發現後合回 main、單獨發一版；之後實作「整理提交」（另一版）。
+- 現況：分支 `feat/syntax-highlight`，只有本檔（HANDOFF.md）是沒提交的改動（審查報告在 gitignore 的 `.decisions/`），合回前一起提交，`main..HEAD` 有語法上色提交 7d0e7c7、84253e3、db055de、8f55e21、e75259b。測試（審查者 11/24 實測）：`pnpm build` 通過、vitest 445 passed、Rust 469 passed。**獨立審查已完成**，報告 `.decisions/audit-syntax-highlight.md` 有 3 條發現（F1 超長行讓後面顏色錯掉、F2 同步門檻只看行數會卡主執行緒、F3 並排左欄前後文用新版上色），每條附重現碼。
 - 下一步：
-  1. 讀 `.decisions/audit-syntax-highlight.md`，照 pstack 的判斷標準逐條處理，站得住的修並補測試，跑 `pnpm build && pnpm test && pnpm test:rust`。
+  1. 讀 `.decisions/audit-syntax-highlight.md`，照 `.claude/skills/pstack/SKILL.md`「拷問改動」的判斷標準逐條處理：輸出確實顯示失敗、且違反規格目標／反目標的才修，修掉並先補會失敗的測試；不成立的在報告後面寫明理由。跑 `pnpm build && pnpm test && pnpm test:rust`，貼出數字。
   2. `git checkout main && git merge --no-ff feat/syntax-highlight`，更新 PLAN.md 進度與本檔。
   3. 問 user 後才推送與發版（`pnpm release`）。
   4. 再 `/pstack 實作 docs/specs/2026-11-23-organize-commits-design.md`（從 main 切 `feat/organize-commits`）。

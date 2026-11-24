@@ -9,7 +9,7 @@ import { anchorOf } from "../lineComments";
 import { buildPatch, changeIndices, rangeIndices } from "../patch";
 import { pairs, splitRows } from "../splitDiff";
 import { wordDiff, type Seg } from "../wordDiff";
-import { langOf } from "../syntax";
+import { langOf, tokAt } from "../syntax";
 import { useDiffTokens } from "../useSyntax";
 import { Code } from "./Code";
 import { IcClose } from "./icons";
@@ -219,7 +219,7 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     return (
       <div className={`sc ${l.kind}${sel.has(i) ? " sel" : ""}`} onMouseEnter={pickable ? () => extend(i) : undefined}>
         <span className="ln" {...gut}>{side === "a" ? l.o : l.n}</span>
-        <span className="tx"><Code toks={toks.get(i)} segs={segs.get(i)} text={l.text} side={side} /></span>
+        <span className="tx"><Code toks={tokAt(toks, i, l.kind, side)} segs={segs.get(i)} text={l.text} side={side} /></span>
       </div>
     );
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffTokens, highlightLines, langOf, pieces, type Tok } from "./syntax";
+import { diffTokens, highlightLines, langOf, pieces, syncOk, tokAt, type Tok } from "./syntax";
 import { loadSyntax, saveSyntax, SYNTAX_SCHEMES } from "./syntaxScheme";
 import { parseDiff } from "./diff";
 
@@ -83,13 +83,35 @@ describe("差異上色", () => {
     const lines = parseDiff(text);
     const m = diffTokens(lines, "typescript");
     expect(m.has(0)).toBe(false); // 區塊標頭不上色
-    for (const [i, toks] of m) expect(join(toks)).toBe(lines[i].text);
+    for (const [k, toks] of m) expect(join(toks)).toBe(lines[k < 0 ? -1 - k : k].text);
     expect(cls(m.get(2)!, "let")).toBe("kw"); // 舊版：註解在 */ 結束
     expect(m.get(3)!.every((t) => t.c === "com")).toBe(true); // 新版：還在註解裡
     expect(cls(m.get(4)!, "let")).toBe("kw");
   });
   it("沒有語言就是空的", () => {
     expect(diffTokens(parseDiff("@@ -1 +1 @@\n-a\n+b"), null).size).toBe(0);
+  });
+});
+
+describe("審查修正", () => {
+  it("F1 超長行結束註解／字串，後面的行不會整片錯色", () => {
+    const a = highlightLines(["/* doc", "x".repeat(1100) + " */", "const a = 1;"], "typescript")!;
+    expect(cls(a[2], "const")).toBe("kw");
+    const b = highlightLines(["const s = `", "y".repeat(1100) + "`;", "const a = 1;"], "typescript")!;
+    expect(cls(b[2], "const")).toBe("kw");
+    expect(join(a[1])).toBe("x".repeat(1100) + " */");
+  });
+  it("F2 同步門檻看總字數", () => {
+    expect(syncOk(Array(300).fill("a = 1;"))).toBe(true);
+    expect(syncOk(Array(301).fill("a"))).toBe(false);
+    expect(syncOk(Array(150).fill("x".repeat(990)))).toBe(false);
+  });
+  it("F3 並排左欄的前後文用舊版上色", () => {
+    const d = parseDiff(["@@ -1,3 +1,2 @@", "-/*", " int a = 1;", " */"].join("\n"));
+    const m = diffTokens(d, "c");
+    expect(tokAt(m, 2, "ctx", "a")!.every((t) => t.c === "com")).toBe(true); // 舊版：還在註解裡
+    expect(tokAt(m, 2, "ctx", "b")!.some((t) => t.c !== "com")).toBe(true); // 新版：程式碼
+    expect(tokAt(m, 1, "del", "a")).toBe(m.get(1));
   });
 });
 
