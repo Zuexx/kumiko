@@ -18,6 +18,7 @@ mod github;
 mod github_http;
 mod history;
 mod new_repo;
+mod organize;
 mod pr;
 mod remote_repos;
 mod files;
@@ -171,6 +172,9 @@ pub fn run() {
             commands::delete_branch,
             commands::delete_branches,
             branch_status::branch_status,
+            organize::organize_range,
+            organize::organize_count,
+            organize::organize_commits,
             worktree::worktree_list,
             worktree::worktree_add,
             worktree::worktree_remove,

@@ -55,6 +55,7 @@ UI 效果優先於功能數量。每個畫面先出小樣讓 user 選，再實�
 - 11/23 語法上色：小樣 design/highlight.html，user 選 A 柔和／B 鮮明／C 極簡三種都留、預設 A，另有關閉（設定頁「外觀」，`kumiko.syntax`）；套用到所有唯讀程式碼畫面；規格 docs/specs/2026-11-23-syntax-highlight-design.md，user 已確認；先做這個、單獨發一版
 - 11/24 語法上色：實作完成、獨立審查 3 條（超長行、同步門檻、並排左欄）都修了，已合回 main（本機，尚未推送／發版；e2e 沒在真 app 跑過）
 - 11/23 整理提交（互動式 rebase）：小樣 design/organize.html，user 選 A 中央對話框／B 提交圖就地／C 右側面板三種都留、預設 A（`kumiko.organizeView`）；只整理未推送、合併提交之後的；合併／改訊息／調順序／丟掉；autostash；衝突進衝突編輯器；合併訊息預設用最早那筆；規格 docs/specs/2026-11-23-organize-commits-design.md，user 已確認；接在語法上色之後
+- 11/24 整理提交：實作計畫 docs/plans/2026-11-24-organize-commits.md（用 git rebase -i＋Kumiko 準備的待辦與訊息，編輯器做法已在 macOS 實測），分支 feat/organize-commits
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段

@@ -10,6 +10,7 @@ import { REF_EDIT_VIEWS, type RefEditView } from "./refEdit";
 import { NEW_REPO_VIEWS, type NewRepoView } from "./newRepo";
 import { STASH_VIEWS, type StashView } from "./stash";
 import { FILE_MENU_VIEWS, type FileMenuView } from "./fileMenu";
+import { ORGANIZE_VIEWS, type OrganizeView } from "./organize";
 import type { FetchInterval } from "./autoFetch";
 import { BLAME_VIEWS, DIFF_LAYOUTS, HISTORY_VIEWS, type BlameView, type DiffLayout, type HistoryView } from "./history";
 import { tr } from "./i18n";
@@ -30,6 +31,7 @@ export interface Settings {
   newRepoView: NewRepoView;
   stashView: StashView;
   fileMenuView: FileMenuView;
+  organizeView: OrganizeView;
   /** 自動擷取間隔（分鐘），0＝關閉 */
   fetchInterval: FetchInterval;
   /** 下載位置；空字串＝預設（家目錄/Documents/GitHub） */
@@ -42,7 +44,7 @@ export type LayoutKey = Exclude<SettingKey, "theme" | "syntax" | "cloneRoot" | "
 
 export const SETTING_DEFAULTS: Settings = {
   theme: "B", syntax: "A", tabView: "C", undoView: "A", prView: "A", conflictView: "C", mergeView: "A", refEditView: "A",
-  historyView: "A", blameView: "A", diffLayout: "auto", newRepoView: "A", stashView: "A", fileMenuView: "B", fetchInterval: 10,
+  historyView: "A", blameView: "A", diffLayout: "auto", newRepoView: "A", stashView: "A", fileMenuView: "B", organizeView: "A", fetchInterval: 10,
   cloneRoot: "", cloneByOwner: true,
 };
 
@@ -65,7 +67,7 @@ export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
 export type SectionId = "look" | "layout" | "confirm" | "sync" | "acct" | "about";
 export const SECTIONS: { id: SectionId; label: string; lead: string; keys: SettingKey[]; later?: boolean }[] = [
   { id: "look", label: tr("外觀"), lead: tr("整個介面的配色與程式碼的語法上色。"), keys: ["theme", "syntax"] },
-  { id: "layout", label: tr("版面"), lead: tr("各個面板出現的位置。"), keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout", "newRepoView", "stashView", "fileMenuView"] },
+  { id: "layout", label: tr("版面"), lead: tr("各個面板出現的位置。"), keys: ["tabView", "undoView", "prView", "historyView", "blameView", "diffLayout", "newRepoView", "stashView", "fileMenuView", "organizeView"] },
   { id: "confirm", label: tr("編輯與確認"), lead: tr("衝突編輯器與操作前確認窗的樣式。"), keys: ["conflictView", "mergeView", "refEditView"] },
   { id: "sync", label: tr("同步"), lead: tr("和遠端保持同步的方式。"), keys: ["fetchInterval"] },
   { id: "acct", label: tr("帳號"), lead: tr("連接 Git 服務後，就能在 Kumiko 裡開啟遠端儲存庫、看 PR。"), keys: ["cloneRoot", "cloneByOwner"] },
@@ -167,6 +169,14 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
       A: [TB, SIDE, ["b", 56, 30, 20, 30], ["h", 34, 40, 20, 18]],
       B: [TB, SIDE, DIM, ["h", 30, 26, 40, 50]],
       C: [TB, SIDE, ["b", 78, 12, 22, 88], ["h", 62, 34, 34, 22]],
+    }),
+  },
+  organizeView: {
+    title: tr("整理提交的版面"), hint: tr("按工具列「整理提交」時，清單要出現在哪裡。"),
+    opts: withThumbs(ORGANIZE_VIEWS, {
+      A: [TB, SIDE, DIM, ["h", 22, 18, 56, 66]],
+      B: [TB, SIDE, ["h", 24, 14, 74, 40], ["b", 24, 58, 74, 38]],
+      C: [TB, SIDE, ["b", 22, 12, 46, 88], ["h", 68, 12, 32, 88]],
     }),
   },
   refEditView: {

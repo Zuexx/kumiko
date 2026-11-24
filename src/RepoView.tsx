@@ -16,6 +16,8 @@ import { IgnoreCard, IgnoreDialog } from "./components/IgnorePanel";
 import { ConflictEditor } from "./components/ConflictEditor";
 import type { ConflictView } from "./conflict";
 import { wipFiles } from "./wip";
+import { firstParents, type OrganizeView } from "./organize";
+import { useOrganize } from "./components/Organize";
 import { canDrop, type MergeView } from "./merge";
 import { MergeConfirm } from "./components/MergeConfirm";
 import { ActionConfirm } from "./components/ActionConfirm";
@@ -39,7 +41,7 @@ import { PrDetail } from "./components/PrDetail";
 import { PrFrame } from "./components/PrFrame";
 import { PrCreate } from "./components/PrCreate";
 import { isMac, type TabView } from "./tabs";
-import { IcBranch, IcFetch, IcGlobe, IcHistory, IcPalette, IcPop, IcPull, IcPush, IcRedo, IcSearch, IcStash, IcUndo } from "./components/icons";
+import { IcBranch, IcFetch, IcGlobe, IcHistory, IcPalette, IcPop, IcOrganize, IcPull, IcPush, IcRedo, IcSearch, IcStash, IcUndo } from "./components/icons";
 import { afterPick, backRange, isTypingTarget, remoteConfirm, stepPlain, type UndoView } from "./undo";
 import { UndoHistory } from "./components/UndoHistory";
 import { useBranchOps } from "./components/useBranchOps";
@@ -97,7 +99,7 @@ export interface RepoViewProps {
   panes: Panes; setPanes: (p: Panes) => void;
   cols: GraphCols; setCols: (c: GraphCols) => void;
   conflictView: ConflictView; mergeView: MergeView; refEditView: RefEditView; prView: PrView; undoView: UndoView;
-  historyView: HistoryView; blameView: BlameView; stashView: StashView; fileMenuView: FileMenuView; fetchInterval: FetchInterval;
+  historyView: HistoryView; blameView: BlameView; stashView: StashView; fileMenuView: FileMenuView; organizeView: OrganizeView; fetchInterval: FetchInterval;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
   /** 工具列「儲存庫」區塊的選單 */
@@ -123,7 +125,7 @@ export interface RepoViewProps {
 const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
 
 /** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
-export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, fetchInterval, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, onOpenPath, onCloseRoot, gh, reloadGh }: RepoViewProps) {
+export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, organizeView, fetchInterval, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, onOpenPath, onCloseRoot, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
@@ -350,6 +352,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     }
   }, [repo, refresh, toast, prs.refresh, loadRemoteTags]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const org = useOrganize({ root: repo?.root ?? null, view: organizeView, active, busy: !!busy, headHash: refs?.headHash ?? null,
+    stamp: `${status?.operation}|${refs?.headBranch}|${refs?.refs.map((r) => r.hash).join()}`, run, toast, onSelect: jump });
   const ops = useBranchOps({ root, refs, busy: !!busy, run, toast, onOpenPath, onCloseRoot, onToggleHidden: (names) => setHidden((h) => toggleHidden(h, names)) });
 
   const checkoutRef = (r: Ref) => {
@@ -444,13 +448,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           { label: tr("新增一個提交來抵消它"), onClick: act("revert"), disabled: m.revert ?? undefined },
           { label: m.resetLabel, onClick: act("reset"), disabled: m.reset ?? undefined, danger: m.resetDanger },
         ] : []),
+        ...(refs?.headBranch && org.count && firstParents(refs.headHash, org.count, (h) => byHash.get(h)?.parents[0]).has(hash)
+          ? [{ sep: true as const }, { label: tr("從這裡開始整理提交…"), onClick: () => org.open(hash) }] : []),
         { sep: true },
         { label: tr("複製提交編號"), onClick: () => copy(hash) },
         ...(c ? [{ label: tr("複製摘要"), onClick: () => copy(c.subject) }] : []),
       ] });
     };
     api.actionPreview(repo.root, hash).then(open).catch(() => open(null));
-  }, [byHash, repo, refs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [byHash, repo, refs, org.count, org.open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast(tr("已複製"))).catch(() => {});
 
@@ -520,8 +526,9 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     run("resolve", fn, next ? tr("已解決 {path}", { path }) : tr("衝突都解決了")).then(() => (next ? openConflict(next.path) : setDiffTarget(null)));
   };
   const abortOp = () => repo && status?.operation && setDialog({
-    kind: "confirm", danger: true, ok: tr("中止"),
-    title: tr("中止這次操作？"), text: tr("會回到開始之前的狀態，已經解決的衝突也會一起丟掉。"),
+    kind: "confirm", danger: true, ok: status.organize ? tr("放棄整理") : tr("中止"),
+    title: status.organize ? tr("放棄這次整理？") : tr("中止這次操作？"),
+    text: status.organize ? tr("提交和未提交的改動都會回到整理之前的樣子，已經解決的衝突也會一起丟掉。") : tr("會回到開始之前的狀態，已經解決的衝突也會一起丟掉。"),
     onOk: () => run("abort", () => api.abortOperation(repo.root), tr("已中止")).then(() => { setDiffTarget(null); offerPop(); }),
   });
   const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? tr("合併完成") : tr("已繼續")).then(offerPop);
@@ -779,7 +786,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || e.altKey) return;
-      if (isTypingTarget(document.activeElement) || busy || undoAsk || dialog || merging || acting || rejected) return;
+      if (isTypingTarget(document.activeElement) || busy || undoAsk || dialog || merging || acting || rejected || org.opened) return;
       e.preventDefault();
       if (e.shiftKey) { if (nextRedo) redoN(1); } else if (nextUndo) undoSteps_(1);
     };
@@ -990,6 +997,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     { id: "commit", label: tr("提交…"), run: startCommit, off: wipCount === 0 },
     { id: "branch", label: tr("建立分支…"), keys: SHORTCUTS.branch, run: () => newBranch(selected && selected !== WIP ? selected : null) },
     { id: "tidy", label: tr("整理分支…"), run: ops.openTidy, off: !refs },
+    { id: "organize", label: tr("整理提交…"), run: () => org.open(), off: !org.count },
     { id: "worktree", label: tr("新增工作樹…"), run: ops.openAdd, off: !refs },
     { id: "stash", label: tr("暫存目前的變更…"), keys: SHORTCUTS.stash, run: stashAsk, off: wipCount === 0 },
     { id: "pop", label: tr("取出最新的暫存"), run: () => refs?.stashes[0] && applyStash(refs.stashes[0], false), off: !refs?.stashes.length },
@@ -1056,7 +1064,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       e.preventDefault(); // F5 不要重新載入畫面
       if (id === "palette" || id === "search") return openPal();
       if (id === "shortcuts") return setSheet((v) => !v);
-      if (busy || dialog || merging || acting || rejected || undoAsk || sheet) return;
+      if (busy || dialog || merging || acting || rejected || undoAsk || sheet || org.opened) return;
       const a = acts.find((x) => x.id === id);
       if (a && !a.off) a.run();
     };
@@ -1134,6 +1142,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         })}
         {tbBtn("pull", tr("拉取"), IcPull, pullNow, status?.behind || headRef?.behind, !headRef?.upstream)}
         {tbBtn("push", tr("推送"), IcPush, push, status?.ahead || headRef?.ahead, !refs?.headBranch)}
+        {org.count > 0 && tbBtn("organize", tr("整理提交"), IcOrganize, () => org.open(), org.count, org.opened, { title: tr("合併、改訊息、調順序或丟掉還沒推送的提交") })}
         {ghOrigin && <AccountChip gh={gh} onChanged={reloadGh} toast={toast} />}
         {tbBtn("branch", tr("分支"), IcBranch, () => newBranch(selCommit ? selCommit.hash : null))}
         {tbBtn("stash", tr("暫存"), IcStash, stashAsk, undefined, wipCount === 0)}
@@ -1232,7 +1241,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             }} />
         ) : <div className="side">{tabView === "C" ? tabs : null}</div>}
 
-        <div className="center">
+        <div className={`center${org.center ? " org-dim" : ""}`}>
+          {org.center}
           {refs && status ? (
             <CommitGraph rows={rows} layout={graph.rows} maxLanes={graph.maxLanes} theme={T} pills={pills}
               selected={selected} focus={focus} matches={matches} wipText={tr("{wipCount} 個檔案已變更", { wipCount })} scrollTo={scrollTo}
@@ -1272,7 +1282,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         </div>
 
         <div className="detail">
-          {prView === "A" && prPane ? <PrFrame view="A" active={active} onClose={closePr}>{prPane}</PrFrame> : (
+          {org.detail ? org.detail : prView === "A" && prPane ? <PrFrame view="A" active={active} onClose={closePr}>{prPane}</PrFrame> : (
             <>
           {fileOverlay?.detail ? fileOverlay.detail : selected === WIP && status ? (
             <WipDetail status={status} headBranch={refs?.headBranch ?? null} treeMode={treeMode} setTreeMode={setTreeMode}
@@ -1345,6 +1355,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             prs.refresh();
           }} />
       )}
+      {org.overlay}
       {dialog && <Dialog spec={dialog} onClose={closeDialog} />}
       {ops.nodes}
       {sheet && <ShortcutSheet mac={mac} onClose={() => setSheet(false)} />}

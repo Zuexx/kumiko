@@ -1,0 +1,67 @@
+/* 整理提交：清單、工具、摘要、圖解（A 對話框／B 提交圖上方／C 右欄共用） */
+.org { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.org h3 { margin: 0; font-size: 15px; }
+.org-sub { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 2px; }
+.org-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.org-tools button { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 7px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+.org-tools button:hover:not(:disabled) { border-color: var(--muted); }
+.org-tools button:disabled { opacity: .4; cursor: default; }
+.org-tools button.danger { color: var(--del); }
+.org-tools button.r { margin-left: auto; }
+
+.org-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.org-list .ci { display: grid; grid-template-columns: 18px 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--panel); cursor: default; }
+.org-list .ci:last-child { border-bottom: 0; }
+.org-list .ci.sel { background: var(--sel); }
+.org-list .ci.drag { opacity: .4; }
+.org-list .ci.over { box-shadow: inset 0 2px 0 var(--accent); }
+.org-list .ci .hd { color: var(--muted); cursor: grab; text-align: center; }
+.org-list .ci input[type=checkbox] { margin: 0; padding: 0; width: auto; accent-color: var(--accent); }
+.org-list .ci .m { min-width: 0; }
+.org-list .ci .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-list .ci .t input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 5px; padding: 2px 6px; outline: none; margin: 0; }
+.org-list .ci .s { color: var(--muted); font-size: 11.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-list .chip { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.org-list .chip.sq { color: var(--accent); border-color: var(--accent); }
+.org-list .chip.rw { color: var(--mod); border-color: var(--mod); }
+.org-list .chip.dr { color: var(--del); border-color: var(--del); }
+.org-list .chip.mv { color: var(--ren); border-color: var(--ren); }
+.org-list .ci.dropped .t { text-decoration: line-through; color: var(--muted); }
+.org-list .ci.locked { opacity: .45; }
+.org-list .ci.locked .hd { cursor: default; }
+.org-lockline { padding: 6px 10px; font-size: 11.5px; color: var(--muted); background: var(--panel2); border-bottom: 1px solid var(--line); }
+
+.org-summary { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; line-height: 1.7; font-size: 12.5px; }
+.org-summary .w { color: var(--del); }
+.org-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.org-actions .tip { margin-right: auto; color: var(--muted); font-size: 11.5px; }
+.org-actions .btn, .org-banner .btn { padding: 6px 14px; font-size: 12.5px; }
+
+/* 前後圖解 */
+.org-diag { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr); gap: 6px; align-items: start; }
+.org-diag h5 { margin: 0 0 6px; font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: .04em; }
+.org-diag .arrow { align-self: center; color: var(--muted); text-align: center; font-size: 16px; }
+.org-diag .col { display: flex; flex-direction: column; }
+.org-diag .dn { display: flex; align-items: center; gap: 7px; height: 24px; font-size: 11.5px; position: relative; padding-left: 4px; min-width: 0; }
+.org-diag .dn::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px; background: var(--ren); opacity: .6; }
+.org-diag .dn i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ren); background: var(--bg); position: relative; flex: none; margin-left: 1px; }
+.org-diag .dn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-diag .dn.gone { opacity: .35; text-decoration: line-through; }
+.org-diag .dn.base { color: var(--muted); }
+.org-diag .dn.base i { border-color: var(--muted); }
+.org-diag .dn.sq i { border-color: var(--accent); background: var(--accent); }
+
+/* A：中央對話框 */
+.modal.org-dialog { width: min(880px, calc(100% - 32px)); max-height: 84vh; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; padding: 18px 20px; }
+.org-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+/* B：提交圖上方 */
+.org-inplace { flex: none; max-height: 55%; overflow: auto; border-bottom: 1px solid var(--accent); background: var(--bg); }
+.org-inplace .org { padding: 10px 14px 14px; }
+.org-banner { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); border-bottom: 1px solid var(--accent); position: sticky; top: 0; z-index: 1; }
+.org-banner b { color: var(--accent); white-space: nowrap; }
+.org-banner .grow { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.center.org-dim > :not(.org-inplace) { opacity: .3; pointer-events: none; }
+
+/* C：右欄（B 的摘要也放這裡） */
+.org-pad { padding: 14px; overflow: auto; height: 100%; }

@@ -13,6 +13,7 @@ import { loadMergeView, saveMergeView, type MergeView } from "./merge";
 import { loadRefEditView, saveRefEditView, type RefEditView } from "./refEdit";
 import { loadUndoView, saveUndoView, type UndoView } from "./undo";
 import { loadNewRepoView, saveNewRepoView, type NewRepoView } from "./newRepo";
+import { loadOrganizeView, saveOrganizeView, type OrganizeView } from "./organize";
 import { loadStashView, saveStashView, type StashView } from "./stash";
 import { loadFileMenuView, saveFileMenuView, type FileMenuView } from "./fileMenu";
 import { loadFetchInterval, saveFetchInterval, type FetchInterval } from "./autoFetch";
@@ -92,6 +93,8 @@ export default function App() {
   const setStashView = (v: StashView) => { setStashViewState(v); saveStashView(v); };
   const [fileMenuView, setFileMenuViewState] = useState<FileMenuView>(loadFileMenuView);
   const setFileMenuView = (v: FileMenuView) => { setFileMenuViewState(v); saveFileMenuView(v); };
+  const [organizeView, setOrganizeViewState] = useState<OrganizeView>(loadOrganizeView);
+  const setOrganizeView = (v: OrganizeView) => { setOrganizeViewState(v); saveOrganizeView(v); };
   const [fetchInterval, setFetchIntervalState] = useState<FetchInterval>(loadFetchInterval);
   const setFetchInterval = (v: FetchInterval) => { setFetchIntervalState(v); saveFetchInterval(v); };
   const setPrView = (v: PrView) => { setPrViewState(v); savePrView(v); };
@@ -172,10 +175,10 @@ export default function App() {
   const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
   useEffect(() => { void reloadGh(); }, [reloadGh]);
 
-  const settings: Settings = { theme: themeId, syntax, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, newRepoView, stashView, fileMenuView, fetchInterval, cloneRoot, cloneByOwner };
+  const settings: Settings = { theme: themeId, syntax, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, newRepoView, stashView, fileMenuView, organizeView, fetchInterval, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
     theme: setThemeId, syntax: setSyntax, tabView: setTabView, undoView: setUndoView, prView: setPrView, conflictView: setConflictView, mergeView: setMergeView, refEditView: setRefEditView,
-    historyView: setHistoryView, blameView: setBlameView, diffLayout: saveDiffLayout, newRepoView: setNewRepoView, stashView: setStashView, fileMenuView: setFileMenuView, fetchInterval: setFetchInterval,
+    historyView: setHistoryView, blameView: setBlameView, diffLayout: saveDiffLayout, newRepoView: setNewRepoView, stashView: setStashView, fileMenuView: setFileMenuView, organizeView: setOrganizeView, fetchInterval: setFetchInterval,
     cloneRoot: setCloneRoot, cloneByOwner: setCloneByOwner,
   };
   const changeSetting = <K extends SettingKey>(k: K, v: Settings[K]) => setters[k](v);
@@ -232,7 +235,7 @@ export default function App() {
             <div key={t.id} {...pageAttrs(on)}>
               {t.root ? (
                 <RepoView key={t.root} root={t.root} active={on} T={T} panes={panes} setPanes={setPanes} cols={cols} setCols={setCols}
-                  conflictView={conflictView} mergeView={mergeView} refEditView={refEditView} historyView={historyView} blameView={blameView} stashView={stashView} fileMenuView={fileMenuView} fetchInterval={fetchInterval} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
+                  conflictView={conflictView} mergeView={mergeView} refEditView={refEditView} historyView={historyView} blameView={blameView} stashView={stashView} fileMenuView={fileMenuView} organizeView={organizeView} fetchInterval={fetchInterval} prView={prView} undoView={undoView} treeMode={treeMode} setTreeMode={setTreeMode}
                   toast={toast} repoMenu={repoMenu(t)} onSettings={openSettings}
                   tabView={tabView} tabs={inner} onClose={() => close(t.id)} onOpenPath={openRepo} onCloseRoot={closeRoot} gh={gh} reloadGh={reloadGh}
                   onMeta={(m) => setMeta((x) => ({ ...x, [t.id]: m }))} />

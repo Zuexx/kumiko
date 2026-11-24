@@ -4,6 +4,7 @@ import { loadTheme } from "./themes";
 import { loadSyntax } from "./syntaxScheme";
 import { loadStashView } from "./stash";
 import { loadFileMenuView } from "./fileMenu";
+import { loadOrganizeView } from "./organize";
 import { loadFetchInterval } from "./autoFetch";
 import { loadConflictView } from "./conflict";
 import { loadMergeView } from "./merge";
@@ -33,6 +34,7 @@ describe("設定頁", () => {
       newRepoView: loadNewRepoView(empty),
       stashView: loadStashView(empty),
       fileMenuView: loadFileMenuView(empty),
+      organizeView: loadOrganizeView(empty),
       fetchInterval: loadFetchInterval(empty),
       cloneRoot: loadCloneRoot(empty),
       cloneByOwner: loadCloneByOwner(empty),
