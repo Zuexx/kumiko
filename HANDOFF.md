@@ -1,22 +1,24 @@
-# Kumiko 交接（2026-11-23）
+# Kumiko 交接（2026-11-24）
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
-## 下一個 session（2026-11-23，模型：sonnet）
-- 目標：實作「語法上色」，做完單獨發一版；之後再實作「整理提交」（另一版）。
-- 現況：main，有沒提交的改動：`PLAN.md`（11/23 兩行定案）、新檔 `design/highlight.html`、`design/organize.html`、`docs/specs/2026-11-23-syntax-highlight-design.md`、`docs/specs/2026-11-23-organize-commits-design.md`。上次測試數字：vitest 428 passed、Rust 469 passed（11/23 沒重跑）。
+## 下一個 session（2026-11-24，模型：opus）
+- 目標：語法上色合回 main、單獨發一版；之後實作「整理提交」（另一版）。
+- 現況：分支 `feat/syntax-highlight`，工作目錄乾淨，`main..HEAD` 有 4 個語法上色提交（7d0e7c7、84253e3、db055de、8f55e21）。測試：`pnpm build` 通過、vitest 445 passed、Rust 469 passed。已開獨立審查 session，報告會寫到 `.decisions/audit-syntax-highlight.md`。
 - 下一步：
-  1. 先把上面這些規劃檔提交到 main（訊息例如「規格：語法上色、整理提交」）。
-  2. `/pstack 實作 docs/specs/2026-11-23-syntax-highlight-design.md`（從 main 切 `feat/syntax-highlight`）。
-  3. 上色做完、合回、發版後，再 `/pstack 實作 docs/specs/2026-11-23-organize-commits-design.md`（`feat/organize-commits`）。整理提交牽涉 git 狀態與 Windows 的 GIT_EDITOR，若 Sonnet 卡住兩次，先向 user 申請 Opus。
-  4. 順便確認 beta.9：`gh run list --repo Zuexx/kumiko --limit 3`、`gh release view v0.1.0-beta.9 --repo Zuexx/kumiko`（11/23 這台連不上 api.github.com，沒查成）。詳見下方「11/10 beta.9 發版」段落。
+  1. 讀 `.decisions/audit-syntax-highlight.md`，照 pstack 的判斷標準逐條處理，站得住的修並補測試，跑 `pnpm build && pnpm test && pnpm test:rust`。
+  2. `git checkout main && git merge --no-ff feat/syntax-highlight`，更新 PLAN.md 進度與本檔。
+  3. 問 user 後才推送與發版（`pnpm release`）。
+  4. 再 `/pstack 實作 docs/specs/2026-11-23-organize-commits-design.md`（從 main 切 `feat/organize-commits`）。
 - 已定案（不要再問 user）：
-  - 語法上色：A 柔和／B 鮮明／C 極簡三種都留、預設 A、另有關閉，設定頁「外觀」（`kumiko.syntax`）；套用到所有唯讀程式碼畫面（差異、PR、逐行追溯、檔案歷史、衝突編輯器三欄；手改文字框不上色）。其餘細節（highlight.js、副檔名判斷、上限）都寫在規格裡。
+  - 語法上色：A 柔和／B 鮮明／C 極簡／關閉，預設 A，`kumiko.syntax`（存純字串）；方案由根元素 `data-syntax` 切換，只改 CSS（`src/styles/syntax.css`，各主題的 `--syn-*` 在 `src/styles/themes.css`）。手改文字框不上色。
+  - 超過 300 行改由背景執行緒上色（`src/syntax.worker.ts`、`src/useSyntax.ts`），先純文字、算好再補色；取代規格寫的 requestIdleCallback，因為這台 Intel i5 上 1359 行約 90ms、5242 列差異曾到 749ms。已告知 user。
   - 整理提交：三種版面都留、預設 A 中央對話框（`kumiko.organizeView`）；只整理未推送、合併提交之後的；合併成一筆／改舊訊息／調順序／丟掉；有改動自動 autostash；衝突進衝突編輯器可繼續或放棄；合併訊息預設用最早那筆。user 已確認整份規格。
-  - 順序：先上色，再整理提交，各發一版。
 - 注意：
-  - 小樣用 `open` 在這台 Mac 打不開瀏覽器（沙盒找不到 app），要請 user 自己開檔案路徑。
-  - 新介面文字要包 `tr` 並在 `src/locales/en.ts` 加英文；`src/RepoView.tsx` 已 1358 行，新邏輯放新檔（`src/syntax.ts`、`src/organize.ts`）。
+  - `e2e/flows/syntax.ts` 沒在真 app 跑過（這台跑不了 e2e），發版時要寫「沒在真 app 驗過」，請 user 實測時順便看上色與設定頁縮圖。
+  - user 還沒回報 beta.9 自動更新（beta.8 的 Mac 工具列有沒有「新版 0.1.0-beta.9」、能否更新成功）。
+  - 新介面文字要包 `tr` 並在 `src/locales/en.ts` 加英文；`src/RepoView.tsx` 已約 1358 行，新邏輯放新檔。
+  - 小樣用 `open` 在這台 Mac 打不開瀏覽器，要請 user 自己開檔案路徑。
   - README 寫拖放可以「變基」但其實停用、版本徽章停在 beta.2，之後順手修（user 還沒要求）。
   - 回覆 user 用繁體中文；不派子代理。
 
