@@ -514,3 +514,79 @@ fn todo_lines() {
     assert_eq!(todo, "reword a\nfixup c\ndrop b\n");
     assert_eq!(msgs, vec![("a".to_string(), "合".to_string())]);
 }
+
+fn hook(r: &str, body: &str) {
+    let h = Path::new(r).join(".git/hooks/commit-msg");
+    std::fs::create_dir_all(h.parent().unwrap()).unwrap();
+    std::fs::write(&h, body).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&h, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+/// 審查 1（afa44ce 後）：衝突時另外改了別的檔案沒加入，按繼續 git 會拒絕；不能放棄整理把那些改動洗掉
+#[test]
+fn continue_refused_for_unstaged_edit_keeps_it() {
+    let t = Tmp::new();
+    let (r, s) = conflicting(&t);
+    assert!(stop_at_conflict(&r, &s).stopped);
+    write(&r, "x.txt", "2\n");
+    sh(&r, &["add", "x.txt"]);
+    write(&r, "y.txt", "我另外改的\n");
+    write(&r, "README.md", "也改了\n");
+    let err = run(crate::commands::continue_operation(r.clone())).unwrap_err();
+    assert!(err.contains("y.txt") && err.contains("README.md"), "{err}");
+    assert!(!err.contains("維持原樣"), "{err}");
+    assert!(rebasing(&r));
+    assert_eq!(read(&r, "y.txt").as_deref(), Some("我另外改的\n"));
+    assert_eq!(read(&r, "README.md").as_deref(), Some("也改了\n"));
+    assert_eq!(read(&r, "x.txt").as_deref(), Some("2\n"));
+    assert!(pending(&r).is_some());
+    // 加入後就能繼續完成
+    sh(&r, &["add", "y.txt", "README.md"]);
+    run(crate::commands::continue_operation(r.clone())).unwrap();
+    assert_eq!(subjects(&r, "main..feat"), vec!["新的 c", "加 y"]);
+    assert_eq!(kinds(&r).last(), Some(&Kind::Organize));
+}
+
+/// 衝突還沒解完就按繼續：停在原處，錯誤要有 git 的話（git 寫在 stdout）
+#[test]
+fn continue_with_unresolved_conflict_says_why() {
+    let t = Tmp::new();
+    let (r, s) = conflicting(&t);
+    assert!(stop_at_conflict(&r, &s).stopped);
+    let err = run(crate::commands::continue_operation(r.clone())).unwrap_err();
+    assert!(err.contains("git add"), "{err:?}");
+    assert!(rebasing(&r));
+}
+
+/// 審查 2：解完衝突繼續，下一筆改訊息被 hook 擋下：放棄時要明說解好的衝突也一併放棄
+#[test]
+fn rejected_after_continue_says_resolution_is_discarded() {
+    let t = Tmp::new();
+    let (r, s) = conflicting(&t);
+    let out = apply_now(&r, vec![dropped(&[&s[0]]), g(&[&s[2]], None), g(&[&s[1]], Some("沒有前綴"))]).unwrap();
+    assert!(out.stopped);
+    write(&r, "x.txt", "我解好的\n");
+    sh(&r, &["add", "x.txt"]);
+    hook(&r, "#!/bin/sh\ngrep -q '^JIRA-' \"$1\" || { echo 'need JIRA-' >&2; exit 1; }\n");
+    let err = run(crate::commands::continue_operation(r.clone())).unwrap_err();
+    assert!(err.contains("need JIRA-"), "{err}");
+    assert!(err.contains("衝突"), "{err}");
+    assert!(!err.contains("Could not apply") && !err.contains("Rebasing ("), "{err}");
+    assert!(!rebasing(&r));
+    assert_eq!(sh(&r, &["rev-parse", "HEAD"]).trim(), s[2]);
+}
+
+/// 審查 3：hook 的話分好幾段時要全部給 user
+#[test]
+fn hook_reason_keeps_every_paragraph() {
+    let t = Tmp::new();
+    let (r, s) = feat3(&t);
+    hook(&r, "#!/bin/sh\necho 'commit-msg check failed' >&2\necho >&2\necho 'Messages must start with JIRA-123' >&2\nexit 1\n");
+    let err = apply_now(&r, vec![g(&[&s[0]], Some("沒有前綴")), g(&[&s[1]], None), g(&[&s[2]], None)]).unwrap_err();
+    assert!(err.contains("commit-msg check failed") && err.contains("Messages must start with JIRA-123"), "{err}");
+    assert!(!err.contains("--continue") && !err.contains("--amend") && !err.contains("Could not apply"), "{err}");
+}

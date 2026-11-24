@@ -360,29 +360,67 @@ fn rebasing(repo: &str) -> bool {
     crate::commands::operation_of(repo).ok().flatten() == Some("rebase")
 }
 
-/// git 停下來的原因：去掉進度「Rebasing (1/3)」和教人下指令的提示（這裡已經放棄了，提示不適用）
-fn reason(stderr: &str) -> String {
-    let head = stderr.trim().split("\n\n").next().unwrap_or("");
-    let lines: Vec<&str> = head.lines().map(|l| l.rsplit('\r').next().unwrap_or(l).trim()).filter(|l| !l.is_empty() && !l.starts_with("You can amend")).collect();
-    lines.join("\n")
+/// git 的話：hook 和錯誤在 stderr，git 拒絕繼續時在 stdout。去掉進度「Rebasing (1/3)」、
+/// 「Could not apply」和教人下指令的提示（Kumiko 會自己處理，提示不適用）
+fn reason(out: &crate::git::Output) -> String {
+    const HINTS: [&str; 5] = ["hint:", "Could not apply", "You can amend", "git commit --amend", "Once you are satisfied"];
+    let pick = |text: &str| {
+        let paras: Vec<String> = text
+            .split("\n\n")
+            .map(|para| {
+                let lines: Vec<&str> = para
+                    .lines()
+                    .map(|l| l.rsplit('\r').next().unwrap_or(l).trim())
+                    .filter(|l| !l.is_empty() && !l.contains("git rebase --continue") && !HINTS.iter().any(|h| l.starts_with(h)))
+                    .collect();
+                lines.join("\n")
+            })
+            .filter(|p| !p.is_empty())
+            .collect();
+        paras.join("\n\n")
+    };
+    let err = pick(&out.stderr);
+    if err.is_empty() { pick(&String::from_utf8_lossy(&out.stdout)) } else { err }
 }
 
-/// rebase 停下來了。有衝突檔案就等 user 解決；其他原因（例如 hook 擋下新訊息）
-/// 繼續下去新訊息會默默不見，所以放棄整理、回到原樣，把 git 的話給 user。
-fn on_stop(repo: &str, p: &Pending, out: &crate::git::Output, m: Option<Mark>, fail_on_error: bool) -> Result<OrgResult, String> {
+/// 已追蹤、但沒加入的改動。放棄整理會把它們洗掉，所以有這些就不能放棄。
+fn unstaged(repo: &str) -> Vec<String> {
+    git(repo, &["diff", "--name-only", "-z"]).map(|s| s.split('\0').filter(|f| !f.is_empty()).map(String::from).collect()).unwrap_or_default()
+}
+
+/// rebase 停下來了。有衝突檔案就等 user 解決；有沒加入的改動（git 拒絕繼續）就停在原處請 user 處理；
+/// 其他原因（例如 hook 擋下新訊息）繼續下去新訊息會默默不見，所以放棄整理、回到原樣，把 git 的話給 user。
+fn on_stop(repo: &str, p: &Pending, out: &crate::git::Output, m: Option<Mark>, continuing: bool) -> Result<OrgResult, String> {
     let conflicted = git(repo, &["ls-files", "-u"]).map_or(true, |s| !s.trim().is_empty());
-    if !conflicted {
+    let dirty = if conflicted { vec![] } else { unstaged(repo) };
+    let give_up = !conflicted && dirty.is_empty();
+    if give_up {
         let _ = git(repo, &["rebase", "--abort"]);
         clear(repo);
-        undo::cover(repo, m);
-        let why = reason(&out.stderr);
-        return Err(trf!("整理沒有套用，分支維持原樣。git 停下來的原因：\n{why}", "Nothing was changed. Git stopped because:\n{why}"));
     }
     undo::cover(repo, m);
-    if fail_on_error && out.code != 0 {
-        return Err(out.stderr.trim().to_string());
+    if conflicted {
+        if continuing && out.code != 0 {
+            return Err(reason(out));
+        }
+        return Ok(OrgResult { before: p.before_count, after: 0, emptied: 0, stopped: true, stash_kept: false });
     }
-    Ok(OrgResult { before: p.before_count, after: 0, emptied: 0, stopped: true, stash_kept: false })
+    if !dirty.is_empty() {
+        let files = dirty.join("\n");
+        return Err(trf!(
+            "還有改動沒加入，git 不能繼續：\n{files}\n要放進這筆就加入，不要就還原，再按繼續。",
+            "Some changes aren't staged, so git can't continue:\n{files}\nStage them to include them, or discard them, then continue."
+        ));
+    }
+    let why = reason(out);
+    Err(if continuing {
+        trf!(
+            "整理沒有套用，分支維持原樣，解好的衝突也一併放棄。git 停下來的原因：\n{why}",
+            "Nothing was changed, and the conflicts you resolved were discarded. Git stopped because:\n{why}"
+        )
+    } else {
+        trf!("整理沒有套用，分支維持原樣。git 停下來的原因：\n{why}", "Nothing was changed. Git stopped because:\n{why}")
+    })
 }
 
 pub fn apply(repo: &str, head: &str, base: Option<&str>, groups: &[Group]) -> Result<OrgResult, String> {
