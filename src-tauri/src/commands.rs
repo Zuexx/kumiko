@@ -367,6 +367,8 @@ pub struct Status {
     operation: Option<String>,
     /// 進行中的操作裡已解決、還能取消解決的檔案
     resolved: Vec<String>,
+    /// 整理提交中：(第幾筆, 共幾筆)
+    organize: Option<(u32, u32)>,
 }
 
 /// 進行中的 rebase／合併／cherry-pick／還原。
@@ -440,7 +442,8 @@ pub async fn status(repo: String) -> Result<Status, String> {
         }
         let operation = operation_of(&repo)?.map(String::from);
         let resolved = if operation.is_some() { resolve_undo(&repo)? } else { vec![] };
-        Ok(Status { entries, ahead, behind, upstream, operation, resolved })
+        let organize = if operation.as_deref() == Some("rebase") { crate::organize::progress(&repo) } else { None };
+        Ok(Status { entries, ahead, behind, upstream, operation, resolved, organize })
     })
     .await
 }
@@ -1257,6 +1260,9 @@ pub async fn abort_operation(repo: String) -> Result<(), String> {
     blocking(move || {
         let op = operation_of(&repo)?.ok_or(tr!("目前沒有進行中的合併或 rebase", "No merge or rebase in progress"))?;
         crate::undo::untracked(&repo, || git(&repo, &[op, "--abort"]))?;
+        if op == "rebase" {
+            crate::organize::clear(&repo);
+        }
         Ok(())
     })
     .await
@@ -1285,6 +1291,8 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
                 .and_then(|m| m.lines().next().map(String::from));
             let detail = Detail { branch: current_branch(&repo), subject, ..Default::default() };
             track(&repo, kind, detail, false, || git(&repo, &["-c", "core.editor=true", op, "--continue"]))?;
+        } else if let Some(r) = (op == "rebase").then(|| crate::organize::continue_rebase(&repo)).flatten() {
+            r?;
         } else {
             git(&repo, &["-c", "core.editor=true", op, "--continue"])?;
         }

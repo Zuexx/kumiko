@@ -70,6 +70,8 @@ pub enum Kind {
     Reset,
     RenameBranch,
     Ignore,
+    /// 整理提交（Detail.subject 放「6 → 4」）
+    Organize,
 }
 
 impl Kind {
@@ -588,6 +590,24 @@ fn record(repo: &str, j: &mut Journal, kind: Kind, detail: Detail, before: State
     trim(j);
 }
 
+/// 操作分兩段完成（例如停在衝突、之後才繼續完成）時記一筆；before、m0 是開始前存下的
+pub fn record_from(repo: &str, kind: Kind, detail: Detail, before: State, m0: Option<Mark>) {
+    let _g = lock();
+    if let Ok(after) = capture_with(repo, before.wip.is_some()) {
+        let mut j = load(repo);
+        record(repo, &mut j, kind, detail, before, after, m0);
+        let _ = save(repo, &j);
+    }
+}
+
+/// 從 m0 到現在的 reflog 是 Kumiko 做的，但不記成步驟
+pub fn cover(repo: &str, m0: Option<Mark>) {
+    let _g = lock();
+    let mut j = load(repo);
+    cover_since(repo, &mut j, m0);
+    let _ = save(repo, &j);
+}
+
 fn cover_since(repo: &str, j: &mut Journal, m0: Option<Mark>) {
     let m1 = top(repo);
     if m0 != m1 {
@@ -947,7 +967,7 @@ fn next_done(list: &[Item]) -> Option<&Item> { list.iter().find(|i| !i.step.undo
 fn pushed(repo: &str, src: &Source) -> bool {
     // 這一步新產生了提交，而且已經在上游裡
     let new_commit = match src {
-        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Amend | Kind::Merge | Kind::Revert | Kind::CherryPick),
+        Source::Entry(e) => matches!(e.kind, Kind::Commit | Kind::Amend | Kind::Merge | Kind::Revert | Kind::CherryPick | Kind::Organize),
         Source::Ext(x) => matches!(x.kind, Ext::Commit { .. } | Ext::Amend { .. } | Ext::Merge { .. } | Ext::CherryPick { .. } | Ext::Revert { .. }),
     };
     if !new_commit || (is_merge(src) && !real_merge(repo, src)) { return false; }
