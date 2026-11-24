@@ -3,20 +3,20 @@
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
 ## 下一個 session（2026-11-24，模型：opus）
-- 目標：確認 beta.10（語法上色）打包成功；之後實作「整理提交」（另一版）。
-- 現況：main 已推送，語法上色已合回，tag `v0.1.0-beta.10`（commit 42525a2「版本 0.1.0-beta.10」）已推，雲端打包中：https://github.com/Zuexx/kumiko/actions 。工作目錄乾淨。測試：vitest 448 passed、Rust 469 passed。發版第一次跑時 Rust 測試 `commands::tests::log_with_bigger_limit_keeps_the_same_order_for_loaded_rows` 偶發失敗一次，單獨重跑 3 次、再發版都過，原因沒查（可能是偶發／時序，若再出現要查）。
-- 下一步：
-  1. `gh run list --repo Zuexx/kumiko --limit 3` 看打包有沒有成功；失敗就讀 log 修。成功後 `gh release view v0.1.0-beta.10 --repo Zuexx/kumiko` 確認有 `latest.json` 和各平台安裝檔。
-  2. 只給 user 一個動作：「在裝了 beta.9 的 Mac 打開 Kumiko，看工具列有沒有『新版 0.1.0-beta.10』，更新後看程式碼畫面有沒有上色，回報成不成功。」
-  3. `/pstack 實作 docs/specs/2026-11-23-organize-commits-design.md`（從 main 切 `feat/organize-commits`）。
+- 目標：照實作計畫做「整理提交」（互動式 rebase，介面不提 rebase）。
+- 現況：分支 `feat/organize-commits`（從 main 切出），只有一筆提交：計畫檔 `docs/plans/2026-11-24-organize-commits.md`。還沒寫任何程式。main 上的測試數字：vitest 448 passed、Rust 469 passed。
+- 下一步：`/pstack 實作 docs/plans/2026-11-24-organize-commits.md`（規格 `docs/specs/2026-11-23-organize-commits-design.md`）。在 `feat/organize-commits` 上照計畫的「工作單位」1→11 做，每個單位先寫失敗的測試。
 - 已定案（不要再問 user）：
-  - 語法上色：A 柔和／B 鮮明／C 極簡／關閉，預設 A，`kumiko.syntax`；手改文字框不上色。超過 300 行或 20000 字改由背景執行緒；超長行（>1000 字）不上色並把上色切成前後兩段；並排左欄前後文用舊版（`tokAt`，舊版結果存負索引 -1-i）。審查 F1／F2／F3 都已修（紀錄在 `.decisions/audit-syntax-highlight.md`）。
-  - 整理提交：三種版面都留、預設 A 中央對話框（`kumiko.organizeView`）；只整理未推送、合併提交之後的；合併成一筆／改舊訊息／調順序／丟掉；有改動自動 autostash；衝突進衝突編輯器可繼續或放棄；合併訊息預設用最早那筆。user 已確認整份規格。
+  - 做法：`git rebase -i --autostash --empty=drop`，`GIT_SEQUENCE_EDITOR` 換待辦、`GIT_EDITOR` 跑 `<gitdir>/kumiko/organize/editor.sh`。這個腳本讀 `rebase-merge/done` 最後一行的提交編號，去找 `msgs/<編號>`。合併成一筆＝第一筆 pick／reword，其餘 fixup。一定要帶 `-c rebase.updateRefs=false`。
+  - 衝突後的繼續靠 `<gitdir>/kumiko/organize/state.json` 認出是整理提交；完成時記成 `Kind::Organize`。
+  - 規格的其他決定都在規格檔裡，user 已確認。
 - 注意：
-  - 語法上色與 `e2e/flows/syntax.ts` 沒在真 app 驗過（這台跑不了 e2e），請 user 實測。
-  - user 還沒回報 beta.9 自動更新是否成功（現在 beta.9→beta.10 可一併驗）。
-  - 新介面文字要包 `tr` 並在 `src/locales/en.ts` 加英文；`src/RepoView.tsx` 已約 1358 行，新邏輯放新檔。
-  - README 寫拖放可以「變基」但其實停用、版本徽章停在 beta.2，之後順手修（user 還沒要求）。
+  - 編輯器的做法已在 macOS 暫存儲存庫實測過：reword 正常、fixup 保留第一筆訊息、衝突停在 reword 那筆時繼續後新訊息有套上、衝突停在一般 pick 時繼續後訊息不變、autostash 正常。Windows 沒驗過，要靠 CI 的 windows Rust 測試確認。
+  - beta.10 已打包上架（release 有 latest.json、dmg、app.tar.gz、exe 和簽章）。已請 user 在 beta.9 的 Mac 上試更新與語法上色，user 還沒回報。
+  - Rust 測試 `commands::tests::log_with_bigger_limit_keeps_the_same_order_for_loaded_rows` 在 beta.10 發版時偶發失敗過一次，再出現就要查原因。
+  - next-session 腳本已改成新分頁沿用目前的 cswitch 帳號（`CSWITCH_ACCOUNT`，commit 11b98f9，在 main）。
+  - 新介面文字要包 `tr` 並在 `src/locales/en.ts` 加英文；`src/RepoView.tsx` 約 1358 行，新邏輯放新檔。
+  - README 寫拖放可以「變基」但實際上停用、版本徽章停在 beta.2，之後順手修（user 還沒要求）。
   - 回覆 user 用繁體中文；不派子代理。
 
 ## 11/10 beta.9 發版（打包與自動更新還沒驗）
