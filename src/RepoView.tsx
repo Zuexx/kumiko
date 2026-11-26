@@ -15,7 +15,7 @@ import { StashDetail, StashInline, type StashFile } from "./components/StashPane
 import { IgnoreCard, IgnoreDialog } from "./components/IgnorePanel";
 import { ConflictEditor } from "./components/ConflictEditor";
 import type { ConflictView } from "./conflict";
-import { wipFiles } from "./wip";
+import { lostOnAbort, wipFiles } from "./wip";
 import { firstParents, type OrganizeView } from "./organize";
 import { useOrganize } from "./components/Organize";
 import { canDrop, type MergeView } from "./merge";
@@ -525,12 +525,17 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     const next = wipFiles(status).conflicts.find((f) => f.path !== path);
     run("resolve", fn, next ? tr("已解決 {path}", { path }) : tr("衝突都解決了")).then(() => (next ? openConflict(next.path) : setDiffTarget(null)));
   };
-  const abortOp = () => repo && status?.operation && setDialog({
-    kind: "confirm", danger: true, ok: status.organize ? tr("放棄整理") : tr("中止"),
-    title: status.organize ? tr("放棄這次整理？") : tr("中止這次操作？"),
-    text: status.organize ? tr("提交和未提交的改動都會回到整理之前的樣子，已經解決的衝突也會一起丟掉。") : tr("會回到開始之前的狀態，已經解決的衝突也會一起丟掉。"),
-    onOk: () => run("abort", () => api.abortOperation(repo.root), tr("已中止")).then(() => { setDiffTarget(null); offerPop(); }),
-  });
+  const abortOp = () => {
+    if (!repo || !status?.operation) return;
+    const lost = lostOnAbort(status);
+    setDialog({
+      kind: "confirm", danger: true, ok: status.organize ? tr("放棄整理") : tr("中止"),
+      title: status.organize ? tr("放棄這次整理？") : tr("中止這次操作？"),
+      text: (status.organize ? tr("提交和未提交的改動都會回到整理之前的樣子，已經解決的衝突也會一起丟掉。") : tr("會回到開始之前的狀態，已經解決的衝突也會一起丟掉。"))
+        + (lost.length ? " " + tr("停下之後才改、還沒加入的檔案也會不見：{files}", { files: lost.join(", ") }) : ""),
+      onOk: () => run("abort", () => api.abortOperation(repo.root), tr("已中止")).then(() => { setDiffTarget(null); offerPop(); }),
+    });
+  };
   const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? tr("合併完成") : tr("已繼續")).then(offerPop);
 
   // ---------- 拖放合併 ----------

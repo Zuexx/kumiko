@@ -923,6 +923,7 @@ export const EN: Record<string, string> = {
   "中止": "Abort",
   "中止這次操作？": "Abort this operation?",
   "會回到開始之前的狀態，已經解決的衝突也會一起丟掉。": "Everything returns to how it was before, and conflicts you already resolved are discarded too.",
+  "停下之後才改、還沒加入的檔案也會不見：{files}": "Unstaged changes you made after it stopped will be lost too: {files}",
   "已中止": "Aborted",
   "合併完成": "Merge complete",
   "已繼續": "Continued",
