@@ -590,3 +590,21 @@ fn hook_reason_keeps_every_paragraph() {
     assert!(err.contains("commit-msg check failed") && err.contains("Messages must start with JIRA-123"), "{err}");
     assert!(!err.contains("--continue") && !err.contains("--amend") && !err.contains("Could not apply"), "{err}");
 }
+
+/// 停下之後才改、沒加入的檔案：放棄（rebase --abort）會洗掉，所以擋下，要先加入或還原
+#[test]
+fn abort_refused_while_unstaged_edits_exist() {
+    let t = Tmp::new();
+    let (r, s) = conflicting(&t);
+    assert!(stop_at_conflict(&r, &s).stopped);
+    write(&r, "y.txt", "我另外改的\n");
+    let err = run(crate::commands::abort_operation(r.clone())).unwrap_err();
+    assert!(err.contains("y.txt"), "{err}");
+    assert!(rebasing(&r));
+    assert!(pending(&r).is_some());
+    assert_eq!(read(&r, "y.txt").as_deref(), Some("我另外改的\n"));
+    // 還原後就能放棄
+    sh(&r, &["checkout", "--", "y.txt"]);
+    run(crate::commands::abort_operation(r.clone())).unwrap();
+    assert!(!rebasing(&r));
+}
