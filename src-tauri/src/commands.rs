@@ -1259,6 +1259,14 @@ pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
 pub async fn abort_operation(repo: String) -> Result<(), String> {
     blocking(move || {
         let op = operation_of(&repo)?.ok_or(tr!("目前沒有進行中的合併或 rebase", "No merge or rebase in progress"))?;
+        // rebase 的中止會重設整個工作區（合併、cherry-pick、revert 的中止會保留沒加入的改動）
+        let lost = if op == "rebase" { crate::organize::unstaged(&repo) } else { vec![] };
+        if !lost.is_empty() {
+            let files = lost.join("\n");
+            return Err(trf!("還有改動沒加入，放棄會讓它們不見：\n{files}\n要留下就先加入，不要就先還原，再放棄。",
+                "Some changes aren't staged and would be lost:\n{files}\nStage them to keep them, or discard them, then abort."
+            ));
+        }
         crate::undo::untracked(&repo, || git(&repo, &[op, "--abort"]))?;
         if op == "rebase" {
             crate::organize::clear(&repo);

@@ -383,9 +383,13 @@ fn reason(out: &crate::git::Output) -> String {
     if err.is_empty() { pick(&String::from_utf8_lossy(&out.stdout)) } else { err }
 }
 
-/// 已追蹤、但沒加入的改動。放棄整理會把它們洗掉，所以有這些就不能放棄。
-fn unstaged(repo: &str) -> Vec<String> {
-    git(repo, &["diff", "--name-only", "-z"]).map(|s| s.split('\0').filter(|f| !f.is_empty()).map(String::from).collect()).unwrap_or_default()
+/// 已追蹤、但沒加入的改動（不含衝突檔）。`rebase --abort` 會把它們洗掉，所以有這些就不能放棄。
+pub fn unstaged(repo: &str) -> Vec<String> {
+    let names = |args: &[&str]| -> Vec<String> {
+        git(repo, args).map(|s| s.split('\0').filter(|f| !f.is_empty()).map(String::from).collect()).unwrap_or_default()
+    };
+    let conflicts = names(&["diff", "--name-only", "--diff-filter=U", "-z"]);
+    names(&["diff", "--name-only", "-z"]).into_iter().filter(|f| !conflicts.contains(f)).collect()
 }
 
 /// rebase 停下來了。有衝突檔案就等 user 解決；有沒加入的改動（git 拒絕繼續）就停在原處請 user 處理；
@@ -407,15 +411,13 @@ fn on_stop(repo: &str, p: &Pending, out: &crate::git::Output, m: Option<Mark>, c
     }
     if !dirty.is_empty() {
         let files = dirty.join("\n");
-        return Err(trf!(
-            "還有改動沒加入，git 不能繼續：\n{files}\n要放進這筆就加入，不要就還原，再按繼續。",
+        return Err(trf!("還有改動沒加入，git 不能繼續：\n{files}\n要放進這筆就加入，不要就還原，再按繼續。",
             "Some changes aren't staged, so git can't continue:\n{files}\nStage them to include them, or discard them, then continue."
         ));
     }
     let why = reason(out);
     Err(if continuing {
-        trf!(
-            "整理沒有套用，分支維持原樣，解好的衝突也一併放棄。git 停下來的原因：\n{why}",
+        trf!("整理沒有套用，分支維持原樣，解好的衝突也一併放棄。git 停下來的原因：\n{why}",
             "Nothing was changed, and the conflicts you resolved were discarded. Git stopped because:\n{why}"
         )
     } else {

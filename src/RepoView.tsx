@@ -528,11 +528,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const abortOp = () => {
     if (!repo || !status?.operation) return;
     const lost = lostOnAbort(status);
+    if (lost.length) return setDialog({
+      kind: "confirm", ok: tr("知道了"), title: status.organize ? tr("還不能放棄整理") : tr("還不能中止"),
+      text: tr("這些改動還沒加入，放棄會讓它們不見：{files}。要留下就先加入，不要就先還原，再放棄。", { files: lost.join(", ") }),
+      onOk: () => {},
+    });
     setDialog({
       kind: "confirm", danger: true, ok: status.organize ? tr("放棄整理") : tr("中止"),
       title: status.organize ? tr("放棄這次整理？") : tr("中止這次操作？"),
-      text: (status.organize ? tr("提交和未提交的改動都會回到整理之前的樣子，已經解決的衝突也會一起丟掉。") : tr("會回到開始之前的狀態，已經解決的衝突也會一起丟掉。"))
-        + (lost.length ? " " + tr("停下之後才改、還沒加入的檔案也會不見：{files}", { files: lost.join(", ") }) : ""),
+      text: status.organize ? tr("提交和未提交的改動都會回到整理之前的樣子，已經解決的衝突也會一起丟掉。") : tr("會回到開始之前的狀態，已經解決的衝突也會一起丟掉。"),
       onOk: () => run("abort", () => api.abortOperation(repo.root), tr("已中止")).then(() => { setDiffTarget(null); offerPop(); }),
     });
   };
