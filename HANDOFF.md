@@ -4,7 +4,7 @@
 
 ## 下一個 session（2026-11-24 繼續路線修完，模型：opus）
 - 目標：等 user 決定要不要發 beta.11。
-- 現況：main 已推送（11/26），分支 `feat/organize-commits` 已刪。測試：`pnpm build` 過、vitest 461 passed、Rust 501 passed。
+- 現況：main 已推送（11/26），分支 `feat/organize-commits` 已刪。CI（git 2.56.1）曾因 autostash 訊息措辭改了而失敗，已改成比對 `refs/stash` 判斷（commit「改用暫存清單判斷…」），CI macOS 501、Windows 488 全過；Windows 的 commentChar 控制字元也確認可用。測試：`pnpm build` 過、vitest 461 passed、Rust 501 passed。
 - 審查報告 `.decisions/audit-organize-fixes.md` 三條都成立、都修了（先寫失敗測試）：
   1. `on_stop()`：沒有衝突檔案但有沒加入的已追蹤改動（git 拒絕繼續）→ 不 abort，停在原處，錯誤列出檔案。測試 `continue_refused_for_unstaged_edit_keeps_it`。順便：衝突沒解完按繼續，錯誤改用 git 在 stdout 的話（以前是空字串），測試 `continue_with_unresolved_conflict_says_why`。
   2. 繼續後被 hook 擋下：仍放棄（停著也只能放棄，hook 會再擋），但訊息明說「解好的衝突也一併放棄」。測試 `rejected_after_continue_says_resolution_is_discarded`。
