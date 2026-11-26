@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Status, StatusEntry } from "./api";
-import { wipFiles } from "./wip";
+import { lostOnAbort, wipFiles } from "./wip";
 
 const e = (path: string, index: string, worktree: string, extra: Partial<StatusEntry> = {}): StatusEntry =>
   ({ path, origPath: null, index, worktree, untracked: false, conflicted: false, ...extra });
@@ -40,5 +40,15 @@ describe("wipFiles", () => {
   it("解決後又取消暫存的檔案，在未暫存區也標記 resolved", () => {
     const w = wipFiles({ ...st(e("a.ts", ".", "M"), e("b.ts", ".", "M"), e("gone.ts", ".", "D")), operation: "merge", resolved: ["a.ts", "gone.ts"] });
     expect(w.unstaged.map((x) => [x.path, !!x.resolved])).toEqual([["a.ts", true], ["b.ts", false], ["gone.ts", true]]);
+  });
+});
+
+describe("lostOnAbort", () => {
+  const rebase = (...entries: StatusEntry[]): Status => ({ ...st(...entries), operation: "rebase" });
+  it("rebase 中止會洗掉沒加入的已追蹤改動：列出來", () => {
+    expect(lostOnAbort(rebase(e("y.txt", ".", "M"), e("z.txt", "M", "M"), e("x.txt", "M", "."), e("n.txt", ".", "?", { untracked: true }), e("c.txt", "U", "U", { conflicted: true })))).toEqual(["y.txt", "z.txt"]);
+  });
+  it("合併、cherry-pick、revert 中止會保留這些改動：不列", () => {
+    for (const operation of ["merge", "cherry-pick", "revert"]) expect(lostOnAbort({ ...st(e("y.txt", ".", "M")), operation })).toEqual([]);
   });
 });

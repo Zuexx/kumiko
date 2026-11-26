@@ -19,3 +19,10 @@ export function wipFiles(status: Status) {
   }
   return { unstaged, staged, conflicts };
 }
+
+/** 中止時會不見的改動：rebase 的中止會整個重設工作區（合併、cherry-pick、revert 的中止會保留沒加入的改動）。
+ *  開始前的改動已被 autostash 收起來，所以這裡只剩停下之後才改、沒加入的已追蹤檔案。 */
+export function lostOnAbort(status: Status): string[] {
+  if (status.operation !== "rebase") return [];
+  return status.entries.filter((e) => !e.conflicted && !e.untracked && e.worktree !== ".").map((e) => e.path);
+}
