@@ -91,6 +91,9 @@ struct Pending {
     want: u32,
     before: State,
     m0: Option<Mark>,
+    /// 開始前暫存清單最上面那筆；結束時多了一筆＝自動收起的改動放不回去、留在清單裡
+    #[serde(default)]
+    stash_top: Option<String>,
 }
 
 fn e2s(e: git2::Error) -> String {
@@ -343,7 +346,8 @@ fn count_since(repo: &str, base: &Option<String>) -> u32 {
 }
 
 /// rebase 結束：記一筆「整理提交」、刪掉標記
-fn finish(repo: &str, p: &Pending, stash_kept: bool) -> OrgResult {
+fn finish(repo: &str, p: &Pending) -> OrgResult {
+    let stash_kept = stash_top(repo) != p.stash_top;
     let after = count_since(repo, &p.base);
     let detail = Detail { branch: Some(p.branch.clone()), subject: Some(format!("{} → {after}", p.before_count)), ..Default::default() };
     undo::record_from(repo, Kind::Organize, detail, p.before.clone(), p.m0.clone());
@@ -351,9 +355,9 @@ fn finish(repo: &str, p: &Pending, stash_kept: bool) -> OrgResult {
     OrgResult { before: p.before_count, after, emptied: p.want.saturating_sub(after), stopped: false, stash_kept }
 }
 
-fn stash_kept(out: &crate::git::Output) -> bool {
-    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), out.stderr);
-    text.contains("safe in the stash")
+/// 不讀 git 的話（各版本措辭不同），直接看暫存清單
+fn stash_top(repo: &str) -> Option<String> {
+    git(repo, &["rev-parse", "-q", "--verify", "refs/stash"]).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 fn rebasing(repo: &str) -> bool {
@@ -462,6 +466,7 @@ pub fn apply(repo: &str, head: &str, base: Option<&str>, groups: &[Group]) -> Re
         want: groups.iter().filter(|g| !g.drop).count() as u32,
         before: undo::capture(repo)?,
         m0: undo::top(repo),
+        stash_top: stash_top(repo),
     };
     w(d.join("state.json"), &serde_json::to_string(&p).map_err(|e| e.to_string())?)?;
 
@@ -482,7 +487,7 @@ pub fn apply(repo: &str, head: &str, base: Option<&str>, groups: &[Group]) -> Re
         undo::cover(repo, p.m0.clone());
         return Err(out.stderr.trim().to_string());
     }
-    Ok(finish(repo, &p, stash_kept(&out)))
+    Ok(finish(repo, &p))
 }
 
 // ---------- 衝突後 ----------
@@ -531,7 +536,7 @@ pub fn continue_rebase(repo: &str) -> Option<Result<OrgResult, String>> {
             undo::cover(repo, m);
             return Err(out.stderr.trim().to_string());
         }
-        Ok(finish(repo, &p, stash_kept(&out)))
+        Ok(finish(repo, &p))
     })())
 }
 
