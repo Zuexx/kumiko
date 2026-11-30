@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, errText, isMarkersErr, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type Stash, type PrSummary, type UndoStep } from "./api";
+import { api, errText, isMarkersErr, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type Stash, type PrSummary, type UndoStep } from "./ipc/api";
 import { focusBranch, layoutGraph } from "./graph";
 import { relTime, type GraphTheme } from "./themes";
 import { CommitGraph, type GraphCols, type GraphRowData, type Pill } from "./components/CommitGraph";
@@ -24,7 +24,7 @@ import { ActionConfirm } from "./components/ActionConfirm";
 import { PushRejected } from "./components/PushRejected";
 import { PublishRepo } from "./components/PublishRepo";
 import { ACTION_STASH_MSG, autoStashOf, isPushRejected, menuState, type ActionKind, type ResetMode } from "./commitActions";
-import { useBranchDrag } from "./components/useBranchDrag";
+import { useBranchDrag } from "./hooks/useBranchDrag";
 import { Sidebar } from "./components/Sidebar";
 import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
 import { loadHidden, saveHidden, toggleHidden, visibleRefs } from "./hidden";
@@ -35,7 +35,7 @@ import { adoErrText } from "./accounts";
 import { chipAccount, netToast } from "./remoteRepos";
 import { AccountChip } from "./components/AccountChip";
 import type { SectionId } from "./settings";
-import { connected, usePullRequests } from "./usePullRequests";
+import { connected, usePullRequests } from "./hooks/usePullRequests";
 import { PrList, PrRows } from "./components/PrList";
 import { PrDetail } from "./components/PrDetail";
 import { PrFrame } from "./components/PrFrame";
@@ -44,7 +44,7 @@ import { isMac, type TabView } from "./tabs";
 import { IcBranch, IcFetch, IcGlobe, IcHistory, IcPalette, IcPop, IcOrganize, IcPull, IcPush, IcRedo, IcSearch, IcStash, IcUndo } from "./components/icons";
 import { afterPick, backRange, isTypingTarget, remoteConfirm, stepPlain, type UndoView } from "./undo";
 import { UndoHistory } from "./components/UndoHistory";
-import { useBranchOps } from "./components/useBranchOps";
+import { useBranchOps } from "./hooks/useBranchOps";
 import { BackConfirm, PushedChoice } from "./components/UndoDialogs";
 import type { ToastAction } from "./components/ui";
 import { useRefEdit } from "./components/RefEdit";
@@ -258,7 +258,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       list.unshift({ hash: WIP, parents: head ? [head] : [], wip: true });
     }
     return stashView === "B" && refs ? withStashes(list, refs.stashes) : list;
-  }, [commits, wipCount > 0, refs?.headHash, stashView === "B" && refs?.stashes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [commits, wipCount > 0, refs?.headHash, stashView === "B" && refs?.stashes]);
   const graph = useMemo(() => layoutGraph(rows), [rows]);
   const parentsOf = useMemo(() => new Map(commits.map((c) => [c.hash, c.parents])), [commits]);
   const byHash = useMemo(() => new Map(commits.map((c) => [c.hash, c])), [commits]);
@@ -283,7 +283,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     const r = repo.root;
     api.commitCount(r, hid()).then(setTotal).catch(() => setTotal(null));
     api.log(r, limitRef.current, hid()).then(setCommits).catch((e) => toast(errText(e), true));
-  }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hidden]);
   const baseTip = useMemo(() => baseTipOf(refs), [refs]);
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
@@ -350,7 +350,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       if (label === "fetch" || label === "pull" || label === "push" || label.startsWith("pr-")) prs.refresh();
       if (label === "fetch" || label === "tag") loadRemoteTags(repo.root);
     }
-  }, [repo, refresh, toast, prs.refresh, loadRemoteTags]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [repo, refresh, toast, prs.refresh, loadRemoteTags]);
 
   const org = useOrganize({ root: repo?.root ?? null, view: organizeView, active, busy: !!busy, headHash: refs?.headHash ?? null,
     stamp: `${status?.operation}|${refs?.headBranch}|${refs?.refs.map((r) => r.hash).join()}`, run, toast, onSelect: jump });
@@ -426,7 +426,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (dbl) { if (r.kind !== "tag") checkoutRef(p.local ? refs.refs.find((x) => x.kind === "local" && x.name === p.local)! : r); return; }
     setFocusTip((f) => (f === r.hash ? null : r.hash));
     selectRow(r.hash);
-  }, [refs, selectRow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [refs, selectRow]);
 
   const onContext = useCallback((hash: string, x: number, y: number) => {
     if (!repo) return;
@@ -456,7 +456,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       ] });
     };
     api.actionPreview(repo.root, hash).then(open).catch(() => open(null));
-  }, [byHash, repo, refs, org.count, org.open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [byHash, repo, refs, org.count, org.open]);
 
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast(tr("已複製"))).catch(() => {});
 
@@ -493,7 +493,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const diffLoad = useCallback((ignoreWs: boolean) => {
     const d = diffTarget!;
     return api.diff(repo!.root, d.mode, d.path, d.origPath, d.hash, ignoreWs);
-  }, [diffTarget, repo, diffVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [diffTarget, repo, diffVer]);
 
   // 逐行暫存／取消暫存／捨棄；捨棄無法復原所以先確認
   const applyLines = (patch: string, op: LineOp, n: number) => {
@@ -516,7 +516,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   };
 
   // ---------- 衝突 ----------
-  const conflictLoad = useCallback(() => api.conflictFile(repo!.root, diffTarget!.path), [diffTarget, repo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const conflictLoad = useCallback(() => api.conflictFile(repo!.root, diffTarget!.path), [diffTarget, repo]);
   const openConflict = (path: string) => setDiffTarget({ key: "c:" + path, path, origPath: null, mode: "unstaged", label: tr("衝突") });
   // 解決一個檔案後直接打開下一個衝突檔；都解決了就關掉編輯器
   const resolved = (fn: () => Promise<unknown>) => {
@@ -686,7 +686,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       kind: "confirm", title: tr("衝突都解決了，刪掉這筆暫存？"), text: tr("「{text}」的變更已經在工作目錄裡。\n刪錯了可以按工具列的「復原」找回。", { text: p.text }), ok: tr("刪除"),
       onOk: () => run("drop", () => api.stashDrop(repo.root, p.sha), tr("已刪除暫存")),
     });
-  }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [status]);
   const dropStash = (s: Stash) => repo && setDialog({
     kind: "confirm", danger: true, ok: tr("刪除"),
     title: tr("刪除暫存「{v}」？", { v: stashText(s) }), text: tr("這筆暫存的變更會從暫存區移除，工作目錄不受影響。\n刪錯了可以按工具列的「復原」找回。"),
@@ -721,7 +721,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const metaBranch = refs ? refs.headBranch ?? (refs.headHash ? refs.headHash.slice(0, 7) : null) : null;
   useEffect(() => {
     if (repo) metaRef.current({ name: repo.name, branch: metaBranch, wip: wipCount > 0 });
-  }, [repo, metaBranch, wipCount > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [repo, metaBranch, wipCount > 0]);
 
   // ---------- 復原／重做 ----------
   const nextUndo = undoSteps.find((s) => !s.undone) ?? null;
@@ -868,7 +868,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   // 換了別的檔案的差異（或關掉）就離開歷史／追溯
   useEffect(() => {
     setFileView((v) => (v && diffTarget?.path === v.path ? v : null));
-  }, [diffTarget?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [diffTarget?.key]);
   const closeFile = useCallback(() => { setFileView(null); setDiffTarget(null); }, []);
   const graphHashes = useMemo(() => commits.map((c) => c.hash), [commits]);
   const fileTabs: FileTabsProps | undefined = diffTarget && !diffTarget.key.startsWith("c:") ? {

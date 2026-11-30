@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GhRepo, PrDetail, PrSummary, Ref } from "./api";
+import type { GhRepo, PrDetail, PrSummary, Ref } from "./ipc/api";
 import {
   checkoutToast, checkSummary, defaultTitle, duration, failedRunIds, forgeHint, loadMergeWay, loadPrView, MERGE_WAYS, mergeState, needsPush,
   prByBranch, prNum, reviewLabel, saveMergeWay, savePrView, timeline,

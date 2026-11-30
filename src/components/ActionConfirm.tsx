@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { ActionPreview } from "../api";
+import type { ActionPreview } from "../ipc/api";
 import { actionCopy, type ActionKind, type ResetMode } from "../commitActions";
 import type { MergeView } from "../merge";
 import { ActionDiagram } from "./ActionDiagram";

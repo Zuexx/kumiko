@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, type Account, type GhAccount, type GhState, type LoginCode } from "../api";
+import { api, type Account, type GhAccount, type GhState, type LoginCode } from "../ipc/api";
 import { Dialog, type DialogSpec } from "./ui";
 import { adoErrText, expiryState, tokenPageUrl } from "../accounts";
 import { tr, trn } from "../i18n";

@@ -8,7 +8,7 @@ use crate::gh_accounts::{self, RealGhCli};
 use crate::github_http::{self as http, Reqwest};
 use serde::Serialize;
 use serde_json::Value;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use tauri::Emitter;
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -124,7 +124,7 @@ pub async fn update_check(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, S
     })
     .await?;
     let Some((manifest, manifest_url, token)) = found else {
-        *pending().lock().unwrap() = None;
+        *pending().lock().unwrap_or_else(PoisonError::into_inner) = None;
         return Ok(None);
     };
     let fail = |e: tauri_plugin_updater::Error| e.to_string();
@@ -142,7 +142,7 @@ pub async fn update_check(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, S
         .map_err(fail)?;
     let update = updater.restore_update(manifest).map_err(fail)?;
     let info = update.as_ref().map(|u| UpdateInfo { current: u.current_version.clone(), version: u.version.clone(), notes: u.body.clone() });
-    *pending().lock().unwrap() = update;
+    *pending().lock().unwrap_or_else(PoisonError::into_inner) = update;
     Ok(info)
 }
 
@@ -150,7 +150,7 @@ pub async fn update_check(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, S
 /// Windows 安裝程式會自己關掉 app；Mac 裝好後重開。
 #[tauri::command]
 pub async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
-    let update = pending().lock().unwrap().clone().ok_or("UPDATE_NONE")?;
+    let update = pending().lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or("UPDATE_NONE")?;
     let mut done = 0u64;
     let a = app.clone();
     update

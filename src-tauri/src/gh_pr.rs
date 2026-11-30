@@ -47,6 +47,7 @@ fn repo_url(id: &RepoId, path: &str) -> String {
     format!("{API}/repos/{}/{}/{path}", id.owner, id.name)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn create_with(
     http: &dyn GhHttp,
     token: &str,

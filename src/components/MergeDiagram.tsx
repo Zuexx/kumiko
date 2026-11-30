@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import type { MergePreview } from "../api";
+import type { MergePreview } from "../ipc/api";
 
 interface Props { p: MergePreview; s: string; t: string; sColor: string; tColor: string; after: boolean; noff: boolean }
 

@@ -1,9 +1,9 @@
 // 上色的 React 掛鉤：小段直接算；大段交給背景執行緒，先顯示純文字、算好再補上顏色。
 // 新結果回來前沿用舊的（畫面不閃）；畫的時候 Code 會檢查片段跟文字一致，對不上的那行就不上色。
 import { useEffect, useMemo, useState } from "react";
-import { diffTokens, highlightLines, syncOk, type Lang, type Tok } from "./syntax";
-import type { DiffLine } from "./diff";
-import type { SyntaxReq } from "./syntax.worker";
+import { diffTokens, highlightLines, syncOk, type Lang, type Tok } from "../syntax";
+import type { DiffLine } from "../diff";
+import type { SyntaxReq } from "../syntax.worker";
 
 type Job = SyntaxReq;
 let worker: Worker | null | undefined;

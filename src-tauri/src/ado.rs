@@ -84,7 +84,8 @@ pub fn parse_ado_remote(url: &str) -> Option<AdoId> {
             [o, p, "_git", r] => (*o, *p, *r),
             _ => return None,
         }
-    } else if let Some(org) = host.strip_suffix(".visualstudio.com") {
+    } else {
+        let org = host.strip_suffix(".visualstudio.com")?;
         let rest = match segs.as_slice() {
             ["DefaultCollection", rest @ ..] => rest,
             all => all,
@@ -93,8 +94,6 @@ pub fn parse_ado_remote(url: &str) -> Option<AdoId> {
             [p, "_git", r] => (org, *p, *r),
             _ => return None,
         }
-    } else {
-        return None;
     };
     Some(AdoId {
         org: dec(org)?.to_ascii_lowercase(),

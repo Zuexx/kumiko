@@ -1,6 +1,6 @@
 // 提交右鍵選單的純邏輯：哪些選項停用（附原因）、確認窗的說明文字、推送被拒的判斷。
 
-import { AUTO_STASH_MSG, type ActionPreview, type CommitLine, type Stash } from "./api";
+import { AUTO_STASH_MSG, type ActionPreview, type CommitLine, type Stash } from "./ipc/api";
 import type { Rich } from "./merge";
 import { tr, trParts } from "./i18n";
 

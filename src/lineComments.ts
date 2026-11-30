@@ -1,6 +1,6 @@
 // 逐行留言的定位：把討論串對到 diff 的列，與服務無關（只看 side／行號）。
 
-import type { PrThread } from "./api";
+import type { PrThread } from "./ipc/api";
 import type { DiffLine } from "./diff";
 import { tr } from "./i18n";
 

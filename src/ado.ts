@@ -1,6 +1,6 @@
 // Azure DevOps 專屬的純邏輯：投票、審查標籤、能不能合併（原則與建置）。
 
-import type { AdoPolicy, PrSummary } from "./api";
+import type { AdoPolicy, PrSummary } from "./ipc/api";
 import type { MergeState } from "./pr";
 import { tr } from "./i18n";
 

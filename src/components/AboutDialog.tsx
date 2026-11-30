@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api } from "../api";
+import { api } from "../ipc/api";
 import { ABOUT_URL, copyText, osLabel } from "../about";
 import { tr } from "../i18n";
 import { AboutUpdate } from "./Update";

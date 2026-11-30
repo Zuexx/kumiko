@@ -86,10 +86,9 @@ impl Gh {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(GH_MISSING.into()),
             Err(e) => return Err(trf!("無法執行 gh：{e}", "Can't run gh: {e}")),
         };
-        if let Some(input) = stdin {
-            if let Some(mut pipe) = child.stdin.take() {
-                pipe.write_all(input.as_bytes()).map_err(|e| e.to_string())?;
-            }
+        if let Some(input) = stdin
+            && let Some(mut pipe) = child.stdin.take() {
+            pipe.write_all(input.as_bytes()).map_err(|e| e.to_string())?;
         }
         let out = child.wait_with_output().map_err(|e| e.to_string())?;
         if out.status.success() {

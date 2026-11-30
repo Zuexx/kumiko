@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, errText, type Stash, type StashFiles } from "../api";
+import { api, errText, type Stash, type StashFiles } from "../ipc/api";
 import { stashLabel } from "../stash";
 import { relTime } from "../themes";
 import { FileTree, type FileItem } from "./FileTree";

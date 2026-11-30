@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Account, GhAccount, GhState, RemoteRepo } from "./api";
+import type { Account, GhAccount, GhState, RemoteRepo } from "./ipc/api";
 import { chipAccount, cloneTarget, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, netToast, pickService } from "./remoteRepos";
 import { adoErrText } from "./accounts";
 

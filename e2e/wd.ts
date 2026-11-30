@@ -9,21 +9,21 @@ export class Session {
   constructor(base: string, id: string) { this.base = base; this.id = id; }
 
   static async start(base: string, application: string): Promise<Session> {
-    const r = await call(base, "POST", "/session", {
+    const r = await call<{ sessionId: string }>(base, "POST", "/session", {
       capabilities: { alwaysMatch: { browserName: "wry", "tauri:options": { application } } },
     });
     return new Session(base, r.sessionId);
   }
 
-  cmd(method: string, path: string, body?: unknown) {
-    return call(this.base, method, `/session/${this.id}${path}`, body);
+  cmd<T = unknown>(method: string, path: string, body?: unknown) {
+    return call<T>(this.base, method, `/session/${this.id}${path}`, body);
   }
 
   end() { return this.cmd("DELETE", "").catch(() => {}); }
 
   /** 在網頁裡跑一段程式，回傳結果（程式內用 arguments[i] 取參數） */
   exec<T = unknown>(script: string, ...args: unknown[]): Promise<T> {
-    return this.cmd("POST", "/execute/sync", { script, args });
+    return this.cmd<T>("POST", "/execute/sync", { script, args });
   }
 
   /** 找符合 CSS 的第一個元素，`text` 給了就只算文字含有它的 */
@@ -110,7 +110,7 @@ export class Session {
 
   /** 整個視窗截圖，回傳 PNG */
   async screenshot(): Promise<Buffer> {
-    return Buffer.from(await this.cmd("GET", "/screenshot"), "base64");
+    return Buffer.from(await this.cmd<string>("GET", "/screenshot"), "base64");
   }
 }
 
@@ -122,7 +122,7 @@ const KEYS: Record<string, string> = {
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function call(base: string, method: string, path: string, body?: unknown) {
+async function call<T = unknown>(base: string, method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(base + path, {
     method,
     headers: { "content-type": "application/json" },
@@ -132,5 +132,5 @@ async function call(base: string, method: string, path: string, body?: unknown) 
   const v = json.value as { error?: string; message?: string; sessionId?: string } | undefined;
   if (!res.ok || v?.error) throw new Error(`WebDriver ${method} ${path}: ${v?.error ?? res.status} ${v?.message ?? ""}`.trim());
   // 建立連線的回應：sessionId 在 value 裡
-  return (path === "/session" ? v : json.value) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  return (path === "/session" ? v : json.value) as T;
 }

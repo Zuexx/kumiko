@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, errText, type Commit, type FileChange, type Status } from "../api";
+import { api, errText, type Commit, type FileChange, type Status } from "../ipc/api";
 import { hue, initials } from "../themes";
 import { wipFiles, type WipFile } from "../wip";
 import { FileTree, type FileItem } from "./FileTree";

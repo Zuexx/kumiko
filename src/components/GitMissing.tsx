@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api } from "../api";
+import { api } from "../ipc/api";
 import { adoErrText } from "../accounts";
 import { tr } from "../i18n";
 

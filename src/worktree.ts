@@ -1,6 +1,6 @@
 // 工作樹的純邏輯：預設資料夾、列的標籤、分支被哪個工作樹使用。
 
-import type { Worktree } from "./api";
+import type { Worktree } from "./ipc/api";
 import { tr } from "./i18n";
 
 const isWinPath = (p: string) => /^[A-Za-z]:/.test(p) || p.includes("\\");

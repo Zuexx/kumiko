@@ -162,10 +162,9 @@ pub fn graphql(http: &dyn GhHttp, token: &str, query: &str, vars: Value) -> Resu
     if let Some(e) = status_error(&res) {
         return Err(e);
     }
-    if let Ok(v) = serde_json::from_str::<Value>(&res.body) {
-        if matches!(v["errors"][0]["type"].as_str(), Some("FORBIDDEN" | "NOT_FOUND")) {
-            return Err("GH_NO_ACCESS".into());
-        }
+    if let Ok(v) = serde_json::from_str::<Value>(&res.body)
+        && matches!(v["errors"][0]["type"].as_str(), Some("FORBIDDEN" | "NOT_FOUND")) {
+        return Err("GH_NO_ACCESS".into());
     }
     crate::github::data(&res.body)
 }

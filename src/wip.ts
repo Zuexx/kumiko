@@ -1,6 +1,6 @@
 // 工作目錄狀態分成未暫存、已暫存、衝突三區。
 
-import type { Status } from "./api";
+import type { Status } from "./ipc/api";
 import type { FileItem } from "./filetree";
 
 export type WipKind = "unstaged" | "staged" | "conflict";

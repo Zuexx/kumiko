@@ -257,10 +257,9 @@ fn pushed(repo: &str, sha: &str) -> bool {
 /// 範圍起點的名字：上游、主幹（本機或 origin/）剛好指在那裡就用它的名字
 fn label_for(r: &Repository, base: Oid, branch: &str) -> Option<String> {
     let mut names = vec![];
-    if let Ok(b) = r.find_branch(branch, git2::BranchType::Local) {
-        if let Ok(Some(u)) = b.upstream().map(|u| u.name().ok().flatten().map(String::from)) {
-            names.push(u);
-        }
+    if let Ok(b) = r.find_branch(branch, git2::BranchType::Local)
+        && let Ok(Some(u)) = b.upstream().map(|u| u.name().ok().flatten().map(String::from)) {
+        names.push(u);
     }
     for n in BASE_NAMES {
         names.push(n.to_string());

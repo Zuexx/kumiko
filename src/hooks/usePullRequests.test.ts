@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ForgeResult } from "./api";
+import type { ForgeResult } from "../ipc/api";
 import { dropsForge, needsRecheck } from "./usePullRequests";
 
 describe("dropsForge", () => {

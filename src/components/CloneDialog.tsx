@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import { api, type CloneProgress, type RemoteRepo } from "../api";
+import { api, type CloneProgress, type RemoteRepo } from "../ipc/api";
 import { errWithAccount } from "../accounts";
 import { tr } from "../i18n";
 
