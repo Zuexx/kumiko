@@ -13,7 +13,7 @@ const waiting = new Map<number, (r: unknown) => void>();
 function getWorker(): Worker | null {
   if (worker !== undefined) return worker;
   try {
-    worker = new Worker(new URL("./syntax.worker.ts", import.meta.url), { type: "module" });
+    worker = new Worker(new URL("../syntax.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (e: MessageEvent<{ id: number; r: unknown }>) => {
       waiting.get(e.data.id)?.(e.data.r);
       waiting.delete(e.data.id);
