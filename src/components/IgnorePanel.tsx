@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, errText, type IgnoreHit } from "../api";
+import { api, errText, type IgnoreHit } from "../ipc/api";
 import type { IgnoreRule } from "../fileMenu";
 import { tr } from "../i18n";
 

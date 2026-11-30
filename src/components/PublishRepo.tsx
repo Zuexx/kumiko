@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type GhState } from "../api";
+import { api, type GhState } from "../ipc/api";
 import { baseName, ghName, newRepoErr, remoteUrlError, suggestName } from "../newRepo";
 import { tr } from "../i18n";
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api, type UpdateInfo } from "../api";
+import { api, type UpdateInfo } from "../ipc/api";
 import { CHECK_EVERY_MS, errorText, notesList, progressText } from "../update";
 import { tr } from "../i18n";
 

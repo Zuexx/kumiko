@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ActionPreview, CommitLine, Stash } from "./api";
+import type { ActionPreview, CommitLine, Stash } from "./ipc/api";
 import { actionCopy, autoStashOf, isPushRejected, menuState } from "./commitActions";
 
 const line = (n: number, pushed = false): CommitLine => ({ sha: `${n}`.padStart(40, "0"), subject: `c${n}`, pushed });

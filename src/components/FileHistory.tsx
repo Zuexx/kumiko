@@ -1,6 +1,6 @@
 // 檔案歷史：A 中央整頁、B 提交圖篩選、C 右欄時間軸。回傳中央與右欄兩塊，由 RepoView 放到各自的位置。
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, errText, type Commit, type FileHistory as History, type HistoryEntry } from "../api";
+import { api, errText, type Commit, type FileHistory as History, type HistoryEntry } from "../ipc/api";
 import { parseDiff } from "../diff";
 import { gapsBetween, historyNote, type HistoryView } from "../history";
 import { relTime } from "../themes";
@@ -9,7 +9,7 @@ import { DiffView, FileTabs, type FileTabsProps } from "./DiffView";
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
 import { langOf } from "../syntax";
-import { useDiffTokens } from "../useSyntax";
+import { useDiffTokens } from "../hooks/useSyntax";
 import { Code } from "./Code";
 
 const LIMIT = 1000;

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { api, type GhState } from "../api";
+import { api, type GhState } from "../ipc/api";
 import { errWithAccount } from "../accounts";
 import { chipAccount } from "../remoteRepos";
 import { Avatar } from "./Avatar";
@@ -12,7 +12,7 @@ export function AccountChip({ gh, onChanged, toast }: { gh: GhState | null; onCh
   const closeMenu = useCallback(() => setMenu(null), []);
   const chip = chipAccount(gh);
   if (!gh || !chip) return null;
-  const use = async (login: string) => {
+  const switchAccount = async (login: string) => {
     try { await api.ghAccountUse(login); } catch (e) { toast(errWithAccount(String(e), login), true); return; }
     toast(tr("之後的推送、擷取用 {login}", { login }));
     await onChanged();
@@ -24,7 +24,7 @@ export function AccountChip({ gh, onChanged, toast }: { gh: GhState | null; onCh
       </button>
       {menu && (
         <Menu x={menu.x} y={menu.y} onClose={closeMenu}
-          items={gh.accounts.map((a) => ({ label: a.login, on: a.login === gh.active, disabled: a.invalid ? tr("已失效") : undefined, onClick: () => void use(a.login) }))} />
+          items={gh.accounts.map((a) => ({ label: a.login, on: a.login === gh.active, disabled: a.invalid ? tr("已失效") : undefined, onClick: () => void switchAccount(a.login) }))} />
       )}
     </>
   );

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { api, errText, type GhState } from "./api";
+import { api, errText, type GhState } from "./ipc/api";
 import { THEMES, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { loadSyntax, saveSyntax, type SyntaxScheme } from "./syntaxScheme";
 import { DEFAULT_COLS, type GraphCols } from "./components/CommitGraph";
@@ -133,7 +133,7 @@ export default function App() {
       toast(errText(e), true);
       return false;
     }
-  }, [toast]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [toast]);
 
   // 拖資料夾進視窗就開啟；Ctrl+O 開啟對話框
   useEffect(() => {

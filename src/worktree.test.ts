@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addableBranches, defaultWorktreeDir, displayPath, rightText, rowLabel, worktreeUsage } from "./worktree";
-import type { Worktree } from "./api";
+import type { Worktree } from "./ipc/api";
 
 const wt = (path: string, branch: string | null, extra: Partial<Worktree> = {}): Worktree => ({ path, branch, head: "abcdef1234567", isMain: false, prunable: false, dirty: 0, ...extra });
 

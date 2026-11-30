@@ -57,14 +57,13 @@ pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
         // 連結的工作樹（git-dir 不等於 common-dir）：分頁名稱寫「儲存庫 · 資料夾」才分得出來
         // 子模組、--separate-git-dir 的兩者相同，維持只顯示資料夾名稱
         let abs = |flag: &str| git(&root, &["rev-parse", "--path-format=absolute", flag]).map(|s| s.trim().to_string());
-        if let (Ok(gd), Ok(common)) = (abs("--git-dir"), abs("--git-common-dir")) {
-            if !same_path(&gd, &common) {
-                let main_root = git(&root, &["worktree", "list", "--porcelain"])
-                    .ok()
-                    .and_then(|t| t.lines().next().and_then(|l| l.strip_prefix("worktree ")).map(String::from));
-                if let Some(main_root) = main_root.filter(|m| !same_path(m, &root)) {
-                    name = format!("{} · {}", folder(&main_root), name);
-                }
+        if let (Ok(gd), Ok(common)) = (abs("--git-dir"), abs("--git-common-dir"))
+            && !same_path(&gd, &common) {
+            let main_root = git(&root, &["worktree", "list", "--porcelain"])
+                .ok()
+                .and_then(|t| t.lines().next().and_then(|l| l.strip_prefix("worktree ")).map(String::from));
+            if let Some(main_root) = main_root.filter(|m| !same_path(m, &root)) {
+                name = format!("{} · {}", folder(&main_root), name);
             }
         }
         Ok(RepoInfo { root, name })
@@ -144,10 +143,9 @@ pub struct Commit {
 pub(crate) fn avatar_url(email: &str) -> String {
     let e = email.trim().to_lowercase();
     if let Some(local) = e.strip_suffix("@users.noreply.github.com") {
-        if let Some((id, _)) = local.split_once('+') {
-            if id.chars().all(|c| c.is_ascii_digit()) {
-                return format!("https://avatars.githubusercontent.com/u/{id}?s=64");
-            }
+        if let Some((id, _)) = local.split_once('+')
+            && id.chars().all(|c| c.is_ascii_digit()) {
+            return format!("https://avatars.githubusercontent.com/u/{id}?s=64");
         }
         return format!("https://github.com/{}.png?size=64", local.trim_end_matches("[bot]"));
     }
@@ -296,17 +294,16 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
             match b.upstream() {
                 Ok(u) => {
                     upstream = u.name().ok().flatten().map(String::from);
-                    if let Some(ut) = u.get().target() {
-                        if let Ok((a, bh)) = r.graph_ahead_behind(target, ut) {
-                            ahead = a as u32;
-                            behind = bh as u32;
-                        }
+                    if let Some(ut) = u.get().target()
+                        && let Ok((a, bh)) = r.graph_ahead_behind(target, ut) {
+                        ahead = a as u32;
+                        behind = bh as u32;
                     }
                 }
                 // 有設定上游但遠端分支已不存在
                 Err(_) => gone = b.get().name().map(|n| r.branch_upstream_name(n).is_ok()).unwrap_or(false),
             }
-            list.push(Ref { name, kind: "local".into(), remote: None, hash: target.to_string(), upstream, ahead: ahead, behind, gone, remote_head: false });
+            list.push(Ref { name, kind: "local".into(), remote: None, hash: target.to_string(), upstream, ahead, behind, gone, remote_head: false });
         }
         for rf in r.references_glob("refs/tags/*").map_err(e2s)? {
             let rf = rf.map_err(e2s)?;
@@ -870,12 +867,11 @@ pub async fn delete_remote_branch(repo: String, remote: String, branch: String) 
 /// 推送與刪除遠端時用哪個遠端：分支有上游用上游的遠端，否則 origin，沒有就第一個。
 pub(crate) fn pick_remote(repo: &str, branch: Option<&str>) -> Option<String> {
     let remotes: Vec<String> = git(repo, &["remote"]).ok()?.lines().map(String::from).collect();
-    if let Some(b) = branch {
-        if let Ok(r) = git(repo, &["config", "--get", &format!("branch.{b}.remote")]) {
-            let r = r.trim();
-            if remotes.iter().any(|x| x == r) {
-                return Some(r.to_string());
-            }
+    if let Some(b) = branch
+        && let Ok(r) = git(repo, &["config", "--get", &format!("branch.{b}.remote")]) {
+        let r = r.trim();
+        if remotes.iter().any(|x| x == r) {
+            return Some(r.to_string());
         }
     }
     remotes.iter().find(|r| *r == "origin").or(remotes.first()).cloned()
@@ -1413,10 +1409,9 @@ fn merge_now(repo: &str, source: &str, target: &str, no_ff: bool, stash: bool, m
             }
             Err(e)
         };
-        if current_branch(repo).as_deref() != Some(target) {
-            if let Err(e) = git(repo, &["switch", target]) {
-                return bail(e);
-            }
+        if current_branch(repo).as_deref() != Some(target)
+            && let Err(e) = git(repo, &["switch", target]) {
+            return bail(e);
         }
         let mut args = vec!["merge", "--no-edit"];
         let message = message.map(str::trim).filter(|m| !m.is_empty());

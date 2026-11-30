@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PrThread } from "./api";
+import type { PrThread } from "./ipc/api";
 import type { DiffLine } from "./diff";
 import { anchorOf, lineLabel, placeThreads, rangeOf, threadChanged, threadCounts } from "./lineComments";
 

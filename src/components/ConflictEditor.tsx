@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { errText, type ConflictFile } from "../api";
+import { errText, type ConflictFile } from "../ipc/api";
 import {
   CONFLICT_VIEWS, buildText, emptyPick, isResolved, modeOf, parseConflicts, pickMode, resultOf, sideDoc, toggleLine,
   type BlockMode, type ConflictSeg, type ConflictView, type ParsedConflicts, type Pick, type ResultLine,
@@ -7,7 +7,7 @@ import {
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
 import { langOf, type Tok } from "../syntax";
-import { useLineTokens } from "../useSyntax";
+import { useLineTokens } from "../hooks/useSyntax";
 import { Code } from "./Code";
 
 interface Props {

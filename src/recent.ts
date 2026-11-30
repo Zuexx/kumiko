@@ -1,6 +1,6 @@
 // 最近開啟的儲存庫清單。
 
-import type { RepoInfo } from "./api";
+import type { RepoInfo } from "./ipc/api";
 
 export interface RecentRepo extends RepoInfo {
   /** 上次開啟時間（毫秒）；舊版資料沒有時為 0 */

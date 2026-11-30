@@ -1,7 +1,7 @@
 // PR 整合的純邏輯：檢查與審查狀態的白話文字、能不能合併、分支對應、預設標題、版面設定。
 
 import { adoErrText } from "./accounts";
-import type { CheckState, ForgeResult, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./api";
+import type { CheckState, ForgeResult, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./ipc/api";
 import { adoMergeState, adoReviewLabel } from "./ado";
 import { relTime } from "./themes";
 import { tr } from "./i18n";

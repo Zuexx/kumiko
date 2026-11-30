@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { UndoStep } from "./api";
+import type { UndoStep } from "./ipc/api";
 import { afterPick, backRange, isTypingTarget, loadUndoView, remoteConfirm, saveUndoView, stepEffect, stepPlain, stepSource, stepTitle } from "./undo";
 
 const d = { branch: null, from: null, to: null, subject: null, source: null, remote: null, sha: null, files: [] };

@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::commands::tests::{commit_file, init_repo, sh, Tmp};
-use crate::gh::{locate, Gh, GH_AUTH, GH_MISSING};
+use crate::gh::{locate, Gh, GH_MISSING};
+#[cfg(unix)]
+use crate::gh::GH_AUTH;
 
 /// 假的 gh：把參數一行一個寫進 args.txt、stdin 寫進 stdin.txt，印出 stdout／stderr 後以 code 結束。
 #[cfg(unix)]
@@ -424,8 +426,11 @@ mod route {
     use crate::accounts_tests::{tmp, MemSecrets};
     use crate::gh_accounts::{active_login, state};
     use crate::gh_accounts_tests::FakeCli;
-    use crate::gh_pr_tests::{res, Seq};
+    #[cfg(unix)]
+    use crate::gh_pr_tests::res;
+    use crate::gh_pr_tests::Seq;
 
+    #[cfg(unix)]
     const REPO_JSON: &str = include_str!("../tests/fixtures/repo.json");
 
     /// 寫入帳號檔；accounts＝(login, source)，第一個是使用中

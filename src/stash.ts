@@ -1,6 +1,6 @@
 // 暫存區管理的純邏輯：版面設定、訊息顯示、把暫存畫進提交圖。
 
-import type { Stash } from "./api";
+import type { Stash } from "./ipc/api";
 import { tr } from "./i18n";
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };

@@ -127,10 +127,9 @@ pub(crate) fn run_env_with(
     cmd.creation_flags(CREATE_NO_WINDOW);
 
     let mut child = cmd.spawn().map_err(spawn_error_text)?;
-    if let Some(input) = stdin {
-        if let Some(mut pipe) = child.stdin.take() {
-            pipe.write_all(input).map_err(|e| e.to_string())?;
-        }
+    if let Some(input) = stdin
+        && let Some(mut pipe) = child.stdin.take() {
+        pipe.write_all(input).map_err(|e| e.to_string())?;
     }
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     Ok(Output {

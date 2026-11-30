@@ -1,6 +1,6 @@
 // 側欄眼睛：哪些分支不畫在提交圖上。每個儲存庫各自記，存在 kumiko.hidden（{ 根目錄: [完整參照名稱] }）。
 
-import type { Ref, Refs } from "./api";
+import type { Ref, Refs } from "./ipc/api";
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };

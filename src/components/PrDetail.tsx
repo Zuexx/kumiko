@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, errText, type MergeWay, type PrDetail as Detail, type PrFile, type PrSummary, type PrThread, type ReviewKind } from "../api";
+import { api, errText, type MergeWay, type PrDetail as Detail, type PrFile, type PrSummary, type PrThread, type ReviewKind } from "../ipc/api";
 import { adoErrText } from "../accounts";
 import { adoMergeState, VOTES } from "../ado";
 import { parseDiff, type DiffLine } from "../diff";
@@ -9,7 +9,7 @@ import {
   checkSummary, CK_ICON, duration, failedRunIds, isoRel, loadMergeWay, MERGE_WAYS, mergeState, prNum, reviewText,
   saveMergeWay, timeline, type PrAction, type PrView,
 } from "../pr";
-import type { Connected } from "../usePullRequests";
+import type { Connected } from "../hooks/usePullRequests";
 import { Avatar } from "./Avatar";
 import { Md } from "./Markdown";
 import { DiffView } from "./DiffView";
@@ -79,7 +79,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     setErr(null);
     api.prDetail(root, n).then((d) => live && setDetail(d)).catch((e) => live && setErr(say(e)));
     return () => { live = false; };
-  }, [root, n, pr.updatedAt, ver]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [root, n, pr.updatedAt, ver]);
   // Azure DevOps 在對話分頁也要差異，才能判斷逐行留言的程式是否已變更；每個 PR head 只查一次
   // GitHub 照舊：在檔案分頁、PR 更新或有動作後才查
   const filesKey = ado ? `ado:${ado.sourceCommit}` : `${tab}|${pr.updatedAt}|${ver}`;
@@ -94,7 +94,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
       if (ado) setOpenFile((o) => (o ? f.find((x) => x.path === o.path && x.patch !== o.patch) ?? o : o));
     }).catch((e) => live && setFilesErr(say(e)));
     return () => { live = false; };
-  }, [root, n, filesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [root, n, filesKey]);
 
   // 跳到指定的串：差異是非同步載入的，等它出現再捲過去
   useEffect(() => {
@@ -114,7 +114,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     const m = new Map<string, DiffLine[] | null>();
     if (ado) for (const f of files ?? []) m.set(f.path, f.patch === null ? null : parseDiff(f.patch));
     return m;
-  }, [files, !!ado]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [files, !!ado]);
   // 給 threadChanged：檔案清單還沒到當成「無從判斷」，不在清單裡是 undefined
   const linesOf = (path: string) => (!files ? null : parsed.has(path) ? parsed.get(path)! : undefined);
   const threads = useMemo(() => (detail?.threads ?? []).filter(shown), [detail]);

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Group, OrgCommit } from "./organize";
+import type { Group, OrgCommit } from "../organize";
 
 export interface RepoInfo { root: string; name: string }
 export interface RepoSummary { exists: boolean; branch: string | null; changes: number; lastSubject: string | null; lastTime: number | null }

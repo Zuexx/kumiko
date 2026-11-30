@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Rejection } from "../api";
+import type { Rejection } from "../ipc/api";
 import type { MergeView } from "../merge";
 import { relTime } from "../themes";
 import { Frame } from "./ActionConfirm";

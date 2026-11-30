@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { errText, type Diff } from "../api";
+import { errText, type Diff } from "../ipc/api";
 import { parseDiff, type DiffLine } from "../diff";
 import {
   DIFF_LAYOUT_EVENT, effectiveLayout, loadDiffIgnoreWs, loadDiffLayout, loadDiffWords, saveDiffIgnoreWs, saveDiffLayout, saveDiffWords,
@@ -10,7 +10,7 @@ import { buildPatch, changeIndices, rangeIndices } from "../patch";
 import { pairs, splitRows } from "../splitDiff";
 import { wordDiff, type Seg } from "../wordDiff";
 import { langOf, tokAt } from "../syntax";
-import { useDiffTokens } from "../useSyntax";
+import { useDiffTokens } from "../hooks/useSyntax";
 import { Code } from "./Code";
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
