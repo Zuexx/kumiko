@@ -20,6 +20,36 @@ const TS_WRAPPERS = new Set<string>([
   "ChainExpression",
 ]);
 
+export const GLOBAL = "<global>";
+export const GLOBAL_OBJECTS = ["window", "globalThis", "self", "parent", "top", "frames"];
+
+function escapesInto(parent: TSESTree.Node, value: TSESTree.Node): boolean {
+  switch (parent.type) {
+    case "AssignmentExpression":
+    case "AssignmentPattern":
+      return parent.right === value;
+    case "CallExpression":
+    case "NewExpression":
+      return parent.arguments.some((argument) => argument === value);
+    case "Property":
+      return parent.value === value && parent.parent.type === "ObjectExpression";
+    case "ConditionalExpression":
+      return parent.test !== value;
+    case "ArrayExpression":
+    case "SpreadElement":
+    case "LogicalExpression":
+    case "ReturnStatement":
+    case "ArrowFunctionExpression":
+    case "JSXExpressionContainer":
+    case "YieldExpression":
+    case "SequenceExpression":
+    case "ExportDefaultDeclaration":
+      return true;
+    default:
+      return false;
+  }
+}
+
 function samePath(a: AccessPath, b: AccessPath): boolean {
   return a.length === b.length && a.every((part, i) => part === b[i]);
 }
@@ -129,7 +159,9 @@ export function forbiddenAccessListener(
     }
     if (parent.type === "VariableDeclarator" && parent.init === inner) {
       followPattern(parent, parent.id, path);
+      return;
     }
+    if (escapesInto(parent, inner)) flag(inner);
   };
 
   const followImport = (declaration: TSESTree.ImportDeclaration) => {

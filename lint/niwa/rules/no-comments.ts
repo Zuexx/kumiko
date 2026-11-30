@@ -5,13 +5,21 @@ import { createRule } from "./create-rule.ts";
 const EXTERNAL_WITH_URL = /^EXTERNAL\(https?:\/\/[^\s)]+\):\s*\S/;
 const EXTERNAL_ANY = /^EXTERNAL\b/;
 const LINE_DIRECTIVE = /^eslint-(disable|enable)\b/;
-const BLOCK_DIRECTIVE = /^(eslint-disable|eslint-enable|eslint-env|eslint|globals?|exported)(\s|$)/;
+const BLOCK_DIRECTIVE = /^(eslint-disable-next-line|eslint-disable-line|eslint-disable|eslint-enable|eslint-env|eslint|globals?|exported)(\s|$)/;
 const TS_SUPPRESSION = /^@ts-(ignore|nocheck)\b/;
 const TS_EXPECT_ERROR = /^@ts-expect-error\b(.*)$/s;
 const TRIPLE_SLASH_REFERENCE = /^\/\s*<reference\s/;
-const HEADER_MARKER = /@generated|@license|SPDX-License-Identifier/;
+const HEADER = /^(@generated(\s.*)?|@license\s+[A-Za-z0-9.+\-() ]+|SPDX-License-Identifier:\s*[A-Za-z0-9.+\-() ]+)$/;
+const ALLOWED_DIRECTIVES = new Set(["use strict", "use client", "use server"]);
 
 type Verdict = "allowed" | "comment" | "directive" | "tsSuppression" | "tsExpectErrorWithoutReason" | "externalWithoutUrl";
+
+function isStringStatement(expression: TSESTree.Expression): boolean {
+  const inner = expression.type === "UnaryExpression" && expression.operator === "void" ? expression.argument : expression;
+  if (inner.type === "TemplateLiteral") return true;
+  if (inner.type !== "Literal" || typeof inner.value !== "string") return false;
+  return inner === expression ? !ALLOWED_DIRECTIVES.has(inner.value) : true;
+}
 
 function classify(comment: TSESTree.Comment, beforeFirstToken: boolean): Verdict {
   if (comment.type === "Line" && TRIPLE_SLASH_REFERENCE.test(comment.value)) return "allowed";
@@ -24,7 +32,7 @@ function classify(comment: TSESTree.Comment, beforeFirstToken: boolean): Verdict
   }
   if (EXTERNAL_WITH_URL.test(text)) return "allowed";
   if (EXTERNAL_ANY.test(text)) return "externalWithoutUrl";
-  if (beforeFirstToken && HEADER_MARKER.test(comment.value)) return "allowed";
+  if (beforeFirstToken && !comment.value.includes("\n") && HEADER.test(text)) return "allowed";
   return "comment";
 }
 
@@ -42,6 +50,8 @@ export default createRule({
         "不用 @ts-ignore／@ts-nocheck。把型別寫對；真的是第三方型別的 bug，用 `// @ts-expect-error <原因>`，修好時它會自己報錯提醒你移除。",
       tsExpectErrorWithoutReason:
         "@ts-expect-error 後面要寫原因（例如 `// @ts-expect-error 第三方型別漏了 foo，見 <網址>`）。說不出原因，就是型別該修。",
+      stringAsComment:
+        "不要用沒被使用的字串當註解，它和註解一樣只是給人看的說明。說明「做什麼」→ 改名稱；「為什麼」→ 寫成測試；架構決策 → `docs/adr/`。",
       externalWithoutUrl:
         "EXTERNAL 註解要寫成 `// EXTERNAL(<issue 網址>): 說明`，附上第三方 bug 的連結。沒有連結就不是第三方繞道：改名稱或寫成測試。",
     },
@@ -57,6 +67,9 @@ export default createRule({
           const verdict = classify(comment, beforeFirstToken);
           if (verdict !== "allowed") context.report({ loc: comment.loc, messageId: verdict });
         }
+      },
+      ExpressionStatement(statement) {
+        if (isStringStatement(statement.expression)) context.report({ node: statement, messageId: "stringAsComment" });
       },
     };
   },

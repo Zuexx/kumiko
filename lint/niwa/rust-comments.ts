@@ -36,7 +36,8 @@ export const RUST_MESSAGES: Record<RustMessageId, string> = {
 const SAFETY = /^\/\/\s*SAFETY:\s*\S/;
 const EXTERNAL_WITH_URL = /^\/\/\s*EXTERNAL\(https?:\/\/[^\s)]+\):\s*\S/;
 const EXTERNAL_ANY = /^\/\/\s*EXTERNAL\b/;
-const GENERATED = /@generated/;
+const GENERATED_HEADER = /^(\/\/|\/\*)\s*@generated\b[^\n]*$/;
+const DOC_ATTRIBUTE = /#!?\s*\[\s*doc\s*=/y;
 
 const isIdentChar = (char: string | undefined) => char !== undefined && /[\p{ID_Continue}]/u.test(char);
 
@@ -123,6 +124,14 @@ export function findRustComments(source: string): RustComment[] {
       continue;
     }
 
+    DOC_ATTRIBUTE.lastIndex = index;
+    if (char === "#" && DOC_ATTRIBUTE.test(source)) {
+      comments.push({ line, column: index - lineStart + 1, text: source.slice(index, DOC_ATTRIBUTE.lastIndex), beforeFirstToken: !sawToken });
+      sawToken = true;
+      advanceTo(DOC_ATTRIBUTE.lastIndex);
+      continue;
+    }
+
     sawToken = true;
     const startsToken = !isIdentChar(source[index - 1]);
 
@@ -163,7 +172,7 @@ export function findRustComments(source: string): RustComment[] {
 }
 
 function classify(comment: RustComment): RustMessageId | null {
-  if (comment.beforeFirstToken && GENERATED.test(comment.text)) return null;
+  if (comment.beforeFirstToken && GENERATED_HEADER.test(comment.text)) return null;
   const isPlainLine = comment.text.startsWith("//") && !/^\/\/[/!]/.test(comment.text);
   if (!isPlainLine) return "comment";
   if (SAFETY.test(comment.text) || EXTERNAL_WITH_URL.test(comment.text)) return null;
