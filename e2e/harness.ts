@@ -30,6 +30,8 @@ export interface Outcome {
 
 export const FAKES_KEY = "kumiko.e2e.fakes";
 
+const REPO_LOAD_MS = 30_000;
+
 export const FLOW_DIR = join(import.meta.dirname, "flows");
 
 class Skipped extends Error {}
@@ -68,7 +70,7 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
     };
     const reload = async (until: string) => {
       await sleep(settle * 2);
-      await s.wait(until);
+      await s.wait(until, undefined, REPO_LOAD_MS);
     };
     const ctx: Ctx = {
       s,
