@@ -37,13 +37,17 @@ function startBridge(home: string): Promise<{ child: ChildProcess; hello: Hello 
 }
 
 const home = mkdtempSync(join(tmpdir(), "kumiko-bridge-home-"));
-const { child, hello } = await startBridge(home);
-const browser = await chromium.launch({ executablePath: process.env.KUMIKO_CHROMIUM || undefined });
-const cleanup = () => {
-  child.kill();
+let bridge: ChildProcess | undefined;
+process.on("exit", () => {
+  bridge?.kill();
   rmSync(home, { recursive: true, force: true });
-};
-process.on("exit", cleanup);
+});
+process.on("SIGINT", () => process.exit(130));
+process.on("SIGTERM", () => process.exit(143));
+
+const { child, hello } = await startBridge(home);
+bridge = child;
+const browser = await chromium.launch({ executablePath: process.env.KUMIKO_CHROMIUM || undefined });
 
 mkdirSync(ROOT, { recursive: true });
 const url = `http://127.0.0.1:${hello.port}/`;

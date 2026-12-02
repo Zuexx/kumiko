@@ -48,6 +48,10 @@ impl Drop for Bridge {
 
 impl Bridge {
     fn start() -> Bridge {
+        Self::start_with(&[("GIT_CONFIG_NOSYSTEM", "1")])
+    }
+
+    fn start_with(env: &[(&str, &str)]) -> Bridge {
         let site = Tmp::new("site");
         let dist = site.0.join("dist");
         std::fs::create_dir_all(dist.join("assets")).unwrap();
@@ -57,7 +61,7 @@ impl Bridge {
         let home = Tmp::new("home");
         let mut child = Command::new(env!("CARGO_BIN_EXE_bridge"))
             .args(["--dist", &dist.to_string_lossy(), "--home", &home.0.to_string_lossy()])
-            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .envs(env.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -295,4 +299,115 @@ fn closing_stdin_stops_the_bridge() {
         std::thread::sleep(Duration::from_millis(50));
     }
     panic!("bridge still running after stdin closed");
+}
+
+fn unauthorized_server() -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut s) = stream else { continue };
+            let mut reader = BufReader::new(s.try_clone().unwrap());
+            let mut line = String::new();
+            while reader.read_line(&mut line).is_ok_and(|n| n > 0) && line != "\r\n" {
+                line.clear();
+            }
+            let _ = s.write_all(b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        }
+    });
+    format!("http://127.0.0.1:{port}/x.git")
+}
+
+fn repo_with_remote(url: &str) -> Tmp {
+    let t = Tmp::new("remote-repo");
+    git(&t.0, &["init", "-q", "-b", "main"]);
+    git(&t.0, &["remote", "add", "origin", url]);
+    t
+}
+
+fn slashes(p: &Path) -> String {
+    p.to_string_lossy().replace('\\', "/")
+}
+
+fn helper_touching(marker: &Path) -> String {
+    format!("[credential]\n\thelper = \"!f() {{ touch '{}'; }}; f\"\n", slashes(marker))
+}
+
+#[test]
+fn git_never_asks_credential_helpers_configured_outside_home() {
+    let scratch = Tmp::new("scratch");
+    let system_cfg = scratch.0.join("system.gitconfig");
+    let global_cfg = scratch.0.join("global.gitconfig");
+    let system_marker = scratch.0.join("system-helper-ran");
+    let global_marker = scratch.0.join("global-helper-ran");
+    let env_marker = scratch.0.join("env-helper-ran");
+    std::fs::write(&system_cfg, helper_touching(&system_marker)).unwrap();
+    std::fs::write(&global_cfg, helper_touching(&global_marker)).unwrap();
+    let env_helper = format!("!f() {{ touch '{}'; }}; f", slashes(&env_marker));
+    let trace = scratch.0.join("trace.log");
+    let b = Bridge::start_with(&[
+        ("GIT_CONFIG_SYSTEM", &slashes(&system_cfg)),
+        ("GIT_CONFIG_GLOBAL", &slashes(&global_cfg)),
+        ("GIT_CONFIG_COUNT", "1"),
+        ("GIT_CONFIG_KEY_0", "credential.helper"),
+        ("GIT_CONFIG_VALUE_0", &env_helper),
+        ("GIT_TRACE", &slashes(&trace)),
+    ]);
+    let repo = repo_with_remote(&unauthorized_server());
+
+    let (code, body) = b.invoke("fetch", serde_json::json!({ "repo": repo_path(&repo) }));
+
+    assert_eq!(code, 500, "{body}");
+    let trace = std::fs::read_to_string(&trace).unwrap();
+    assert!(trace.contains("fetch"), "{trace}");
+    assert!(!trace.contains("credential"), "{trace}");
+    for marker in [&system_marker, &global_marker, &env_marker] {
+        assert!(!marker.exists(), "{}", marker.display());
+    }
+}
+
+#[test]
+fn git_and_gh_children_do_not_inherit_tokens_or_config_dirs() {
+    let scratch = Tmp::new("scratch");
+    let outside = slashes(&scratch.0.join("outside"));
+    let b = Bridge::start_with(&[
+        ("GIT_CONFIG_NOSYSTEM", "1"),
+        ("GH_TOKEN", "leaked-gh-token"),
+        ("GITHUB_TOKEN", "leaked-github-token"),
+        ("GH_CONFIG_DIR", &outside),
+        ("XDG_CONFIG_HOME", &outside),
+        ("XDG_DATA_HOME", &outside),
+        ("SSH_AUTH_SOCK", &outside),
+        ("GIT_SSH_COMMAND", "ssh -i leaked-key"),
+    ]);
+    let dump = scratch.0.join("env.txt");
+    std::fs::write(
+        b.home.0.join(".gitconfig"),
+        format!("[credential]\n\thelper = \"!f() {{ env > '{}'; }}; f\"\n", slashes(&dump)),
+    )
+    .unwrap();
+    let repo = repo_with_remote(&unauthorized_server());
+
+    let (code, body) = b.invoke("fetch", serde_json::json!({ "repo": repo_path(&repo) }));
+
+    assert_eq!(code, 500, "{body}");
+    let env = std::fs::read_to_string(&dump).expect("helper in the isolated home should run");
+    assert!(!env.contains("leaked"), "{env}");
+    assert!(!env.contains(&outside), "{env}");
+    assert!(!env.lines().any(|l| l.starts_with("GH_CONFIG_DIR=")), "{env}");
+}
+
+#[test]
+fn git_ignores_the_machines_system_config() {
+    let scratch = Tmp::new("scratch");
+    let trace = scratch.0.join("trace.log");
+    let b = Bridge::start_with(&[("GIT_TRACE", &slashes(&trace))]);
+    let repo = repo_with_remote(&unauthorized_server());
+
+    let (code, body) = b.invoke("fetch", serde_json::json!({ "repo": repo_path(&repo) }));
+
+    assert_eq!(code, 500, "{body}");
+    let trace = std::fs::read_to_string(&trace).unwrap();
+    assert!(trace.contains("fetch"), "{trace}");
+    assert!(!trace.contains("credential"), "{trace}");
 }

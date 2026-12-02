@@ -68,11 +68,7 @@ fn main() {
         eprintln!("cannot create --home: {e}");
         std::process::exit(2);
     }
-    // SAFETY: 還沒有開任何執行緒，沒有人同時讀環境變數
-    unsafe {
-        std::env::set_var("HOME", &args.home);
-        std::env::set_var("USERPROFILE", &args.home);
-    }
+    isolate_env(&args.home);
 
     let mut ctx = kumiko_lib::context();
     ctx.config_mut().identifier = IDENTIFIER.into();
@@ -114,6 +110,41 @@ fn main() {
     for req in server.incoming_requests() {
         let bridge = bridge.clone();
         std::thread::spawn(move || bridge.handle(req));
+    }
+}
+
+const DROPPED_ENV_PREFIXES: &[&str] = &["GH_", "GIT_CONFIG", "GCM_", "XDG_"];
+
+const DROPPED_ENV: &[&str] = &[
+    "GITHUB_TOKEN",
+    "GIT_ASKPASS",
+    "SSH_ASKPASS",
+    "GIT_SSH",
+    "GIT_SSH_COMMAND",
+    "SSH_AUTH_SOCK",
+];
+
+fn dropped_env(name: &str) -> bool {
+    DROPPED_ENV.contains(&name) || DROPPED_ENV_PREFIXES.iter().any(|p| name.starts_with(p))
+}
+
+fn isolate_env(home: &Path) {
+    let dropped: Vec<_> = std::env::vars_os()
+        .map(|(k, _)| k)
+        .filter(|k| k.to_str().is_some_and(dropped_env))
+        .collect();
+    // SAFETY: 還沒有開任何執行緒，沒有人同時讀環境變數
+    unsafe {
+        for k in dropped {
+            std::env::remove_var(k);
+        }
+        std::env::set_var("HOME", home);
+        std::env::set_var("USERPROFILE", home);
+        std::env::set_var("GIT_CONFIG_NOSYSTEM", "1");
+        std::env::set_var("XDG_CONFIG_HOME", home.join(".config"));
+        std::env::set_var("XDG_DATA_HOME", home.join(".local/share"));
+        std::env::set_var("XDG_STATE_HOME", home.join(".local/state"));
+        std::env::set_var("XDG_CACHE_HOME", home.join(".cache"));
     }
 }
 
