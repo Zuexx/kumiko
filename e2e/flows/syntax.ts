@@ -52,7 +52,7 @@ export default async ({ s, shot, open, log }: Ctx) => {
 
   await s.click(".dl.add .ln", "2");
   await s.click(".btn.pri", "暫存所選行");
-  await s.wait(".dl.add .t-fn", "hi");
+  await s.gone(".dl.add .t-com", "// 說明");
   expect(r.git("diff", "--cached", "--", "src/app.ts").split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")), ["+// 說明"], "只暫存註解那行");
   log("上色後逐行暫存只暫存選到的那一行");
   await shot("逐行暫存後");
