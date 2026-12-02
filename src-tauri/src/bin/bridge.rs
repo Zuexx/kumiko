@@ -64,9 +64,11 @@ fn main() {
             std::process::exit(2);
         }
     };
-    if let Err(e) = std::fs::create_dir_all(&args.home) {
-        eprintln!("cannot create --home: {e}");
-        std::process::exit(2);
+    for dir in ["AppData/Roaming", "AppData/Local"] {
+        if let Err(e) = std::fs::create_dir_all(args.home.join(dir)) {
+            eprintln!("cannot create --home: {e}");
+            std::process::exit(2);
+        }
     }
     isolate_env(&args.home);
 
