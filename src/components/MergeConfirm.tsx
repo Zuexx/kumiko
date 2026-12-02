@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { MergePreview } from "../api";
+import type { MergePreview } from "../ipc/api";
 import { defaultMergeMsg, makesCommit, mergeCopy, mergeMessageArg, type MergeView, type Rich } from "../merge";
 import { MergeDiagram } from "./MergeDiagram";
 import { tr, trn } from "../i18n";

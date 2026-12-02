@@ -1,6 +1,6 @@
 // 參照相關的衍生資料：提交上的分支標籤、主幹位置、搜尋。
 
-import type { Commit, Refs } from "./api";
+import type { Commit, Refs } from "./ipc/api";
 import type { Pill } from "./components/CommitGraph";
 
 /** 每個提交上的標籤；同一提交上同名的本機與 origin 分支合成一個 */

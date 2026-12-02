@@ -1,7 +1,7 @@
 // 操作歷史清單：已復原的在上面、「目前狀態」分隔線、滑過「退回到這一步之前」標出範圍。
 
 import { useState } from "react";
-import type { UndoStep } from "../api";
+import type { UndoStep } from "../ipc/api";
 import { relTime } from "../themes";
 import { backRange, stepEffect, stepSource, stepTitle } from "../undo";
 import { tr } from "../i18n";

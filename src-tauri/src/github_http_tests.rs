@@ -7,9 +7,12 @@ use std::sync::Mutex;
 const USER: &str = include_str!("../tests/fixtures/gh_user.json");
 
 /// 依網址子字串依序回傳預設回應，並記錄請求
+type Rule = (String, Result<Res, String>);
+type Logged = (String, Vec<(String, String)>);
+
 struct FakeGh {
-    rules: Mutex<Vec<(String, Result<Res, String>)>>,
-    log: Mutex<Vec<(String, Vec<(String, String)>)>>,
+    rules: Mutex<Vec<Rule>>,
+    log: Mutex<Vec<Logged>>,
 }
 
 impl FakeGh {

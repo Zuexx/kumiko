@@ -1,6 +1,6 @@
 // 復原／重做的純邏輯：步驟的說明文字、退回範圍、歷史清單位置設定。
 
-import type { UndoStep } from "./api";
+import type { UndoStep } from "./ipc/api";
 import { stashLabel } from "./stash";
 import { tr, trParts } from "./i18n";
 

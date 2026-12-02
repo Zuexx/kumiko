@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { BranchStatus, Ref } from "../api";
-import { api, errText } from "../api";
+import type { BranchStatus, Ref } from "../ipc/api";
+import { api, errText } from "../ipc/api";
 import { buildJobs, tidyRows, upstreamOffers, type DeletePlan, type Jobs, type PlanItem, type TidyFilter, type DeleteCtx } from "../branchSelect";
 import { tr } from "../i18n";
 

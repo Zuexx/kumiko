@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { Commit, PrSummary, Stash } from "../api";
+import type { Commit, PrSummary, Stash } from "../ipc/api";
 import { stashLabel } from "../stash";
 import { checkSummary, CK_ICON, prNum } from "../pr";
 import { edgeLit, type RowLayout } from "../graph";
@@ -96,7 +96,7 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     if (y < el.scrollTop || y + R > el.scrollTop + el.clientHeight) {
       el.scrollTop = Math.abs(y - el.scrollTop) > el.clientHeight * 2 ? y - el.clientHeight / 3 : y < el.scrollTop ? y : y + R - el.clientHeight;
     }
-  }, [props.scrollTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.scrollTo]);
 
   const first = Math.max(0, Math.floor(view.top / R) - OVERSCAN);
   const last = Math.min(rows.length - 1, Math.ceil((view.top + view.h) / R) + OVERSCAN);

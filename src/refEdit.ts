@@ -1,5 +1,5 @@
 // 標籤與分支編輯的純邏輯：建議版號、名稱檢查、上游清單、改名時要不要動遠端、側欄雲朵斜線、設定。
-import type { Ref } from "./api";
+import type { Ref } from "./ipc/api";
 import { tr } from "./i18n";
 
 export type RefEditView = "A" | "B";

@@ -1,7 +1,7 @@
 // 標籤與分支的編輯：建立標籤、刪除標籤、分支改名、設定上游。
 // A 用中央對話框；B 在提交圖或側欄就地編輯，旁邊跳小卡片。刪除標籤兩種都用確認窗。
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { api, errText, type PrSummary, type Ref, type Refs } from "../api";
+import { api, errText, type PrSummary, type Ref, type Refs } from "../ipc/api";
 import { adoErrText } from "../accounts";
 import {
   loadTagPush, refNameError, renamePlan, saveTagPush, suggestTags, upstreamChoices, type RefEditView,

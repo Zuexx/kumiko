@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { PrThread } from "../api";
+import type { PrThread } from "../ipc/api";
 import { isoRel } from "../pr";
 import { Avatar } from "./Avatar";
 import { Md } from "./Markdown";

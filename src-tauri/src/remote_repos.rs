@@ -141,10 +141,12 @@ pub fn parse_ado_repos(v: &Value, org: &str) -> Vec<RemoteRepo> {
         .collect()
 }
 
+pub type MakeHttp<'a> = dyn Fn(&str) -> Result<Box<dyn Http>, String> + 'a;
+
 /// 每個組織各自呼叫；失敗的組織記進 errors，不影響其他組織
 pub fn list_ado_orgs(
     orgs: &[String],
-    mk: &dyn Fn(&str) -> Result<Box<dyn Http>, String>,
+    mk: &MakeHttp<'_>,
 ) -> (Vec<RemoteRepo>, Vec<OrgError>) {
     let (mut repos, mut errors) = (vec![], vec![]);
     for org in orgs {

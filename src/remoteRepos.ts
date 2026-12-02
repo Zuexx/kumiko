@@ -1,5 +1,5 @@
 // 歡迎頁右欄「遠端儲存庫」的純邏輯：分組、篩選、下載目標、帳號標籤、錯誤白話。
-import type { Account, GhAccount, GhState, RemoteRepo } from "./api";
+import type { Account, GhAccount, GhState, RemoteRepo } from "./ipc/api";
 import { adoErrText, errWithAccount, GH_TOKEN_UNAVAILABLE } from "./accounts";
 import { tr } from "./i18n";
 

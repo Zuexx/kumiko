@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, errText, type LocalCommit, type PersonHit, type PrSummary, type Refs } from "../api";
+import { api, errText, type LocalCommit, type PersonHit, type PrSummary, type Refs } from "../ipc/api";
 import { adoErrText } from "../accounts";
 import { defaultTitle, needsPush, prNum } from "../pr";
-import type { Connected } from "../usePullRequests";
+import type { Connected } from "../hooks/usePullRequests";
 import { tr } from "../i18n";
 
 interface Props {
@@ -53,7 +53,7 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
       .then((c) => { if (!live) return; setCommits(c); if (!titleTouched) setTitle(defaultTitle(c.map((x) => x.subject), head)); })
       .catch((e) => live && setErr(errText(e)));
     return () => { live = false; };
-  }, [root, head, base]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [root, head, base]);
 
   // 停止輸入 300ms 後才查
   useEffect(() => {

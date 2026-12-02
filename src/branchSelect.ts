@@ -1,6 +1,6 @@
 // 多選分支與刪除的純邏輯：選取（⌘/Shift 點擊）、刪除計畫、整理分支的篩選。
 
-import type { BranchDeletion, BranchStatus, Ref } from "./api";
+import type { BranchDeletion, BranchStatus, Ref } from "./ipc/api";
 import { tr } from "./i18n";
 
 export const refKey = (r: Pick<Ref, "kind" | "name">) => `${r.kind}:${r.name}`;

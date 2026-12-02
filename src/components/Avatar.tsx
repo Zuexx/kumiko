@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Person } from "../api";
+import { api, type Person } from "../ipc/api";
 import { hue, initials } from "../themes";
 
 const sized = (url: string, px: number) => url + (url.includes("?") ? "&" : "?") + "s=" + px;

@@ -1,7 +1,7 @@
 // 復原用的兩個對話框：退回多步前的確認、已推送的一步要反轉還是只在本機退回。外框沿用合併確認窗 A 版面。
 
 import { useEffect, useState, type ReactNode } from "react";
-import type { UndoStep } from "../api";
+import type { UndoStep } from "../ipc/api";
 import { stepEffect, stepTitle } from "../undo";
 import { tr, trn } from "../i18n";
 

@@ -1,6 +1,6 @@
 // 拖放合併的純邏輯：能不能放下、確認窗的說明文字、確認方式設定。
 
-import type { MergePreview, Refs } from "./api";
+import type { MergePreview, Refs } from "./ipc/api";
 import { tr, trParts } from "./i18n";
 
 const B = (s: string) => ({ b: s });

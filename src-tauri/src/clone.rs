@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 use tauri::Emitter;
 
@@ -27,10 +27,9 @@ pub fn parse_progress(line: &str) -> Option<(Phase, u8)> {
     let line = line.trim();
     let (phase, rest) = if let Some(r) = line.strip_prefix("Receiving objects:") {
         (Phase::Receiving, r)
-    } else if let Some(r) = line.strip_prefix("Resolving deltas:") {
-        (Phase::Resolving, r)
     } else {
-        return None;
+        let r = line.strip_prefix("Resolving deltas:")?;
+        (Phase::Resolving, r)
     };
     let pct = rest.trim_start().split('%').next()?.trim().parse::<u8>().ok()?;
     Some((phase, pct.min(100)))
@@ -213,7 +212,7 @@ pub fn clone_with(
         cleanup(dest, &prep);
         return Err("CANCELLED".into());
     }
-    if status.map_or(false, |s| s.success()) {
+    if status.is_some_and(|s| s.success()) {
         return Ok(());
     }
     cleanup(dest, &prep);
@@ -236,9 +235,9 @@ struct ProgressEvent {
 pub async fn clone_repo(app: tauri::AppHandle, job: String, url: String, dest: String) -> Result<String, String> {
     check_https(&url)?;
     let flag = Arc::new(AtomicBool::new(false));
-    jobs().lock().unwrap().insert(job.clone(), flag.clone());
+    jobs().lock().unwrap_or_else(PoisonError::into_inner).insert(job.clone(), flag.clone());
     blocking(move || {
-        let env = git_auth::source().map(|s| git_auth::env_for(&[url.clone()], s)).unwrap_or_default();
+        let env = git_auth::source().map(|s| git_auth::env_for(std::slice::from_ref(&url), s)).unwrap_or_default();
         let r = clone_with(
             &url,
             Path::new(&dest),
@@ -249,7 +248,7 @@ pub async fn clone_repo(app: tauri::AppHandle, job: String, url: String, dest: S
             },
             &|| flag.load(Ordering::SeqCst),
         );
-        jobs().lock().unwrap().remove(&job);
+        jobs().lock().unwrap_or_else(PoisonError::into_inner).remove(&job);
         r.map(|_| dest)
     })
     .await
@@ -257,7 +256,7 @@ pub async fn clone_repo(app: tauri::AppHandle, job: String, url: String, dest: S
 
 #[tauri::command]
 pub fn clone_cancel(job: String) {
-    if let Some(f) = jobs().lock().unwrap().get(&job) {
+    if let Some(f) = jobs().lock().unwrap_or_else(PoisonError::into_inner).get(&job) {
         f.store(true, Ordering::SeqCst);
     }
 }

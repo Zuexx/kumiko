@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type RepoSummary } from "../api";
+import { api, type RepoSummary } from "../ipc/api";
 import type { RecentRepo } from "../recent";
 import { relTime } from "../themes";
 import { IcBranch, IcClose, IcFolder, IcPalette, IcSearch } from "./icons";

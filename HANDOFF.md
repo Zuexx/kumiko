@@ -258,7 +258,7 @@
 - 透過 gh：後端 `src-tauri/src/gh.rs`（找執行檔，PATH 沒有時補 `/opt/homebrew/bin`、`/usr/local/bin`；「沒裝」「沒登入」轉成 `GH_MISSING`／`GH_AUTH`）、`github.rs`（純函式：`parse_remote`、GraphQL 查詢與解析、寫入參數）、`pr.rs`（指令）。測試 `pr_tests.rs` 用假的 gh 腳本記錄參數與 stdin，fixture 在 `src-tauri/tests/fixtures/`。
 - 讀取：`gh api graphql`；檔案差異 `gh api …/pulls/N/files --paginate --jq '.[]'`。寫入：`gh pr create／merge／review／comment／ready／update-branch／checkout`、`gh run rerun --failed`。長文字一律 stdin（`--body-file -`）。
 - 合併後刪分支只刪遠端（沿用 `delete_remote_branch`），不要用 `gh pr merge --delete-branch`（會刪本機分支並切換）。
-- 前端：純邏輯 `src/pr.ts`（`mergeState` 以 GitHub 的 mergeStateStatus 為準）；`src/usePullRequests.ts` 每個分頁一份，定時更新至少隔 60 秒、只在目前分頁；元件 `PrList`、`PrDetail`、`PrCreate`、`PrFrame`、`Avatar`；Markdown `src/markdown.ts`（marked＋DOMPurify，連結用 opener 開瀏覽器）。
+- 前端：純邏輯 `src/pr.ts`（`mergeState` 以 GitHub 的 mergeStateStatus 為準）；`src/hooks/usePullRequests.ts` 每個分頁一份，定時更新至少隔 60 秒、只在目前分頁；元件 `PrList`、`PrDetail`、`PrCreate`、`PrFrame`、`Avatar`；Markdown `src/markdown.ts`（marked＋DOMPurify，連結用 opener 開瀏覽器）。
 - 版面 A／B／C（`kumiko.prView`），合併方式記在 `kumiko.prMergeWay`。
 - 開新 PR 後清單還沒包含新編號時，`justCreated` 讓詳情先不關（RepoView）。
 - 「在本機解決」＝ `gh pr checkout` 後把 `origin/<base>` 合併進來，有衝突就進衝突編輯器，解決後要自己推送。
@@ -273,7 +273,7 @@
 - 儲存庫資料夾不見了：該分頁顯示「找不到這個儲存庫」，可移除分頁或重試。
 
 ## 拖放合併（10/28 完成，user 確認）
-- 來源：提交圖上的分支標籤、側欄的本機或遠端分支（`data-branch`）；目標只能是別的本機分支（`data-drop`，`canDrop` 判斷）。拖曳用 pointer 事件（`src/components/useBranchDrag.tsx`，移動 5px 才開始；放開後吃掉一次 click，避免變成點選）。
+- 來源：提交圖上的分支標籤、側欄的本機或遠端分支（`data-branch`）；目標只能是別的本機分支（`data-drop`，`canDrop` 判斷）。拖曳用 pointer 事件（`src/hooks/useBranchDrag.tsx`，移動 5px 才開始；放開後吃掉一次 click，避免變成點選）。
 - 後端：`merge_preview`（kind：merge／ff／included，加上兩邊獨有提交數、要不要切換、有沒有已追蹤的未提交變更）；`merge(source, target, no_ff, stash)`：要切換且有變更時先 `stash push -m AUTO_STASH_MSG`，再切換、合併；失敗時取回暫存；衝突時停在合併中、不取回。
 - 衝突時自動選「進行中的變更」並開第一個衝突檔；橫幅提醒變更在暫存區；按完成合併或中止後 `offerPop()` 會找含 `AUTO_STASH_MSG` 的暫存，問要不要取出。
 - 純邏輯與說明文字 `src/merge.ts`（`mergeCopy`）；示意圖 `src/components/MergeDiagram.tsx`；確認窗 `src/components/MergeConfirm.tsx`（A／B／C）；樣式 `src/styles/merge.css`。
@@ -324,7 +324,7 @@
 ## 程式地圖（重點檔案）
 - `src-tauri/src/commands.rs`：所有後端指令；讀取走 git2，寫入走 git CLI。新指令要在 `lib.rs` 註冊。
 - `src-tauri/src/commands_tests.rs`：後端測試，在暫存目錄建真的儲存庫。輔助函式 `Tmp`、`sh`、`init_repo`、`write`、`run`、`commit_file`、`head`、`with_remote`、`clone_of`。`isolate_git_config()` 隔離使用者的全域 git 設定。
-- `src/api.ts`：前端呼叫後端的包裝。
+- `src/ipc/`：前端呼叫後端的包裝（`api.ts`、`locale.ts`）；其他地方不准直接 invoke。
 - `src/graph.ts`：提交圖車道配置、`focusBranch`（聚焦集合，含已合併分支找合併點）、`edgeLit`。
 - `src/patch.ts`：逐行暫存的部分修補產生器 `buildPatch`；`patch.test.ts` 用真的 git apply 驗證。
 - `src/diff.ts`、`src/filetree.ts`、`src/wip.ts`、`src/refs.ts`：從元件抽出的純邏輯，各有測試。

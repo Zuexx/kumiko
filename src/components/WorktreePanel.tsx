@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errText, type DirState, type Worktree, type WorktreeAdd, type WorktreeChanges } from "../api";
+import { api, errText, type DirState, type Worktree, type WorktreeAdd, type WorktreeChanges } from "../ipc/api";
 import { addableBranches, defaultWorktreeDir, displayPath, normPath } from "../worktree";
 import { tr } from "../i18n";
 

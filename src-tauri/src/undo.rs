@@ -76,7 +76,10 @@ pub enum Kind {
 
 impl Kind {
     fn name(self) -> String {
-        serde_json::to_value(self).unwrap().as_str().unwrap().to_string()
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .expect("Kind has only unit variants, which serde serializes as strings")
     }
     /// 復原時分支用 reset --soft（變更留在已暫存區）
     pub fn soft(self) -> bool {
@@ -129,8 +132,12 @@ pub fn git_dir(repo: &str) -> Result<String, String> {
     Ok(git(repo, &["rev-parse", "--absolute-git-dir"])?.trim().to_string())
 }
 
+fn kumiko_dir(repo: &str) -> Result<PathBuf, String> {
+    Ok(PathBuf::from(git_dir(repo)?).join("kumiko"))
+}
+
 fn journal_path(repo: &str) -> Result<PathBuf, String> {
-    Ok(PathBuf::from(git_dir(repo)?).join("kumiko").join("undo.json"))
+    Ok(kumiko_dir(repo)?.join("undo.json"))
 }
 
 pub fn load(repo: &str) -> Journal {
@@ -143,7 +150,7 @@ pub fn load(repo: &str) -> Journal {
 
 pub fn save(repo: &str, j: &Journal) -> Result<(), String> {
     let p = journal_path(repo)?;
-    std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(kumiko_dir(repo)?).map_err(|e| e.to_string())?;
     let b = serde_json::to_vec(j).map_err(|e| e.to_string())?;
     std::fs::write(p, b).map_err(|e| e.to_string())
 }
@@ -402,13 +409,11 @@ pub fn plan(cur: &State, want: &State, branches: &[String], head: bool, soft: bo
     }
     // 2. 目前所在的分支要移動：在切走之前（或不切時）reset
     let mut done: Vec<String> = Vec::new();
-    if let Some(b) = cur_on.as_ref().filter(|b| branches.contains(b)) {
-        if let Some((_, w)) = moved(b) {
-            if want_on.as_ref() != Some(b) || cur.head == target {
-                out.push(Action::Reset { soft, sha: w });
-                done.push(b.clone());
-            }
-        }
+    if let Some(b) = cur_on.as_ref().filter(|b| branches.contains(b))
+        && let Some((_, w)) = moved(b)
+        && (want_on.as_ref() != Some(b) || cur.head == target) {
+        out.push(Action::Reset { soft, sha: w });
+        done.push(b.clone());
     }
     // 3. 切換；分離 HEAD 之間的移動用 reset
     if head && cur.head != target {
@@ -418,11 +423,10 @@ pub fn plan(cur: &State, want: &State, branches: &[String], head: bool, soft: bo
         }
     }
     // 4. 切過去的分支要移動
-    if let Some(b) = want_on.as_ref().filter(|b| branches.contains(b) && !done.contains(b)) {
-        if let Some((_, w)) = moved(b) {
-            out.push(Action::Reset { soft, sha: w });
-            done.push(b.clone());
-        }
+    if let Some(b) = want_on.as_ref().filter(|b| branches.contains(b) && !done.contains(b))
+        && let Some((_, w)) = moved(b) {
+        out.push(Action::Reset { soft, sha: w });
+        done.push(b.clone());
     }
     // 5. 其他分支
     for b in branches {
@@ -463,7 +467,7 @@ pub fn exec(repo: &str, actions: &[Action]) -> Result<(), String> {
 fn scratch_index(repo: &str) -> Result<String, String> {
     let dir = PathBuf::from(git_dir(repo)?);
     let p = dir.join("kumiko").join("snap.index");
-    std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(dir.join("kumiko")).map_err(|e| e.to_string())?;
     let real = dir.join("index");
     if real.exists() {
         std::fs::copy(&real, &p).map_err(|e| e.to_string())?;
@@ -571,12 +575,11 @@ pub fn track_with<T>(
         let _ = save(repo, &j);
         return Ok(out);
     }
-    if let Ok(before) = before {
-        if let Ok(after) = capture_with(repo, wip) {
-            let mut j = load(repo);
-            record(repo, &mut j, kind, detail(&out), before, after, m0);
-            let _ = save(repo, &j);
-        }
+    if let Ok(before) = before
+        && let Ok(after) = capture_with(repo, wip) {
+        let mut j = load(repo);
+        record(repo, &mut j, kind, detail(&out), before, after, m0);
+        let _ = save(repo, &j);
     }
     Ok(out)
 }
@@ -673,7 +676,7 @@ fn ext_kind(e: &Ext) -> &'static str {
 /// 內部用：一個步驟加上退回需要的資料
 #[derive(Clone, Debug)]
 pub enum Source {
-    Entry(Entry),
+    Entry(Box<Entry>),
     Ext(ExtStep),
 }
 
@@ -709,13 +712,12 @@ pub fn items(repo: &str) -> Result<(Vec<Item>, Journal), String> {
     let cov = covered(&raws, &ranges);
     let head = capture(repo)?.head;
     // 復原後又出現 Kumiko 外的新紀錄：重做作廢（只改記憶體裡的；下次復原／重做存檔時才寫回）
-    if !j.redo.is_empty() {
-        if let Some(m) = j.redo_mark.as_ref() {
-            let end = locate(&raws, m).unwrap_or(1.min(raws.len()));
-            if (0..end).any(|i| !cov[i] && !noop(&raws[i])) {
-                let redo = std::mem::take(&mut j.redo);
-                j.consumed.extend(redo);
-            }
+    if !j.redo.is_empty()
+        && let Some(m) = j.redo_mark.as_ref() {
+        let end = locate(&raws, m).unwrap_or(1.min(raws.len()));
+        if (0..end).any(|i| !cov[i] && !noop(&raws[i])) {
+            let redo = std::mem::take(&mut j.redo);
+            j.consumed.extend(redo);
         }
     }
     // 排序依 reflog 的先後（比秒數精確）：Kumiko 外的步驟用它在 reflog 的位置，
@@ -732,7 +734,7 @@ pub fn items(repo: &str) -> Result<(Vec<Item>, Journal), String> {
             detail: e.detail.clone(),
             message: None,
         };
-        all.push((2 * pos_of(&e.marks.0) as u64, u64::MAX - e.id, Item { step, src: Source::Entry(e.clone()) }));
+        all.push((2 * pos_of(&e.marks.0) as u64, u64::MAX - e.id, Item { step, src: Source::Entry(Box::new(e.clone())) }));
     }
     for x in external_steps(&raws, &cov, &head) {
         let step = Step {
@@ -900,7 +902,7 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool, back:
             // detail.sha 是取出的那一筆（可能不是最上面那筆）；舊紀錄沒有就用最上面那筆
             if back {
                 let sha = e.detail.sha.clone().or_else(|| e.before.stash.clone()).ok_or(tr!("沒有記到暫存的內容", "The stash contents weren't recorded"))?;
-                restore(repo, want.wip.as_ref().unwrap())?;
+                restore(repo, want.wip.as_ref().ok_or(tr!("沒有記到工作區的內容", "The working tree contents weren't recorded"))?)?;
                 // 新紀錄記著原本的訊息與位置；舊紀錄沒有就用提交訊息、放最上面
                 let msg = e.detail.subject.clone().filter(|_| e.detail.index.is_some())
                     .or_else(|| git(repo, &["log", "-1", "--format=%s", &sha]).ok().map(|m| m.trim().to_string()))

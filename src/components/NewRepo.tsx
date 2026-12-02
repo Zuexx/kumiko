@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { homeDir } from "@tauri-apps/api/path";
-import { api, type DirInfo, type GhState } from "../api";
+import { api, type DirInfo, type GhState } from "../ipc/api";
 import { defaultCloneRoot } from "../remoteRepos";
 import { refNameError } from "../refEdit";
 import { ghName, joinPath, localNameError, newRepoErr, planLines, suggestName, templateLabel, willCommit, type NewRepoView } from "../newRepo";

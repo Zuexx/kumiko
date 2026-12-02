@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Status, StatusEntry } from "./api";
+import type { Status, StatusEntry } from "./ipc/api";
 import { lostOnAbort, wipFiles } from "./wip";
 
 const e = (path: string, index: string, worktree: string, extra: Partial<StatusEntry> = {}): StatusEntry =>

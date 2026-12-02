@@ -718,10 +718,9 @@ pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, numb
 pub fn find_template(root: &Path) -> Option<String> {
     if let Ok(rd) = std::fs::read_dir(root.join(".azuredevops")) {
         for e in rd.flatten() {
-            if e.file_name().to_string_lossy().eq_ignore_ascii_case("pull_request_template.md") && e.path().is_file() {
-                if let Ok(t) = std::fs::read_to_string(e.path()) {
-                    return Some(t);
-                }
+            if e.file_name().to_string_lossy().eq_ignore_ascii_case("pull_request_template.md") && e.path().is_file()
+                && let Ok(t) = std::fs::read_to_string(e.path()) {
+                return Some(t);
             }
         }
     }

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { JSX } from "react";
-import type { PrSummary } from "../api";
+import type { PrSummary } from "../ipc/api";
 import { daysLeft, expiryState } from "../accounts";
 import { checkSummary, CK_ICON, forgeHint, prNum, reviewLabel } from "../pr";
-import type { PullRequests } from "../usePullRequests";
+import type { PullRequests } from "../hooks/usePullRequests";
 import { Avatar } from "./Avatar";
 import { tr } from "../i18n";
 

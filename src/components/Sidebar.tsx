@@ -1,5 +1,5 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
-import type { Ref, Refs, Stash, Worktree } from "../api";
+import type { Ref, Refs, Stash, Worktree } from "../ipc/api";
 import { cloudSlash } from "../refEdit";
 import { stashLabel } from "../stash";
 import { relTime } from "../themes";

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, errText, type Ref, type Refs, type Worktree, type WorktreeAdd } from "../api";
+import { api, errText, type Ref, type Refs, type Worktree, type WorktreeAdd } from "../ipc/api";
 import { clickSelect, emptySel, planDelete, pruneSelection, refKey, type DeletePlan, type Jobs, type Sel } from "../branchSelect";
 import { addableBranches, samePath, worktreeUsage } from "../worktree";
 import { refFull } from "../hidden";
 import { tr } from "../i18n";
-import { DeleteBranchesDialog, TidyDialog } from "./BranchDelete";
-import { AddWorktreeDialog, RemoveWorktreeDialog } from "./WorktreePanel";
-import type { MenuItem } from "./ui";
+import { DeleteBranchesDialog, TidyDialog } from "../components/BranchDelete";
+import { AddWorktreeDialog, RemoveWorktreeDialog } from "../components/WorktreePanel";
+import type { MenuItem } from "../components/ui";
 
 interface Args {
   root: string;

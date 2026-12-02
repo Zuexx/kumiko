@@ -21,8 +21,7 @@ fn journal_round_trips_in_git_dir() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     assert!(load(&r).entries.is_empty());
-    let mut j = Journal::default();
-    j.seq = 7;
+    let j = Journal { seq: 7, ..Default::default() };
     save(&r, &j).unwrap();
     assert_eq!(load(&r).seq, 7);
     assert!(std::path::Path::new(&git_dir(&r).unwrap()).join("kumiko/undo.json").exists());

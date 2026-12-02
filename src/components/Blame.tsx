@@ -1,6 +1,6 @@
 // 逐行追溯：A 左側註記、B 年代色條、C 行尾淡字。回傳中央與右欄兩塊，由 RepoView 放到各自的位置。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, errText, type Blame as BlameData, type BlameCommit, type Commit } from "../api";
+import { api, errText, type Blame as BlameData, type BlameCommit, type Commit } from "../ipc/api";
 import { ageLevels, blameBlocks, type BlameView } from "../history";
 import { relTime } from "../themes";
 import { CommitAvatar } from "./Detail";
@@ -8,7 +8,7 @@ import { FileTabs, type FileTabsProps } from "./DiffView";
 import { IcClose } from "./icons";
 import { dateLocale, tr } from "../i18n";
 import { langOf } from "../syntax";
-import { useLineTokens } from "../useSyntax";
+import { useLineTokens } from "../hooks/useSyntax";
 import { Code } from "./Code";
 
 export interface BlameProps {

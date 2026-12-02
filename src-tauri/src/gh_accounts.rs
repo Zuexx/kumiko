@@ -87,10 +87,9 @@ pub fn parse_status_json(s: &str) -> Vec<String> {
 pub fn parse_status_text(s: &str) -> Vec<String> {
     let mut out = vec![];
     for line in s.lines() {
-        if let Some((_, rest)) = line.split_once("Logged in to github.com account ") {
-            if let Some(l) = rest.split_whitespace().next() {
-                out.push(l.to_string());
-            }
+        if let Some((_, rest)) = line.split_once("Logged in to github.com account ")
+            && let Some(l) = rest.split_whitespace().next() {
+            out.push(l.to_string());
         }
     }
     out
@@ -157,12 +156,10 @@ pub fn add_token(dir: &Path, s: &dyn Secrets, h: &dyn GhHttp, token: &str, sourc
     let _g = store_lock();
     let mut st = read_store(dir)?;
     let existing = st.accounts.iter().position(|a| same(&a.login, &user.login));
-    if source == "gh" {
-        if let Some(i) = existing {
-            if st.accounts[i].source == "kumiko" {
-                return Ok(st.accounts[i].clone());
-            }
-        }
+    if source == "gh"
+        && let Some(i) = existing
+        && st.accounts[i].source == "kumiko" {
+        return Ok(st.accounts[i].clone());
     }
     if source == "kumiko" {
         s.set(&secret_key(&user.login), token)?;
@@ -201,10 +198,9 @@ pub fn use_account(dir: &Path, login: &str) -> Result<(), String> {
 pub fn remove(dir: &Path, s: &dyn Secrets, login: &str) -> Result<(), String> {
     let _g = store_lock();
     let mut st = read_store(dir)?;
-    if let Some(a) = st.accounts.iter().find(|a| same(&a.login, login)) {
-        if a.source == "kumiko" {
-            s.delete(&secret_key(&a.login))?;
-        }
+    if let Some(a) = st.accounts.iter().find(|a| same(&a.login, login))
+        && a.source == "kumiko" {
+        s.delete(&secret_key(&a.login))?;
     }
     st.accounts.retain(|a| !same(&a.login, login));
     if st.active.as_deref().is_some_and(|x| same(x, login)) {
@@ -241,11 +237,10 @@ pub fn active_login(dir: &Path) -> Option<String> {
 fn set_invalid(dir: &Path, login: &str, invalid: bool) {
     let _g = store_lock();
     let Ok(mut st) = read_store(dir) else { return };
-    if let Some(a) = st.accounts.iter_mut().find(|a| same(&a.login, login)) {
-        if a.invalid != invalid {
-            a.invalid = invalid;
-            let _ = write_store(dir, &st);
-        }
+    if let Some(a) = st.accounts.iter_mut().find(|a| same(&a.login, login))
+        && a.invalid != invalid {
+        a.invalid = invalid;
+        let _ = write_store(dir, &st);
     }
 }
 
@@ -366,10 +361,9 @@ pub async fn gh_login_wait(app: tauri::AppHandle, flow: String) -> Result<GhAcco
 
 #[tauri::command]
 pub fn gh_login_cancel(flow: String) {
-    if let Ok(mut f) = flows().lock() {
-        if let Some((_, c)) = f.remove(&flow) {
-            c.store(true, Ordering::SeqCst);
-        }
+    if let Ok(mut f) = flows().lock()
+        && let Some((_, c)) = f.remove(&flow) {
+        c.store(true, Ordering::SeqCst);
     }
 }
 

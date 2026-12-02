@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildJobs, clickSelect, emptySel, planDelete, pruneSelection, refKey, tidyRows, upstreamOffers } from "./branchSelect";
-import type { BranchStatus, Ref } from "./api";
+import type { BranchStatus, Ref } from "./ipc/api";
 
 const ref = (name: string, kind: "local" | "remote", extra: Partial<Ref> = {}): Ref => ({
   name, kind, remote: kind === "remote" ? name.split("/")[0] : null, hash: "h", upstream: null, ahead: 0, behind: 0, gone: false, remoteHead: false, ...extra,

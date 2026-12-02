@@ -1,8 +1,8 @@
 // 每個分頁一份：這個儲存庫在 GitHub／Azure DevOps 上的資訊與開啟中的 PR 清單，以及什麼時候重新查。
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errText, type ForgeResult, type PrSummary } from "./api";
-import { adoErrText } from "./accounts";
+import { api, errText, type ForgeResult, type PrSummary } from "../ipc/api";
+import { adoErrText } from "../accounts";
 
 /** 自動更新的最短間隔，避免撞到 GitHub 的次數上限 */
 const MIN_GAP = 60_000;

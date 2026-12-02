@@ -1,7 +1,7 @@
 // 整理提交：清單、工具、摘要、前後圖解，三種版面（A 對話框／B 提交圖上方／C 右欄）共用。
 // useOrganize 管打開、讀範圍、套用；RepoView 只要把回傳的幾塊放到對的位置。
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { api, errText, type OrgRange, type OrgResult } from "../api";
+import { api, errText, type OrgRange, type OrgResult } from "../ipc/api";
 import { chip, init, move, moveTo, reset, reword, squash, summary, toGroups, toggleDrop, undo, unsquash, type OrgItem, type OrgState, type OrganizeView } from "../organize";
 import { isTypingTarget } from "../undo";
 import { tr } from "../i18n";
@@ -40,7 +40,7 @@ export function useOrganize(o: OrganizeOpts) {
       waitFrom.current = null;
       o.onSelect(o.headHash);
     }
-  }, [o.headHash]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [o.headHash]);
 
   const open = useCallback(async (focus?: string) => {
     if (!o.root) return;
@@ -50,7 +50,7 @@ export function useOrganize(o: OrganizeOpts) {
       const sel = new Set(focus && range.commits.some((c) => c.sha === focus) ? [focus] : []);
       setSes({ range, s: init(range.commits), sel, editing: null });
     } catch (e) { o.toast(errText(e), true); }
-  }, [o.root, o.toast]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [o.root, o.toast]);
 
   const close = () => setSes(null);
   const edit = (f: (s: OrgState) => OrgState, sel?: Set<string>) =>

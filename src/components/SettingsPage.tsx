@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { homeDir } from "@tauri-apps/api/path";
-import type { GhState } from "../api";
+import type { GhState } from "../ipc/api";
 import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
 import { SYNTAX_SCHEMES, type SyntaxScheme } from "../syntaxScheme";
 import { highlightLines } from "../syntax";
