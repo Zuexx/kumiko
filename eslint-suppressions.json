@@ -79,16 +79,6 @@
       "count": 4
     }
   },
-  "e2e/run.ts": {
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "e2e/wd.ts": {
-    "niwa/no-comments": {
-      "count": 12
-    }
-  },
   "scripts/release.ts": {
     "niwa/no-comments": {
       "count": 3

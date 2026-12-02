@@ -1,5 +1,5 @@
 // 指令面板（C：搜尋框展開）與快捷鍵：Ctrl+P 展開、> 動作、@ 切換分支、找提交、最近用過、Ctrl+/ 快捷鍵一覽、Ctrl+B
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 

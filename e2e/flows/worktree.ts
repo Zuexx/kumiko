@@ -1,5 +1,5 @@
 // 工作樹：用指令面板新增（現有分支）→ 資料夾建在 .worktrees/ → git 認得 → 側欄列出、分支旁標 ⌂
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { existsSync } from "node:fs";

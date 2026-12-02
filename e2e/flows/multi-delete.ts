@@ -1,5 +1,5 @@
 // 整理分支：篩出已合併的分支 → 勾選 → 確認窗（未合併的不預設勾）→ 刪除 → 一步復原全部回來
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 

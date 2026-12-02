@@ -1,5 +1,5 @@
 // 拖放合併時改合併提交的訊息：預填 git 預設 → 改字 → 合併 → 用 git 確認；快轉時不顯示訊息框
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 

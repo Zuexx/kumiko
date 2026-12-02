@@ -1,8 +1,8 @@
 // 語法上色：差異裡的程式碼依副檔名上色；設定頁切 A／B／C／關閉；上色後逐行暫存照樣只暫存選到的行
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
-import { sleep } from "../wd.ts";
+import { sleep } from "../driver.ts";
 
 export default async ({ s, shot, open, log }: Ctx) => {
   const r = Repo.basic("syntax");

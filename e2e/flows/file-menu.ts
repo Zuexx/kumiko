@@ -1,5 +1,5 @@
 // 檔案右鍵：選單內容、加入忽略清單（B 對話框／A 子選單／C 小卡片）、停止追蹤、復原；已刪除的檔案開啟變灰
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { existsSync, readFileSync, rmSync } from "node:fs";

@@ -1,5 +1,5 @@
 // 提交超過 5000 筆：欄位標題顯示已載入／總筆數，捲到底自動載入下一批，搜尋時可以搜尋全部歷史，全部載完最底下標出最早的提交
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { execFileSync } from "node:child_process";

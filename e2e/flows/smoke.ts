@@ -1,5 +1,5 @@
 // 啟動、歡迎頁、開啟儲存庫看到提交圖
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 
 export default async ({ s, shot, open, reset, log }: Ctx) => {

@@ -1,10 +1,10 @@
 // 介面語言（C：工具列 🌐 切換）：切成英文後重新載入，工具列、設定頁、後端錯誤都是英文；從設定頁切回中文
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo, ROOT } from "../repo.ts";
 import { expect } from "../expect.ts";
-import { sleep } from "../wd.ts";
+import { sleep } from "../driver.ts";
 
 /** 直接叫後端，回傳錯誤訊息（成功就回空字串） */
 async function backendErr(s: Ctx["s"], cmd: string, args: unknown): Promise<string> {

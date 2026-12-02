@@ -1,5 +1,5 @@
 // 暫存區管理：看內容 → 套用但保留 → 刪除（確認窗）→ 復原放回原位 → 取出 → 衝突時先不取出／解決衝突；最後看 B、C 版面
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 

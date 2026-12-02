@@ -1,5 +1,5 @@
 // 整理提交：工具列打開 → 勾兩筆合併 → 套用 → 復原回到原樣；最後看 B、C 版面
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 

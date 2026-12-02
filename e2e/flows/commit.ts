@@ -1,5 +1,5 @@
 // 改檔 → 看到進行中的變更 → 全部暫存 → 打摘要 → 提交，最後用 git 確認
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 

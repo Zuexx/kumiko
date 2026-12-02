@@ -1,5 +1,5 @@
 // 定時自動擷取：開啟後幾秒內自動擷取，看到遠端新提交（拉取按鈕標數字、擷取下方顯示「剛剛」）；連不上時顯示原因；設定頁的間隔
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo, ROOT } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { execFileSync } from "node:child_process";
