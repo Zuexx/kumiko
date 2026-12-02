@@ -82,7 +82,7 @@ fn pending() -> &'static Mutex<Option<Update>> {
     &P
 }
 
-fn token(app: &tauri::AppHandle) -> Result<String, String> {
+fn token<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<String, String> {
     let dir = accounts::data_dir(app)?;
     match gh_accounts::active_cred(&dir, &Keyring, &RealGhCli) {
         Ok(Some(c)) => Ok(c.token),
@@ -111,7 +111,7 @@ fn fetch_manifest(url: &str, token: &str) -> Result<Value, String> {
 /// 有新版回版本與說明；沒有回 None。
 /// 錯誤：`UPDATE_NO_ACCOUNT`（沒有 GitHub 帳號）、`GH_NO_ACCESS`（帳號看不到 repo）、`GH_NET`
 #[tauri::command]
-pub async fn update_check(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+pub async fn update_check<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<Option<UpdateInfo>, String> {
     let current = app.package_info().version.to_string();
     let a = app.clone();
     let found = blocking(move || {
@@ -149,7 +149,7 @@ pub async fn update_check(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, S
 /// 下載並安裝上次檢查到的新版；下載中送 `update-progress`。
 /// Windows 安裝程式會自己關掉 app；Mac 裝好後重開。
 #[tauri::command]
-pub async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
+pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
     let update = pending().lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or("UPDATE_NONE")?;
     let mut done = 0u64;
     let a = app.clone();
@@ -157,7 +157,7 @@ pub async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
         .download_and_install(
             move |n, total| {
                 done += n as u64;
-                let _ = a.emit("update-progress", Progress { done, total });
+                let _ = a.emit(crate::events::UPDATE_PROGRESS, Progress { done, total });
             },
             || {},
         )

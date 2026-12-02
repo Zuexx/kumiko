@@ -198,7 +198,7 @@ fn real_http(t: String) -> Box<dyn Http> {
 }
 
 #[tauri::command]
-pub async fn forge_repo(app: tauri::AppHandle, repo: String) -> Result<ForgeResult, String> {
+pub async fn forge_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String) -> Result<ForgeResult, String> {
     let dir = data_dir(&app)?;
     blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http, &RealGhCli, &github_http::Reqwest)).await
 }
@@ -215,7 +215,7 @@ pub(crate) fn pr_list_with(gh: &Gh, repo: &str) -> Result<Vec<PrSummary>, String
 }
 
 #[tauri::command]
-pub async fn pr_list(app: tauri::AppHandle, repo: String) -> Result<Vec<PrSummary>, String> {
+pub async fn pr_list<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String) -> Result<Vec<PrSummary>, String> {
     let r = repo.clone();
     routed(
         app,
@@ -234,7 +234,7 @@ pub(crate) fn pr_detail_with(gh: &Gh, repo: &str, number: u64) -> Result<PrDetai
 }
 
 #[tauri::command]
-pub async fn pr_detail(app: tauri::AppHandle, repo: String, number: u64) -> Result<PrDetail, String> {
+pub async fn pr_detail<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<PrDetail, String> {
     let r = repo.clone();
     routed(
         app,
@@ -248,7 +248,7 @@ pub async fn pr_detail(app: tauri::AppHandle, repo: String, number: u64) -> Resu
 
 /// 下載頭像轉成 data URL；依網址裡的組織取權杖
 #[tauri::command]
-pub async fn ado_avatar(app: tauri::AppHandle, url: String) -> Result<String, String> {
+pub async fn ado_avatar<R: tauri::Runtime>(app: tauri::AppHandle<R>, url: String) -> Result<String, String> {
     let dir = data_dir(&app)?;
     blocking(move || {
         let org = avatar_org(&url).ok_or(tr!("不是 Azure DevOps 的網址", "Not an Azure DevOps URL"))?;
@@ -263,7 +263,7 @@ pub(crate) fn pr_files_with(gh: &Gh, repo: &str, number: u64) -> Result<Vec<PrFi
 }
 
 #[tauri::command]
-pub async fn pr_files(app: tauri::AppHandle, repo: String, number: u64) -> Result<Vec<PrFile>, String> {
+pub async fn pr_files<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<Vec<PrFile>, String> {
     let (r1, r2) = (repo.clone(), repo.clone());
     routed(
         app,
@@ -339,8 +339,8 @@ pub(crate) fn pr_create_with(gh: &Gh, repo: &str, head: &str, base: &str, title:
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn pr_create(
-    app: tauri::AppHandle,
+pub async fn pr_create<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     repo: String,
     head: String,
     base: String,
@@ -407,8 +407,8 @@ pub(crate) fn route<T>(
 }
 
 /// `route` 的指令版：帶入鑰匙圈、gh 與真的 HTTP；ADO 那支拿組織權杖建好的連線
-async fn routed<T: Send + 'static>(
-    app: tauri::AppHandle,
+async fn routed<T: Send + 'static, R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     repo: String,
     ado: impl FnOnce(&Path, &AdoId, &Reqwest) -> Result<T, String> + Send + 'static,
     api: impl FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String> + Send + 'static,
@@ -431,8 +431,8 @@ async fn routed<T: Send + 'static>(
 }
 
 /// 只有 ADO 才有的指令（投票、討論串、逐行留言、找人）
-async fn ado_only<T: Send + 'static>(
-    app: tauri::AppHandle,
+async fn ado_only<T: Send + 'static, R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     repo: String,
     ado: impl FnOnce(&Path, &AdoId, &Reqwest) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -450,7 +450,7 @@ fn unsupported<T>(_: &Path, _: &AdoId, _: &Reqwest) -> Result<T, String> {
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn pr_merge(app: tauri::AppHandle, repo: String, number: u64, way: String, auto: bool, expect_head: Option<String>) -> Result<(), String> {
+pub async fn pr_merge<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, way: String, auto: bool, expect_head: Option<String>) -> Result<(), String> {
     let (w1, w2) = (way.clone(), way.clone());
     let e1 = expect_head.clone();
     let r = repo.clone();
@@ -465,7 +465,7 @@ pub async fn pr_merge(app: tauri::AppHandle, repo: String, number: u64, way: Str
 }
 
 #[tauri::command]
-pub async fn pr_disable_auto(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
+pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<(), String> {
     let r = repo.clone();
     routed(
         app,
@@ -478,7 +478,7 @@ pub async fn pr_disable_auto(app: tauri::AppHandle, repo: String, number: u64) -
 }
 
 #[tauri::command]
-pub async fn pr_review(app: tauri::AppHandle, repo: String, number: u64, kind: String, body: String) -> Result<(), String> {
+pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, kind: String, body: String) -> Result<(), String> {
     let (k, b) = (kind.clone(), body.clone());
     let r = repo.clone();
     routed(
@@ -492,7 +492,7 @@ pub async fn pr_review(app: tauri::AppHandle, repo: String, number: u64, kind: S
 }
 
 #[tauri::command]
-pub async fn pr_comment(app: tauri::AppHandle, repo: String, number: u64, body: String) -> Result<(), String> {
+pub async fn pr_comment<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, body: String) -> Result<(), String> {
     let (b1, b2) = (body.clone(), body.clone());
     let r = repo.clone();
     routed(
@@ -506,7 +506,7 @@ pub async fn pr_comment(app: tauri::AppHandle, repo: String, number: u64, body: 
 }
 
 #[tauri::command]
-pub async fn pr_ready(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
+pub async fn pr_ready<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<(), String> {
     let r = repo.clone();
     routed(
         app,
@@ -519,7 +519,7 @@ pub async fn pr_ready(app: tauri::AppHandle, repo: String, number: u64) -> Resul
 }
 
 #[tauri::command]
-pub async fn pr_update_branch(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
+pub async fn pr_update_branch<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<(), String> {
     let r = repo.clone();
     routed(
         app,
@@ -532,7 +532,7 @@ pub async fn pr_update_branch(app: tauri::AppHandle, repo: String, number: u64) 
 }
 
 #[tauri::command]
-pub async fn pr_checkout(app: tauri::AppHandle, repo: String, number: u64) -> Result<(), String> {
+pub async fn pr_checkout<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<(), String> {
     let (r1, r2, r3) = (repo.clone(), repo.clone(), repo.clone());
     routed(
         app,
@@ -551,24 +551,24 @@ pub async fn pr_checkout(app: tauri::AppHandle, repo: String, number: u64) -> Re
 }
 
 #[tauri::command]
-pub async fn pr_vote(app: tauri::AppHandle, repo: String, number: u64, vote: i32) -> Result<(), String> {
+pub async fn pr_vote<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, vote: i32) -> Result<(), String> {
     ado_only(app, repo, move |dir, id, http| ado_pr::vote_with(http, dir, id, number, vote)).await
 }
 
 #[tauri::command]
-pub async fn pr_thread_reply(app: tauri::AppHandle, repo: String, number: u64, thread: u64, body: String) -> Result<(), String> {
+pub async fn pr_thread_reply<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, thread: u64, body: String) -> Result<(), String> {
     ado_only(app, repo, move |_, id, http| ado_pr::thread_reply_with(http, id, number, thread, &body)).await
 }
 
 #[tauri::command]
-pub async fn pr_thread_status(app: tauri::AppHandle, repo: String, number: u64, thread: u64, resolved: bool) -> Result<(), String> {
+pub async fn pr_thread_status<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, thread: u64, resolved: bool) -> Result<(), String> {
     ado_only(app, repo, move |_, id, http| ado_pr::thread_status_with(http, id, number, thread, resolved)).await
 }
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn pr_line_comment(
-    app: tauri::AppHandle,
+pub async fn pr_line_comment<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     repo: String,
     number: u64,
     path: String,
@@ -581,7 +581,7 @@ pub async fn pr_line_comment(
 }
 
 #[tauri::command]
-pub async fn pr_search_people(app: tauri::AppHandle, repo: String, query: String) -> Result<Vec<ado_pr::PersonHit>, String> {
+pub async fn pr_search_people<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, query: String) -> Result<Vec<ado_pr::PersonHit>, String> {
     ado_only(app, repo, move |_, id, http| ado_pr::search_people_with(http, id, &query)).await
 }
 
@@ -593,7 +593,7 @@ fn gh_run(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String
 
 /// 同一個工作流程執行裡的多項檢查只重跑一次
 #[tauri::command]
-pub async fn pr_rerun_failed(app: tauri::AppHandle, repo: String, run_ids: Vec<u64>) -> Result<(), String> {
+pub async fn pr_rerun_failed<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, run_ids: Vec<u64>) -> Result<(), String> {
     let ids = run_ids.clone();
     let r = repo.clone();
     routed(
