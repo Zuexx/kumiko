@@ -1,4 +1,3 @@
-// 整理分支：篩出已合併的分支 → 勾選 → 確認窗（未合併的不預設勾）→ 刪除 → 一步復原全部回來
 import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
@@ -26,11 +25,13 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await shot("刪除確認");
   await s.click(".modal .btn.danger");
   await s.gone(".modal");
+  await s.gone(".side .it[data-branch='old-a']");
+  await s.gone(".side .it[data-branch='old-b']");
   expect(has(r, "old-a") || has(r, "old-b"), false, "兩個分支都刪了");
   expect(has(r, "feature"), true, "feature 還在");
   log("整理分支：勾選已合併的兩個，確認後刪除，沒合併的 feature 還在");
 
-  // 一批算一步復原
+  await s.wait("button.tb:not(:disabled)", "復原");
   await s.keys("Control", "z");
   for (let i = 0; i < 50 && !(has(r, "old-a") && has(r, "old-b")); i++) await new Promise((ok) => setTimeout(ok, 100));
   expect(has(r, "old-a") && has(r, "old-b"), true, "一次復原就把兩個分支都放回來");

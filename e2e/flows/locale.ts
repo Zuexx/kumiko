@@ -1,4 +1,3 @@
-// 介面語言（C：工具列 🌐 切換）：切成英文後重新載入，工具列、設定頁、後端錯誤都是英文；從設定頁切回中文
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../harness.ts";
@@ -6,7 +5,6 @@ import { Repo, ROOT } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { sleep } from "../driver.ts";
 
-/** 直接叫後端，回傳錯誤訊息（成功就回空字串） */
 async function backendErr(s: Ctx["s"], cmd: string, args: unknown): Promise<string> {
   await s.exec(`window.__e2e = undefined;
     window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1]).then(() => { window.__e2e = ""; }, (e) => { window.__e2e = String(e); });`, cmd, args);
@@ -53,7 +51,7 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await s.wait(".lang-seg button", "System (currently");
   await s.wait(".settings-nav a", "Appearance");
   await shot("英文設定頁");
-  await s.click(".lang-seg button", "繁體中文");
+  await s.click(".lang-seg button:nth-child(2)", "繁體中文");
   await sleep(800);
   await s.wait(".toolbar .tb", "拉取");
   expect(await s.exec("return localStorage.getItem('kumiko.lang');"), "zh", "存成中文");

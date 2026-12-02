@@ -1,4 +1,3 @@
-// 拖放合併時改合併提交的訊息：預填 git 預設 → 改字 → 合併 → 用 git 確認；快轉時不顯示訊息框
 import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
@@ -9,7 +8,6 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await open(r.dir);
   await s.wait(".rows .msg", "feature 二");
 
-  // 快轉：沒有合併提交，不用訊息
   await s.drag(".side .it[data-branch='main']", ".side .it[data-branch='old']");
   await s.wait(".mconfirm");
   expect(!!(await s.find(".mconfirm .mmsg")), false, "快轉不顯示訊息框");

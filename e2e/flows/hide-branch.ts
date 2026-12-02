@@ -1,4 +1,3 @@
-// 側欄眼睛：藏起分支 → 提交圖不畫它獨有的提交 → 重新載入還記得 → 再按一次顯示；整組的眼睛不藏目前分支
 import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";

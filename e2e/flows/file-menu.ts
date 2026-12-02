@@ -1,4 +1,3 @@
-// 檔案右鍵：選單內容、加入忽略清單（B 對話框／A 子選單／C 小卡片）、停止追蹤、復原；已刪除的檔案開啟變灰
 import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
@@ -18,7 +17,6 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.click(".rows .row.wip");
   await s.wait(row, "debug.log");
 
-  // B：對話框（預設）
   await s.rightClick(row, "debug.log");
   await s.wait(".menu", "用預設程式開啟");
   await shot("右鍵選單");
@@ -41,7 +39,6 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   expect(tracked().includes("build.log"), true, "復原後 build.log 恢復追蹤");
   log("B：*.log 加入並停止追蹤 build.log；復原後都回來");
 
-  // A：子選單
   await prefs({ "kumiko.fileMenuView": "A" });
   await s.click(".rows .row.wip");
   await s.rightClick(row, "debug.log");
@@ -59,7 +56,6 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   r.git("checkout", "-q", "--", ".");
   r.git("clean", "-qfX");
 
-  // C：小卡片
   r.write(".gitignore", "");
   r.write("logs/debug.log", "d\n");
   await prefs({ "kumiko.fileMenuView": "C" });
@@ -73,7 +69,6 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.wait(".toast", "已把 /logs/ 加入 .gitignore");
   expect(ignore(), "/logs/\n", "C 加入後的 .gitignore");
 
-  // 已刪除的檔案：開啟變灰
   rmSync(join(r.dir, "src/app.ts"));
   await s.wait(".detail .tn .st-D");
   await s.rightClick(".detail .tn", "app.ts");
