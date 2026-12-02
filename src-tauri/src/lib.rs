@@ -79,6 +79,15 @@ fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri
     ])
 }
 
+#[cfg(all(feature = "bridge", not(debug_assertions)))]
+compile_error!("feature `bridge` is for e2e only and must never be in a release build");
+
+#[cfg(feature = "bridge")]
+#[doc(hidden)]
+pub mod bridge_direct {
+    pub use crate::commands::{log, open_repo, status};
+}
+
 pub fn invoke_handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         i18n::set_locale,
@@ -210,6 +219,10 @@ pub fn setup<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String>
     Ok(())
 }
 
+pub fn context<R: tauri::Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -230,6 +243,6 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(invoke_handler())
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("error while running tauri application");
 }
