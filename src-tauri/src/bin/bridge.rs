@@ -263,7 +263,7 @@ impl Bridge {
                 cmd,
                 callback: CallbackFn(0),
                 error: CallbackFn(1),
-                url: "tauri://localhost".parse().expect("static url"),
+                url: self.webview.url().expect("mock webview url"),
                 body: InvokeBody::Json(args),
                 headers: Default::default(),
                 invoke_key: INVOKE_KEY.to_string(),
