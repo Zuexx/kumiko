@@ -27,3 +27,4 @@ dist-ssr
 # 實測：Edge WebDriver 與截圖
 e2e/.bin/
 e2e/out/
+e2e/out-browser/
