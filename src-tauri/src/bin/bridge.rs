@@ -1,7 +1,10 @@
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
@@ -54,6 +57,38 @@ struct Bridge {
     webview: WebviewWindow<MockRuntime>,
     app: tauri::AppHandle<MockRuntime>,
     subscribers: Subscribers,
+    trace: Option<Trace>,
+}
+
+#[derive(Default)]
+struct Trace {
+    next: AtomicU64,
+    pending: Mutex<HashMap<u64, (String, Instant)>>,
+}
+
+const SLOW_AFTER: Duration = Duration::from_secs(5);
+
+impl Trace {
+    fn start(&self, what: String) -> u64 {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        eprintln!("[bridge #{id}] -> {what}");
+        lock(&self.pending).insert(id, (what, Instant::now()));
+        id
+    }
+
+    fn end(&self, id: u64) {
+        if let Some((what, at)) = lock(&self.pending).remove(&id) {
+            eprintln!("[bridge #{id}] <- {what} {}ms", at.elapsed().as_millis());
+        }
+    }
+
+    fn report_slow(&self) {
+        for (id, (what, at)) in lock(&self.pending).iter() {
+            if at.elapsed() >= SLOW_AFTER && !what.ends_with("/events") {
+                eprintln!("[bridge #{id}] still waiting after {}s: {what}", at.elapsed().as_secs());
+            }
+        }
+    }
 }
 
 fn main() {
@@ -72,6 +107,7 @@ fn main() {
     }
     isolate_env(&args.home);
 
+    let trace = std::env::var_os("KUMIKO_BRIDGE_TRACE").is_some().then(Trace::default);
     let mut ctx = kumiko_lib::context();
     ctx.config_mut().identifier = IDENTIFIER.into();
     let app = mock_builder()
@@ -100,6 +136,7 @@ fn main() {
         webview,
         app: app.handle().clone(),
         subscribers,
+        trace,
     });
     println!("{}", serde_json::json!({ "port": port, "token": bridge.token }));
     let _ = std::io::stdout().flush();
@@ -109,9 +146,19 @@ fn main() {
         std::process::exit(0);
     });
 
+    if bridge.trace.is_some() {
+        let bridge = bridge.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(SLOW_AFTER);
+            if let Some(t) = &bridge.trace {
+                t.report_slow();
+            }
+        });
+    }
+
     for req in server.incoming_requests() {
         let bridge = bridge.clone();
-        std::thread::spawn(move || bridge.handle(req));
+        std::thread::spawn(move || bridge.traced(req));
     }
 }
 
@@ -169,6 +216,16 @@ fn status(code: u16) -> Response<std::io::Empty> {
 }
 
 impl Bridge {
+    fn traced(&self, req: Request) {
+        let path = req.url().split('?').next().unwrap_or_default().to_string();
+        let Some(t) = self.trace.as_ref().filter(|_| path.starts_with("/invoke/") || path.starts_with("/emit/") || path == "/events") else {
+            return self.handle(req);
+        };
+        let id = t.start(format!("{} {path}", req.method()));
+        self.handle(req);
+        t.end(id);
+    }
+
     fn handle(&self, req: Request) {
         let url = req.url().to_string();
         let (path, query) = url.split_once('?').unwrap_or((&url, ""));
