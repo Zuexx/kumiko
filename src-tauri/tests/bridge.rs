@@ -195,6 +195,44 @@ fn native_only_commands_are_refused_without_running() {
     }
 }
 
+fn raw_invoke(b: &Bridge, stream: &mut std::net::TcpStream) -> String {
+    let req = format!(
+        "POST /invoke/platform_info HTTP/1.1\r\nHost: x\r\nx-bridge-token: {}\r\nContent-Length: 2\r\n\r\n{{}}",
+        b.token
+    );
+    stream.write_all(req.as_bytes()).unwrap();
+    let mut out = String::new();
+    std::io::Read::read_to_string(stream, &mut out).unwrap();
+    out
+}
+
+fn connect(b: &Bridge) -> std::net::TcpStream {
+    let s = std::net::TcpStream::connect(b.base.trim_start_matches("http://")).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    s
+}
+
+#[test]
+fn every_response_closes_its_connection() {
+    let b = Bridge::start();
+    let out = raw_invoke(&b, &mut connect(&b));
+    assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+    assert!(out.to_ascii_lowercase().contains("connection: close"), "{out}");
+}
+
+#[test]
+fn idle_and_streaming_connections_never_hold_up_a_new_request() {
+    let b = Bridge::start();
+    let idle: Vec<_> = (0..50).map(|_| connect(&b)).collect();
+    let mut events = connect(&b);
+    write!(events, "GET /events?token={} HTTP/1.1\r\nHost: x\r\n\r\n", b.token).unwrap();
+    for _ in 0..20 {
+        let out = raw_invoke(&b, &mut connect(&b));
+        assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+    }
+    drop(idle);
+}
+
 #[test]
 fn requests_without_the_token_are_forbidden() {
     let b = Bridge::start();

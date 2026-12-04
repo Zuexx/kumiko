@@ -1,4 +1,5 @@
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc;
 use std::collections::HashMap;
@@ -9,7 +10,6 @@ use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
 use tauri::{Emitter, Listener, WebviewWindow};
-use tiny_http::{Header, Method, Request, Response, Server};
 
 const IDENTIFIER: &str = "dev.zuexx.kumiko.bridge";
 
@@ -128,8 +128,8 @@ fn main() {
         });
     }
 
-    let server = Server::http("127.0.0.1:0").expect("bind 127.0.0.1");
-    let port = server.server_addr().to_ip().map(|a| a.port()).expect("tcp port");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind 127.0.0.1");
+    let port = listener.local_addr().expect("tcp port").port();
     let bridge = Arc::new(Bridge {
         token: random_token(),
         dist: args.dist,
@@ -156,9 +156,14 @@ fn main() {
         });
     }
 
-    for req in server.incoming_requests() {
+    for conn in listener.incoming() {
+        let Ok(stream) = conn else { continue };
         let bridge = bridge.clone();
-        std::thread::spawn(move || bridge.traced(req));
+        std::thread::spawn(move || match Request::read(stream) {
+            Ok(req) => bridge.traced(req),
+            Err(Some(stream)) => Request::bad(stream),
+            Err(None) => {}
+        });
     }
 }
 
@@ -207,70 +212,147 @@ fn random_token() -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn header(name: &str, value: &str) -> Header {
-    Header::from_bytes(name.as_bytes(), value.as_bytes()).expect("ascii header")
+const MAX_HEAD: usize = 64 * 1024;
+const MAX_BODY: usize = 256 * 1024 * 1024;
+
+struct Request {
+    method: String,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+    stream: TcpStream,
 }
 
-fn status(code: u16) -> Response<std::io::Empty> {
-    Response::empty(code)
+impl Request {
+    fn read(stream: TcpStream) -> Result<Request, Option<TcpStream>> {
+        let mut reader = BufReader::new(stream);
+        let mut head = Vec::new();
+        loop {
+            let mut line = Vec::new();
+            match reader.by_ref().take((MAX_HEAD - head.len()) as u64 + 1).read_until(b'\n', &mut line) {
+                Ok(0) | Err(_) => return Err(None),
+                Ok(_) => {}
+            }
+            if head.len() + line.len() > MAX_HEAD || !line.ends_with(b"\n") {
+                return Err(Some(reader.into_inner()));
+            }
+            if line == b"\r\n" || line == b"\n" {
+                break;
+            }
+            head.extend_from_slice(&line);
+        }
+        let Ok(head) = String::from_utf8(head) else { return Err(Some(reader.into_inner())) };
+        let mut lines = head.lines();
+        let mut first = lines.next().unwrap_or_default().split(' ');
+        let (Some(method), Some(url)) = (first.next(), first.next()) else { return Err(Some(reader.into_inner())) };
+        let headers: Vec<(String, String)> = lines
+            .filter_map(|l| l.split_once(':'))
+            .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()))
+            .collect();
+        let len = match headers.iter().find(|(k, _)| k == "content-length").map(|(_, v)| v.parse::<usize>()) {
+            None => 0,
+            Some(Ok(n)) if n <= MAX_BODY => n,
+            Some(_) => return Err(Some(reader.into_inner())),
+        };
+        let mut body = vec![0; len];
+        if reader.read_exact(&mut body).is_err() {
+            return Err(None);
+        }
+        Ok(Request { method: method.to_string(), url: url.to_string(), headers, body, stream: reader.into_inner() })
+    }
+
+    fn bad(mut stream: TcpStream) {
+        let _ = write_response(&mut stream, 400, None, &[]);
+    }
+
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+    }
+
+    fn respond(mut self, code: u16, content_type: Option<&str>, body: &[u8]) {
+        let _ = write_response(&mut self.stream, code, content_type, body);
+    }
+
+    fn status(self, code: u16) {
+        self.respond(code, None, &[]);
+    }
+
+    fn json(self, code: u16, body: &[u8]) {
+        self.respond(code, Some("application/json; charset=utf-8"), body);
+    }
+}
+
+fn write_response(stream: &mut TcpStream, code: u16, content_type: Option<&str>, body: &[u8]) -> std::io::Result<()> {
+    let mut head = format!("HTTP/1.1 {code} {}\r\nContent-Length: {}\r\nConnection: close\r\n", reason(code), body.len());
+    if let Some(t) = content_type {
+        head.push_str(&format!("Content-Type: {t}\r\n"));
+    }
+    head.push_str("\r\n");
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body)?;
+    stream.flush()?;
+    stream.shutdown(std::net::Shutdown::Write)
+}
+
+fn reason(code: u16) -> &'static str {
+    match code {
+        200 => "OK",
+        204 => "No Content",
+        400 => "Bad Request",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        _ => "Internal Server Error",
+    }
 }
 
 impl Bridge {
     fn traced(&self, req: Request) {
-        let path = req.url().split('?').next().unwrap_or_default().to_string();
+        let path = req.url.split('?').next().unwrap_or_default().to_string();
         let Some(t) = self.trace.as_ref().filter(|_| path.starts_with("/invoke/") || path.starts_with("/emit/") || path == "/events") else {
             return self.handle(req);
         };
-        let id = t.start(format!("{} {path}", req.method()));
+        let id = t.start(format!("{} {path}", req.method));
         self.handle(req);
         t.end(id);
     }
 
     fn handle(&self, req: Request) {
-        let url = req.url().to_string();
+        let url = req.url.clone();
         let (path, query) = url.split_once('?').unwrap_or((&url, ""));
-        let path = path.to_string();
-        let query = query.to_string();
-        match (req.method(), path.as_str()) {
-            (Method::Get, "/events") => {
-                if query_token(&query) != Some(self.token.as_str()) {
-                    let _ = req.respond(status(403));
-                    return;
+        match (req.method.as_str(), path) {
+            ("GET", "/events") => {
+                if query_token(query) != Some(self.token.as_str()) {
+                    return req.status(403);
                 }
                 self.stream_events(req);
             }
-            (Method::Post, p) if p.starts_with("/emit/") => {
+            ("POST", p) if p.starts_with("/emit/") => {
                 if !self.authorized(&req) {
-                    let _ = req.respond(status(403));
-                    return;
+                    return req.status(403);
                 }
                 self.emit(req, &p["/emit/".len()..]);
             }
-            (Method::Post, p) if p.starts_with("/invoke/") => {
+            ("POST", p) if p.starts_with("/invoke/") => {
                 if !self.authorized(&req) {
-                    let _ = req.respond(status(403));
-                    return;
+                    return req.status(403);
                 }
                 let cmd = decode(&p["/invoke/".len()..]);
                 self.invoke(req, cmd);
             }
-            (Method::Get, p) => self.serve_file(req, p),
-            _ => {
-                let _ = req.respond(status(405));
-            }
+            ("GET", p) => self.serve_file(req, p),
+            _ => req.status(405),
         }
     }
 
     fn authorized(&self, req: &Request) -> bool {
-        req.headers()
-            .iter()
-            .any(|h| h.field.equiv("x-bridge-token") && h.value.as_str() == self.token)
+        req.header("x-bridge-token") == Some(self.token.as_str())
     }
 
     fn stream_events(&self, req: Request) {
         let (tx, rx) = mpsc::channel::<String>();
         lock(&self.subscribers).push(tx);
-        let mut w = req.into_writer();
+        let mut w = req.stream;
         let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n\r\n: ready\n\n";
         if w.write_all(head.as_bytes()).and_then(|_| w.flush()).is_err() {
             return;
@@ -282,35 +364,28 @@ impl Bridge {
         }
     }
 
-    fn emit(&self, mut req: Request, name: &str) {
+    fn emit(&self, req: Request, name: &str) {
         let Some(&event) = kumiko_lib::events::ALL.iter().find(|e| **e == name) else {
-            let _ = req.respond(status(404));
-            return;
+            return req.status(404);
         };
-        let mut body = String::new();
-        let _ = req.as_reader().read_to_string(&mut body);
-        let payload: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
+        let payload: serde_json::Value = serde_json::from_slice(&req.body).unwrap_or(serde_json::Value::Null);
         let code = if self.app.emit(event, payload).is_ok() { 204 } else { 500 };
-        let _ = req.respond(status(code));
+        req.status(code);
     }
 
-    fn invoke(&self, mut req: Request, cmd: String) {
+    fn invoke(&self, req: Request, cmd: String) {
         if NATIVE_ONLY.contains(&cmd.as_str()) {
             let msg = serde_json::Value::String(format!("not run in browser mode: {cmd}"));
-            let _ = req.respond(json_response(500, msg.to_string().into_bytes()));
-            return;
+            return req.json(500, msg.to_string().as_bytes());
         }
-        let mut body = String::new();
-        let _ = req.as_reader().read_to_string(&mut body);
-        let args: serde_json::Value = if body.trim().is_empty() {
+        let args: serde_json::Value = if req.body.trim_ascii().is_empty() {
             serde_json::json!({})
         } else {
-            match serde_json::from_str(&body) {
+            match serde_json::from_slice(&req.body) {
                 Ok(v) => v,
                 Err(e) => {
                     let msg = serde_json::Value::String(format!("bad JSON body: {e}"));
-                    let _ = req.respond(json_response(400, msg.to_string().into_bytes()));
-                    return;
+                    return req.json(400, msg.to_string().as_bytes());
                 }
             }
         };
@@ -326,35 +401,22 @@ impl Bridge {
                 invoke_key: INVOKE_KEY.to_string(),
             },
         );
-        let response = match res {
-            Ok(InvokeResponseBody::Json(s)) => json_response(200, s.into_bytes()),
-            Ok(InvokeResponseBody::Raw(bytes)) => Response::from_data(bytes)
-                .with_header(header("Content-Type", "application/octet-stream")),
-            Err(v) => json_response(500, v.to_string().into_bytes()),
-        };
-        let _ = req.respond(response);
+        match res {
+            Ok(InvokeResponseBody::Json(s)) => req.json(200, s.as_bytes()),
+            Ok(InvokeResponseBody::Raw(bytes)) => req.respond(200, Some("application/octet-stream"), &bytes),
+            Err(v) => req.json(500, v.to_string().as_bytes()),
+        }
     }
 
     fn serve_file(&self, req: Request, path: &str) {
         let Some(file) = safe_join(&self.dist, &decode(path)) else {
-            let _ = req.respond(status(404));
-            return;
+            return req.status(404);
         };
         match std::fs::read(&file) {
-            Ok(bytes) => {
-                let _ = req.respond(Response::from_data(bytes).with_header(header("Content-Type", content_type(&file))));
-            }
-            Err(_) => {
-                let _ = req.respond(status(404));
-            }
+            Ok(bytes) => req.respond(200, Some(content_type(&file)), &bytes),
+            Err(_) => req.status(404),
         }
     }
-}
-
-fn json_response(code: u16, body: Vec<u8>) -> Response<std::io::Cursor<Vec<u8>>> {
-    Response::from_data(body)
-        .with_status_code(code)
-        .with_header(header("Content-Type", "application/json; charset=utf-8"))
 }
 
 fn decode(s: &str) -> String {

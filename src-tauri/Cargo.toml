@@ -16,7 +16,7 @@ name = "kumiko_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-bridge = ["tauri/test", "dep:tiny_http", "dep:getrandom"]
+bridge = ["tauri/test", "dep:getrandom"]
 
 [[bin]]
 name = "kumiko"
@@ -48,7 +48,6 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
 base64 = "0.22"
 semver = "1"
-tiny_http = { version = "0.12", optional = true }
 getrandom = { version = "0.3", optional = true }
 
 
