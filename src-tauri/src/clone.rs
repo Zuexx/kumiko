@@ -232,7 +232,7 @@ struct ProgressEvent {
 }
 
 #[tauri::command]
-pub async fn clone_repo(app: tauri::AppHandle, job: String, url: String, dest: String) -> Result<String, String> {
+pub async fn clone_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, job: String, url: String, dest: String) -> Result<String, String> {
     check_https(&url)?;
     let flag = Arc::new(AtomicBool::new(false));
     jobs().lock().unwrap_or_else(PoisonError::into_inner).insert(job.clone(), flag.clone());
@@ -244,7 +244,7 @@ pub async fn clone_repo(app: tauri::AppHandle, job: String, url: String, dest: S
             &env,
             &|phase, percent| {
                 let phase = if phase == Phase::Receiving { "receiving" } else { "resolving" };
-                let _ = app.emit("clone-progress", ProgressEvent { job: job.clone(), phase, percent });
+                let _ = app.emit(crate::events::CLONE_PROGRESS, ProgressEvent { job: job.clone(), phase, percent });
             },
             &|| flag.load(Ordering::SeqCst),
         );

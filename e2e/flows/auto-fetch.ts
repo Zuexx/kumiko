@@ -1,5 +1,4 @@
-// 定時自動擷取：開啟後幾秒內自動擷取，看到遠端新提交（拉取按鈕標數字、擷取下方顯示「剛剛」）；連不上時顯示原因；設定頁的間隔
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo, ROOT } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { execFileSync } from "node:child_process";
@@ -14,7 +13,6 @@ export default async ({ s, shot, open, log }: Ctx) => {
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", bare]);
   r.git("remote", "add", "origin", bare);
   r.git("push", "-q", "-u", "origin", "main");
-  // 別人推了兩筆
   const other = new Repo(join(ROOT, "auto-fetch-other"));
   rmSync(other.dir, { recursive: true, force: true });
   execFileSync("git", ["clone", "-q", bare, other.dir]);
@@ -33,7 +31,6 @@ export default async ({ s, shot, open, log }: Ctx) => {
   log("開啟後自動擷取：拉取按鈕標 2，擷取下方「剛剛」");
   await shot("自動擷取後");
 
-  // 連不上：換成不存在的位址，手動擷取看提示
   r.git("remote", "set-url", "origin", "https://127.0.0.1:9/nope.git");
   await s.click("button.tb", "擷取");
   await s.wait("button.tb .sub.warn", "連不上", 20000);

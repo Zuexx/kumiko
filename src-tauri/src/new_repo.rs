@@ -275,7 +275,7 @@ pub struct Owners {
 }
 
 #[tauri::command]
-pub async fn gh_new_repo_owners(app: tauri::AppHandle) -> Result<Owners, String> {
+pub async fn gh_new_repo_owners<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<Owners, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || {
         let cred = active_cred(&dir, &Keyring, &RealGhCli)?.ok_or("GH_NO_ACCOUNT")?;
@@ -285,13 +285,13 @@ pub async fn gh_new_repo_owners(app: tauri::AppHandle) -> Result<Owners, String>
 }
 
 #[tauri::command]
-pub async fn gh_repo_name_free(app: tauri::AppHandle, owner: String, name: String) -> Result<bool, String> {
+pub async fn gh_repo_name_free<R: tauri::Runtime>(app: tauri::AppHandle<R>, owner: String, name: String) -> Result<bool, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || with_gh(&dir, |c| name_free(&Reqwest, &c.token, &owner, &name))).await
 }
 
 #[tauri::command]
-pub async fn gh_create_repo(app: tauri::AppHandle, owner: String, name: String, private: bool, description: String) -> Result<String, String> {
+pub async fn gh_create_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, owner: String, name: String, private: bool, description: String) -> Result<String, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || with_gh(&dir, |c| create(&Reqwest, &c.token, &c.user, &owner, &name, private, &description))).await
 }

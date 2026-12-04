@@ -1,5 +1,4 @@
-// 提交超過 5000 筆：欄位標題顯示已載入／總筆數，捲到底自動載入下一批，搜尋時可以搜尋全部歷史，全部載完最底下標出最早的提交
-import type { Ctx } from "../run.ts";
+import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { execFileSync } from "node:child_process";
@@ -9,7 +8,6 @@ const msg = (i: number) => `提交 ${String(i).padStart(5, "0")}`;
 
 export default async ({ s, shot, open, log }: Ctx) => {
   const r = Repo.init("load-more");
-  // 用 fast-import 一次建一萬多筆，比逐筆 commit 快很多
   const t0 = 1_700_000_000;
   let stream = "";
   for (let i = 1; i <= TOTAL; i++) {
@@ -27,13 +25,11 @@ export default async ({ s, shot, open, log }: Ctx) => {
   log("開啟時只載入 5000 筆，標題顯示總數");
   await shot("開啟");
 
-  // 捲到底：自動載下一批
   await s.exec(`const el = document.querySelector(".scroller"); el.scrollTop = el.scrollHeight;`);
   await s.wait(".colhead .load-count", "已載入 10,000 / 12,345 筆", 20000);
   log("捲到底自動多載 5000 筆");
   await shot("捲到底載入更多");
 
-  // 搜尋最早的提交：還沒載入，提示搜尋全部歷史
   await s.type(".search input", msg(3));
   await s.wait(".load-hint", "已載入的 10,000 筆裡找到 0 筆");
   await shot("搜尋只找已載入的");

@@ -1,4 +1,3 @@
-// 在暫存目錄建練習倉庫：每個流程拿到一個乾淨的新資料夾。
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +9,6 @@ export class Repo {
   readonly dir: string;
   constructor(dir: string) { this.dir = dir; }
 
-  /** 建一個空的倉庫，主要分支 main，身分寫在倉庫設定裡 */
   static init(name: string): Repo {
     const dir = join(ROOT, name);
     rmSync(dir, { recursive: true, force: true });
@@ -34,14 +32,12 @@ export class Repo {
     writeFileSync(p, text);
   }
 
-  /** 寫檔並提交 */
   commit(msg: string, files: Record<string, string> = { [`${msg.replace(/\W+/g, "-")}.txt`]: msg + "\n" }) {
     for (const [p, t] of Object.entries(files)) this.write(p, t);
     this.git("add", "-A");
     this.git("commit", "-q", "-m", msg);
   }
 
-  /** 小型歷史：main 三筆、feature 從第二筆岔出兩筆 */
   static basic(name: string): Repo {
     const r = Repo.init(name);
     r.commit("第一筆", { "README.md": "# 練習\n" });

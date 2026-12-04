@@ -166,19 +166,19 @@ pub fn account_for(dir: &Path, org: &str) -> Option<Account> {
     read_file(dir).ok()?.into_iter().find(|a| same_org(&a.org, &org))
 }
 
-pub(crate) fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn data_dir<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub async fn accounts_list(app: tauri::AppHandle) -> Result<Vec<Account>, String> {
+pub async fn accounts_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<Vec<Account>, String> {
     let dir = data_dir(&app)?;
     blocking(move || list(&dir, &Keyring)).await
 }
 
 #[tauri::command]
-pub async fn account_connect(
-    app: tauri::AppHandle,
+pub async fn account_connect<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     org: String,
     token: String,
     expires: Option<String>,
@@ -188,7 +188,7 @@ pub async fn account_connect(
 }
 
 #[tauri::command]
-pub async fn account_remove(app: tauri::AppHandle, org: String) -> Result<(), String> {
+pub async fn account_remove<R: tauri::Runtime>(app: tauri::AppHandle<R>, org: String) -> Result<(), String> {
     let dir = data_dir(&app)?;
     blocking(move || remove(&dir, &Keyring, &org)).await
 }

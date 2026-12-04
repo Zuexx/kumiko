@@ -4,6 +4,7 @@ version = "0.1.0-beta.10"
 description = "Kumiko"
 authors = ["zuexx"]
 edition = "2024"
+default-run = "kumiko"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -13,6 +14,23 @@ edition = "2024"
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "kumiko_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+bridge = ["tauri/test", "dep:tiny_http", "dep:getrandom"]
+
+[[bin]]
+name = "kumiko"
+path = "src/main.rs"
+
+[[bin]]
+name = "bridge"
+path = "src/bin/bridge.rs"
+required-features = ["bridge"]
+
+[[test]]
+name = "bridge"
+path = "tests/bridge.rs"
+required-features = ["bridge"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -30,6 +48,8 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
 base64 = "0.22"
 semver = "1"
+tiny_http = { version = "0.12", optional = true }
+getrandom = { version = "0.3", optional = true }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

@@ -301,7 +301,7 @@ fn flows() -> &'static Flows {
 }
 
 #[tauri::command]
-pub async fn gh_accounts(app: tauri::AppHandle) -> Result<GhState, String> {
+pub async fn gh_accounts<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<GhState, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || state(&dir, &Keyring, &RealGhCli)).await
 }
@@ -328,7 +328,7 @@ pub async fn gh_login_start() -> Result<LoginCode, String> {
 }
 
 #[tauri::command]
-pub async fn gh_login_wait(app: tauri::AppHandle, flow: String) -> Result<GhAccount, String> {
+pub async fn gh_login_wait<R: tauri::Runtime>(app: tauri::AppHandle<R>, flow: String) -> Result<GhAccount, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || {
         let (code, cancel) = flows()
@@ -368,19 +368,19 @@ pub fn gh_login_cancel(flow: String) {
 }
 
 #[tauri::command]
-pub async fn gh_adopt(app: tauri::AppHandle, login: String) -> Result<GhAccount, String> {
+pub async fn gh_adopt<R: tauri::Runtime>(app: tauri::AppHandle<R>, login: String) -> Result<GhAccount, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || adopt(&dir, &Keyring, &http::Reqwest, &RealGhCli, &login)).await
 }
 
 #[tauri::command]
-pub async fn gh_account_use(app: tauri::AppHandle, login: String) -> Result<(), String> {
+pub async fn gh_account_use<R: tauri::Runtime>(app: tauri::AppHandle<R>, login: String) -> Result<(), String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || use_account(&dir, &login)).await
 }
 
 #[tauri::command]
-pub async fn gh_account_remove(app: tauri::AppHandle, login: String) -> Result<(), String> {
+pub async fn gh_account_remove<R: tauri::Runtime>(app: tauri::AppHandle<R>, login: String) -> Result<(), String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || remove(&dir, &Keyring, &login)).await
 }

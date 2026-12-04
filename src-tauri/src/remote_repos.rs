@@ -221,8 +221,8 @@ pub(crate) fn list_github_active(
 }
 
 #[tauri::command]
-pub async fn remote_repos(
-    app: tauri::AppHandle,
+pub async fn remote_repos<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     service: String,
     candidates: Vec<String>,
     clone_root: String,

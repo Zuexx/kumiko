@@ -1,0 +1,46 @@
+# 實測（e2e）
+
+同一份流程（`e2e/flows/*.ts`）有兩種跑法：
+
+| | `pnpm e2e:browser [流程…]` | `pnpm e2e [--no-build] [流程…]` |
+|---|---|---|
+| 平台 | Mac、Windows、CI | 只有 Windows（`tauri-driver` 要 WebDriver，macOS 的 WKWebView 沒有） |
+| 前端 | `vite build` 的正式 bundle，在 Chromium 裡跑 | 真的 Kumiko 視窗（WebView2） |
+| 後端 | `bridge`：用 Tauri mock runtime 跑真的 command，127.0.0.1 HTTP＋SSE | 真的 app |
+| 截圖 | `e2e/out-browser/<流程>/` | `e2e/out/<流程>/` |
+| 算驗過的 | 前端行為、git 結果 | 再加上原生的部分 |
+
+## 瀏覽器模式
+- `run-browser.ts`：`vite build` → `cargo build --features bridge --bin bridge` → 啟動 bridge → Playwright 開頁面並注入 `e2e/browser/shim.ts`。加 `--no-build` 跳過編譯。
+- Chromium：預設用 `playwright-core` 對應的版本（`pnpm exec playwright-core install chromium-headless-shell`）。已裝的版本對不上時，用 `KUMIKO_CHROMIUM=<執行檔>` 指定。
+- bridge 的資料和平常用的分開：`--home` 指到暫存目錄（`HOME`、`USERPROFILE`、`XDG_*` 都換掉；先建好 `AppData\Roaming`、`AppData\Local`，Windows 的 known folder 找不到資料夾會失敗），設 `GIT_CONFIG_NOSYSTEM=1`，移除繼承來的 `GH_*`、`GITHUB_TOKEN`、`GIT_CONFIG*`、`GCM_*`、askpass、SSH agent 等變數，所以 git 不會問到系統或使用者的憑證協助程式（例如鑰匙圈）。identifier 是 `dev.zuexx.kumiko.bridge`。release build 編不進 bridge（`compile_error!`）。
+- 替身（`shim.ts`）不做的事：檔案對話框一律回「取消」；外部連結只記到 `window.__e2eOpened`，不開。
+- bridge 直接拒絕、不執行的 command（會碰作業系統或鑰匙圈）：`open_file`、`reveal_file`、`update_install`、`account_connect`、`account_remove`、`gh_login_*`、`gh_adopt`、`gh_account_use`、`gh_account_remove`。這些行為照樣列進驗收清單，寫「沒在真 app 驗過」。
+- Mac 選單的「關於」：`POST /emit/show-about` 模擬。
+
+## 寫流程
+- 流程拿到 `Ctx`：`s`（`Driver`）、`mode`、`open`、`prefs`、`reset`、`shot`、`log`、`skip(原因)`、`fake(command, 值)`。
+- 要用原生功能的流程，在瀏覽器模式呼叫 `skip("原因")`；結果表列成「跳過」，不算通過也不算失敗。
+- 要網路或帳號的 command，用 `fake(command, 值)` 在 IPC 層給固定資料；只在瀏覽器模式有效，真 app 會自動跳過。
+- `s.find`／`wait`／`click` 的文字比對是「包含」：「極簡」也會比對到「石墨極簡」。selector 要限定在那一區（例如 `.settings-opt:has(.syn-thumb)`、`.lang-seg button:nth-child(2)`）。
+- 等狀態，不要等時間：操作完先等畫面上看得到的結果（例如側欄的分支消失、「已復原」的 toast、按鈕變成可以按），再用 git 檢查。瀏覽器模式比 WebDriver 快很多，靠時間差的流程會在這裡失敗。
+- WebDriver 的 `clear` 不會觸發 React 的 `onChange`；要取代輸入框裡的字，用快捷鍵全選後直接 `keys(...)`（見 `palette`）。
+- `keys("Control", …)` 在瀏覽器模式是「主要修飾鍵」：Mac 上按 ⌘，Windows 上按 Ctrl。
+
+## 流程
+| 流程 | 涵蓋 |
+|---|---|
+| `smoke` | 啟動、歡迎頁、開啟儲存庫看到提交圖 |
+| `commit` | 改檔 → 進行中的變更 → 全部暫存 → 打摘要 → 提交，最後用 git 確認 |
+| `auto-fetch` | 開啟後自動擷取，看到遠端新提交（拉取按鈕標數字、擷取下方「剛剛」）；連不上時顯示原因；設定頁的間隔 |
+| `hide-branch` | 側欄眼睛：藏起分支 → 提交圖不畫它獨有的提交 → 重新載入還記得 → 再按一次顯示；整組的眼睛不藏目前分支 |
+| `file-menu` | 檔案右鍵：選單內容、加入忽略清單（B 對話框／A 子選單／C 小卡片）、停止追蹤、復原；已刪除的檔案開啟變灰 |
+| `locale` | 介面語言（工具列 🌐）：切成英文後工具列、設定頁、後端錯誤都是英文；從設定頁切回中文 |
+| `multi-delete` | 整理分支：篩出已合併的分支 → 勾選 → 確認窗（未合併的不預設勾）→ 刪除 → 一步復原全部回來 |
+| `load-more` | 超過 5000 筆提交：標題顯示已載入／總筆數、捲到底載下一批、搜尋全部歷史、最底下標出最早的提交 |
+| `merge-message` | 拖放合併時改合併訊息：預填 git 預設 → 改字 → 合併 → 用 git 確認；快轉時不顯示訊息框 |
+| `organize` | 整理提交：勾兩筆合併 → 套用 → 一步復原；B、C 版面 |
+| `stash` | 暫存區：看內容、套用但保留、刪除（確認窗）、復原放回原位、取出、衝突時先不取出／解決衝突；B、C 版面 |
+| `worktree` | 用指令面板新增工作樹 → 資料夾在 `.worktrees/` → git 認得 → 側欄列出、分支旁標 ⌂ |
+| `palette` | 指令面板與快捷鍵：Ctrl+P、`>` 動作、`@` 切換分支、找提交、最近用過、Ctrl+/、Ctrl+B |
+| `syntax` | 語法上色：差異依副檔名上色；設定頁切 A／B／C／關閉；上色後逐行暫存只暫存選到的行 |
