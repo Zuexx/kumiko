@@ -39,6 +39,9 @@ export const loadBlameView = (s: KV | undefined = ls()) => loadOne<BlameView>("k
 export const saveBlameView = (v: BlameView, s: KV | undefined = ls()) => saveOne("kumiko.blameView", v, s);
 export const loadDiffLayout = (s: KV | undefined = ls()) => loadOne<DiffLayout>("kumiko.diffLayout", ["auto", "split", "unified"], "auto", s);
 export const DIFF_LAYOUT_EVENT = "kumiko:diffLayout";
+declare global {
+  interface WindowEventMap { [DIFF_LAYOUT_EVENT]: CustomEvent<DiffLayout> }
+}
 export function saveDiffLayout(v: DiffLayout, s: KV | undefined = ls()) {
   saveOne("kumiko.diffLayout", v, s);
   if (typeof globalThis.dispatchEvent === "function") globalThis.dispatchEvent(new CustomEvent(DIFF_LAYOUT_EVENT, { detail: v }));

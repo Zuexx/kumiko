@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { errText, type Diff } from "../ipc/api";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Diff } from "../ipc/api";
 import { parseDiff, type DiffLine } from "../diff";
 import {
   DIFF_LAYOUT_EVENT, effectiveLayout, loadDiffIgnoreWs, loadDiffLayout, loadDiffWords, saveDiffIgnoreWs, saveDiffLayout, saveDiffWords,
@@ -11,6 +11,9 @@ import { pairs, splitRows } from "../splitDiff";
 import { wordDiff, type Seg } from "../wordDiff";
 import { langOf, tokAt } from "../syntax";
 import { useDiffTokens } from "../hooks/useSyntax";
+import { useLoad } from "../hooks/useLoad";
+import { useResizeObserver } from "../hooks/useResizeObserver";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import { Code } from "./Code";
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
@@ -51,58 +54,28 @@ export function Toggle({ on, onClick, children }: { on: boolean; onClick: () => 
 }
 
 export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, onClose, active = true, inline, tabs, extra }: Props) {
-  const [diff, setDiff] = useState<Diff | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [sel, setSel] = useState<Set<number>>(new Set());
   const [layout, setLayout_] = useState<DiffLayout>(loadDiffLayout);
   const [wsPref, setWsPref] = useState(loadDiffIgnoreWs);
   const [words, setWords] = useState(loadDiffWords);
   const [width, setWidth] = useState(0);
-  const anchor = useRef<number | null>(null);
   const drag = useRef<{ start: number; add: boolean; base: Set<number> } | null>(null);
-  const shown = useRef<string | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const ignoreWs = !!canIgnoreWs && wsPref && ops !== "untracked";
+  const { data: diff, err } = useLoad(`${path}\n${ignoreWs}`, () => load(ignoreWs), { refresh: load });
 
-  useEffect(() => {
-    let live = true;
-    const key = `${path}\n${ignoreWs}`;
-    if (shown.current !== key) setDiff(null);
-    setErr(null);
-    load(ignoreWs).then((d) => {
-      if (!live) return;
-      shown.current = key;
-      setDiff(d); setSel(new Set()); anchor.current = null;
-    }).catch((e) => live && setErr(errText(e)));
-    return () => { live = false; };
-  }, [load, path, ignoreWs]);
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [selOf, setSelOf] = useState(diff);
+  if (diff && selOf !== diff) { setSelOf(diff); setSel(new Set()); setAnchor(null); }
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !active) return;
-      if (sel.size) setSel(new Set());
-      else onClose?.();
-    };
-    const up = () => { drag.current = null; };
-    window.addEventListener("keydown", esc);
-    window.addEventListener("mouseup", up);
-    return () => { window.removeEventListener("keydown", esc); window.removeEventListener("mouseup", up); };
-  }, [onClose, sel, active]);
-
-  useEffect(() => {
-    const on = (e: Event) => setLayout_((e as CustomEvent<DiffLayout>).detail);
-    window.addEventListener(DIFF_LAYOUT_EVENT, on);
-    return () => window.removeEventListener(DIFF_LAYOUT_EVENT, on);
-  }, []);
-
-  useLayoutEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useWindowEvent("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (sel.size) setSel(new Set());
+    else onClose?.();
+  }, { enabled: active });
+  useWindowEvent("mouseup", () => { drag.current = null; });
+  useWindowEvent(DIFF_LAYOUT_EVENT, (e) => setLayout_(e.detail));
+  useResizeObserver(bodyRef, (el) => setWidth(el.clientWidth));
 
   const lines = useMemo(() => (diff && !diff.binary ? parseDiff(diff.text) : []), [diff]);
   const adds = lines.filter((l) => l.kind === "add").length;
@@ -135,13 +108,13 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
   const onGutterDown = (i: number, e: React.MouseEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
-    if (e.shiftKey && anchor.current !== null) {
-      setSel(new Set([...sel, ...rangeIndices(lines, anchor.current, i, keep)]));
+    if (e.shiftKey && anchor !== null) {
+      setSel(new Set([...sel, ...rangeIndices(lines, anchor, i, keep)]));
       return;
     }
     const add = !sel.has(i);
     drag.current = { start: i, add, base: new Set(sel) };
-    anchor.current = i;
+    setAnchor(i);
     extend(i);
   };
   const extend = (i: number) => {

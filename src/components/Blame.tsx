@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, errText, type Blame as BlameData, type BlameCommit, type Commit } from "../ipc/api";
+import { useMemo, useState, type ReactNode } from "react";
+import { api, type BlameCommit, type Commit } from "../ipc/api";
 import { ageLevels, blameBlocks, type BlameView } from "../history";
 import { relTime } from "../themes";
 import { CommitAvatar } from "./Detail";
@@ -8,6 +8,9 @@ import { IcClose } from "./icons";
 import { dateLocale, tr } from "../i18n";
 import { langOf } from "../syntax";
 import { useLineTokens } from "../hooks/useSyntax";
+import { useLoad } from "../hooks/useLoad";
+import { useTimeout } from "../hooks/useTimeout";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import { Code } from "./Code";
 
 export interface BlameProps {
@@ -33,27 +36,27 @@ const POP_DELAY = 300;
 const age = (lv: number) => (lv < 0 ? "var(--accent)" : `var(--age${lv})`);
 const who = (c: BlameCommit) => (c.uncommitted ? UNCOMMITTED : c.author);
 
+interface Frame { rev: string | null; path: string; label?: string }
+
 export function useBlame(p: BlameProps | null): { center: ReactNode; detail: ReactNode } | null {
-  const [stack, setStack] = useState<{ rev: string | null; path: string; label?: string }[]>([]);
-  const [data, setData] = useState<BlameData | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const base = p ? `${p.rev ?? ""}\n${p.path}` : null;
+  const [trail, setTrail] = useState<{ base: string | null; stack: Frame[] }>({ base: null, stack: [] });
+  if (trail.base !== base) setTrail({ base, stack: p ? [{ rev: p.rev, path: p.path }] : [] });
+  const stack = trail.stack;
+  const setStack = (s: Frame[]) => setTrail({ base, stack: s });
+  const top = stack[stack.length - 1];
+
   const [pick, setPick] = useState<number | null>(null);
   const [hov, setHov] = useState<number | null>(null);
   const [pop, setPop] = useState<{ line: number; top: number } | null>(null);
-  const [info, setInfo] = useState<Commit | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const repo = p?.repo, basePath = p?.path, baseRev = p?.rev;
+  const [shownTop, setShownTop] = useState(top);
+  if (shownTop !== top) { setShownTop(top); setPick(null); setPop(null); }
+  const popTimer = useTimeout();
+  const repo = p?.repo;
 
-  useEffect(() => { if (basePath !== undefined) setStack([{ rev: baseRev ?? null, path: basePath }]); }, [basePath, baseRev]);
-  const top = stack[stack.length - 1];
-
-  useEffect(() => {
-    if (!repo || !top) return;
-    let live = true;
-    setData(null); setErr(null); setPick(null); setPop(null);
-    api.blame(repo, top.path, top.rev).then((d) => live && setData(d)).catch((e) => live && setErr(ERRS[errText(e)] ?? errText(e)));
-    return () => { live = false; };
-  }, [repo, top]);
+  const loaded = useLoad(repo && top ? top : null, () => api.blame(repo!, top.path, top.rev));
+  const data = loaded.data;
+  const err = loaded.err && (ERRS[loaded.err] ?? loaded.err);
 
   const firsts = useMemo(() => (data ? blameBlocks(data.lines) : []), [data]);
   const levels = useMemo(() => (data ? ageLevels(data.commits) : []), [data]);
@@ -61,22 +64,9 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
   const toks = useLineTokens(texts, useMemo(() => (top ? langOf(top.path) : null), [top]));
   const cur = data && data.lines.length ? data.commits[data.lines[pick ?? 0].c] : null;
   const curHash = cur && !cur.uncommitted ? cur.hash : null;
-  useEffect(() => {
-    if (!repo || !curHash) { setInfo(null); return; }
-    let live = true;
-    api.commitInfo(repo, curHash).then((c) => live && setInfo(c)).catch(() => live && setInfo(null));
-    return () => { live = false; };
-  }, [repo, curHash]);
+  const info = useLoad(curHash ? repo : null, () => api.commitInfo(repo!, curHash!).catch(() => null), { refresh: curHash }).data;
 
-  const onClose = p?.onClose;
-  const activeNow = !!p?.active;
-  useEffect(() => {
-    if (!activeNow) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose?.(); };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [activeNow, onClose]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape") p?.onClose(); }, { enabled: !!p?.active });
 
   if (!p || !top) return null;
 
@@ -89,11 +79,10 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
   const enter = (i: number, el: HTMLElement) => {
     setHov(i);
     if (p.view !== "B") return;
-    window.clearTimeout(timer.current);
     const t = el.offsetTop;
-    timer.current = window.setTimeout(() => setPop({ line: i, top: t }), POP_DELAY);
+    popTimer.start(() => setPop({ line: i, top: t }), POP_DELAY);
   };
-  const leaveBody = () => { setHov(null); window.clearTimeout(timer.current); };
+  const leaveBody = () => { setHov(null); popTimer.stop(); };
 
   const row = (l: { text: string; c: number }, i: number) => {
     const c = data!.commits[l.c];
@@ -132,7 +121,7 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
 
   const popC = pop && data ? data.commits[data.lines[pop.line].c] : null;
   const popCard = popC && (
-    <div className="bpop" style={{ top: pop!.top + 22 }} onMouseEnter={() => window.clearTimeout(timer.current)} onMouseLeave={() => setPop(null)}>
+    <div className="bpop" style={{ top: pop!.top + 22 }} onMouseEnter={popTimer.stop} onMouseLeave={() => setPop(null)}>
       {popC.uncommitted ? <div className="ph"><b>{UNCOMMITTED}</b></div> : <>
         <div className="ph"><CommitAvatar name={popC.author} avatar={popC.avatar} size={20} /><b>{popC.author}</b><span>{new Date(popC.time * 1000).toLocaleString(dateLocale())}</span></div>
         <div className="pm">{popC.summary}</div>

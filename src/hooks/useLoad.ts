@@ -10,13 +10,16 @@ export interface Loaded<T> {
 
 interface Settled<T> { key: unknown; gen: number; data: T | null; err: string | null }
 
-export function useLoad<T>(key: unknown, load: () => Promise<T>): Loaded<T> {
+export function useLoad<T>(key: unknown, load: () => Promise<T>, { refresh }: { refresh?: unknown } = {}): Loaded<T> {
   const [gen, setGen] = useState(0);
   const [got, setGot] = useState<Settled<T> | null>(null);
-  const [current, setCurrent] = useState({ key });
+  const [current, setCurrent] = useState({ key, refresh });
   if (!Object.is(current.key, key)) {
-    setCurrent({ key });
+    setCurrent({ key, refresh });
     setGot(null);
+  } else if (!Object.is(current.refresh, refresh)) {
+    setCurrent({ key, refresh });
+    setGen((g) => g + 1);
   }
   const run = useEffectEvent(load);
   useEffect(() => {
