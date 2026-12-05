@@ -1,4 +1,3 @@
-/* 設定整頁：左邊分類，右邊所有設定，選項用縮圖表示。 */
 .settings { position: absolute; inset: 0; display: grid; grid-template-columns: 220px 1fr; background: var(--bg); }
 .settings-left { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 .settings-back { display: flex; align-items: center; gap: 6px; margin: 12px 12px 4px; padding: 6px 8px; border: 0; background: none; border-radius: 7px; color: var(--muted); cursor: pointer; font: inherit; text-align: left; }
@@ -37,7 +36,6 @@
 .theme-thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .settings-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; color: var(--muted); font-size: 12px; }
 
-/* 帳號：每家服務一張卡片（全部限定在 .accts 底下，避免和其他畫面的 .form／.tag 等撞名） */
 .accts .logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
 .accts .lg-gh { background: #e4e4e7; color: #14121c; } .accts .lg-az { background: #2f7bd8; color: #fff; } .accts .lg-bb { background: #2665d6; color: #fff; } .accts .lg-gl { background: #e2552f; color: #fff; }
 .accts .tag { white-space: nowrap; flex: none; font-size: 11px; padding: 1px 8px; border-radius: 10px; font-weight: 700; }
@@ -73,7 +71,6 @@
 .accts .form .acts { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
 .accts .form .acts .msg { margin-right: auto; font-size: 12px; }
 
-/* GitHub 卡片：頭像、登入代碼、等待中 */
 .accts .acct .av { width: 22px; height: 22px; border-radius: 50%; background: var(--line); flex: none; object-fit: cover; }
 .accts .acct.add { padding-left: 14px; }
 .accts .code-row { display: flex; align-items: center; gap: 12px; }
@@ -82,7 +79,6 @@
 .accts .spin { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: gh-spin .8s linear infinite; }
 @keyframes gh-spin { to { transform: rotate(360deg); } }
 
-/* 下載位置 */
 .clone-set { margin-top: 18px; }
 .clone-row { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
 .clone-path { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; color: var(--text); }

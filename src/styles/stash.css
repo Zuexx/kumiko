@@ -1,4 +1,3 @@
-/* 暫存區管理 */
 .stash-head .stash-k { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
 .stash-meta { color: var(--muted); font-size: 12px; line-height: 1.7; }
 .stash-meta code { font-family: var(--mono); font-size: 11.5px; color: var(--text); cursor: pointer; }
@@ -8,7 +7,6 @@
 .stash-acts .btn { padding: 5px 12px; font-size: 12px; }
 .stash-acts .btn.sm { padding: 2px 8px; font-size: 11px; }
 
-/* 側欄 */
 .side .it.stash .ic { color: var(--accent); flex: none; display: flex; }
 .side .it.stash .tm { margin-left: auto; color: var(--muted); font-size: 10.5px; flex: none; }
 .side .it.stash .sacts { margin-left: auto; display: none; gap: 2px; flex: none; }
@@ -23,6 +21,5 @@
 .stash-inline .stash-acts { margin: 6px 0 2px; }
 .stash-inline .empty { padding: 2px 4px; }
 
-/* 提交圖 */
 .row.stash .msg { color: var(--accent); }
 .row .stashpill { display: inline-flex; align-items: center; gap: 4px; border: 1px dashed var(--accent); color: var(--accent); border-radius: 5px; padding: 0 6px; font-size: 11px; line-height: 17px; white-space: nowrap; background: color-mix(in srgb, var(--accent) 10%, transparent); }

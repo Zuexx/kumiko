@@ -8,8 +8,6 @@ export type GuardResult = { readonly exitCode: 0 | 1 | 2; readonly output: strin
 type Counts = Map<string, number>;
 type SuppressionFile = { readonly path: string; readonly flatten: (json: unknown) => Counts };
 
-const RUST_RULE = "niwa/rust-comments";
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -28,16 +26,19 @@ function flattenEslint(json: unknown): Counts {
   return counts;
 }
 
-function flattenRust(json: unknown): Counts {
-  const counts: Counts = new Map();
-  if (!isRecord(json)) return counts;
-  for (const [file, entry] of Object.entries(json)) counts.set(`${file} ${RUST_RULE}`, countOf(entry));
-  return counts;
+function flattenPerFile(rule: string): (json: unknown) => Counts {
+  return (json) => {
+    const counts: Counts = new Map();
+    if (!isRecord(json)) return counts;
+    for (const [file, entry] of Object.entries(json)) counts.set(`${file} ${rule}`, countOf(entry));
+    return counts;
+  };
 }
 
 export const SUPPRESSION_FILES: readonly SuppressionFile[] = [
   { path: "eslint-suppressions.json", flatten: flattenEslint },
-  { path: "src-tauri/rust-comments-suppressions.json", flatten: flattenRust },
+  { path: "src-tauri/rust-comments-suppressions.json", flatten: flattenPerFile("niwa/rust-comments") },
+  { path: "css-comments-suppressions.json", flatten: flattenPerFile("niwa/css-comments") },
 ];
 
 export function grownEntries(base: Counts, current: Counts): string[] {

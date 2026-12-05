@@ -42,6 +42,7 @@ const config = [
     ignores: ["src/ipc/**"],
     rules: {
       "niwa/invoke-in-ipc-dir": "error",
+      "niwa/tauri-in-ipc-dir": "error",
     },
   },
 ];

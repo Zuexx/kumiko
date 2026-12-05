@@ -1,4 +1,3 @@
-/* 加入忽略清單：B 對話框、C 小卡片 */
 .ignore-dlg { width: 500px; outline: none; }
 .ig-opt { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
 .ig-opt:hover { background: var(--hover); }

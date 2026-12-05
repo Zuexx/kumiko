@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openExternal } from "../ipc/native";
 import { api, errText, type MergeWay, type PrDetail as Detail, type PrFile, type PrSummary, type PrThread, type ReviewKind } from "../ipc/api";
 import { adoErrText } from "../accounts";
 import { adoMergeState, VOTES } from "../ado";
@@ -211,7 +211,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     <div className="review">
       <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} placeholder={tr("寫下留言…")} />
       <div className="acts">
-        <button className="btn sm ghost" onClick={() => openUrl(pr.url).catch(() => {})}>{tr("在瀏覽器開啟 ↗")}</button>
+        <button className="btn sm ghost" onClick={() => openExternal(pr.url).catch(() => {})}>{tr("在瀏覽器開啟 ↗")}</button>
         <button className="btn sm ghost" disabled={busy} onClick={onCheckout}>{tr("在本機取出")}</button>
         <span style={{ flex: 1 }} />
         <button className="btn sm" disabled={busy || !text.trim()} onClick={() => send("plain")}>{tr("留言")}</button>
@@ -237,7 +237,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
       <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}
         placeholder={mine ? tr("留言…（自己的 PR 不能核准）") : tr("寫下留言或審查意見…")} />
       <div className="acts">
-        <button className="btn sm ghost" onClick={() => openUrl(pr.url).catch(() => {})}>{tr("在 GitHub 開啟 ↗")}</button>
+        <button className="btn sm ghost" onClick={() => openExternal(pr.url).catch(() => {})}>{tr("在 GitHub 開啟 ↗")}</button>
         <button className="btn sm ghost" disabled={busy} onClick={onCheckout}>{tr("在本機取出")}</button>
         <span style={{ flex: 1 }} />
         <button className="btn sm" disabled={busy || !text.trim()} onClick={() => send("plain")}>{tr("留言")}</button>
@@ -356,7 +356,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
           <span className={`ck ${it.state}`}>{CK_ICON[it.state]}</span>
           <div className="grow"><div className="nm">{it.text}</div>
             <div className="sub">{it.state === "bad" ? tr("沒通過") : it.state === "run" ? tr("執行中…") : tr("通過")}{it.optional ? tr(" · 選用") : tr(" · 必要")}</div></div>
-          {it.url && <button className="btn sm ghost" title={tr("在瀏覽器看記錄")} onClick={() => openUrl(it.url!).catch(() => {})}>{tr("記錄 ↗")}</button>}
+          {it.url && <button className="btn sm ghost" title={tr("在瀏覽器看記錄")} onClick={() => openExternal(it.url!).catch(() => {})}>{tr("記錄 ↗")}</button>}
         </div>
       ))}</div>
     );
@@ -368,7 +368,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
             <div className="grow"><div className="nm">{c.name}</div>
               <div className="sub">{c.state === "bad" ? tr("失敗") : c.state === "run" ? tr("執行中…") : c.state === "skip" ? tr("略過") : tr("成功")}</div></div>
             <span className="sub">{duration(c.startedAt, c.completedAt)}</span>
-            {c.url && <button className="btn sm ghost" onClick={() => openUrl(c.url!).catch(() => {})}>{tr("記錄 ↗")}</button>}
+            {c.url && <button className="btn sm ghost" onClick={() => openExternal(c.url!).catch(() => {})}>{tr("記錄 ↗")}</button>}
           </div>
         ))}</div>
       )}

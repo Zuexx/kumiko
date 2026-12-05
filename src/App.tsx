@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { onDragDrop, pickFolder, setWindowTitle } from "./ipc/native";
 import { api, errText, type GhState } from "./ipc/api";
 import { THEMES, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { loadSyntax, saveSyntax, type SyntaxScheme } from "./syntaxScheme";
@@ -31,7 +29,7 @@ import { RepoView, type Panes, type TabMeta } from "./RepoView";
 import { SettingsPage } from "./components/SettingsPage";
 import { GitMissing } from "./components/GitMissing";
 import { AboutDialog } from "./components/AboutDialog";
-import { listen } from "@tauri-apps/api/event";
+import { onEvent } from "./ipc/events";
 import { loadCloneByOwner, loadCloneRoot, saveCloneByOwner, saveCloneRoot, type SectionId, type SettingKey, type Settings } from "./settings";
 import { tr } from "./i18n";
 import { UpdateProvider } from "./components/Update";
@@ -118,7 +116,7 @@ export default function App() {
   seen.current.add(tabs.active);
   const cur = activeTab(tabs);
   const curName = cur.root ? meta[cur.id]?.name ?? tabName(cur.root) : null;
-  useEffect(() => { getCurrentWindow().setTitle(curName ? `${curName} — Kumiko` : "Kumiko").catch(() => {}); }, [curName]);
+  useEffect(() => { setWindowTitle(curName ? `${curName} — Kumiko` : "Kumiko").catch(() => {}); }, [curName]);
   const close = (id: string) => setTabs((s) => closeTab(s, id, newId()));
 
   const closeRoot = (root: string) => setTabs((s) => closeByRoot(s, root, newId()));
@@ -137,8 +135,7 @@ export default function App() {
 
   // 拖資料夾進視窗就開啟；Ctrl+O 開啟對話框
   useEffect(() => {
-    const un = getCurrentWebview().onDragDropEvent((e) => {
-      const p = e.payload;
+    const un = onDragDrop((p) => {
       if (p.type === "enter" || p.type === "over") setDragging(true);
       else if (p.type === "leave") setDragging(false);
       else if (p.type === "drop") { setDragging(false); if (p.paths[0]) openRepo(p.paths[0]); }
@@ -162,8 +159,8 @@ export default function App() {
   });
 
   const pickRepo = async () => {
-    const dir = await open({ directory: true, title: tr("選擇 git 儲存庫資料夾") });
-    if (typeof dir === "string") openRepo(dir);
+    const dir = await pickFolder({ title: tr("選擇 git 儲存庫資料夾") });
+    if (dir !== null) openRepo(dir);
   };
 
   const [cloneRoot, setCloneRootState] = useState(loadCloneRoot);
@@ -188,7 +185,7 @@ export default function App() {
   const closeAbout = useCallback(() => setAboutOpen(false), []);
   // Mac 選單的「關於 Kumiko」
   useEffect(() => {
-    const un = listen("show-about", () => setAboutOpen(true));
+    const un = onEvent("show-about", () => setAboutOpen(true));
     return () => { un.then((f) => f()).catch(() => {}); };
   }, []);
   const openSettings = useCallback((section?: SectionId) => { setSettingsSection(section); setSettingsOpen(true); }, []);

@@ -1,4 +1,3 @@
-/* ---------- 歡迎頁：兩欄＋遠端儲存庫（小樣 B1） ---------- */
 .welcome { container-type: inline-size; grid-template-columns: minmax(0, 1fr); }
 .welcome .card.wide { width: 1148px; }
 .welcome .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; }
@@ -50,7 +49,6 @@
 .remote .skel i.s { height: 9px; margin-top: 7px; opacity: .6; }
 @keyframes skel { from { opacity: .45; } to { opacity: 1; } }
 
-/* ---------- 下載視窗 ---------- */
 .modal.clone-dlg { width: 560px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .clone-dlg h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
 .clone-dlg .svc-logo { border-radius: 6px; }

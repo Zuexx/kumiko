@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
-import { homeDir } from "@tauri-apps/api/path";
+import { homeDir, pickFolder } from "../ipc/native";
 import type { GhState } from "../ipc/api";
 import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
 import { SYNTAX_SCHEMES, type SyntaxScheme } from "../syntaxScheme";
@@ -157,8 +156,8 @@ function CloneSetting({ root, byOwner, onRoot, onByOwner }: { root: string; byOw
   const def = defaultCloneRoot(home, home.includes("\\"));
   const shown = root || (home ? def : "~/Documents/GitHub");
   const change = async () => {
-    const dir = await open({ directory: true, title: tr("選擇下載位置"), defaultPath: shown });
-    if (typeof dir === "string") onRoot(dir);
+    const dir = await pickFolder({ title: tr("選擇下載位置"), defaultPath: shown });
+    if (dir !== null) onRoot(dir);
   };
   return (
     <div className="settings-set clone-set">

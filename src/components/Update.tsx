@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { onEvent } from "../ipc/events";
 import { api, type UpdateInfo } from "../ipc/api";
 import { CHECK_EVERY_MS, errorText, notesList, progressText } from "../update";
 import { tr } from "../i18n";
@@ -52,7 +52,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const un = listen<{ done: number; total: number | null }>("update-progress", ({ payload }) =>
+    const un = onEvent("update-progress", (payload) =>
       setState((s) => (s.kind === "downloading" ? { ...s, done: payload.done, total: payload.total } : s)));
     const first = setTimeout(() => check(false), 5000);
     const every = setInterval(() => check(false), CHECK_EVERY_MS);

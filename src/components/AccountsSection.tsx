@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openExternal } from "../ipc/native";
 import { api, type Account, type GhAccount, type GhState, type LoginCode } from "../ipc/api";
 import { Dialog, type DialogSpec } from "./ui";
 import { adoErrText, expiryState, tokenPageUrl } from "../accounts";
@@ -83,7 +83,7 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
     setStarting(false);
     flow.current = code.flow;
     setLogin({ code, expired: false });
-    void openUrl(code.verificationUri).catch(() => {});
+    void openExternal(code.verificationUri).catch(() => {});
     try {
       await api.ghLoginWait(code.flow);
       if (flow.current !== code.flow) return;
@@ -177,7 +177,7 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
               <div className="sub">{tr("已幫你打開 github.com/login/device，貼上這組代碼並按 Authorize")}</div>
               <div className="waiting"><span className="spin" />{tr("等你在瀏覽器完成…")}</div>
               <div className="acts">
-                <button className="btn" onClick={() => void openUrl(login.code.verificationUri).catch(() => {})}>{tr("重新打開瀏覽器")}</button>
+                <button className="btn" onClick={() => void openExternal(login.code.verificationUri).catch(() => {})}>{tr("重新打開瀏覽器")}</button>
                 <button className="btn" onClick={cancel}>{tr("取消")}</button>
               </div>
             </>
@@ -249,7 +249,7 @@ function TokenForm({ lockedOrg, onCancel, onDone }: { lockedOrg: string | null; 
       <div className="scopes">
         {tr("到 Azure DevOps 產生一組權杖：")}
         {orgName
-          ? <a className="ln" onClick={() => void openUrl(tokenPageUrl(orgName))}>{tr("開啟 dev.azure.com/{orgName}/_usersSettings/tokens ↗", { orgName })}</a>
+          ? <a className="ln" onClick={() => void openExternal(tokenPageUrl(orgName))}>{tr("開啟 dev.azure.com/{orgName}/_usersSettings/tokens ↗", { orgName })}</a>
           : <span className="sub">{tr("先填上組織名稱")}</span>}
         <br />
         {trn("需要勾選的權限：{code}（讀取與寫入）、{build}（讀取）、{identity}（讀取，用來搜尋審查者）", { code: <b>Code</b>, build: <b>Build</b>, identity: <b>Identity</b> })}<br />
