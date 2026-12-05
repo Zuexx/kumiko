@@ -32,6 +32,9 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.gone("body.tab-dragging");
   expect(await names(s), ["tabs-beta", "tabs-gamma", "tabs-alpha"], "第二次拖曳後順序");
   expect(await activeName(s), "tabs-alpha", "放開後的 click 不會切到拖曳的分頁");
+  await s.drag(`${T} .rt[data-tab]:nth-child(1)`, `${T} .rt[data-tab]:nth-child(1)`);
+  await s.gone("body.tab-dragging");
+  expect(await activeName(s), "tabs-alpha", "拖了又放回原處，放開的 click 不會切到它");
   await s.click(`${T} .rt`, "tabs-gamma");
   await s.wait(`${T} .rt.on`, "tabs-gamma");
   log("拖曳調整順序；放開不會順便切換，之後點擊照常切換");

@@ -53,6 +53,15 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await s.click(".detail .tn", "README.md");
   await s.wait(".conflictview .path", "README.md");
   await s.wait(".conflictview .ccount", "還有 2 處衝突");
+  await s.keys("Alt", "ArrowDown");
+  await s.wait(".conflictview [data-c='1'].cur");
+  await s.click(".detail .tn", "app.ts");
+  await s.wait(".conflictview .path", "src/app.ts");
+  await s.wait(".conflictview [data-c='0'].cur");
+  log("在 README 停在第 2 處時換檔案，app.ts 從第 1 處開始");
+  await s.click(".detail .tn", "README.md");
+  await s.wait(".conflictview .path", "README.md");
+  await s.wait(".conflictview .ccount", "還有 2 處衝突");
   await s.click(".conflictview .seg span", "三窗格");
   await s.click(".conflictview .ca-pane .ph button", "全部用這邊");
   await s.wait(".conflictview .diffhead .btn.pri", "儲存並標記為已解決");
