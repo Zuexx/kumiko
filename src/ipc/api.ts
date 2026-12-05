@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Group, OrgCommit } from "../organize";
+import { verbatim } from "../i18n";
 
 export interface RepoInfo { root: string; name: string }
 export interface RepoSummary { exists: boolean; branch: string | null; changes: number; lastSubject: string | null; lastTime: number | null }
@@ -352,8 +353,8 @@ export const api = {
 };
 
 /** 後端 MARKERS_ERR（中英兩種）：暫存內容還有衝突標記，提交被擋下 */
-export const isMarkersErr = (s: string) => s.startsWith("暫存的檔案裡還有衝突標記") || s.startsWith("Staged files still contain conflict markers"); // i18n-ok 後端兩種語言的開頭
+export const isMarkersErr = (s: string) => s.startsWith(verbatim("暫存的檔案裡還有衝突標記")) || s.startsWith("Staged files still contain conflict markers");
 /** 後端 AUTO_STASH_MSG：拖放合併前自動存入的暫存訊息 */
-export const AUTO_STASH_MSG = "Kumiko：拖放合併前自動存入"; // i18n-ok 寫進 git 的暫存訊息，不能翻
+export const AUTO_STASH_MSG = verbatim("Kumiko：拖放合併前自動存入");
 
 export const errText =(e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));

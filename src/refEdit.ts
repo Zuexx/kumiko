@@ -1,4 +1,3 @@
-// 標籤與分支編輯的純邏輯：建議版號、名稱檢查、上游清單、改名時要不要動遠端、側欄雲朵斜線、設定。
 import type { Ref } from "./ipc/api";
 import { tr } from "./i18n";
 
@@ -15,20 +14,18 @@ export function loadRefEditView(s: KV | undefined = ls()): RefEditView {
   try {
     const v = s?.getItem("kumiko.refEditView");
     if (v === "A" || v === "B") return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return "A";
 }
 export function saveRefEditView(v: RefEditView, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.refEditView", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.refEditView", v); } catch {}
 }
 export function loadTagPush(s: KV | undefined = ls()): boolean {
   try { return s?.getItem("kumiko.tagPush") !== "false"; } catch { return true; }
 }
 export function saveTagPush(v: boolean, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.tagPush", String(v)); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.tagPush", String(v)); } catch {}
 }
-
-// ---------- 建議版號 ----------
 
 interface Ver { v: string; nums: [number, number, number]; pre: { label: string; n: number } | null }
 
@@ -46,7 +43,6 @@ function cmpVer(a: Ver, b: Ver): number {
 
 const fmt = (v: string, [x, y, z]: number[], pre?: { label: string; n: number }) => `${v}${x}.${y}.${z}${pre ? `-${pre.label}.${pre.n}` : ""}`;
 
-/** 依現有標籤建議下一個版號：fill 預填、latest 最新的版號標籤、others 其他建議 */
 export function suggestTags(names: string[]): { fill: string; latest: string | null; others: string[] } {
   let best: { name: string; ver: Ver } | null = null;
   for (const name of names) {
@@ -72,11 +68,8 @@ export function suggestTags(names: string[]): { fill: string; latest: string | n
   return { fill, latest: best.name, others: others.filter((o) => !taken.has(o)) };
 }
 
-// ---------- 名稱檢查 ----------
-
 export const BAD_REF_NAME = tr("名稱不能有空格、~ ^ : ? * [ \\ 或 ..");
 
-/** 前端即時檢查（規則同 git check-ref-format，後端還會再檢查一次）；沒問題回 null */
 export function refNameError(name: string, existing: string[], kind: "tag" | "branch"): string | null {
   if (!name.trim()) return tr("請輸入名稱");
   const bad = /[\s~^:?*[\\\x00-\x1f\x7f]|\.\.|@\{|\/\/|^[./]|\/\.|[/.]$|\.lock$|\.lock\/|^@$/;
@@ -85,11 +78,8 @@ export function refNameError(name: string, existing: string[], kind: "tag" | "br
   return null;
 }
 
-// ---------- 上游 ----------
-
 const branchPart = (r: Ref) => (r.remote ? r.name.slice(r.remote.length + 1) : r.name);
 
-/** 設定上游的清單：同名的排第一，其餘依名稱；query 不分大小寫 */
 export function upstreamChoices(branch: Ref, refs: Ref[], query: string): { name: string; same: boolean; current: boolean }[] {
   const q = query.trim().toLowerCase();
   return refs
@@ -98,18 +88,12 @@ export function upstreamChoices(branch: Ref, refs: Ref[], query: string): { name
     .sort((a, b) => Number(b.same) - Number(a.same) || a.name.localeCompare(b.name));
 }
 
-// ---------- 改名 ----------
-
 export interface RenamePlan {
-  /** 要不要問「遠端也一起改名／只改本機」 */
   ask: boolean;
   remote: string | null;
-  /** 遠端改名不能選的原因 */
   disabled: string | null;
-  /** 刪掉遠端舊名稱會關閉的 PR */
   closes: number[];
   defaultRemote: boolean;
-  /** 上游名稱和分支不同時，不受影響的遠端分支 */
   untouched: string | null;
 }
 
@@ -123,9 +107,6 @@ export function renamePlan(branch: Ref, refs: Ref[], openPrs: { number: number; 
   return { ask: true, remote: up.remote, disabled, closes, defaultRemote: !disabled && closes.length === 0, untouched: null };
 }
 
-// ---------- 側欄 ----------
-
-/** 側欄要不要畫雲朵斜線：只在本機的標籤、沒有上游的本機分支；remoteTags 為 null 表示還不知道 */
 export function cloudSlash(r: Ref, remotes: string[], remoteTags: Set<string> | null): boolean {
   if (remotes.length === 0) return false;
   if (r.kind === "tag") return remoteTags !== null && !remoteTags.has(r.name);

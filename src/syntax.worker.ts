@@ -1,4 +1,3 @@
-// 在背景執行緒上色，大檔案不卡畫面。
 import { diffTokens, highlightLines, type Lang } from "./syntax";
 import type { DiffLine } from "./diff";
 

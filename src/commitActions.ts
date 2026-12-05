@@ -1,16 +1,12 @@
-// 提交右鍵選單的純邏輯：哪些選項停用（附原因）、確認窗的說明文字、推送被拒的判斷。
-
 import { AUTO_STASH_MSG, type ActionPreview, type CommitLine, type Stash } from "./ipc/api";
 import type { Rich } from "./merge";
-import { tr, trParts } from "./i18n";
+import { tr, trParts, verbatim } from "./i18n";
 
-/** 後端 ACTION_STASH_MSG：揀選、反轉、退回前自動存入的暫存訊息 */
-export const ACTION_STASH_MSG = "Kumiko：操作前自動存入"; // i18n-ok 寫進 git 的暫存訊息，不能翻
+export const ACTION_STASH_MSG = verbatim("Kumiko：操作前自動存入");
 
 export type ActionKind = "pick" | "revert" | "reset";
 export type ResetMode = "soft" | "hard";
 
-/** 分離 HEAD 時沒有分支名 */
 const target = (p: ActionPreview) => p.branch ?? tr("目前的 HEAD");
 
 export function menuState(p: ActionPreview) {
@@ -29,22 +25,14 @@ export interface ActionCopy {
   title: Rich;
   lead: Rich;
   steps: Rich[];
-  /** 步驟後的提示（衝突時會怎樣） */
   note: string | null;
-  /** 用紅色警告確認窗 */
   danger: boolean;
-  /** 要勾選才能按的文字；null 表示不用勾 */
   confirm: string | null;
-  /** 會離開目前分支的提交，最多列 5 筆 */
   leave: { shown: CommitLine[]; more: number };
-  /** 會加入目前分支的提交 */
   join: CommitLine[];
-  /** 離開的提交裡已經推送的筆數 */
   warnPushed: number;
-  /** 綠色的安心說明 */
   safe: string;
   ok: string;
-  /** 能選「保留檔案」（只有往回退時） */
   canSoft: boolean;
 }
 
@@ -111,12 +99,10 @@ export function actionCopy(kind: ActionKind, p: ActionPreview, sha: string, mode
   };
 }
 
-/** 推送被拒是因為遠端有本機沒有的提交（不是權限、網路之類） */
 export function isPushRejected(msg: string): boolean {
   return msg.includes("rejected") && (msg.includes("non-fast-forward") || msg.includes("fetch first"));
 }
 
-/** Kumiko 自動存入的暫存（拖放合併或提交操作） */
 export function autoStashOf(stashes: Stash[]): Stash | null {
   return stashes.find((s) => s.message.includes(AUTO_STASH_MSG) || s.message.includes(ACTION_STASH_MSG)) ?? null;
 }

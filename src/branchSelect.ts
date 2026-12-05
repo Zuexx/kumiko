@@ -1,5 +1,3 @@
-// 多選分支與刪除的純邏輯：選取（⌘/Shift 點擊）、刪除計畫、整理分支的篩選。
-
 import type { BranchDeletion, BranchStatus, Ref } from "./ipc/api";
 import { tr } from "./i18n";
 
@@ -9,7 +7,6 @@ const section = (key: string) => key.slice(0, key.indexOf(":"));
 export interface Sel { keys: ReadonlySet<string>; anchor: string | null }
 export const emptySel: Sel = { keys: new Set(), anchor: null };
 
-/** 側欄點擊：一般點擊單選、⌘/Ctrl 切換、Shift 從起點選到這個（同一區才算，否則當一般點擊） */
 export function clickSelect(sel: Sel, order: string[], key: string, mod: { toggle?: boolean; range?: boolean }): Sel {
   if (mod.range && sel.anchor && section(sel.anchor) === section(key)) {
     const a = order.indexOf(sel.anchor);
@@ -27,7 +24,6 @@ export function clickSelect(sel: Sel, order: string[], key: string, mod: { toggl
   return { keys: new Set([key]), anchor: key };
 }
 
-/** 清單更新後，拿掉已經不存在的選取；沒變就回傳原物件 */
 export function pruneSelection(sel: Sel, existing: string[]): Sel {
   const ok = new Set(existing);
   const keys = [...sel.keys].filter((k) => ok.has(k));
@@ -38,7 +34,6 @@ export function pruneSelection(sel: Sel, existing: string[]): Sel {
 
 export interface DeleteCtx {
   head: string | null;
-  /** 分支名稱 → 正在使用它的其他工作樹路徑 */
   usedBy: ReadonlyMap<string, string>;
 }
 export interface PlanItem { name: string; ref: Ref; unique: number }
@@ -75,7 +70,6 @@ export function planDelete(keys: string[], refs: Ref[], status: BranchStatus[], 
   return plan;
 }
 
-/** 勾了本機分支時，可以一併刪除的遠端上游（上游已消失或本來就在刪除清單裡的不列） */
 export function upstreamOffers(plan: DeletePlan, checked: ReadonlySet<string>): string[] {
   const inRemote = new Set(plan.remote.map((x) => x.name));
   const out: string[] = [];
@@ -89,7 +83,6 @@ export function upstreamOffers(plan: DeletePlan, checked: ReadonlySet<string>): 
 
 export interface Jobs { local: BranchDeletion[]; remote: { remote: string; branch: string }[] }
 
-/** 把對話框的勾選變成實際要做的事。未合併的用 -D；upstream 是勾了「一併刪除遠端」的遠端分支名稱 */
 export function buildJobs(plan: DeletePlan, checked: ReadonlySet<string>, upstream: ReadonlySet<string>): Jobs {
   const local = [
     ...plan.merged.filter((x) => checked.has(x.name)).map((x) => ({ name: x.name, force: false })),
@@ -110,7 +103,6 @@ export interface TidyRow { key: string; name: string; kind: "local" | "remote"; 
 
 export const STALE_DAYS = 90;
 
-/** 整理分支視窗的列。條件（已合併／上游已消失／久未更新）是「或」，都沒開就全列；遠端分支要開「遠端」才列，遠端預設分支永遠不列 */
 export function tidyRows(refs: Ref[], status: BranchStatus[], ctx: DeleteCtx, f: TidyFilter, now: number): TidyRow[] {
   const st = new Map(status.map((s) => [`${s.kind}:${s.name}`, s]));
   const any = f.merged || f.gone || f.stale;

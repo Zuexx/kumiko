@@ -1,5 +1,3 @@
-// 儲存庫畫面的快捷鍵（分頁相關的在 tabs.ts 的 keyAction，復原在 RepoView）。Mac 上 Ctrl 換成 ⌘。
-
 export type ShortcutId = "palette" | "shortcuts" | "settings" | "fetch" | "pull" | "push" | "branch" | "stash" | "search";
 
 export const SHORTCUTS: Record<ShortcutId, string> = {
@@ -31,7 +29,6 @@ export function matchShortcut(e: KeyLike, mac: boolean): ShortcutId | null {
   return null;
 }
 
-/** 拆成一個個要畫成按鍵的字；Mac 照系統習慣 ⇧⌘P */
 export function keyParts(spec: string, mac: boolean): string[] {
   const parts = spec.split("+");
   if (!mac) return parts;

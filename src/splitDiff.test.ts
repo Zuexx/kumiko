@@ -20,7 +20,6 @@ describe("pairs", () => {
   it("連續的刪除接新增依序配對，兩個方向都查得到", () => {
     const lines = parseDiff(TEXT);
     const p = pairs(lines);
-    // 索引：0 hunk, 1 a, 2 -b, 3 -c, 4 +B, 5 d, 6 +e, 7 f, 8 -g, 9 note, 10 +G
     expect(p.get(2)).toBe(4);
     expect(p.get(4)).toBe(2);
     expect(p.has(3)).toBe(false);

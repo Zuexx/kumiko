@@ -1,10 +1,7 @@
-// Azure DevOps 專屬的純邏輯：投票、審查標籤、能不能合併（原則與建置）。
-
 import type { AdoPolicy, PrSummary } from "./ipc/api";
 import type { MergeState } from "./pr";
 import { tr } from "./i18n";
 
-/** Azure DevOps 的投票值 */
 export const VOTES = { approve: 10, suggest: 5, none: 0, wait: -5, reject: -10 } as const;
 
 export function adoReviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "chg" | "ask" | "wait"; text: string } | null {
@@ -33,7 +30,6 @@ function itemOf(p: AdoPolicy, approvals: number): MergeItem {
   return { text, state, optional: !p.blocking, url: p.url };
 }
 
-/** 合併區的白話狀態與可用動作；以 Azure DevOps 的原則評估結果為準 */
 export function adoMergeState(pr: PrSummary): AdoMergeState {
   const info = pr.ado;
   const approvals = info ? info.votes.filter((v) => v.vote >= VOTES.suggest).length : 0;

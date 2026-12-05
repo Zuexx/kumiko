@@ -38,7 +38,7 @@ function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
 }
 function save(key: string, v: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* 忽略 */ }
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch {}
 }
 
 const MAC = isMac();
@@ -75,7 +75,6 @@ export default function App() {
   const setHistoryView = (v: HistoryView) => { setHistoryViewState(v); saveHistoryView(v); };
   const [blameView, setBlameViewState] = useState<BlameView>(loadBlameView);
   const setBlameView = (v: BlameView) => { setBlameViewState(v); saveBlameView(v); };
-  // 差異的版面也能在差異標題列改，靠事件同步
   const [diffLayout, setDiffLayoutState] = useState<DiffLayout>(loadDiffLayout);
   useEffect(() => {
     const on = (e: Event) => setDiffLayoutState((e as CustomEvent<DiffLayout>).detail);
@@ -111,7 +110,6 @@ export default function App() {
   const [tabs, setTabs] = useState<TabState>(() => loadTabs(newId));
   useEffect(() => saveTabs(tabs), [tabs]);
   const [meta, setMeta] = useState<Record<string, TabMeta>>({});
-  // 點開過的分頁才建立，之後一直保留
   const seen = useRef(new Set<string>());
   seen.current.add(tabs.active);
   const cur = activeTab(tabs);
@@ -133,7 +131,6 @@ export default function App() {
     }
   }, [toast]);
 
-  // 拖資料夾進視窗就開啟；Ctrl+O 開啟對話框
   useEffect(() => {
     const un = onDragDrop((p) => {
       if (p.type === "enter" || p.type === "over") setDragging(true);
@@ -168,7 +165,6 @@ export default function App() {
   const [cloneByOwner, setCloneByOwnerState] = useState(loadCloneByOwner);
   const setCloneByOwner = (v: boolean) => { setCloneByOwnerState(v); saveCloneByOwner(v); };
   const [gh, setGh] = useState<GhState | null>(null);
-  // 讀不到時當成沒有帳號，歡迎頁右欄才不會一直停在載入中
   const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
   useEffect(() => { void reloadGh(); }, [reloadGh]);
 
@@ -183,7 +179,6 @@ export default function App() {
   const [settingsSection, setSettingsSection] = useState<SectionId | undefined>();
   const [aboutOpen, setAboutOpen] = useState(false);
   const closeAbout = useCallback(() => setAboutOpen(false), []);
-  // Mac 選單的「關於 Kumiko」
   useEffect(() => {
     const un = onEvent("show-about", () => setAboutOpen(true));
     return () => { un.then((f) => f()).catch(() => {}); };
@@ -191,7 +186,6 @@ export default function App() {
   const openSettings = useCallback((section?: SectionId) => { setSettingsSection(section); setSettingsOpen(true); }, []);
   const [settingsRev, setSettingsRev] = useState(0);
   const closeSettings = useCallback(() => { setSettingsOpen(false); setSettingsRev((n) => n + 1); }, []);
-  // 切換或新開分頁就離開設定
   useEffect(() => setSettingsOpen(false), [tabs.active]);
   const repoMenu = (t: Tab): MenuItem[] => {
     const others = recent.filter((r) => !t.root || !sameRoot(r.root, t.root));

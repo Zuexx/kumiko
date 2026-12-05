@@ -1,22 +1,17 @@
-// 帳號畫面的純邏輯：權杖到期判斷、錯誤碼轉白話、權杖頁網址。
-
 import { tr } from "./i18n";
 export type ExpiryState = "ok" | "soon" | "expired" | "unknown";
 
 const SOON_DAYS = 14;
 const DAY = 86_400_000;
 
-/** expires（YYYY-MM-DD）距今天（本機日期）還有幾天；到期日當天是 0，格式不對回 null */
 export function daysLeft(expires: string | null, now: Date): number | null {
   const m = expires ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(expires) : null;
   if (!m) return null;
-  // 兩邊都當成「日曆日」比較：到期日照字面，今天取本機日期
   const end = Date.UTC(+m[1], +m[2] - 1, +m[3]);
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((end - today) / DAY);
 }
 
-/** 到期日當天仍可用（算 soon），到期日前 14 天內算 soon */
 export function expiryState(expires: string | null, now: Date): ExpiryState {
   const left = daysLeft(expires, now);
   if (left === null) return "unknown";
@@ -58,7 +53,6 @@ export function adoErrText(code: string): string {
   return ERR_TEXT[code] ?? code;
 }
 
-/** 同 adoErrText，但失效與沒權限的訊息帶上帳號名稱 */
 export function errWithAccount(code: string, login: string | null): string {
   if (!login) return adoErrText(code);
   if (code === "GH_AUTH_EXPIRED") return tr("GitHub 帳號 {login} 已失效，請重新登入", { login });

@@ -49,7 +49,6 @@ describe("整段上色再切行", () => {
     const out = highlightLines(src, "typescript")!;
     expect(out.map(join)).toEqual(src);
     expect(cls(out[1], "b ")).toBe("str");
-    // 樣板字串裡的 ${} 是程式碼，不算字串
     expect(cls(out[1], "x")).not.toBe("str");
   });
   it("類別名稱算型別", () => {
@@ -82,10 +81,10 @@ describe("差異上色", () => {
     ].join("\n");
     const lines = parseDiff(text);
     const m = diffTokens(lines, "typescript");
-    expect(m.has(0)).toBe(false); // 區塊標頭不上色
+    expect(m.has(0)).toBe(false);
     for (const [k, toks] of m) expect(join(toks)).toBe(lines[k < 0 ? -1 - k : k].text);
-    expect(cls(m.get(2)!, "let")).toBe("kw"); // 舊版：註解在 */ 結束
-    expect(m.get(3)!.every((t) => t.c === "com")).toBe(true); // 新版：還在註解裡
+    expect(cls(m.get(2)!, "let")).toBe("kw");
+    expect(m.get(3)!.every((t) => t.c === "com")).toBe(true);
     expect(cls(m.get(4)!, "let")).toBe("kw");
   });
   it("沒有語言就是空的", () => {
@@ -109,8 +108,8 @@ describe("審查修正", () => {
   it("F3 並排左欄的前後文用舊版上色", () => {
     const d = parseDiff(["@@ -1,3 +1,2 @@", "-/*", " int a = 1;", " */"].join("\n"));
     const m = diffTokens(d, "c");
-    expect(tokAt(m, 2, "ctx", "a")!.every((t) => t.c === "com")).toBe(true); // 舊版：還在註解裡
-    expect(tokAt(m, 2, "ctx", "b")!.some((t) => t.c !== "com")).toBe(true); // 新版：程式碼
+    expect(tokAt(m, 2, "ctx", "a")!.every((t) => t.c === "com")).toBe(true);
+    expect(tokAt(m, 2, "ctx", "b")!.some((t) => t.c !== "com")).toBe(true);
     expect(tokAt(m, 1, "del", "a")).toBe(m.get(1));
   });
 });
@@ -121,11 +120,12 @@ describe("跟字詞標示合併", () => {
       { t: "let", c: "kw", ch: false }, { t: " a", c: null, ch: false },
     ]);
   });
-  it("token 跨過字詞邊界時切開，文字串起來等於原文", () => {
+  it("上色片段和字詞標示的文字對不上（不該發生）時，退回只照字詞標示", () => {
     const toks: Tok[] = [{ t: "const ", c: null }, { t: '"hello world"', c: "str" }, { t: ";", c: null }];
     const segs = [{ t: 'const "hello ', ch: false }, { t: "there", ch: true }, { t: ' world";', ch: false }];
-    // segs 和 toks 必須是同一行文字；這裡故意讓兩邊不同，確認不一致時退回只看字詞
     expect(pieces(toks, segs).map((p) => p.t).join("")).toBe(segs.map((s) => s.t).join(""));
+  });
+  it("token 跨過字詞邊界時切開，文字串起來等於原文", () => {
     const toks2: Tok[] = [{ t: "const ", c: "kw" }, { t: '"hello world"', c: "str" }, { t: ";", c: null }];
     const segs2 = [{ t: 'const "hel', ch: false }, { t: "lo wo", ch: true }, { t: 'rld";', ch: false }];
     expect(pieces(toks2, segs2)).toEqual([

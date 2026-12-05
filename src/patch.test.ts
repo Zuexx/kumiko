@@ -25,7 +25,6 @@ index 1111111..2222222 100644
  l
 `;
 
-/** 以行文字挑選要的變更行 */
 const pick = (text: string, ...want: string[]) => {
   const lines = parseDiff(text);
   return new Set(lines.map((l, i) => (l.kind !== "ctx" && l.kind !== "hunk" && want.includes((l.kind === "add" ? "+" : "-") + l.text) ? i : -1)).filter((i) => i >= 0));
@@ -74,7 +73,6 @@ index 1111111..2222222 100644
 
   it("後面區塊的起始行號會依前面區塊的增減調整", () => {
     const p = buildPatch(DIFF, pick(DIFF, "+B", "+new1"), false)!;
-    // 第一區塊只加不刪：+1 行，所以第二區塊新檔起點從 10 變 11
     expect(p).toContain("@@ -1,4 +1,5 @@");
     expect(p).toContain("@@ -10,3 +11,4 @@ x");
   });
@@ -82,7 +80,6 @@ index 1111111..2222222 100644
   it("結尾沒有換行的註記跟著它的那一行走", () => {
     const d = "--- a/f\n+++ b/f\n@@ -1,2 +1,2 @@\n a\n-b\n\\ No newline at end of file\n+c\n\\ No newline at end of file\n";
     expect(buildPatch(d, pick(d, "-b", "+c"), false)).toBe(d);
-    // 只刪不加：新增行連同它的註記一起拿掉
     expect(buildPatch(d, pick(d, "-b"), false)).toBe("--- a/f\n+++ b/f\n@@ -1,2 +1,1 @@\n a\n-b\n\\ No newline at end of file\n");
   });
 });
@@ -123,8 +120,6 @@ describe("rangeIndices", () => {
     expect(rangeIndices(lines, ctx, ctx)).toEqual([]);
   });
 });
-
-// ---------- 用真的 git 驗證產生的 patch 套得上去 ----------
 
 const dirs: string[] = [];
 afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true }); });
@@ -186,7 +181,6 @@ describe("buildPatch 搭配 git apply", () => {
     const r = repo(BASE);
     writeFileSync(join(r.d, "n.txt"), "a\nb\nc");
     r.git("add", "-N", "n.txt");
-    // 後端合成的未追蹤檔差異格式
     const d = "diff --git a/n.txt b/n.txt\nnew file mode 100644\n--- /dev/null\n+++ b/n.txt\n@@ -0,0 +1,3 @@\n+a\n+b\n+c\n\\ No newline at end of file\n";
     r.apply(buildPatch(d, pick(d, "+a", "+c"), false)!, true, false);
     expect(r.git("show", ":n.txt")).toBe("a\nc");
