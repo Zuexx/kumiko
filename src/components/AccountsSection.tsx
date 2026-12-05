@@ -5,10 +5,8 @@ import { Dialog, type DialogSpec } from "./ui";
 import { adoErrText, expiryState, tokenPageUrl } from "../accounts";
 import { tr, trn } from "../i18n";
 
-/** 表單開著時的對象：null＝收起；org 為 null＝新連接，否則是替該組織換權杖（組織欄鎖定） */
 type FormTarget = { org: string | null } | null;
 
-/** 設定頁「帳號」：GitHub（device flow 登入或沿用 gh）、Azure DevOps（PAT 連接）、其他服務之後做 */
 export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh: () => void }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [listErr, setListErr] = useState("");
@@ -61,7 +59,6 @@ export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh
   );
 }
 
-/** 登入流程：null＝沒在登入；expired＝代碼過期 */
 type Login = { code: LoginCode; expired: boolean } | null;
 
 function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh: () => void; setDialog: (d: DialogSpec) => void }) {

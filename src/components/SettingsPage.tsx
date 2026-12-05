@@ -19,17 +19,14 @@ interface Props {
   values: Settings;
   onChange: <K extends SettingKey>(key: K, value: Settings[K]) => void;
   onClose: () => void;
-  /** 打開時要捲到的分類 */
   section?: SectionId;
   gh: GhState | null;
   reloadGh: () => void;
-  /** 開啟關於視窗 */
   onAbout: () => void;
 }
 
 const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, sync: <IcFetch />, acct: <IcUser />, about: <IcInfo /> };
 
-/** 設定整頁：佔滿分頁區域，左邊分類（點了捲到該段），右邊所有設定；改了立即生效 */
 export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh, onAbout }: Props) {
   const [cur, setCur] = useState<SectionId>("look");
   const body = useRef<HTMLDivElement>(null);
@@ -51,7 +48,6 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh,
     const el = body.current, sec = secs.current[id];
     if (el && sec) el.scrollTo({ top: sec.offsetTop - el.offsetTop - 10, behavior: "smooth" });
   };
-  // 指定分類打開時直接捲過去（不要動畫）
   useEffect(() => {
     const el = body.current, sec = section && secs.current[section];
     if (el && sec) { el.scrollTop = sec.offsetTop - el.offsetTop - 10; setCur(section!); }
@@ -108,7 +104,6 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh,
   );
 }
 
-/** 關於：版號、作業系統、複製版本資訊 */
 function AboutSetting({ onAbout }: { onAbout: () => void }) {
   const info = useAboutInfo();
   return (
@@ -124,7 +119,6 @@ function AboutSetting({ onAbout }: { onAbout: () => void }) {
   );
 }
 
-/** 下載位置：路徑框顯示實際路徑，空字串時顯示預設 */
 function LangSetting() {
   const [cur, setCur] = useState(loadLang);
   return (
@@ -229,7 +223,6 @@ function SyntaxSetting({ value, onChange }: { value: SyntaxScheme; onChange: (v:
   );
 }
 
-/** 用該主題自己的配色（data-theme 換掉 CSS 變數）畫一小段提交圖 */
 function ThemeThumb({ id }: { id: ThemeId }) {
   const pal = THEMES[id].palette.slice(0, 4);
   return (

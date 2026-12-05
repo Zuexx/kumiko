@@ -1,5 +1,3 @@
-// 出新版：node scripts/release.ts [beta|patch|minor|major|X.Y.Z-beta.N]
-// 檢查 → 跑測試 → 改版號 → 提交、打 tag → 推送（推 tag 會觸發雲端打包）。
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { checkClean, commandFor, nextVersion, pushArgs, recoveryHint, type RepoState } from "./version.ts";
@@ -58,7 +56,6 @@ try {
   stage = "files";
   const cargoPath = "src-tauri/Cargo.toml";
   const cargo = readFileSync(cargoPath, "utf8");
-  // 只改 [package] 段落裡的第一個 version。
   const updated = cargo.replace(/(\[package\][^[]*?\nversion\s*=\s*)"[^"]*"/, `$1"${version}"`);
   if (updated === cargo) throw new Error("在 Cargo.toml 找不到 [package] 的 version。");
   writeFileSync(cargoPath, updated);

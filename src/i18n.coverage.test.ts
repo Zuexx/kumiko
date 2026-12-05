@@ -1,5 +1,3 @@
-// 掃整個原始碼：介面上的中文都要包在 tr／trk 裡、每句都有英文、英文表沒有多餘的。
-// 後端（src-tauri）的中文要包在 tr!／trf!("中文", "English") 裡。註解不算；故意留中文的行加上 i18n-ok。
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -20,6 +18,7 @@ const stripComments = (s: string) => s
 
 const FRONT = files("src", /\.tsx?$/).filter((f) => !/\.test\.tsx?$/.test(f) && !/locales[\\/]/.test(f) && !/[\\/]i18n\.ts$/.test(f));
 const LIT = /\btr(?:k|n|Parts)?\(\s*"((?:\\.|[^"\\])*)"/g;
+const VERBATIM = /\bverbatim\(\s*"(?:\\.|[^"\\])*"\s*\)/g;
 
 function keysIn(src: string): string[] {
   return [...src.matchAll(LIT)].map((m) => JSON.parse(`"${m[1]}"`) as string);
@@ -34,8 +33,7 @@ describe("前端翻譯", () => {
     for (const f of FRONT) {
       const raw = readFileSync(f, "utf8"), orig = raw.split("\n");
       stripComments(raw).split("\n").forEach((line, i) => {
-        if (orig[i].includes("i18n-ok")) return;
-        if (CJK.test(line.replace(LIT, ""))) bad.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
+        if (CJK.test(line.replace(LIT, "").replace(VERBATIM, ""))) bad.push(`${f}:${i + 1}: ${orig[i].trim().slice(0, 100)}`);
       });
     }
     expect(bad).toEqual([]);

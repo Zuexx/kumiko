@@ -1,5 +1,3 @@
-// 衝突編輯器的純邏輯：解析 git 寫進工作目錄的衝突標記、記錄每處衝突選了哪些行、組回檔案內容。
-
 import { tr } from "./i18n";
 
 export interface CtxSeg { kind: "ctx"; lines: string[] }
@@ -9,7 +7,6 @@ export type Seg = CtxSeg | ConflictSeg;
 export interface ParsedConflicts {
   segs: Seg[];
   eol: "\n" | "\r\n";
-  /** 檔尾有沒有換行 */
   finalEol: boolean;
   oursLabel: string | null;
   theirsLabel: string | null;
@@ -17,10 +14,8 @@ export interface ParsedConflicts {
 }
 
 type Side = "o" | "t";
-/** o：目前（ours）；t：合併進來（theirs）；e：手動編輯 */
 export interface ResultLine { text: string; from: Side | "e" }
 
-/** 一處衝突的選擇。o/t 是各自保留的行索引；first 決定兩邊都有時誰在前；edit 有值時取代勾選結果。 */
 export interface Pick { o: number[]; t: number[]; first: Side; edit?: string[] | null }
 export type BlockMode = "o" | "t" | "ot" | "to";
 
@@ -43,7 +38,6 @@ export function parseConflicts(text: string): ParsedConflicts {
   let i = 0;
   while (i < lines.length) {
     if (!marker(lines[i], "<<<<<<<")) { ctx([lines[i++]]); continue; }
-    // 往下找完整的 ||||||| ／ ======= ／ >>>>>>>，找不到就當一般內容
     const ours: string[] = [], theirs: string[] = [];
     let base: string[] | null = null, part: "o" | "b" | "t" = "o", j = i + 1, end = -1;
     for (; j < lines.length; j++) {
@@ -55,7 +49,6 @@ export function parseConflicts(text: string): ParsedConflicts {
       (part === "o" ? ours : part === "b" ? base! : theirs).push(l);
     }
     if (end < 0) { ctx([lines[i++]]); continue; }
-    // 取消解決後 git 重寫的標記只寫 ours／theirs，不是分支名稱
     const label = (l: string, generic: string) => { const v = l.slice(8).trim(); return v && v !== generic ? v : null; };
     oursLabel ??= label(lines[i], "ours");
     theirsLabel ??= label(lines[end], "theirs");
@@ -72,13 +65,11 @@ export const isResolved = (p: Pick) => p.edit != null || p.o.length + p.t.length
 export function pickMode(c: ConflictSeg, mode: BlockMode): Pick {
   const all = (n: number) => Array.from({ length: n }, (_, k) => k);
   return { o: mode.includes("o") ? all(c.ours.length) : [], t: mode.includes("t") ? all(c.theirs.length) : [], first: mode[0] as Side,
-    // 選了空的一邊仍要算已解決：用空的手動內容表示「這塊刪掉」
     edit: (mode === "o" && !c.ours.length) || (mode === "t" && !c.theirs.length) ? [] : null };
 }
 
 export function modeOf(c: ConflictSeg, p: Pick): BlockMode | "mix" | "" {
   if (!isResolved(p)) return "";
-  // 手動內容只有「選了空的一邊」這種情況能對回整塊模式
   if (p.edit != null) return p.edit.length ? "mix" : !c.ours.length ? "o" : !c.theirs.length ? "t" : "mix";
   const fo = p.o.length === c.ours.length, ft = p.t.length === c.theirs.length;
   if (fo && !p.t.length) return "o";
@@ -102,7 +93,6 @@ export function resultOf(c: ConflictSeg, p: Pick): ResultLine[] | null {
   return p.first === "o" ? [...o, ...t] : [...t, ...o];
 }
 
-/** 每處衝突都解決了才回傳完整檔案內容，否則 null。picks 依衝突出現順序。 */
 export function buildText(p: ParsedConflicts, picks: Pick[]): string | null {
   const out: string[] = [];
   let n = 0;
@@ -116,9 +106,6 @@ export function buildText(p: ParsedConflicts, picks: Pick[]): string | null {
   return out.join(p.eol) + (p.finalEol ? p.eol : "");
 }
 
-// ---------- 預設版面 ----------
-
-/** A 三窗格、B 單欄卡片、C 三欄並排 */
 export type ConflictView = "A" | "B" | "C";
 export const CONFLICT_VIEWS: { id: ConflictView; label: string }[] = [
   { id: "C", label: tr("三欄並排") },
@@ -134,15 +121,14 @@ export function loadConflictView(s: KV | undefined = ls()): ConflictView {
   try {
     const v = s?.getItem("kumiko.conflictView");
     if (v === "A" || v === "B" || v === "C") return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return "C";
 }
 
 export function saveConflictView(v: ConflictView, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.conflictView", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.conflictView", v); } catch {}
 }
 
-/** 上色用：把共同段落和每處衝突取的行（pick 拿第 n 處衝突要放的行）接成一份文件；start[si] 是第 si 段的第一行在文件裡的位置 */
 export function sideDoc(p: ParsedConflicts, pick: (c: ConflictSeg, n: number) => string[]): { lines: string[]; start: number[] } {
   const lines: string[] = [], start: number[] = [];
   let n = 0;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createElement, type ReactElement } from "react";
-import { dateLocale, getLocale, loadLang, resolveLocale, saveLang, setLocale, tr, trk, trn, trParts } from "./i18n";
+import { dateLocale, getLocale, loadLang, resolveLocale, saveLang, setLocale, tr, trk, trn, trParts, verbatim } from "./i18n";
 
 afterEach(() => setLocale("zh"));
 
@@ -57,6 +57,10 @@ describe("翻譯", () => {
   it("表裡沒有的字退回中文", () => {
     setLocale("en");
     expect(tr("表裡沒有這句")).toBe("表裡沒有這句");
+  });
+  it("verbatim 原樣回傳，用在不能翻的字（寫進 git 的訊息、語言自己的名稱、和後端比對的字）", () => {
+    setLocale("en");
+    expect(verbatim("繁體中文")).toBe("繁體中文");
   });
   it("trk 只是標記，原樣回傳", () => {
     setLocale("en");

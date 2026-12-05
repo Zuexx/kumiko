@@ -1,20 +1,7 @@
 {
-  "scripts/release.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "scripts/version.ts": {
-    "niwa/no-comments": {
-      "count": 6
-    }
-  },
   "src/App.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 10
-    },
-    "niwa/no-comments": {
-      "count": 7
     },
     "niwa/timers-in-hooks-dir": {
       "count": 1
@@ -24,9 +11,6 @@
     "niwa/effects-in-hooks-dir": {
       "count": 17
     },
-    "niwa/no-comments": {
-      "count": 69
-    },
     "niwa/timers-in-hooks-dir": {
       "count": 4
     },
@@ -34,63 +18,17 @@
       "count": 13
     }
   },
-  "src/about.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/accounts.ts": {
-    "niwa/no-comments": {
-      "count": 5
-    }
-  },
-  "src/ado.test.ts": {
-    "niwa/no-comments": {
-      "count": 1
-    }
-  },
-  "src/ado.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/autoFetch.ts": {
-    "niwa/no-comments": {
-      "count": 5
-    }
-  },
-  "src/branchSelect.ts": {
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/commitActions.ts": {
-    "niwa/no-comments": {
-      "count": 14
-    }
-  },
   "src/components/AboutDialog.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
     },
-    "niwa/no-comments": {
-      "count": 3
-    },
     "niwa/timers-in-hooks-dir": {
-      "count": 1
-    }
-  },
-  "src/components/AccountChip.tsx": {
-    "niwa/no-comments": {
       "count": 1
     }
   },
   "src/components/AccountsSection.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
-    },
-    "niwa/no-comments": {
-      "count": 3
     },
     "niwa/timers-in-hooks-dir": {
       "count": 1
@@ -99,30 +37,16 @@
   "src/components/ActionConfirm.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
-    },
-    "niwa/no-comments": {
-      "count": 5
-    }
-  },
-  "src/components/ActionDiagram.tsx": {
-    "niwa/no-comments": {
-      "count": 7
     }
   },
   "src/components/Avatar.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 1
-    },
-    "niwa/no-comments": {
-      "count": 2
     }
   },
   "src/components/Blame.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 5
-    },
-    "niwa/no-comments": {
-      "count": 7
     },
     "niwa/timers-in-hooks-dir": {
       "count": 1
@@ -131,30 +55,16 @@
   "src/components/BranchDelete.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 2
     }
   },
   "src/components/CloneDialog.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 6
-    }
-  },
-  "src/components/Code.tsx": {
-    "niwa/no-comments": {
-      "count": 1
     }
   },
   "src/components/CommitGraph.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 14
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -163,80 +73,41 @@
   "src/components/ConflictEditor.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
-    },
-    "niwa/no-comments": {
-      "count": 8
     }
   },
   "src/components/Detail.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 1
-    },
-    "niwa/no-comments": {
-      "count": 5
     }
   },
   "src/components/DiffView.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 4
-    },
-    "niwa/no-comments": {
-      "count": 15
     }
   },
   "src/components/FileHistory.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/components/FileTree.tsx": {
-    "niwa/no-comments": {
-      "count": 1
     }
   },
   "src/components/GitMissing.tsx": {
     "niwa/effects-in-hooks-dir": {
-      "count": 1
-    },
-    "niwa/no-comments": {
       "count": 1
     }
   },
   "src/components/IgnorePanel.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/components/LineThread.tsx": {
-    "niwa/no-comments": {
-      "count": 3
     }
   },
   "src/components/MergeConfirm.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 6
-    }
-  },
-  "src/components/MergeDiagram.tsx": {
-    "niwa/no-comments": {
-      "count": 6
     }
   },
   "src/components/NewRepo.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 6
-    },
-    "niwa/no-comments": {
-      "count": 8
     },
     "niwa/timers-in-hooks-dir": {
       "count": 2
@@ -246,23 +117,12 @@
     "niwa/effects-in-hooks-dir": {
       "count": 3
     },
-    "niwa/no-comments": {
-      "count": 10
-    },
     "react-hooks/exhaustive-deps": {
       "count": 2
     }
   },
-  "src/components/Palette.tsx": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
   "src/components/PrCreate.tsx": {
     "niwa/effects-in-hooks-dir": {
-      "count": 3
-    },
-    "niwa/no-comments": {
       "count": 3
     },
     "niwa/timers-in-hooks-dir": {
@@ -276,9 +136,6 @@
     "niwa/effects-in-hooks-dir": {
       "count": 5
     },
-    "niwa/no-comments": {
-      "count": 20
-    },
     "niwa/timers-in-hooks-dir": {
       "count": 2
     },
@@ -289,22 +146,11 @@
   "src/components/PrFrame.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 1
-    },
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/components/PrList.tsx": {
-    "niwa/no-comments": {
-      "count": 3
     }
   },
   "src/components/PublishRepo.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 4
     },
     "niwa/timers-in-hooks-dir": {
       "count": 1
@@ -313,17 +159,11 @@
   "src/components/PushRejected.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 1
-    },
-    "niwa/no-comments": {
-      "count": 2
     }
   },
   "src/components/RefEdit.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
-    },
-    "niwa/no-comments": {
-      "count": 16
     },
     "niwa/timers-in-hooks-dir": {
       "count": 2
@@ -333,17 +173,11 @@
     "niwa/effects-in-hooks-dir": {
       "count": 3
     },
-    "niwa/no-comments": {
-      "count": 7
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },
   "src/components/RepoTabs.tsx": {
-    "niwa/no-comments": {
-      "count": 4
-    },
     "niwa/timers-in-hooks-dir": {
       "count": 1
     }
@@ -351,43 +185,21 @@
   "src/components/SettingsPage.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/components/Sidebar.tsx": {
-    "niwa/no-comments": {
-      "count": 13
     }
   },
   "src/components/StashPanel.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 1
-    },
-    "niwa/no-comments": {
-      "count": 3
     }
   },
   "src/components/UndoDialogs.tsx": {
     "niwa/effects-in-hooks-dir": {
-      "count": 1
-    },
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/components/UndoHistory.tsx": {
-    "niwa/no-comments": {
       "count": 1
     }
   },
   "src/components/Update.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
-    },
-    "niwa/no-comments": {
-      "count": 6
     },
     "niwa/timers-in-hooks-dir": {
       "count": 2
@@ -396,300 +208,16 @@
   "src/components/Welcome.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
-    },
-    "niwa/no-comments": {
-      "count": 6
     }
   },
   "src/components/WorktreePanel.tsx": {
     "niwa/effects-in-hooks-dir": {
-      "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/icons.tsx": {
-    "niwa/no-comments": {
       "count": 3
     }
   },
   "src/components/ui.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    },
-    "niwa/no-comments": {
-      "count": 6
-    }
-  },
-  "src/conflict.test.ts": {
-    "niwa/no-comments": {
-      "count": 1
-    }
-  },
-  "src/conflict.ts": {
-    "niwa/no-comments": {
-      "count": 14
-    }
-  },
-  "src/diff.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/fileMenu.ts": {
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/filetree.ts": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/graph.test.ts": {
-    "niwa/no-comments": {
-      "count": 26
-    }
-  },
-  "src/graph.ts": {
-    "niwa/no-comments": {
-      "count": 10
-    }
-  },
-  "src/hidden.ts": {
-    "niwa/no-comments": {
-      "count": 6
-    }
-  },
-  "src/history.ts": {
-    "niwa/no-comments": {
-      "count": 9
-    }
-  },
-  "src/hooks/useBranchDrag.tsx": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/hooks/useBranchOps.tsx": {
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/hooks/usePullRequests.ts": {
-    "niwa/no-comments": {
-      "count": 12
-    }
-  },
-  "src/hooks/useSyntax.ts": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/i18n.coverage.test.ts": {
-    "niwa/no-comments": {
-      "count": 2
-    }
-  },
-  "src/i18n.ts": {
-    "niwa/no-comments": {
-      "count": 9
-    }
-  },
-  "src/ipc/api.ts": {
-    "niwa/no-comments": {
-      "count": 19
-    }
-  },
-  "src/lang.ts": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/lineComments.ts": {
-    "niwa/no-comments": {
-      "count": 6
-    }
-  },
-  "src/loadMore.ts": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/localeInit.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/locales/en.ts": {
-    "niwa/no-comments": {
-      "count": 5
-    }
-  },
-  "src/main.tsx": {
-    "niwa/no-comments": {
-      "count": 1
-    }
-  },
-  "src/markdown.test.ts": {
-    "niwa/no-comments": {
-      "count": 1
-    }
-  },
-  "src/markdown.ts": {
-    "niwa/no-comments": {
-      "count": 1
-    }
-  },
-  "src/merge.ts": {
-    "niwa/no-comments": {
-      "count": 11
-    }
-  },
-  "src/newRepo.ts": {
-    "niwa/no-comments": {
-      "count": 15
-    }
-  },
-  "src/organize.test.ts": {
-    "niwa/no-comments": {
-      "count": 5
-    }
-  },
-  "src/organize.ts": {
-    "niwa/no-comments": {
-      "count": 24
-    }
-  },
-  "src/palette.ts": {
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/patch.test.ts": {
-    "niwa/no-comments": {
-      "count": 5
-    }
-  },
-  "src/patch.ts": {
-    "niwa/no-comments": {
-      "count": 10
-    }
-  },
-  "src/pr.ts": {
-    "niwa/no-comments": {
-      "count": 15
-    }
-  },
-  "src/recent.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/refEdit.ts": {
-    "niwa/no-comments": {
-      "count": 17
-    }
-  },
-  "src/refs.ts": {
-    "niwa/no-comments": {
-      "count": 5
-    }
-  },
-  "src/remoteRepos.ts": {
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/settings.ts": {
-    "niwa/no-comments": {
-      "count": 9
-    }
-  },
-  "src/shortcuts.ts": {
-    "niwa/no-comments": {
-      "count": 2
-    }
-  },
-  "src/splitDiff.test.ts": {
-    "niwa/no-comments": {
-      "count": 1
-    }
-  },
-  "src/splitDiff.ts": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/stash.ts": {
-    "niwa/no-comments": {
-      "count": 8
-    }
-  },
-  "src/storage.ts": {
-    "niwa/no-comments": {
-      "count": 2
-    }
-  },
-  "src/syntax.test.ts": {
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/syntax.ts": {
-    "niwa/no-comments": {
-      "count": 14
-    }
-  },
-  "src/syntax.worker.ts": {
-    "niwa/no-comments": {
-      "count": 1
-    }
-  },
-  "src/syntaxScheme.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/tabs.ts": {
-    "niwa/no-comments": {
-      "count": 15
-    }
-  },
-  "src/themes.ts": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/undo.ts": {
-    "niwa/no-comments": {
-      "count": 9
-    }
-  },
-  "src/update.ts": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/wip.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "src/wordDiff.ts": {
-    "niwa/no-comments": {
-      "count": 5
-    }
-  },
-  "src/worktree.ts": {
-    "niwa/no-comments": {
-      "count": 6
-    }
-  },
-  "vite.config.ts": {
-    "niwa/no-comments": {
-      "count": 6
     }
   }
 }

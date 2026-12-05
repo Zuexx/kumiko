@@ -3,15 +3,12 @@ import type { PrView } from "../pr";
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
 
-/** 依版面放 PR 詳情或開新 PR 表單：A 右側面板、B 主區域整頁、C 大型浮動視窗 */
 export function PrFrame({ view, active, onClose, list, children }: {
   view: PrView; active: boolean; onClose: () => void;
-  /** C 版左側的 PR 清單；開新 PR 時不給 */
   list?: ReactNode;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  // B、C 按 Esc 關閉；正在打字或裡面開著差異檢視（它自己用 Esc 關）時不關
   useEffect(() => {
     if (!active || view === "A") return;
     const esc = (e: KeyboardEvent) => {

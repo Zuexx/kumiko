@@ -7,16 +7,13 @@ import { tr } from "../i18n";
 
 interface Props {
   repo: RemoteRepo;
-  /** 預設目標（下載位置＋擁有者層＋名稱） */
   dest: string;
   windows: boolean;
-  /** GitHub 帳號 ≥ 2 時的使用中帳號 */
   login: string | null;
   onClose: () => void;
   onDone: (dest: string) => Promise<void>;
 }
 
-/** 收進度的兩段（接收、整理）合成一條進度 */
 const overall = (p: CloneProgress) => Math.round(p.phase === "receiving" ? p.percent * 0.85 : 85 + p.percent * 0.15);
 
 export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Props) {
@@ -29,7 +26,6 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   const target = custom ?? dest;
   const busy = pct !== null;
 
-  // 只收這次下載的事件，百分比有變才重畫
   useEffect(() => {
     const un = onEvent("clone-progress", (p) => {
       if (p.job !== job.current) return;
@@ -39,7 +35,6 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
     return () => { un.then((f) => f()).catch(() => {}); };
   }, []);
 
-  // 關掉視窗時還在下載就停掉
   useEffect(() => () => {
     const j = job.current;
     job.current = null;
@@ -51,7 +46,6 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   closeRef.current = close;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // 藏起來的分頁（inert）不接 Esc
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || box.current?.closest("[inert]")) return;
       e.preventDefault(); closeRef.current();

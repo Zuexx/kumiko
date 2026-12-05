@@ -13,7 +13,6 @@ const pr = (o: Partial<PrSummary> = {}, ado: Partial<NonNullable<PrSummary["ado"
   ...o,
 });
 
-// 對應 policies-build.json：最少審查者（核准）、建置（執行中）、留言要求（非必要、未通過）、合併策略（核准）
 const buildPolicies: AdoPolicy[] = [
   pol({ name: "Minimum number of reviewers", kind: "reviewers", state: "ok" }),
   pol({ name: "Build", kind: "build", state: "run" }),

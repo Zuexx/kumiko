@@ -3,7 +3,6 @@ import { api, errText, type IgnoreHit } from "../ipc/api";
 import type { IgnoreRule } from "../fileMenu";
 import { tr } from "../i18n";
 
-/** 每條規則目前符合哪些檔案 */
 function useIgnoreHits(repo: string, rules: IgnoreRule[]) {
   const [hits, setHits] = useState<IgnoreHit[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -26,7 +25,6 @@ export interface IgnoreProps {
   onClose: () => void;
 }
 
-/** B：對話框，列出每條規則符合的檔案；已追蹤的可勾選一併停止追蹤 */
 export function IgnoreDialog({ repo, rules, onAdd, onClose }: IgnoreProps) {
   const { hits, err } = useIgnoreHits(repo, rules);
   const [pick, setPick] = useState(0);
@@ -66,7 +64,6 @@ export function IgnoreDialog({ repo, rules, onAdd, onClose }: IgnoreProps) {
   );
 }
 
-/** C：檔案旁的小卡片，用膠囊挑規則 */
 export function IgnoreCard({ repo, rules, onAdd, onClose, x, y }: IgnoreProps & { x: number; y: number }) {
   const { hits, err } = useIgnoreHits(repo, rules);
   const [pick, setPick] = useState(0);

@@ -1,7 +1,5 @@
-import { tr } from "./i18n";
-// 自動更新的純邏輯：錯誤說明、下載進度文字、更新說明條列。
+import { tr, verbatim } from "./i18n";
 
-/** 背景檢查間隔 */
 export const CHECK_EVERY_MS = 6 * 3600 * 1000;
 
 export function errorText(code: string): string {
@@ -22,10 +20,11 @@ export function progressText(done: number, total: number | null): string {
     : tr("下載中 {done} MB", { done: mb(done) });
 }
 
-/** Releases 說明前面是安裝說明；只取「這一版的變更」之後的條列 */
+export const CHANGES_HEADING = verbatim("## 這一版的變更");
+
 export function notesList(body: string | null | undefined): string[] {
   if (!body) return [];
-  const i = body.indexOf("## 這一版的變更"); // i18n-ok：對應 release.yml 寫的標題
+  const i = body.indexOf(CHANGES_HEADING);
   const part = i >= 0 ? body.slice(i) : body;
   return part.split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2).trim());
 }

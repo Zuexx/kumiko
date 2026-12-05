@@ -25,7 +25,6 @@ import "./styles/organize.css";
 import App from "./App";
 import { migrateKeys } from "./storage";
 
-// 舊名 Gitlane 留下的設定搬到新鍵名（要在讀設定之前）
 migrateKeys(globalThis.localStorage, "gitlane.", "kumiko.");
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

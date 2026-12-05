@@ -14,14 +14,11 @@ interface Args {
   busy: boolean;
   run: (label: string, fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
   toast: (text: string, err?: boolean) => void;
-  /** 開（或切到）某個路徑的分頁 */
   onOpenPath: (path: string) => Promise<boolean>;
-  /** 關掉開著某個路徑的分頁 */
   onCloseRoot: (path: string) => void;
   onToggleHidden: (names: string[]) => void;
 }
 
-/** 多選刪除分支、整理分支、工作樹：狀態與對話框。RepoView 只接線 */
 export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onCloseRoot, onToggleHidden }: Args) {
   const [sel, setSel] = useState<Sel>(emptySel);
   const [worktrees, setWorktrees] = useState<Worktree[]>([]);
@@ -33,7 +30,6 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
   const loadWorktrees = useCallback(() => {
     api.worktreeList(root).then(setWorktrees).catch(() => setWorktrees([]));
   }, [root]);
-  // 參照變了（含剛新增或刪除分支）就重讀
   useEffect(() => { if (refs) loadWorktrees(); }, [refs, loadWorktrees]);
   useEffect(() => {
     if (!refs) return;
@@ -48,7 +44,6 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
   const plainClick = (r: Ref) => { if (r.kind !== "tag") setSel({ keys: new Set(), anchor: refKey(r) }); };
   const multiClick = (r: Ref, mod: { toggle?: boolean; range?: boolean }, order: string[]) => setSel((s) => clickSelect(s, order, refKey(r), mod));
 
-  /** 讀合併狀態、算刪除計畫、開確認窗 */
   const startDelete = async (keys: string[]) => {
     if (!refs) return;
     try {
@@ -92,7 +87,6 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
     loadWorktrees();
   };
 
-  /** 雙擊分支：被別的工作樹用著就開那個工作樹的分頁，回傳 true 表示已處理 */
   const openIfUsed = (name: string): boolean => {
     const p = usedBy.get(name);
     if (!p) return false;
@@ -115,7 +109,6 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
     },
   };
 
-  /** 多選時的右鍵選單；沒有多選就回 null，走原本的選單 */
   const multiMenu = (r: Ref): MenuItem[] | null => {
     if (r.kind === "tag" || sel.keys.size < 2 || !sel.keys.has(refKey(r)) || !refs) return null;
     const chosen = refs.refs.filter((x) => sel.keys.has(refKey(x)));

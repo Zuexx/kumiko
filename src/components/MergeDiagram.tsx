@@ -4,10 +4,8 @@ import type { MergePreview } from "../ipc/api";
 interface Props { p: MergePreview; s: string; t: string; sColor: string; tColor: string; after: boolean; noff: boolean }
 
 const G = 24, LANE = 36;
-/** 11px 粗體的大約字寬：全形字約 11px，其餘約 6.4px */
 const textW = (s: string) => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? 11 : 6.4), 0);
 const boxW = (s: string) => textW(s) + 14;
-/** 標籤文字最寬約 120px，長分支名稱截成「開頭…」，示意圖才不會撐出對話框 */
 const LABEL_MAX = 120;
 export function fitLabel(s: string, max = LABEL_MAX): string {
   if (textW(s) <= max) return s;
@@ -17,11 +15,9 @@ export function fitLabel(s: string, max = LABEL_MAX): string {
   return chars.slice(0, i).join("") + "…";
 }
 
-/** 「現在／合併後」示意圖：由下往上，底部是分岔點；目標分支標籤在車道左邊、來源在右邊。 */
 export function MergeDiagram({ p, s: sFull, t: tFull, sColor: cs, tColor: ct, after, noff }: Props) {
   const s = fitLabel(sFull), t = fitLabel(tFull);
   const n = Math.min(p.sourceOnly, 3), m = Math.min(p.targetOnly, 3);
-  // 左邊放目標標籤、右邊放來源標籤，寬度跟著名稱走才不會被切掉
   const X0 = boxW(t) + 16, X1 = X0 + LANE, W = X1 + 12 + boxW(s) + 4;
   const els: ReactElement[] = [];
   let minY = 0, k = 0;
@@ -30,7 +26,6 @@ export function MergeDiagram({ p, s: sFull, t: tFull, sColor: cs, tColor: ct, af
     els.push(<circle key={k++} cx={x} cy={y} r={hl ? 6 : 4.5} fill={hl ? "var(--accent)" : "var(--bg)"} stroke={hl ? "var(--accent)" : c} strokeWidth={2} />);
   };
   const line = (d: string, c: string) => els.push(<path key={k++} d={d} stroke={c} strokeWidth={1.8} fill="none" />);
-  // side -1：標籤在車道左邊；moved：移動後的位置加框；ghost：移動前的位置淡化虛線
   const label = (x: number, y: number, text: string, c: string, side: -1 | 1, mode?: "moved" | "ghost") => {
     const w = boxW(text), rx = side < 0 ? x - 12 - w : x + 12;
     els.push(
@@ -64,7 +59,6 @@ export function MergeDiagram({ p, s: sFull, t: tFull, sColor: cs, tColor: ct, af
       label(X1, sTop, s, cs, 1);
     }
   } else {
-    // 快轉或已包含：一直線
     const ff = p.kind === "ff", ahead = ff ? n : m, tipY = -ahead * G, c = ff ? cs : ct;
     if (ahead) line(`M${X0},0V${tipY}`, c);
     node(X0, 0, "var(--muted)");

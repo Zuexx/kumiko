@@ -6,13 +6,11 @@ import { tr } from "../i18n";
 export interface PublishRepoProps {
   root: string;
   branch: string;
-  /** 還沒有提交時只設 origin，不推送 */
   hasCommits: boolean;
   gh: GhState | null;
   active: boolean;
   onDone: (msg: string) => void;
   onClose: () => void;
-  /** 打開設定頁的帳號分類 */
   onSettings: () => void;
 }
 
@@ -20,7 +18,6 @@ type Mode = "github" | "url";
 type StepKey = "create" | "push";
 interface Step { key: StepKey; label: string; state: "wait" | "run" | "ok" | "err" }
 
-/** 推送時發現沒有遠端：在 GitHub 建立後推上去，或填一個現有的網址。 */
 export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onClose, onSettings }: PublishRepoProps) {
   const login = gh?.active ?? null;
   const local = baseName(root);
@@ -50,7 +47,6 @@ export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onCl
     return () => { alive = false; };
   }, [login]);
 
-  // GitHub 名稱有沒有被用：停下來 400ms 才查；查不到就先放行，建立時 GitHub 會再擋
   useEffect(() => {
     setFree(null);
     if (!github || !owner || !remoteName) return;

@@ -1,5 +1,3 @@
-// 檔案清單轉成樹狀或平鋪的顯示列。
-
 export interface FileItem {
   key: string;
   path: string;
@@ -29,12 +27,10 @@ function build(items: FileItem[]): Dir {
 
 const byPath = (a: FileItem, b: FileItem) => a.path.localeCompare(b.path);
 
-/** 樹狀：資料夾在前、檔案在後；closed 裡的資料夾（以完整路徑為 key）不展開 */
 export function treeRows(items: FileItem[], closed: Set<string>): TreeRow[] {
   const out: TreeRow[] = [];
   const walk = (node: Dir, depth: number, prefix: string) => {
     for (const [name, child0] of [...node.dirs.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-      // 只有單一子資料夾的路徑合併顯示（app/src/ui）
       let label = name, key = prefix + name, child = child0;
       while (child.dirs.size === 1 && child.files.length === 0) {
         const [k, v] = [...child.dirs.entries()][0];
@@ -50,5 +46,4 @@ export function treeRows(items: FileItem[], closed: Set<string>): TreeRow[] {
   return out;
 }
 
-/** 平鋪：依完整路徑排序 */
 export const listRows = (items: FileItem[]) => [...items].sort(byPath);

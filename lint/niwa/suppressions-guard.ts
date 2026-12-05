@@ -89,10 +89,10 @@ export function runGuard(root: string, base: string): GuardResult {
   const problems: string[] = [];
   for (const file of SUPPRESSION_FILES) {
     const baseText = gitShow(root, base, file.path);
-    if (baseText === null) continue;
+    const baseCounts = baseText === null ? new Map<string, number>() : file.flatten(parse(baseText));
     const absolute = path.join(root, file.path);
     const current = existsSync(absolute) ? file.flatten(parse(readFileSync(absolute, "utf8"))) : new Map<string, number>();
-    for (const entry of grownEntries(file.flatten(parse(baseText)), current)) problems.push(`  ${file.path} ${entry}`);
+    for (const entry of grownEntries(baseCounts, current)) problems.push(`  ${file.path} ${entry}`);
   }
   if (problems.length === 0) return { exitCode: 0, output: "" };
   return {

@@ -1,4 +1,3 @@
-// 檔案歷史：A 中央整頁、B 提交圖篩選、C 右欄時間軸。回傳中央與右欄兩塊，由 RepoView 放到各自的位置。
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, errText, type Commit, type FileHistory as History, type HistoryEntry } from "../ipc/api";
 import { parseDiff } from "../diff";
@@ -19,17 +18,13 @@ export interface FileHistoryProps {
   repo: string;
   view: HistoryView;
   path: string;
-  /** 從哪個提交往回找；null＝HEAD */
   rev: string | null;
   active: boolean;
-  /** 提交圖目前載入的提交（B 用來算中間隔了幾個） */
   graph: string[];
   tabs: FileTabsProps;
   onClose: () => void;
-  /** 開啟某一筆的完整差異（離開檔案歷史） */
   onOpenDiff: (e: HistoryEntry) => void;
   onBlame: (rev: string, path: string) => void;
-  /** 右欄的提交詳情；extra 放在檔案清單下方 */
   renderCommit: (c: Commit, path: string, extra?: ReactNode) => ReactNode;
 }
 
@@ -85,7 +80,6 @@ export function useFileHistory(p: FileHistoryProps | null): { center: ReactNode;
   const gaps = useMemo(() => (data && p?.view === "B" ? gapsBetween(data.entries.map((e) => e.commit.hash), p.graph) : []),
     [data, p?.view, p?.graph]);
 
-  // Esc 關閉（C 的差異自己處理 Esc）
   const onClose = p?.onClose;
   const listensEsc = !!p && p.active && p.view !== "C";
   useEffect(() => {
@@ -175,7 +169,6 @@ export function useFileHistory(p: FileHistoryProps | null): { center: ReactNode;
     };
   }
 
-  // C：中央差異，右欄時間軸
   const max = Math.max(1, ...(data?.entries.map((e) => (e.adds ?? 0) + (e.dels ?? 0)) ?? [1]));
   return {
     center: status && !entry ? (

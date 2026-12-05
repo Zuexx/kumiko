@@ -59,10 +59,8 @@ import { UpdatePill } from "./components/Update";
 
 const WIP = "WIP";
 
-/** status：檔案在提交或暫存區的狀態字母（A 新增、D 刪除…），決定能不能看歷史與追溯 */
 interface DiffTarget { key: string; mode: DiffMode; path: string; origPath: string | null; hash?: string; label: string; ops?: "unstaged" | "staged" | "untracked"; status?: string }
 
-/** 檔案歷史或逐行追溯；rev 是起點（null＝HEAD／工作目錄） */
 interface FileView { kind: "history" | "blame"; path: string; rev: string | null }
 
 const commitTarget = (f: { path: string; origPath: string | null; status?: string }, hash: string): DiffTarget =>
@@ -74,7 +72,6 @@ const wipTarget = (f: WipFile): DiffTarget => ({
   ops: f.kind === "staged" ? "staged" : f.untracked ? "untracked" : "unstaged",
   status: f.untracked ? "A" : f.status,
 });
-/** 這個檔案能不能看歷史／追溯，不能的話原因 */
 function fileLimits(t: DiffTarget): Partial<Record<FileTab, string>> {
   const wip = t.mode !== "commit";
   return {
@@ -82,7 +79,6 @@ function fileLimits(t: DiffTarget): Partial<Record<FileTab, string>> {
     blame: !wip && t.status === "D" ? tr("這個提交把檔案刪掉了") : undefined,
   };
 }
-/** 從這個差異切到歷史或追溯時的起點：提交裡刪掉的檔案從父提交往回找 */
 function fileViewOf(t: DiffTarget, kind: FileView["kind"]): FileView {
   if (t.mode !== "commit") return { kind, path: t.path, rev: null };
   return { kind, path: t.path, rev: kind === "history" && t.status === "D" ? `${t.hash}^` : t.hash! };
@@ -90,7 +86,6 @@ function fileViewOf(t: DiffTarget, kind: FileView["kind"]): FileView {
 
 export type Panes = { side: number; detail: number };
 
-/** 分頁上要顯示的名稱、分支、有沒有未提交變更 */
 export interface TabMeta { name: string; branch: string | null; wip: boolean }
 
 export interface RepoViewProps {
@@ -102,29 +97,20 @@ export interface RepoViewProps {
   historyView: HistoryView; blameView: BlameView; stashView: StashView; fileMenuView: FileMenuView; organizeView: OrganizeView; fetchInterval: FetchInterval;
   treeMode: TreeMode; setTreeMode: (m: TreeMode) => void;
   toast: (text: string, err?: boolean, action?: ToastAction) => void;
-  /** 工具列「儲存庫」區塊的選單 */
   repoMenu: MenuItem[];
-  /** 工具列「設定」按鈕：打開設定頁；section 指定捲到哪一區 */
   onSettings: (section?: SectionId) => void;
-  /** 是不是目前分頁 */
   active: boolean;
   tabView: TabView;
-  /** 分頁元件；A 版由外殼畫在上方，這裡收到 null */
   tabs: ReactNode;
-  /** 分頁上要顯示的名稱、分支、有沒有未提交變更 */
   onMeta: (m: TabMeta) => void;
-  /** 關掉這個分頁 */
   onClose: () => void;
-  /** 開（或切到）某個路徑的分頁／關掉開著某個路徑的分頁；工作樹用 */
   onOpenPath: (path: string) => Promise<boolean>;
   onCloseRoot: (path: string) => void;
-  /** GitHub 帳號狀態與重讀；兩個以上帳號時工具列顯示目前帳號 */
   gh: GhState | null; reloadGh: () => void | Promise<void>;
 }
 
 const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
 
-/** 一個分頁裡的儲存庫：提交圖、側欄、詳細資料、差異檢視、衝突編輯器、合併確認窗 */
 export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, organizeView, fetchInterval, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, onOpenPath, onCloseRoot, gh, reloadGh }: RepoViewProps) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
@@ -132,7 +118,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [status, setStatus] = useState<Status | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [focusTip, setFocusTip] = useState<string | null>(null);
-  // 側欄眼睛關掉的分支（完整參照名稱），不畫在提交圖上；讀取用 ref，輪詢時拿到最新的
   const [hidden, setHidden] = useState(() => loadHidden(root));
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
@@ -143,7 +128,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [merging, setMerging] = useState<{ source: string; target: string; preview: MergePreview; anchor: DOMRect } | null>(null);
   const [acting, setActing] = useState<{ kind: ActionKind; sha: string; preview: ActionPreview; mode: ResetMode; anchor: DOMRect } | null>(null);
   const [rejected, setRejected] = useState<Rejection | null>(null);
-  // 按推送時沒有任何遠端：問要推到哪（在 GitHub 建立或填網址）
   const [publishing, setPublishing] = useState(false);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -154,7 +138,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const [description, setDescription] = useState("");
   const [amend, setAmend] = useState(false);
   const sig = useRef("");
-  // 分批載入：limit 是目前要幾筆，捲到接近底部再加一批
   const [limit, setLimit] = useState(PAGE);
   const limitRef = useRef(PAGE);
   const [total, setTotal] = useState<number | null>(null);
@@ -162,10 +145,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const loadingRef = useRef(false);
   const statusSig = useRef("");
   const prs = usePullRequests(repo?.root ?? null, active);
-  // Azure DevOps 的錯誤是錯誤碼，顯示前轉成白話
   const [prOpen, setPrOpen] = useState<{ kind: "detail"; number: number } | { kind: "create"; head: string | null } | null>(null);
   const [undoSteps, setUndoSteps] = useState<UndoStep[]>([]);
-  // A 下拉、C 面板是否打開；B 側欄是否顯示全部
   const [undoOpen, setUndoOpen] = useState(false);
   const [undoAll, setUndoAll] = useState(false);
   const [undoAsk, setUndoAsk] = useState<
@@ -173,7 +154,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     | { kind: "pushed"; step: UndoStep; canRevert: boolean; rest: number }
     | null>(null);
   const undoRef = useRef<HTMLDivElement>(null);
-  // 遠端有哪些標籤；null＝還不知道（還沒查完或連不上）
   const [remoteTags, setRemoteTags] = useState<Set<string> | null>(null);
   const loadRemoteTags = useCallback((root: string) => {
     api.remoteTags(root).then((t) => setRemoteTags(t ? new Set(t) : null)).catch(() => setRemoteTags(null));
@@ -181,7 +161,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
 
   const jump = useCallback((hash: string) => { setSelected(hash); setScrollTo({ hash, n: Date.now() }); }, []);
 
-  // ---------- 讀取 ----------
   const refresh = useCallback(async (root: string) => {
     api.commitCount(root, hid()).then(setTotal).catch(() => setTotal(null));
     const [c, r, s] = await Promise.all([api.log(root, limitRef.current, hid()), api.refs(root), api.status(root)]);
@@ -190,7 +169,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     api.undoHistory(root).then(setUndoSteps).catch(() => {});
   }, []);
 
-  // 輪詢：狀態每 4 秒；參照變了（外部提交、切換分支）才重讀提交記錄
   const poll = useCallback(async (root: string) => {
     const [r, s] = await Promise.all([api.refs(root), api.status(root)]);
     const st = JSON.stringify(s);
@@ -205,7 +183,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       api.commitCount(root, hid()).then(setTotal).catch(() => setTotal(null));
       setCommits(await api.log(root, limitRef.current, hid()));
     }
-    // 外部操作（終端機提交、重設）也要進歷史清單
     if (changed) api.undoHistory(root).then(setUndoSteps).catch(() => {});
   }, []);
 
@@ -217,18 +194,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     window.addEventListener("focus", tick);
     return () => { stop = true; clearInterval(t); window.removeEventListener("focus", tick); };
   }, [repo, poll, active]);
-  // 切到這個分頁時立刻更新一次（剛建立時已經讀過，不用）
   const wasActive = useRef(active);
   useEffect(() => {
     if (active && !wasActive.current && repo) poll(repo.root).catch(() => {});
     wasActive.current = active;
   }, [active, repo, poll]);
-  // 切走時關掉右鍵選單（它聽 window 的 mousedown／Esc）
   useEffect(() => { if (!active) setMenu(null); }, [active]);
 
   const [missing, setMissing] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // origin 是 https://github.com 才用 Kumiko 的 GitHub 帳號；和 gh 能不能用無關
   const [ghOrigin, setGhOrigin] = useState(false);
   useEffect(() => {
     let live = true;
@@ -249,7 +223,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     return () => { live = false; };
   }, [root, refresh, toast, attempt, loadRemoteTags]);
 
-  // ---------- 衍生資料 ----------
   const wipCount = status ? new Set(status.entries.map((e) => e.path)).size : 0;
   const rows: GraphRowData[] = useMemo(() => {
     const list: GraphRowData[] = commits.map((c) => ({ hash: c.hash, parents: c.parents, commit: c }));
@@ -287,7 +260,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const baseTip = useMemo(() => baseTipOf(refs), [refs]);
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
-  // 開頭打 > @ / 是指令面板的其他分類，不拿來標提交圖
   const pq = parseQuery(query);
   const graphQuery = pq.mode === "all" || pq.mode === "commit" ? pq.text : "";
   const matches = useMemo(() => searchCommits(commits, graphQuery), [graphQuery, commits]);
@@ -296,7 +268,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!repo || loadingRef.current) return;
     const old = limitRef.current;
     const n = nextLimit(old, total, all);
-    // 先改 limitRef，載入期間輪詢重讀也用新的筆數，不會把剛載入的蓋掉
     limitRef.current = n;
     loadingRef.current = true;
     setLoadingMore(true);
@@ -323,8 +294,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const prOf = useCallback((p: Pill) =>
     (p.local ? prMap.get(p.local) : undefined) ?? (p.remote ? prMap.get(p.remote.slice(p.remote.indexOf("/") + 1)) : undefined), [prMap]);
   const openPr = useCallback((n: number) => setPrOpen({ kind: "detail", number: n }), []);
-  // PR 在別處被合併或關閉後就從清單消失，詳情跟著關
-  // 剛建立的 PR 要等清單第一次包含它，之前不關
   const justCreated = useRef<number | null>(null);
   useEffect(() => {
     if (prOpen?.kind !== "detail" || !connected(prs.forge)) return;
@@ -333,7 +302,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (justCreated.current !== prOpen.number) setPrOpen(null);
   }, [prs.prs, prs.forge, prOpen]);
 
-  // ---------- 動作 ----------
   const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string): Promise<boolean> => {
     if (!repo) return false;
     setBusy(label);
@@ -358,7 +326,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
 
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
-    // 分支已在別的工作樹裡，切換不了：改開那個工作樹的分頁
     const shortName = r.kind === "remote" && r.remote ? r.name.slice(r.remote.length + 1) : r.name;
     if (r.kind !== "tag" && ops.openIfUsed(shortName)) return;
     if (r.kind === "local") return run("checkout", () => api.checkout(repo.root, r.name), tr("已切換到 {name}", { name: r.name }));
@@ -434,7 +401,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (st) return stashMenu(st, x, y);
     const c = byHash.get(hash);
     const anchor = new DOMRect(x, y, 0, 0);
-    // 預覽失敗時仍開選單，只是少了三個操作
     const open = (p: ActionPreview | null) => {
       const m = p && menuState(p);
       const act = (kind: ActionKind) => () => p && setActing({ kind, sha: hash, preview: p, mode: p.inHead ? "soft" : "hard", anchor });
@@ -471,7 +437,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         await api.commit(repo.root, msg, amend);
       } catch (e) {
         if (!isMarkersErr(errText(e))) throw e;
-        // 衝突標記多半是沒解決完，但也可能是檔案本來就該有，讓使用者決定
         setDialog({
           kind: "confirm", danger: true, ok: tr("仍要提交"),
           title: tr("檔案裡還有衝突標記"), text: tr("{v}\n\n通常代表衝突還沒解決完。確定要照樣提交嗎？", { v: errText(e) }),
@@ -495,11 +460,9 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     return api.diff(repo!.root, d.mode, d.path, d.origPath, d.hash, ignoreWs);
   }, [diffTarget, repo, diffVer]);
 
-  // 逐行暫存／取消暫存／捨棄；捨棄無法復原所以先確認
   const applyLines = (patch: string, op: LineOp, n: number) => {
     if (!repo) return;
     const t = diffTarget;
-    // 新檔案先標成「打算加入」，部分暫存後改看一般的未暫存差異
     const fresh = t?.mode === "untracked";
     const go = () => run(op, async () => {
       if (fresh) await api.intentToAdd(repo.root, [t!.path]);
@@ -515,10 +478,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     });
   };
 
-  // ---------- 衝突 ----------
   const conflictLoad = useCallback(() => api.conflictFile(repo!.root, diffTarget!.path), [diffTarget, repo]);
   const openConflict = (path: string) => setDiffTarget({ key: "c:" + path, path, origPath: null, mode: "unstaged", label: tr("衝突") });
-  // 解決一個檔案後直接打開下一個衝突檔；都解決了就關掉編輯器
   const resolved = (fn: () => Promise<unknown>) => {
     if (!repo || !diffTarget || !status) return;
     const path = diffTarget.path;
@@ -542,7 +503,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   };
   const continueOp = () => repo && run("continue", () => api.continueOperation(repo.root), status?.operation === "merge" ? tr("合併完成") : tr("已繼續")).then(offerPop);
 
-  // ---------- 拖放合併 ----------
   const autoStash = refs ? autoStashOf(refs.stashes) : null;
   const tipColor = (name: string) => {
     const r = refs?.refs.find((x) => x.kind !== "tag" && x.name === name);
@@ -575,7 +535,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       }
     });
   };
-  // ---------- 提交右鍵操作 ----------
   const doAction = () => {
     if (!repo || !acting) return;
     const { kind, sha, preview: p, mode } = acting;
@@ -602,10 +561,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       }
     });
   };
-  // 兩個以上 GitHub 帳號且 origin 是 https://github.com 時，訊息才寫出用哪個帳號；目標是上游，沒有上游就用分支名
   const netLogin = ghOrigin ? chipAccount(gh)?.login ?? null : null;
   const pushTarget = refs?.refs.find((x) => x.kind === "local" && x.name === refs.headBranch)?.upstream ?? refs?.headBranch ?? "";
-  // 推送被拒（遠端有本機沒有的提交）就跳強制推送確認窗，其他錯誤照舊顯示
   const push = async () => {
     if (!repo) return;
     if (refs && !refs.remotes.length) { setPublishing(true); return; }
@@ -635,7 +592,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     run("pull", () => api.pull(repo.root), netToast("pull", pushTarget, netLogin));
   };
 
-  // 合併或提交操作結束（完成或中止）後，提醒取出操作前自動存入的暫存
   function offerPop() {
     if (!repo) return;
     api.refs(repo.root).then((r) => {
@@ -647,9 +603,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     }).catch(() => {});
   }
 
-  // ---------- 暫存區 ----------
   const stashText = (s: Stash) => stashLabel(s.message).text;
-  // 取出有衝突時記著是哪一筆：衝突都解決後問要不要刪掉（seen＝已經看到衝突，免得狀態還沒刷新就問）
   const stashPending = useRef<{ sha: string; text: string; seen: boolean } | null>(null);
   function applyStash(s: Stash, keep: boolean) {
     if (!repo) return;
@@ -723,10 +677,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (repo) metaRef.current({ name: repo.name, branch: metaBranch, wip: wipCount > 0 });
   }, [repo, metaBranch, wipCount > 0]);
 
-  // ---------- 復原／重做 ----------
   const nextUndo = undoSteps.find((s) => !s.undone) ?? null;
   const nextRedo = [...undoSteps].reverse().find((s) => s.undone) ?? null;
-  // 確認窗包成 Promise：按確定是 true，取消或點外面是 false
   const dialogDone = useRef<((ok: boolean) => void) | null>(null);
   const confirmAsync = (title: string, text: string, ok: string) => new Promise<boolean>((res) => {
     dialogDone.current = res;
@@ -734,14 +686,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   });
   const closeDialog = () => { setDialog(null); dialogDone.current?.(false); dialogDone.current = null; };
 
-  // 復原／重做一次只跑一輪（busy 只在 run 裡才設，問確認的空檔要靠這個擋連按）
   const undoing = useRef(false);
   const exclusive = async (f: () => Promise<void>) => {
     if (undoing.current) return;
     undoing.current = true;
     try { await f(); } finally { undoing.current = false; }
   };
-  /** 退回 n 步：一步一步做，遇到已推送的停下來問 */
   const undoSteps_ = (n: number) => exclusive(async () => {
     if (!repo) return;
     let done = 0, last: UndoStep | null = null;
@@ -763,7 +713,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!repo) return;
     let done = 0, last: UndoStep | null = null;
     for (let k = 0; k < n; k++) {
-      // 下一個要重做的：已復原的步驟裡最下面那個（清單每步做完會重新載入，這裡直接再讀一次）
       const s = [...(await api.undoHistory(repo.root).catch(() => []))].reverse().find((x) => x.undone);
       if (!s) break;
       const ask = remoteConfirm(s, true);
@@ -779,7 +728,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (steps.length === 1) undoSteps_(1);
     else if (steps.length > 1) setUndoAsk({ kind: "back", steps });
   };
-  // 從第 i 步到「目前狀態」之間已復原的步驟都重做
   const onRedoTo = (i: number) => redoN(undoSteps.slice(i).filter((s) => s.undone).length);
   const pickWay = (way: "local" | "revert") => {
     if (!repo || undoAsk?.kind !== "pushed") return;
@@ -790,7 +738,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       .then((ok) => { if (ok && more > 0) undoSteps_(more); });
   };
 
-  // ⌘Z 復原、⇧⌘Z 重做；焦點在輸入框時留給文字復原
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
@@ -802,7 +749,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-  // A 下拉：點外面關閉；切走分頁時也關
   useEffect(() => {
     if (!undoOpen || undoView !== "A" || !active) return;
     const away = (e: MouseEvent) => { if (!undoRef.current?.contains(e.target as Node)) setUndoOpen(false); };
@@ -810,7 +756,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     return () => window.removeEventListener("mousedown", away);
   }, [undoOpen, undoView, active]);
 
-  // ---------- PR ----------
   const forge = connected(prs.forge);
   const openedPr = prOpen?.kind === "detail" ? prs.prs.find((p) => p.number === prOpen.number) : undefined;
   const closePr = useCallback(() => setPrOpen(null), []);
@@ -864,8 +809,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     ) : null;
   const prList = forge ? <PrRows prs={prs.prs} viewer={forge.repo.viewer} selected={openedPr?.number ?? null} onOpen={openPr} /> : null;
 
-  // ---------- 檔案歷史、逐行追溯 ----------
-  // 換了別的檔案的差異（或關掉）就離開歷史／追溯
   useEffect(() => {
     setFileView((v) => (v && diffTarget?.path === v.path ? v : null));
   }, [diffTarget?.key]);
@@ -902,9 +845,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     renderCommit,
   } : null);
   const fileOverlay = history ?? blame;
-  // ---------- 擷取（手動＋定時） ----------
   const [fetchSt, setFetchSt] = useState<FetchState>({ busy: false, last: null, problem: null });
-  // 需要登入時暫停自動擷取，手動擷取成功一次才恢復
   const fetchPaused = useRef(false);
   const [, setClock] = useState(0);
   const fetched = (problem: FetchState["problem"]) => setFetchSt({ busy: false, last: Date.now(), problem });
@@ -942,14 +883,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   }, []);
   useEffect(() => { if (active) autoFetch.current(); }, [active, fetchInterval]);
 
-  // ---------- 檔案右鍵 ----------
   const [ignoreUI, setIgnoreUI] = useState<{ path: string; x: number; y: number } | null>(null);
   const closeIgnore = useCallback(() => setIgnoreUI(null), []);
   const addIgnore = (pattern: string, untrack: boolean) => repo && run("ignore", async () => {
     await api.ignoreAdd(repo.root, pattern, untrack);
     toast(tr("已把 {pattern} 加入 .gitignore", { pattern }), false, { label: tr("復原"), onClick: () => undoSteps_(1) });
   });
-  // A 版沒有預覽：規則符合已追蹤的檔案時再問要不要一併停止追蹤
   const addIgnoreAsk = (pattern: string) => repo && api.ignorePreview(repo.root, [pattern]).then(([h]) => {
     if (!h.tracked.length) return addIgnore(pattern, false);
     setDialog({
@@ -958,7 +897,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       onOk: () => addIgnore(pattern, true), onCancel: () => addIgnore(pattern, false),
     });
   }).catch((e) => toast(errText(e), true));
-  // 先打開這個檔案的差異，再切到歷史或追溯
   const fileMenu = (t: DiffTarget, x: number, y: number) => {
     if (!repo) return;
     const lim = fileLimits(t);
@@ -981,7 +919,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     ] });
   };
 
-  // ---------- 指令面板（C：工具列搜尋框展開）與快捷鍵 ----------
   const searchRef = useRef<HTMLInputElement>(null);
   const [palOpen, setPalOpen] = useState(false);
   const [palSel, setPalSel] = useState(0);
@@ -1050,13 +987,11 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     const next = pushRecent(recent, id);
     setRecent(next);
     saveRecent(next);
-    // 選提交時保留搜尋字（提交圖繼續標示）；其他的清掉
     if (!id.startsWith("c:")) setQuery("");
     closePal();
     go?.();
   };
   useEffect(() => { setPalSel(0); }, [query]);
-  // 選到的那一列捲進畫面
   useEffect(() => { document.querySelector(".palette [data-sel]")?.scrollIntoView({ block: "nearest" }); }, [palSel]);
   const openPal = () => {
     const el = searchRef.current;
@@ -1069,8 +1004,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const id = matchShortcut(e, mac);
-      if (!id || id === "settings") return; // 設定由 App 處理，沒開儲存庫時也能用
-      e.preventDefault(); // F5 不要重新載入畫面
+      if (!id || id === "settings") return;
+      e.preventDefault();
       if (id === "palette" || id === "search") return openPal();
       if (id === "shortcuts") return setSheet((v) => !v);
       if (busy || dialog || merging || acting || rejected || undoAsk || sheet || org.opened) return;
@@ -1081,7 +1016,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // ---------- 畫面 ----------
   if (missing !== null) return (
     <TabFrame view={tabView} tabs={tabs} side={panes.side}>
       <div className="missing-repo">
@@ -1172,7 +1106,6 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
               }
               if (e.key !== "Enter") return;
               if (palOpen && palFlat[palSel]) return palPick(palFlat[palSel]);
-              // 面板關著時 Enter 照舊跳到下一個符合的提交
               if (matches?.size) {
                 const i = rows.findIndex((r) => r.hash === selected);
                 const next = rows.find((r, k) => k > i && matches.has(r.hash)) ?? rows.find((r) => matches.has(r.hash));

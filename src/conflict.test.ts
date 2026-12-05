@@ -109,7 +109,9 @@ describe("選擇與結果", () => {
     const c2 = conf(p.segs, 1);
     expect(buildText(p, [pickMode(c, "o"), emptyPick()])).toBeNull();
     expect(buildText(p, [pickMode(c, "t"), pickMode(c2, "t")])).toBe("a\ntheirs 1\nb\nonly theirs\n");
-    // 選了空的一邊（目前那邊沒有內容）等於刪掉這塊
+  });
+  it("buildText：選了沒有內容的那一邊等於刪掉這塊", () => {
+    const c2 = conf(p.segs, 1);
     expect(buildText(p, [pickMode(c, "o"), pickMode(c2, "o")])).toBe("a\nours 1\nours 2\nb\n");
   });
 });

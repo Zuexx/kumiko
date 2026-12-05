@@ -1,5 +1,3 @@
-// 上色的 React 掛鉤：小段直接算；大段交給背景執行緒，先顯示純文字、算好再補上顏色。
-// 新結果回來前沿用舊的（畫面不閃）；畫的時候 Code 會檢查片段跟文字一致，對不上的那行就不上色。
 import { useEffect, useMemo, useState } from "react";
 import { diffTokens, highlightLines, syncOk, type Lang, type Tok } from "../syntax";
 import type { DiffLine } from "../diff";
@@ -45,13 +43,11 @@ function useJob<T>(job: Job | null, empty: T): T {
 
 const NO_MAP = new Map<number, Tok[]>();
 
-/** 差異每列的上色片段；lang 為 null（認不得的檔案）時是空的 */
 export function useDiffTokens(lines: DiffLine[], lang: Lang | null): Map<number, Tok[]> {
   const job = useMemo<Job | null>(() => (lang && lines.length ? { kind: "diff", lang, lines } : null), [lines, lang]);
   return useJob(job, NO_MAP);
 }
 
-/** 一整段（整個檔案、衝突的一欄）每行的上色片段；null＝不上色 */
 export function useLineTokens(lines: string[] | null, lang: Lang | null): Tok[][] | null {
   const job = useMemo<Job | null>(() => (lang && lines?.length ? { kind: "lines", lang, lines } : null), [lines, lang]);
   return useJob<Tok[][] | null>(job, null);

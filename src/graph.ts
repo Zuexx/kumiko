@@ -1,21 +1,13 @@
-// 提交圖的車道配置。依日期排序逐列處理：每個欄位記著「往下預期遇到的提交」，
-// 遇到該提交時畫節點，再把欄位交給它的第一個父提交，其餘父提交另開欄位。
-
 export interface GraphRow {
   hash: string;
   parents: string[];
 }
 
 export interface RowLayout {
-  /** 節點所在欄 */
   col: number;
-  /** 進入這一列上緣時各欄預期的提交 */
   before: (string | null)[];
-  /** 離開這一列下緣時各欄預期的提交 */
   after: (string | null)[];
-  /** 第二個以後的父提交所在欄 */
   extra: number[];
-  /** before／after 各欄是哪個子提交連下來的線 */
   beforeFrom: (string | null)[];
   afterFrom: (string | null)[];
 }
@@ -65,7 +57,6 @@ export function layoutGraph(rows: GraphRow[]): { rows: RowLayout[]; maxLanes: nu
   return { rows: out, maxLanes };
 }
 
-/** 從 start 往下走的所有祖先（只限已載入的提交）。 */
 export function ancestors(start: string, parentsOf: Map<string, string[]>): Set<string> {
   const seen = new Set<string>();
   const stack = [start];
@@ -80,12 +71,6 @@ export function ancestors(start: string, parentsOf: Map<string, string[]>): Set<
   return seen;
 }
 
-/**
- * 分支聚焦：tip 獨有（base 沒有）的提交，加上它從 base 分出去的分岔點。
- * 已經合併回 base 的分支：沿 base 的第一父提交找到把它帶進來的合併提交，
- * 標出那次合併帶進來的提交、分岔點與合併點。
- * tip 本身就在 base 的第一父鏈上（例如聚焦主幹自己）時，沿第一父提交往下標出一段。
- */
 export function focusBranch(tip: string, base: string | null, parentsOf: Map<string, string[]>) {
   const anc = ancestors(tip, parentsOf);
   let stop = base ? ancestors(base, parentsOf) : new Set<string>();
@@ -115,10 +100,6 @@ export function focusBranch(tip: string, base: string | null, parentsOf: Map<str
   return { set: new Set([...uniq, ...fork, ...(mergedAt ? [mergedAt] : [])]), fork };
 }
 
-/**
- * 一段線（子提交 from 連往父提交 to，畫在 row 這一列）要不要亮。
- * 聚焦分支時兩端都在分支上才亮；搜尋時沿用整列是否符合。
- */
 export function edgeLit(
   from: string | null,
   to: string | null,

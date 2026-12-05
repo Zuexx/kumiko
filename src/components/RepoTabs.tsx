@@ -19,7 +19,6 @@ export interface RepoTabsProps {
   onContext: (id: string, x: number, y: number) => void;
 }
 
-/** 按住分頁移動超過 5px 開始拖；滑到別的分頁上就換到它的位置 */
 function startReorder(e: React.PointerEvent<HTMLElement>, id: string, onMove: (id: string, to: number) => void) {
   if (e.button !== 0 || (e.target as HTMLElement).closest(".x")) return;
   const box = e.currentTarget.closest<HTMLElement>(".rtabs")!;
@@ -40,7 +39,6 @@ function startReorder(e: React.PointerEvent<HTMLElement>, id: string, onMove: (i
     window.removeEventListener("pointerup", up);
     if (!on) return;
     document.body.classList.remove("tab-dragging");
-    // 放開時瀏覽器還會送一次 click，別讓它變成點分頁；沒送就在下一輪拿掉
     const eat = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
     window.addEventListener("click", eat, { capture: true, once: true });
     setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);
@@ -49,7 +47,6 @@ function startReorder(e: React.PointerEvent<HTMLElement>, id: string, onMove: (i
   window.addEventListener("pointerup", up);
 }
 
-/** 儲存庫分頁：A 頂端分頁列、B 工具列內膠囊、C 側欄清單 */
 export function RepoTabs(p: RepoTabsProps) {
   const mod = p.mac ? "⌘" : "Ctrl+";
   const x = (t: TabItem) => (
@@ -108,7 +105,6 @@ export function RepoTabs(p: RepoTabsProps) {
   return null;
 }
 
-/** 空白分頁與「找不到這個儲存庫」用的外框：B、C 版要把分頁畫在同樣的位置 */
 export function TabFrame({ view, tabs, side, children }: { view: TabView; tabs: ReactNode; side: number; children: ReactNode }) {
   if (view === "B") return (
     <div className="shell">

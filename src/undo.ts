@@ -1,5 +1,3 @@
-// 復原／重做的純邏輯：步驟的說明文字、退回範圍、歷史清單位置設定。
-
 import type { UndoStep } from "./ipc/api";
 import { stashLabel } from "./stash";
 import { tr, trParts } from "./i18n";
@@ -20,15 +18,14 @@ export function loadUndoView(s: KV | undefined = ls()): UndoView {
   try {
     const v = s?.getItem("kumiko.undoView");
     if (v === "A" || v === "B" || v === "C") return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return "A";
 }
 
 export function saveUndoView(v: UndoView, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.undoView", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.undoView", v); } catch {}
 }
 
-/** 文字與程式字型片段 */
 export type Title = (string | { code: string })[];
 
 export function stepTitle(s: UndoStep): Title {
@@ -97,21 +94,18 @@ export function stepEffect(s: UndoStep, undone: boolean): string {
   }
 }
 
-/** Kumiko 外步驟的來源說明（例如「終端機 · git reset」） */
 export function stepSource(s: UndoStep): string | null {
   if (!s.external) return null;
   const verb = s.message?.split(/[:\s(]/)[0] ?? "";
   return verb ? tr("終端機 · git {verb}", { verb }) : tr("終端機");
 }
 
-/** 點第 i 步「退回到這一步之前」時會依序退回的步驟（從最新的未復原步驟到第 i 步） */
 export function backRange(steps: UndoStep[], i: number): UndoStep[] {
   const first = steps.findIndex((x) => !x.undone);
   if (first < 0 || i < first) return [];
   return steps.slice(first, i + 1);
 }
 
-/** 焦點在可輸入文字的地方時，⌘Z 留給文字復原 */
 export function isTypingTarget(el: Element | null): boolean {
   if (!el) return false;
   const e = el as HTMLElement & { type?: string };
@@ -121,12 +115,10 @@ export function isTypingTarget(el: Element | null): boolean {
   return false;
 }
 
-/** 已推送那一步選完做法後，還要繼續退幾步：新增反轉提交後就停，否則下一步會是剛做的反轉 */
 export function afterPick(way: "local" | "revert", rest: number): number {
   return way === "revert" ? 0 : rest;
 }
 
-/** 復原或重做「刪除遠端分支」會動到 GitHub，先確認 */
 export function remoteConfirm(s: UndoStep, redo: boolean): { title: string; text: string; ok: string } | null {
   if (s.kind !== "deleteRemote") return null;
   const name = `${s.detail.remote}/${s.detail.branch}`;

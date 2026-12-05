@@ -1,5 +1,3 @@
-// 檔案右鍵的純邏輯：版面設定、忽略規則、完整路徑。
-
 import { tr } from "./i18n";
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
@@ -16,23 +14,20 @@ export function loadFileMenuView(s: KV | undefined = ls()): FileMenuView {
   try {
     const v = s?.getItem("kumiko.fileMenuView");
     if (v === "A" || v === "B" || v === "C") return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return "B";
 }
 export function saveFileMenuView(v: FileMenuView, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.fileMenuView", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.fileMenuView", v); } catch {}
 }
 
-/** .gitignore 裡有特殊意義的字元前面加反斜線 */
 export function escapeIgnore(s: string): string {
   return escapeGlob(s).replace(/^[#!]/, "\\$&");
 }
-/** 規則中間的一段：只跳脫萬用字元與結尾空白（# 和 ! 只在規則開頭才特別） */
 const escapeGlob = (s: string) => s.replace(/[\\*?[\]]/g, "\\$&").replace(/ $/, "\\ ");
 
 export interface IgnoreRule { pattern: string; label: string }
 
-/** 右鍵一個檔案時可選的忽略規則：只有這個檔、同副檔名、整個資料夾（有才列） */
 export function ignoreRules(path: string): IgnoreRule[] {
   const slash = path.lastIndexOf("/");
   const name = path.slice(slash + 1);
@@ -44,7 +39,6 @@ export function ignoreRules(path: string): IgnoreRule[] {
   return out;
 }
 
-/** 儲存庫根目錄＋相對路徑；Windows 路徑一律用反斜線 */
 export function fullPath(root: string, path: string): string {
   const win = /^[A-Za-z]:/.test(root) || root.includes("\\");
   const sep = win ? "\\" : "/";

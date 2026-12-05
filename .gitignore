@@ -28,3 +28,4 @@ dist-ssr
 e2e/.bin/
 e2e/out/
 e2e/out-browser/
+*.tsbuildinfo

@@ -1,4 +1,3 @@
-// 設定頁的純邏輯：分類、預設值、版面選項的縮圖、捲動時亮起哪個分類。
 import type { ThemeId } from "./themes";
 import type { SyntaxScheme } from "./syntaxScheme";
 import { CONFLICT_VIEWS, type ConflictView } from "./conflict";
@@ -17,7 +16,6 @@ import { tr } from "./i18n";
 
 export interface Settings {
   theme: ThemeId;
-  /** 程式碼的語法上色方案 */
   syntax: SyntaxScheme;
   tabView: TabView;
   undoView: UndoView;
@@ -32,11 +30,8 @@ export interface Settings {
   stashView: StashView;
   fileMenuView: FileMenuView;
   organizeView: OrganizeView;
-  /** 自動擷取間隔（分鐘），0＝關閉 */
   fetchInterval: FetchInterval;
-  /** 下載位置；空字串＝預設（家目錄/Documents/GitHub） */
   cloneRoot: string;
-  /** 下載時依擁有者分資料夾 */
   cloneByOwner: boolean;
 }
 export type SettingKey = keyof Settings;
@@ -55,13 +50,13 @@ export function loadCloneRoot(s: KV | undefined = ls()): string {
   try { return s?.getItem("kumiko.cloneRoot") ?? ""; } catch { return ""; }
 }
 export function saveCloneRoot(v: string, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.cloneRoot", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.cloneRoot", v); } catch {}
 }
 export function loadCloneByOwner(s: KV | undefined = ls()): boolean {
   try { return s?.getItem("kumiko.cloneByOwner") !== "false"; } catch { return true; }
 }
 export function saveCloneByOwner(v: boolean, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.cloneByOwner", String(v)); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.cloneByOwner", String(v)); } catch {}
 }
 
 export type SectionId = "look" | "layout" | "confirm" | "sync" | "acct" | "about";
@@ -74,7 +69,6 @@ export const SECTIONS: { id: SectionId; label: string; lead: string; keys: Setti
   { id: "about", label: tr("關於"), lead: tr("版本與回報問題時要附上的資訊。"), keys: [] },
 ];
 
-/** 縮圖裡的一塊：b＝底（工具列、側欄），h＝這個選項強調的位置，s＝背景變暗；座標是百分比 */
 export type Rect = ["b" | "h" | "s", number, number, number, number];
 const TB: Rect = ["b", 0, 0, 100, 12], SIDE: Rect = ["b", 0, 12, 22, 88], DIM: Rect = ["s", 0, 0, 100, 100];
 
@@ -188,7 +182,6 @@ export const LAYOUT_SETTINGS: Record<LayoutKey, LayoutSetting> = {
   },
 };
 
-/** 捲動位置 scrollTop 時要亮起的分類：標題已捲到頂端（留 40px 寬容）的最後一個；捲到底就是最後一個 */
 export function currentSection<T extends string>(tops: { id: T; top: number }[], scrollTop: number, atEnd = false): T {
   if (atEnd) return tops[tops.length - 1].id;
   let on = tops[0].id;

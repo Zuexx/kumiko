@@ -1,4 +1,3 @@
-// 一行程式碼：語法上色＋字詞標示。片段串起來跟 text 不同時（不該發生）只畫原文，確保顯示與複製的字一字不差。
 import { pieces, type Tok } from "../syntax";
 import type { Seg } from "../wordDiff";
 

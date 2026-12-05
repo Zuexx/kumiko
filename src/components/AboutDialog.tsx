@@ -7,7 +7,6 @@ import { AboutUpdate } from "./Update";
 
 export interface AboutInfo { version: string; os: string; arch: string }
 
-/** 版號（來自 package.json，經 tauri.conf.json）與作業系統 */
 export function useAboutInfo(): AboutInfo {
   const [info, setInfo] = useState<AboutInfo>({ version: "", os: "", arch: "" });
   useEffect(() => {
@@ -17,7 +16,6 @@ export function useAboutInfo(): AboutInfo {
   return info;
 }
 
-/** 和程式圖示（design/app-icon.svg）同一個形狀 */
 export function AppIcon({ size = 64 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>
@@ -38,7 +36,6 @@ export function AppIcon({ size = 64 }: { size?: number }) {
   );
 }
 
-/** 「複製版本資訊」按鈕，成功時短暫顯示「已複製」 */
 export function CopyVersion({ info }: { info: AboutInfo }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {

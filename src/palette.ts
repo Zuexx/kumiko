@@ -1,5 +1,3 @@
-// 指令面板（C：工具列搜尋框展開）的純邏輯：前綴、模糊比對、分組排序、最近用過。
-
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 
@@ -10,11 +8,8 @@ export interface PalItem {
   id: string;
   group: Exclude<PalGroup, "recent">;
   label: string;
-  /** 右邊的灰字 */
   sub?: string;
-  /** 快捷鍵（SHORTCUTS 的格式） */
   keys?: string;
-  /** 不顯示但可以搜尋的字（提交編號、作者） */
   hay?: string;
 }
 export interface PalHit { item: PalItem; hits: number[] }
@@ -27,7 +22,6 @@ export function parseQuery(q: string): { mode: PalMode; text: string } {
   return mode ? { mode, text: t.slice(1).trim() } : { mode: "all", text: t };
 }
 
-/** 連續出現最好（越前面越好），跳著出現也算但分數低；找不到回 null */
 export function fuzzy(q: string, s: string): { score: number; hits: number[] } | null {
   const a = q.toLowerCase(), b = s.toLowerCase();
   if (!a) return { score: 0, hits: [] };
@@ -43,7 +37,6 @@ export function fuzzy(q: string, s: string): { score: number; hits: number[] } |
   return { score: 500 - (hits[hits.length - 1] - hits[0]) - b.length / 100, hits };
 }
 
-/** 提交只算連續的字（訊息、編號、作者），不然一萬筆裡到處都是雜訊 */
 function exact(q: string, it: PalItem): PalHit | null {
   const a = q.toLowerCase();
   const i = it.label.toLowerCase().indexOf(a);
@@ -99,5 +92,5 @@ export function loadRecent(s: KV | undefined = ls()): string[] {
   } catch { return []; }
 }
 export function saveRecent(list: string[], s: KV | undefined = ls()) {
-  try { s?.setItem(KEY, JSON.stringify(list)); } catch { /* 忽略 */ }
+  try { s?.setItem(KEY, JSON.stringify(list)); } catch {}
 }

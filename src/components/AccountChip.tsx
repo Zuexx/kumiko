@@ -6,7 +6,6 @@ import { Avatar } from "./Avatar";
 import { Menu } from "./ui";
 import { tr } from "../i18n";
 
-/** 工具列上目前的 GitHub 帳號；兩個以上帳號才出現，點開可換 */
 export function AccountChip({ gh, onChanged, toast }: { gh: GhState | null; onChanged: () => void | Promise<void>; toast: (text: string, err?: boolean) => void }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);

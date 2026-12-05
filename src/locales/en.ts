@@ -1,6 +1,3 @@
-// 英文翻譯：鍵是介面上的中文原文（和程式裡 tr("…") 一字不差）。
-// 單複數寫成「單數|複數」。i18n.coverage.test.ts 會檢查有沒有漏翻、多出來沒用到的。
-
 export const EN: Record<string, string> = {
   "擷取": "Fetch",
   "暫存@@stage": "Stage",
@@ -1170,7 +1167,6 @@ export const EN: Record<string, string> = {
   "介面語言": "Language",
   "跟系統（目前是 {cur}）": "System (currently {cur})",
   "換了之後畫面會重新載入，開著的分頁不變。提交訊息、分支名稱這些你自己寫的內容不會翻譯。": "The window reloads after switching; your open tabs stay. Your own content, like commit messages and branch names, isn't translated.",
-  // 推送時沒有遠端
   "請輸入遠端網址": "Enter a remote URL",
   "網址不能有空白": "The URL can't contain spaces",
   "看起來不像遠端網址": "This doesn't look like a remote URL",
@@ -1188,7 +1184,6 @@ export const EN: Record<string, string> = {
   "GitHub 上只建立空的儲存庫，再把本機的 {branch} 推上去。": "An empty repository is created on GitHub, then your local {branch} is pushed to it.",
   "遠端網址": "Remote URL",
   "要先在 GitHub、Azure DevOps 等地方建好空的儲存庫": "Create an empty repository first on GitHub, Azure DevOps, or similar",
-  // 自動更新
   "要先在「設定 › 帳號」登入 GitHub，才能檢查更新": "Sign in to GitHub in Settings › Accounts to check for updates",
   "目前的 GitHub 帳號看不到 Kumiko 的 repo，請換一個有權限的帳號": "The current GitHub account can't see the Kumiko repo. Switch to an account with access",
   "GitHub 登入已過期，請到「設定 › 帳號」重新登入": "GitHub sign-in expired. Sign in again in Settings › Accounts",
@@ -1276,7 +1271,6 @@ export const EN: Record<string, string> = {
   "關鍵字、字串、數字、函式、型別、屬性各一色，資訊最多。": "Keywords, strings, numbers, functions, types and properties each get a color. The most information.",
   "只有關鍵字、字串、註解跟一般文字不同，最安靜。": "Only keywords, strings and comments stand out. The quietest.",
   "不上色，全部用內文色。": "No highlighting; everything uses the text color.",
-  // 整理提交
   "從這裡開始整理提交…": "Clean up commits from here…",
   "放棄整理": "Abandon cleanup",
   "放棄這次整理？": "Abandon this cleanup?",

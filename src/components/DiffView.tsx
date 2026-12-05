@@ -21,23 +21,15 @@ export type FileTab = "diff" | "blame" | "history";
 interface Props {
   path: string;
   label: string;
-  /** ignoreWs：忽略空白（只有 canIgnoreWs 時才會是 true） */
   load: (ignoreWs: boolean) => Promise<Diff>;
-  /** 讀取端支援忽略空白時才顯示這個開關（PR 的差異來自伺服器，不支援） */
   canIgnoreWs?: boolean;
-  /** 可逐行操作時給：未暫存的差異能暫存／捨棄，已暫存的能取消暫存，新檔案只能暫存 */
   ops?: "unstaged" | "staged" | "untracked";
   busy?: boolean;
   onApply?: (patch: string, op: LineOp, lines: number) => void;
-  /** 沒給就不顯示關閉鈕（嵌在檔案歷史裡時） */
   onClose?: () => void;
-  /** 所在分頁是不是目前分頁；不是就不聽鍵盤 */
   active?: boolean;
-  /** 逐行留言：可留言的列滑過會出現「＋」，rows 的節點插在該列下方（key 是列索引） */
   inline?: { rows: Map<number, ReactNode>; onPlus: (rows: number[]) => void };
-  /** 標題列的「差異｜逐行追溯｜檔案歷史」分頁 */
   tabs?: FileTabsProps;
-  /** 標題列額外的按鈕（例如前一版／後一版） */
   extra?: ReactNode;
 }
 
@@ -74,7 +66,6 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
 
   useEffect(() => {
     let live = true;
-    // 同一個檔案重新讀取（例如剛暫存了幾行）時保留舊內容，避免閃爍與捲動跳回頂端
     const key = `${path}\n${ignoreWs}`;
     if (shown.current !== key) setDiff(null);
     setErr(null);
@@ -98,14 +89,12 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     return () => { window.removeEventListener("keydown", esc); window.removeEventListener("mouseup", up); };
   }, [onClose, sel, active]);
 
-  // 別處（設定頁、另一個差異）改了版面就跟著換
   useEffect(() => {
     const on = (e: Event) => setLayout_((e as CustomEvent<DiffLayout>).detail);
     window.addEventListener(DIFF_LAYOUT_EVENT, on);
     return () => window.removeEventListener(DIFF_LAYOUT_EVENT, on);
   }, []);
 
-  // 自動版面看差異區的寬度
   useLayoutEffect(() => {
     const el = bodyRef.current;
     if (!el) return;
@@ -121,7 +110,6 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
   const lineOps = !!ops && !!onApply && !!diff && !diff.binary && !diff.truncated && !ignoreWs;
   const mode = effectiveLayout(layout, width, !!inline);
 
-  // 有配對的刪除／新增行的字詞片段
   const segs = useMemo(() => {
     const m = new Map<number, Seg[]>();
     if (!words) return m;
@@ -136,7 +124,6 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
   const lang = useMemo(() => langOf(path), [path]);
   const toks = useDiffTokens(lines, lang);
 
-  // 逐行暫存只選變更行；只有留言時，任何有行號的列（含情境行）都能選
   const keep = inline && !lineOps ? (l: DiffLine) => anchorOf(l) !== null : undefined;
 
   const apply = (op: LineOp, ix: Iterable<number>) => {
@@ -145,7 +132,6 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     if (p) onApply!(p, op, set.size);
   };
 
-  // 在行號／符號欄按下開始選取；拖曳延伸範圍；Shift 從上次的點延伸
   const onGutterDown = (i: number, e: React.MouseEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -210,7 +196,6 @@ export function DiffView({ path, label, load, canIgnoreWs, ops, busy, onApply, o
     });
   };
 
-  // 並排：左舊右新；逐行暫存時左欄點刪除行、右欄點新增行
   const cell = (i: number | null, side: "a" | "b") => {
     if (i === null) return <div className="sc pad"><span className="ln" /><span /></div>;
     const l = lines[i];

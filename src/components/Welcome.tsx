@@ -14,17 +14,13 @@ interface Props {
   onOpen: (root: string) => void;
   onPick: () => void;
   onRemove: (root: string) => void;
-  /** 已經開在某個分頁裡 */
   isOpen: (root: string) => boolean;
   mac: boolean;
-  /** 打開設定頁 */
   onSettings: () => void;
-  /** 右欄「遠端儲存庫」 */
   remote: React.ComponentProps<typeof RemoteRepos>;
   newRepo: NewRepoProps;
 }
 
-/** 清單超過這個數量才出現篩選框 */
 const FILTER_AT = 6;
 
 export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac, onSettings, remote, newRepo }: Props) {
@@ -49,7 +45,6 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
   useEffect(() => setCur(0), [q]);
 
   const onKey = (e: React.KeyboardEvent) => {
-    // 建立新儲存庫的表單裡打字不要動到清單
     if (nr.shown || (e.target as HTMLElement).closest("input, select, textarea")) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -138,7 +133,6 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
   );
 }
 
-/** 標誌：兩條車道分岔再合流 */
 function Logo() {
   return (
     <svg className="logo" viewBox="0 0 48 48" fill="none" strokeWidth={3.2} strokeLinecap="round">

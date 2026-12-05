@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chip, firstParents, init, move, moveTo, reset, reword, squash, summary, toGroups, toggleDrop, undo, unsquash, type OrgCommit } from "./organize";
 
-// 新的在前：d c b a
 const C = (sha: string, body = ""): OrgCommit => ({ sha, subject: `加 ${sha}`, body, files: [`${sha}.txt`], moreFiles: 0 });
 const commits = [C("d"), C("c"), C("b", "b 的內文"), C("a")];
 const keys = (s: ReturnType<typeof init>) => s.items.map((i) => i.ids.join("+"));
@@ -53,7 +52,7 @@ describe("organize", () => {
     expect(keys(s)).toEqual(["d", "c", "a", "b"]);
     expect(chip(s, s.items[2])).toBe("move");
     expect(summary(s)).toMatchObject({ moved: true, risky: true });
-    expect(move(s, "d", -1)).toBe(s); // 已經在最上面
+    expect(move(s, "d", -1)).toBe(s);
     s = moveTo(s, "d", 3);
     expect(keys(s)).toEqual(["c", "a", "b", "d"]);
   });
@@ -64,7 +63,10 @@ describe("organize", () => {
     expect(summary(s)).toMatchObject({ after: 2, drops: 2, risky: true });
     expect(chip(s, s.items[1])).toBe("drop");
     expect(toGroups(s)[1]).toEqual({ shas: ["b"], message: null, drop: true });
-    // 一部分已丟掉：全部丟掉；全部已丟掉：全部取消
+  });
+
+  it("選到的一部分已丟掉就全部丟掉，全部已丟掉才全部取消", () => {
+    let s = toggleDrop(init(commits), ["c", "b"]);
     s = toggleDrop(s, ["c", "a"]);
     expect(s.items.filter((i) => i.drop).length).toBe(3);
     s = toggleDrop(s, ["c", "b", "a"]);
@@ -77,9 +79,10 @@ describe("organize", () => {
     expect(chip(s, s.items[2])).toBe("reword");
     expect(summary(s)).toMatchObject({ rewords: 1, changed: true, risky: false });
     expect(toGroups(s)[1].message).toBe("新的 b\n\nb 的內文");
-    // 沒內文的
     expect(toGroups(reword(init(commits), "a", "新的 a"))[0].message).toBe("新的 a");
-    // 空白或沒變不算
+  });
+
+  it("改成空白或沒變的訊息不算改", () => {
     const s0 = init(commits);
     expect(reword(s0, "a", "  ")).toBe(s0);
     expect(reword(s0, "a", "加 a")).toBe(s0);

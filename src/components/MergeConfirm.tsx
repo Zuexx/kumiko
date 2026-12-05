@@ -10,17 +10,13 @@ export interface MergeConfirmProps {
   target: string;
   preview: MergePreview;
   head: string | null;
-  /** 放下的目標位置；B 樣式靠它定位 */
   anchor: DOMRect | null;
   sColor: string;
   tColor: string;
   busy: boolean;
-  /** source 是遠端分支（預設訊息寫法不同） */
   remote?: boolean;
-  /** message：使用者改過的合併提交訊息；null＝用 git 預設 */
   onOk: (noff: boolean, stash: boolean, message: string | null) => void;
   onClose: () => void;
-  /** 所在分頁是不是目前分頁；不是就不聽鍵盤與外部點擊 */
   active?: boolean;
 }
 
@@ -39,7 +35,6 @@ export function MergeConfirm(props: MergeConfirmProps) {
     const key = (e: KeyboardEvent) => {
       if (props.active === false) return;
       if (e.key === "Escape") props.onClose();
-      // 訊息框裡 Enter 換行，Ctrl+Enter 才送出
       if (e.key === "Enter" && e.target instanceof HTMLTextAreaElement && !(e.ctrlKey || e.metaKey)) return;
       if (e.key === "Enter") { e.preventDefault(); if (c.ok) ok(); else props.onClose(); }
     };
@@ -99,7 +94,6 @@ export function MergeConfirm(props: MergeConfirmProps) {
   return <Popover anchor={props.anchor} active={props.active !== false} onClose={props.onClose}>{body}</Popover>;
 }
 
-/** B：在放下的目標旁展開；上下都放不下就放右側。 */
 export function Popover({ anchor, active, onClose, children, className = "mconfirm" }: { anchor: DOMRect | null; active: boolean; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; place: "down" | "up" | "side"; arrow: number } | null>(null);

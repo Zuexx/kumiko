@@ -1,5 +1,3 @@
-// 語法上色：副檔名判斷語言、整段交給 highlight.js 再切回每一行、跟字詞標示合併，以及「語法上色」設定。
-// 上色只把文字切成帶分類的片段，不改字；任何一行串起來跟原文不同就整段不上色。
 import hljs from "highlight.js/lib/core";
 import bash from "highlight.js/lib/languages/bash";
 import c from "highlight.js/lib/languages/c";
@@ -33,10 +31,8 @@ const LANGS = { bash, c, cpp, csharp, css, dockerfile, go, ini, java, javascript
 export type Lang = keyof typeof LANGS;
 for (const [name, def] of Object.entries(LANGS)) hljs.registerLanguage(name, def);
 
-/** 七類顏色，對應 CSS 的 t-kw…t-prop 與主題的 --syn-* 變數 */
 export type Syn = "kw" | "str" | "num" | "fn" | "type" | "com" | "prop";
 export interface Tok { t: string; c: Syn | null }
-/** 一段要畫的字：c＝上色分類，ch＝字詞標示的改動字詞 */
 export interface Piece { t: string; c: Syn | null; ch: boolean }
 
 const MAX_LINE = 1000;
@@ -60,16 +56,14 @@ const NAMES: Record<string, Lang> = {
   dockerfile: "dockerfile", makefile: "makefile", gnumakefile: "makefile", gemfile: "ruby", rakefile: "ruby",
 };
 
-/** 只看檔名與副檔名；認不得回 null（不上色） */
 export function langOf(path: string): Lang | null {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
   if (NAMES[name]) return NAMES[name];
   const dot = name.lastIndexOf(".");
-  if (dot <= 0) return null; // 沒有副檔名，或 .gitignore 這種點開頭的
+  if (dot <= 0) return null;
   return EXT[name.slice(dot + 1)] ?? null;
 }
 
-// highlight.js 的 class → 七類；"none" 表示這一層是一般文字（例如樣板字串裡的 ${…}），不再往外層找
 const MAP: Record<string, Syn | "none"> = {
   keyword: "kw", literal: "kw", meta: "kw", "selector-tag": "kw", name: "kw", section: "kw", bullet: "kw", "template-tag": "kw",
   string: "str", regexp: "str", symbol: "str", char: "str", link: "str", code: "str",
@@ -99,7 +93,6 @@ function push(line: Tok[], t: string, c: Syn | null) {
   else line.push({ t, c });
 }
 
-/** 同步上色的上限：行數與總字數都不能超過，超過交給背景執行緒（JS 這類規則多的語言，30 萬字約 0.9 秒） */
 const SYNC_LINES = 300;
 const SYNC_CHARS = 20000;
 export function syncOk(texts: { length: number }[]): boolean {
@@ -109,7 +102,6 @@ export function syncOk(texts: { length: number }[]): boolean {
   return n <= SYNC_CHARS;
 }
 
-/** 整段上色後切回每一行；超長的行不上色，並在那裡把上色切成前後兩段（換成空行會讓它結束的註解／字串變成沒結束，後面整片顏色錯）；行數超過上限或結果對不上原文時回 null */
 export function highlightLines(src: string[], lang: Lang): Tok[][] | null {
   if (src.length > MAX_LINES) return null;
   const out: Tok[][] = [];
@@ -133,7 +125,6 @@ function highlightRun(src: string[], lang: Lang): Tok[][] | null {
     html = hljs.highlight(src.join("\n"), { language: lang, ignoreIllegals: true }).value;
   } catch { return null; }
   const out: Tok[][] = [[]];
-  // 堆疊直接放每一層生效的分類（自己沒有就沿用外層）
   const stack: (Syn | null)[] = [null];
   const re = /<span class="([^"]*)">|<\/span>|[^<]+/g;
   for (let m = re.exec(html); m; m = re.exec(html)) {
@@ -159,12 +150,10 @@ function highlightRun(src: string[], lang: Lang): Tok[][] | null {
   return out;
 }
 
-/** 並排左欄（舊版）的前後文行，舊版的上色存在負索引 -1-i；其他情況用 i */
 export function tokAt(m: Map<number, Tok[]>, i: number, kind: DiffLine["kind"], side?: "a" | "b"): Tok[] | undefined {
   return side === "a" && kind === "ctx" && m.has(-1 - i) ? m.get(-1 - i) : m.get(i);
 }
 
-/** 差異每列的片段（索引同 lines）：每個區塊拆成舊版（前後文＋刪除）與新版（前後文＋新增）各自整段上色；前後文的舊版結果另存在 -1-i */
 export function diffTokens(lines: DiffLine[], lang: Lang | null): Map<number, Tok[]> {
   const m = new Map<number, Tok[]>();
   if (!lang) return m;
@@ -189,12 +178,11 @@ export function diffTokens(lines: DiffLine[], lang: Lang | null): Map<number, To
   return m;
 }
 
-/** 上色片段＋字詞標示 → 要畫的片段；兩邊文字對不上（不該發生）就只照字詞標示 */
 export function pieces(toks: Tok[], segs?: Seg[]): Piece[] {
   if (!segs) return toks.map((t) => ({ ...t, ch: false }));
   if (toks.map((t) => t.t).join("") !== segs.map((s) => s.t).join("")) return segs.map((s) => ({ t: s.t, c: null, ch: s.ch }));
   const out: Piece[] = [];
-  let ti = 0, to = 0; // 目前 token 與 token 內的位移
+  let ti = 0, to = 0;
   for (const s of segs) {
     let left = s.t.length;
     while (left > 0) {

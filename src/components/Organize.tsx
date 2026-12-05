@@ -1,5 +1,3 @@
-// 整理提交：清單、工具、摘要、前後圖解，三種版面（A 對話框／B 提交圖上方／C 右欄）共用。
-// useOrganize 管打開、讀範圍、套用；RepoView 只要把回傳的幾塊放到對的位置。
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { api, errText, type OrgRange, type OrgResult } from "../ipc/api";
 import { chip, init, move, moveTo, reset, reword, squash, summary, toGroups, toggleDrop, undo, unsquash, type OrgItem, type OrgState, type OrganizeView } from "../organize";
@@ -14,11 +12,9 @@ export interface OrganizeOpts {
   active: boolean;
   busy: boolean;
   headHash: string | null;
-  /** refs／status 變了就換的字串，用來重抓可整理的筆數 */
   stamp: string;
   run: (label: string, fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
   toast: (text: string, err?: boolean) => void;
-  /** 套用完成後選到新的最新一筆 */
   onSelect: (hash: string) => void;
 }
 
@@ -34,7 +30,6 @@ export function useOrganize(o: OrganizeOpts) {
     return () => { live = false; };
   }, [o.root, o.stamp]);
 
-  // 套用後等 HEAD 換掉再選新的最新一筆
   useEffect(() => {
     if (waitFrom.current && o.headHash && o.headHash !== waitFrom.current) {
       waitFrom.current = null;
@@ -64,7 +59,6 @@ export function useOrganize(o: OrganizeOpts) {
       try {
         res = await api.organizeCommits(root, range.head, range.base, toGroups(s));
       } catch (e) {
-        // 分支在整理時變了：重新讀清單（改到一半的會清掉）
         const fresh = await api.organizeRange(root).catch(() => null);
         if (fresh && !fresh.blocked && fresh.head !== range.head) setSes({ range: fresh, s: init(fresh.commits), sel: new Set(), editing: null });
         throw e;
@@ -85,7 +79,6 @@ export function useOrganize(o: OrganizeOpts) {
     waitFrom.current = range.head;
   };
 
-  // 視窗內：⌘Z 退回整理中的上一步，Esc 關掉；外面的快捷鍵由 RepoView 看 opened 讓開
   useEffect(() => {
     if (!ses || !o.active) return;
     const onKey = (e: KeyboardEvent) => {
@@ -134,7 +127,6 @@ interface PartsProps {
 
 const key = (i: OrgItem) => i.ids[0];
 
-/** 各塊拆開給三種版面排 */
 function partsOf({ ses, setSes, edit, busy, onApply, onClose }: PartsProps) {
   const { range, s, sel, editing } = ses;
   const sum = summary(s);
@@ -246,9 +238,7 @@ function partsOf({ ses, setSes, edit, busy, onApply, onClose }: PartsProps) {
 interface RowProps {
   item: OrgItem; chip: string; chipText: string; files: string; sel: boolean; editing: boolean;
   onClick: (e: MouseEvent) => void; onCheck: (on: boolean) => void; onEdit: () => void;
-  /** null＝取消 */
   onRename: (text: string | null) => void;
-  /** 別的列拖到這列上 */
   onDropOn: (from: string) => void;
 }
 

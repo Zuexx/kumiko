@@ -1,4 +1,3 @@
-// 逐行追溯：A 左側註記、B 年代色條、C 行尾淡字。回傳中央與右欄兩塊，由 RepoView 放到各自的位置。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, errText, type Blame as BlameData, type BlameCommit, type Commit } from "../ipc/api";
 import { ageLevels, blameBlocks, type BlameView } from "../history";
@@ -15,14 +14,11 @@ export interface BlameProps {
   repo: string;
   view: BlameView;
   path: string;
-  /** null＝工作目錄 */
   rev: string | null;
   active: boolean;
   tabs: FileTabsProps;
   onClose: () => void;
-  /** 在提交圖中選到這個提交（會關閉追溯） */
   onShow: (hash: string) => void;
-  /** 看這個提交對這個檔案的差異 */
   onDiff: (hash: string, path: string) => void;
   renderCommit: (c: Commit, path: string, extra?: ReactNode) => ReactNode;
 }
@@ -38,11 +34,10 @@ const age = (lv: number) => (lv < 0 ? "var(--accent)" : `var(--age${lv})`);
 const who = (c: BlameCommit) => (c.uncommitted ? UNCOMMITTED : c.author);
 
 export function useBlame(p: BlameProps | null): { center: ReactNode; detail: ReactNode } | null {
-  // 往回追溯時疊上去；最底下是開啟時的版本
   const [stack, setStack] = useState<{ rev: string | null; path: string; label?: string }[]>([]);
   const [data, setData] = useState<BlameData | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [pick, setPick] = useState<number | null>(null); // 選到的行
+  const [pick, setPick] = useState<number | null>(null);
   const [hov, setHov] = useState<number | null>(null);
   const [pop, setPop] = useState<{ line: number; top: number } | null>(null);
   const [info, setInfo] = useState<Commit | null>(null);
@@ -64,7 +59,6 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
   const levels = useMemo(() => (data ? ageLevels(data.commits) : []), [data]);
   const texts = useMemo(() => (data ? data.lines.map((l) => l.text) : null), [data]);
   const toks = useLineTokens(texts, useMemo(() => (top ? langOf(top.path) : null), [top]));
-  // 右欄顯示的提交：選到的行，沒選就第一行
   const cur = data && data.lines.length ? data.commits[data.lines[pick ?? 0].c] : null;
   const curHash = cur && !cur.uncommitted ? cur.hash : null;
   useEffect(() => {

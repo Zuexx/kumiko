@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Group, OrgCommit } from "../organize";
+import { verbatim } from "../i18n";
 
 export interface RepoInfo { root: string; name: string }
 export interface RepoSummary { exists: boolean; branch: string | null; changes: number; lastSubject: string | null; lastTime: number | null }
@@ -25,7 +26,6 @@ export interface Ref {
   ahead: number;
   behind: number;
   gone: boolean;
-  /** 遠端分支是該遠端的預設分支 */
   remoteHead: boolean;
 }
 export interface Stash { name: string; hash: string; message: string; time: number; base: string | null }
@@ -54,9 +54,7 @@ export interface Status {
   behind: number;
   upstream: string | null;
   operation: string | null;
-  /** 這次操作中已解決、可以取消解決的檔案 */
   resolved: string[];
-  /** 整理提交停在衝突時的進度（第幾筆、共幾筆） */
   organize?: [number, number] | null;
 }
 
@@ -78,7 +76,6 @@ export type DirState = "missing" | "empty" | "occupied";
 export interface FileChange { status: string; path: string; origPath: string | null }
 export interface Diff { text: string; binary: boolean; truncated: boolean }
 
-/** 改過某個檔案的一個提交；path 是這個提交裡的檔名，origPath 是改名前的檔名 */
 export interface HistoryEntry { commit: Commit; path: string; origPath: string | null; adds: number | null; dels: number | null }
 export interface FileHistory { entries: HistoryEntry[]; more: boolean }
 export interface BlameCommit {
@@ -104,13 +101,11 @@ export interface ActionPreview {
   isMerge: boolean;
   subject: string;
   dirtyFiles: string[];
-  /** 未追蹤、但目標提交裡有同名檔案：完全丟棄時會被蓋掉 */
   replacedFiles: string[];
   leave: CommitLine[];
   join: CommitLine[];
 }
 export type ActionOutcome = MergeOutcome;
-/** 遠端那一步的結果；error 為 null 表示成功 */
 export interface RemoteStep { remote: string; error: string | null }
 export interface RenameResult { remote: string | null; pushError: string | null; deleteError: string | null }
 export interface RemoteLine { sha: string; subject: string; author: string; when: number }
@@ -118,7 +113,6 @@ export interface Rejection { branch: string; upstream: string; remoteOnly: Remot
 export interface UndoDetail {
   branch: string | null; from: string | null; to: string | null; subject: string | null;
   source: string | null; remote: string | null; sha: string | null; files: string[];
-  /** 暫存在清單裡的位置 */
   index?: number | null;
 }
 export interface UndoStep { id: string; kind: string; time: number; external: boolean; undone: boolean; detail: UndoDetail; message: string | null }
@@ -145,7 +139,6 @@ export interface LoginCode { flow: string; userCode: string; verificationUri: st
 
 export interface AdoRepo {
   org: string; project: string; name: string; repoId: string; projectId: string; defaultBranch: string;
-  /** 自己的 id */
   viewer: string; viewerName: string; webUrl: string; expires: string | null;
 }
 export type ForgeResult =
@@ -184,15 +177,12 @@ export interface PersonHit { id: string; name: string; email: string }
 export interface PrSummary {
   number: number; title: string; url: string; isDraft: boolean; updatedAt: string; author: Person;
   head: string; base: string;
-  /** 來自分叉：head 分支不在這個儲存庫 */
   crossRepo: boolean;
   reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
   requested: string[];
   mergeable: string;
-  /** GitHub 的 mergeStateStatus */
   mergeState: string;
   autoMerge: boolean; viewerIsAuthor: boolean; checks: CheckState[];
-  /** Azure DevOps 專屬資料；GitHub 沒有這個欄位 */
   ado?: AdoPrInfo;
 }
 export interface PrComment { author: Person; body: string; at: string; path: string | null; line: number | null }
@@ -203,12 +193,10 @@ export interface PrDetail { body: string; createdAt: string; comments: PrComment
 export interface PrFile { path: string; status: string; additions: number; deletions: number; patch: string | null }
 export interface LocalCommit { hash: string; subject: string }
 
-/** Azure DevOps 帳號（不含權杖）；missing＝鑰匙圈裡找不到權杖 */
 export interface Account {
   service: string; org: string; id: string; name: string; email: string; expires: string | null; missing: boolean;
 }
 
-/** 檢查到的新版（app_update.rs） */
 export interface UpdateInfo { current: string; version: string; notes: string | null }
 
 export const api = {
@@ -266,7 +254,6 @@ export const api = {
   stashPush: (repo: string, message: string | null) => invoke<void>("stash_push", { repo, message }),
   stashPop: (repo: string, name: string | null) => invoke<void>("stash_pop", { repo, name }),
   stashFiles: (repo: string, sha: string) => invoke<StashFiles>("stash_files", { repo, sha }),
-  /** keep＝套用但保留；否則取出 */
   stashApply: (repo: string, sha: string, keep: boolean) => invoke<StashOutcome>("stash_apply", { repo, sha, keep }),
   stashAbandon: (repo: string, backup: { work: string; index: string }) => invoke<void>("stash_abandon", { repo, backup }),
   stashDrop: (repo: string, sha: string) => invoke<void>("stash_drop", { repo, sha }),
@@ -346,14 +333,11 @@ export const api = {
   prCheckout: (repo: string, number: number) => invoke<void>("pr_checkout", { repo, number }),
   undoHistory: (repo: string) => invoke<UndoStep[]>("undo_history", { repo }),
   undoCheck: (repo: string) => invoke<UndoCheck>("undo_check", { repo }),
-  /** expect 是畫面上以為的下一步；對不上（連按、或中間又有新操作）就不做 */
-  undo: (repo: string, way: "local" | "revert", expect?: string) => invoke<UndoStep>("undo", { repo, way, expect: expect ?? null }),
-  redo: (repo: string, expect?: string) => invoke<UndoStep>("redo", { repo, expect: expect ?? null }),
+  undo: (repo: string, way: "local" | "revert", expectedNextStepId?: string) => invoke<UndoStep>("undo", { repo, way, expect: expectedNextStepId ?? null }),
+  redo: (repo: string, expectedNextStepId?: string) => invoke<UndoStep>("redo", { repo, expect: expectedNextStepId ?? null }),
 };
 
-/** 後端 MARKERS_ERR（中英兩種）：暫存內容還有衝突標記，提交被擋下 */
-export const isMarkersErr = (s: string) => s.startsWith("暫存的檔案裡還有衝突標記") || s.startsWith("Staged files still contain conflict markers"); // i18n-ok 後端兩種語言的開頭
-/** 後端 AUTO_STASH_MSG：拖放合併前自動存入的暫存訊息 */
-export const AUTO_STASH_MSG = "Kumiko：拖放合併前自動存入"; // i18n-ok 寫進 git 的暫存訊息，不能翻
+export const isMarkersErr = (s: string) => s.startsWith(verbatim("暫存的檔案裡還有衝突標記")) || s.startsWith("Staged files still contain conflict markers");
+export const AUTO_STASH_MSG = verbatim("Kumiko：拖放合併前自動存入");
 
 export const errText =(e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));

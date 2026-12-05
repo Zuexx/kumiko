@@ -1,5 +1,3 @@
-// 復原用的兩個對話框：退回多步前的確認、已推送的一步要反轉還是只在本機退回。外框沿用合併確認窗 A 版面。
-
 import { useEffect, useState, type ReactNode } from "react";
 import type { UndoStep } from "../ipc/api";
 import { stepEffect, stepTitle } from "../undo";
@@ -20,7 +18,6 @@ function Frame({ onOk, onCancel, active, children }: { onOk: () => void; onCance
   return <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}><div className="mconfirm a undo-dlg">{children}</div></div>;
 }
 
-/** 退回 N 步前列出會依序復原的步驟 */
 export function BackConfirm({ steps, onOk, onCancel, active }: { steps: UndoStep[]; onOk: () => void; onCancel: () => void; active?: boolean }) {
   const n = steps.length;
   return (
@@ -48,7 +45,6 @@ export function BackConfirm({ steps, onOk, onCancel, active }: { steps: UndoStep
   );
 }
 
-/** 已推送的一步：新增反轉提交（建議）或只在本機退回 */
 export function PushedChoice({ step, canRevert, onPick, onCancel, active }: {
   step: UndoStep; canRevert: boolean; onPick: (way: "local" | "revert") => void; onCancel: () => void; active?: boolean;
 }) {
@@ -87,7 +83,6 @@ export function PushedChoice({ step, canRevert, onPick, onCancel, active }: {
   );
 }
 
-/** 小圖：上列 GitHub、下列本機 */
 function MiniDiagram({ kind }: { kind: "revert" | "reset" }) {
   const line = "var(--ren)";
   const dot = (x: number, y: number, c: string, dash?: boolean) =>

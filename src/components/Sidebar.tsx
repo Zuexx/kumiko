@@ -16,35 +16,24 @@ interface Props {
   onClickRef: (r: Ref) => void;
   onCheckout: (r: Ref) => void;
   onBranchMenu: (r: Ref, x: number, y: number) => void;
-  /** 暫存：點一下選取、雙擊取出、右鍵選單；acts 給了就在滑過時顯示小按鈕（A 版） */
   stash: {
     selected: string | null;
     onSelect: (s: Stash) => void;
     onPop: (s: Stash) => void;
     onMenu: (s: Stash, x: number, y: number) => void;
     acts?: { onApply: (s: Stash) => void; onDrop: (s: Stash) => void };
-    /** C 版：畫在選取的暫存下面 */
     inline?: ReactNode;
   };
-  /** 畫在最上方的內容（C 版的儲存庫清單） */
   top?: ReactNode;
-  /** 畫在遠端之後、標籤之前（拉取要求區） */
   extra?: ReactNode;
-  /** 畫在拉取要求區之後、標籤之前（最近操作） */
   undoSlot?: { count: number; body: ReactNode };
-  /** 遠端有哪些標籤；null＝還不知道 */
   remoteTags: Set<string> | null;
-  /** 就地編輯中的本機分支：node 取代名稱（改名的輸入框），null 時只當小卡片的錨點 */
   editing?: { name: string; node: ReactNode | null } | null;
-  /** 不畫在提交圖上的分支（完整參照名稱）；眼睛切換，可一次給整組 */
   hidden: Set<string>;
   onToggleHidden: (names: string[]) => void;
-  /** 多選：已選的 key（refKey）；⌘/Ctrl 或 Shift 點擊走 onMultiClick，order 是畫面上由上到下的 key */
   selected: ReadonlySet<string>;
   onMultiClick: (r: Ref, mod: { toggle?: boolean; range?: boolean }, order: string[]) => void;
-  /** 分支名稱 → 正在使用它的其他工作樹路徑 */
   usedBy: ReadonlyMap<string, string>;
-  /** 本機區塊下面的工作樹區 */
   worktrees: {
     list: Worktree[];
     current: string;
@@ -81,7 +70,6 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
     const ed = r.kind === "local" && editing?.name === r.name ? editing : null;
     const full = refFull(r);
     const off = isHidden(r, hidden, refs.headBranch);
-    // 目前分支一律畫在圖上，不給眼睛
     const canHide = !!full && !(r.kind === "local" && r.name === refs.headBranch);
     return (
     <div key={r.kind + r.name} className={`it ${cls}${focusTip === r.hash || ed ? " on" : ""}${selected.has(refKey(r)) ? " msel" : ""}${off ? " hid" : ""}`} title={r.name} data-inline-edit={ed ? "" : undefined}
@@ -112,7 +100,6 @@ export function Sidebar({ refs, colorOf, focusTip, onClickRef, onCheckout, onBra
     );
   };
 
-  // 整組的眼睛：全都藏著才全部顯示，否則全部藏起來
   const groupEye = (list: Ref[]) => {
     const names = list.filter((r) => !(r.kind === "local" && r.name === refs.headBranch)).map(refFull).filter((x): x is string => !!x);
     if (!names.length) return null;

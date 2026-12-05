@@ -12,7 +12,6 @@ interface ThreadProps {
   busy?: boolean;
 }
 
-/** 行內的留言串卡片：留言、狀態標籤、回覆框 */
 export function LineThread({ thread, onReply, onToggle, busy }: ThreadProps) {
   const [replying, setReplying] = useState(false);
   const [text, setText] = useState("");
@@ -62,14 +61,12 @@ export function LineThread({ thread, onReply, onToggle, busy }: ThreadProps) {
 }
 
 interface ComposeProps {
-  /** 例如「第 12–15 行」 */
   label: string;
   onSubmit: (body: string) => void | Promise<unknown>;
   onCancel: () => void;
   busy?: boolean;
 }
 
-/** 新留言框；Esc 取消，且不讓差異檢視的 Esc 跟著關閉 */
 export function LineCompose({ label, onSubmit, onCancel, busy }: ComposeProps) {
   const [text, setText] = useState("");
   const send = async () => {

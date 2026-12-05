@@ -1,11 +1,8 @@
-// 定時自動擷取的純邏輯：間隔設定、該不該擷取、失敗原因、擷取按鈕下方的字。
-
 import { tr } from "./i18n";
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
 
-/** 分鐘；0＝關閉 */
 export type FetchInterval = 0 | 5 | 10 | 30;
 export const FETCH_INTERVALS: { id: FetchInterval; label: string }[] = [
   { id: 0, label: tr("關閉") },
@@ -18,14 +15,13 @@ export function loadFetchInterval(s: KV | undefined = ls()): FetchInterval {
   try {
     const v = Number(s?.getItem("kumiko.fetchInterval") ?? NaN);
     if (v === 0 || v === 5 || v === 10 || v === 30) return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return 10;
 }
 export function saveFetchInterval(v: FetchInterval, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.fetchInterval", String(v)); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.fetchInterval", String(v)); } catch {}
 }
 
-/** 時間都是毫秒；last 為 null＝這次開啟後還沒擷取過 */
 export function fetchDue({ now, last, minutes, paused }: { now: number; last: number | null; minutes: number; paused: boolean }): boolean {
   if (!minutes || paused) return false;
   return last === null || now - last >= minutes * 60_000;

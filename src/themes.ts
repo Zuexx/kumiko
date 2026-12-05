@@ -1,5 +1,3 @@
-// 提交圖的畫法參數；顏色以外的介面配色在 styles/themes.css。
-
 import { tr } from "./i18n";
 
 export type ThemeId = "A" | "B" | "C" | "E";
@@ -9,7 +7,6 @@ export interface GraphTheme {
   rowH: number;
   laneW: number;
   lineW: number;
-  /** avatar：頭像；ring：空心圓 */
   node: "avatar" | "ring";
   nodeR: number;
   curve: "bezier" | "elbow";
@@ -45,12 +42,12 @@ export function loadTheme(): ThemeId {
   try {
     const t = localStorage.getItem("kumiko.theme") as ThemeId | null;
     if (t && t in THEMES) return t;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return "B";
 }
 
 export function saveTheme(t: ThemeId) {
-  try { localStorage.setItem("kumiko.theme", t); } catch { /* 忽略 */ }
+  try { localStorage.setItem("kumiko.theme", t); } catch {}
 }
 
 export function alpha(hex: string, a: number) {

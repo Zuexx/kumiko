@@ -1,5 +1,3 @@
-// PR 整合的純邏輯：檢查與審查狀態的白話文字、能不能合併、分支對應、預設標題、版面設定。
-
 import { adoErrText } from "./accounts";
 import type { CheckState, ForgeResult, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./ipc/api";
 import { adoMergeState, adoReviewLabel } from "./ado";
@@ -20,12 +18,12 @@ export function loadPrView(s: KV | undefined = ls()): PrView {
   try {
     const v = s?.getItem("kumiko.prView");
     if (v === "A" || v === "B" || v === "C") return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return "A";
 }
 
 export function savePrView(v: PrView, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.prView", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.prView", v); } catch {}
 }
 
 export const MERGE_WAYS: { id: MergeWay; label: string; hint: string }[] = [
@@ -35,24 +33,22 @@ export const MERGE_WAYS: { id: MergeWay; label: string; hint: string }[] = [
   { id: "semilinear", label: tr("半線性合併"), hint: tr("先重定基底，再加一個合併點") },
 ];
 
-/** 上次選的合併方式；儲存庫不允許時用第一個允許的 */
 export function loadMergeWay(allowed: MergeWay[], s: KV | undefined = ls()): MergeWay {
   try {
     const v = s?.getItem("kumiko.prMergeWay") as MergeWay | null;
     if (v && allowed.includes(v)) return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return allowed[0] ?? "merge";
 }
 
 export function saveMergeWay(v: MergeWay, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.prMergeWay", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.prMergeWay", v); } catch {}
 }
 
 export const CK_ICON: Record<CheckState | "none", string> = { ok: "✓", bad: "✕", run: "●", skip: "–", none: "" };
 
 export interface CheckSummary { state: CheckState | "none"; passed: number; total: number }
 
-/** 略過的檢查不算進總數 */
 export function checkSummary(checks: CheckState[]): CheckSummary {
   const counted = checks.filter((c) => c !== "skip");
   const passed = counted.filter((c) => c === "ok").length;
@@ -73,7 +69,6 @@ export function reviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "chg" 
 export type PrAction = "merge" | "auto" | "disableAuto" | "ready" | "update" | "resolve";
 export interface MergeState { ok: boolean; title: string; actions: PrAction[] }
 
-/** 合併區的白話狀態與可用動作；以 GitHub 算好的 mergeStateStatus 為準 */
 export function mergeState(pr: PrSummary, repo: { autoMerge: boolean }): MergeState {
   if (pr.ado) return adoMergeState(pr);
   const auto: PrAction[] = repo.autoMerge ? ["auto"] : [];
@@ -102,10 +97,8 @@ export function mergeState(pr: PrSummary, repo: { autoMerge: boolean }): MergeSt
   }
 }
 
-/** PR 編號的寫法：GitHub「#42」、Azure DevOps「!42」 */
 export const prNum = (n: number, ado: boolean) => `${ado ? "!" : "#"}${n}`;
 
-/** 同儲存庫 PR 的 head 分支 → PR；清單已依更新時間排序，同名取第一個 */
 export function prByBranch(prs: PrSummary[]): Map<string, PrSummary> {
   const m = new Map<string, PrSummary>();
   for (const p of prs) if (!p.crossRepo && !m.has(p.head)) m.set(p.head, p);
@@ -118,7 +111,6 @@ export function defaultTitle(subjects: string[], branch: string): string {
   return tail.replace(/[-_]+/g, " ").trim() || branch;
 }
 
-/** 本機分支還沒推送、上游不見了、或有沒推送的提交 */
 export function needsPush(ref: Ref | undefined): boolean {
   return !ref || !ref.upstream || ref.gone || ref.ahead > 0;
 }
@@ -130,7 +122,6 @@ export type TimelineItem =
   | { kind: "thread"; at: string; t: PrThread }
   | { kind: "event"; at: string; t: PrThread };
 
-/** 留言、審查、行內留言依時間排；沒有內文的「留下審查意見」只顯示它的行內留言 */
 export function timeline(d: PrDetail): TimelineItem[] {
   const items: TimelineItem[] = d.comments.map((c) => ({ kind: "comment", at: c.at, c }));
   for (const r of d.reviews) {
@@ -164,7 +155,6 @@ export function failedRunIds(checks: PrCheck[]): number[] {
 
 export interface ForgeHint { text: string; code?: string[]; settings?: string }
 
-/** PR 區還不能用時的白話提示；`code` 是 text 裡要用等寬字顯示的指令；能用或不是 GitHub／Azure DevOps 時回 null */
 export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
   switch (f.kind) {
     case "ghNoAccount": return { text: tr("登入 GitHub 才能看 PR"), settings: tr("到設定登入") };
@@ -174,7 +164,6 @@ export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
       return { text: tr("需要 GitHub CLI：先執行 {v}，再執行 {v2}", { v: code[0], v2: code[1] }), code };
     }
     case "auth":
-      // Kumiko 的帳號只對 github.com 有用；Enterprise 只能靠 gh
       return f.host === "github.com"
         ? { text: tr("gh 還沒登入 {host}：在終端機執行 gh auth login，或在 Kumiko 登入 GitHub", { host: f.host }), code: ["gh auth login"], settings: tr("到設定登入") }
         : { text: tr("gh 還沒登入 {host}：在終端機執行 gh auth login", { host: f.host }), code: ["gh auth login"] };
@@ -185,7 +174,6 @@ export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
   }
 }
 
-/** 取出 PR 成功後的提示；fork 的 PR 要提醒推送的限制 */
 export function checkoutToast(p: PrSummary): string {
   const n = prNum(p.number, !!p.ado);
   return !p.ado && p.crossRepo ? tr("已取出 {name}（這是 fork 的 PR，推送要推到對方的儲存庫，Kumiko 目前不支援）", { name: n }) : tr("已取出 {name}", { name: n });

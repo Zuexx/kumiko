@@ -1,10 +1,7 @@
-// 並排差異：把單欄的差異行排成左右兩欄，並找出可以做字詞標示的刪除／新增配對。
 import type { DiffLine } from "./diff";
 
-/** 一列並排：區塊標頭、說明（例如檔尾沒有換行），或左右各一行（索引指向原本的 lines，null 表示補空） */
 export type SplitRow = { hunk: number } | { note: number } | { l: number | null; r: number | null };
 
-/** 一段連續的變更：刪除的索引、新增的索引；說明行另外收集 */
 function runs(lines: DiffLine[], visit: (dels: number[], adds: number[], notes: number[]) => void, other: (i: number) => void) {
   let i = 0;
   while (i < lines.length) {
@@ -21,7 +18,6 @@ function runs(lines: DiffLine[], visit: (dels: number[], adds: number[], notes: 
   }
 }
 
-/** 刪除行索引 ↔ 新增行索引（兩個方向都放） */
 export function pairs(lines: DiffLine[]): Map<number, number> {
   const m = new Map<number, number>();
   runs(lines, (dels, adds) => {

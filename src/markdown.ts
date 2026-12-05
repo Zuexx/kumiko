@@ -1,5 +1,3 @@
-// PR 說明與留言的 Markdown：marked 轉 HTML，DOMPurify 濾掉腳本與事件屬性。
-
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 

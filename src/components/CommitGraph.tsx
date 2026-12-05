@@ -13,12 +13,10 @@ export interface GraphRowData {
   parents: string[];
   commit?: Commit;
   wip?: boolean;
-  /** 畫在提交圖上的暫存（B 版） */
   stash?: Stash;
 }
 
 export type PillKind = "head" | "local" | "remote" | "tag";
-/** 同一個提交上同名的本機與遠端分支合成一個標籤 */
 export interface Pill {
   key: string;
   name: string;
@@ -43,22 +41,16 @@ interface Props {
   onMove: (delta: number) => void;
   onPill: (p: Pill, dbl: boolean) => void;
   onContext: (hash: string, x: number, y: number) => void;
-  /** 分支標籤對應的 PR（同儲存庫的 head 分支） */
   prOf?: (p: Pill) => PrSummary | undefined;
   onPr?: (n: number) => void;
   cols: GraphCols;
   onCols: (c: GraphCols) => void;
-  /** 就地加標籤：畫在那一列分支標籤的最前面 */
   slot?: { hash: string; node: ReactNode } | null;
-  /** 提交訊息欄標題右邊（載入筆數） */
   headNote?: ReactNode;
-  /** 接在最後一列下面，跟著捲動 */
   tail?: ReactNode;
-  /** 捲動時回報離底部還剩幾列 */
   onNearEnd?: (rowsLeft: number) => void;
 }
 
-/** 欄寬；graph 為 null 時依車道數自動 */
 export interface GraphCols { refs: number; graph: number | null; author: number; time: number }
 export const DEFAULT_COLS: GraphCols = { refs: 170, graph: null, author: 128, time: 100 };
 
@@ -86,7 +78,6 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     return () => ro.disconnect();
   }, []);
 
-  // 外部要求捲到某列（側欄點選、方向鍵）
   useEffect(() => {
     if (!props.scrollTo) return;
     const i = rows.findIndex((r) => r.hash === props.scrollTo!.hash);
@@ -110,8 +101,8 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     const r = Math.min(T.elbowR ?? 6, Math.abs(xb - xa), Math.abs(yb - ya));
     const s = Math.sign(xb - xa);
     return down
-      ? `M${xa} ${ya}H${xb - s * r}Q${xb} ${ya} ${xb} ${ya + r}V${yb}` // 節點 → 下方車道
-      : `M${xa} ${ya}V${yb - r}Q${xa} ${yb} ${xa + s * r} ${yb}H${xb}`; // 上方車道 → 節點
+      ? `M${xa} ${ya}H${xb - s * r}Q${xb} ${ya} ${xb} ${ya + r}V${yb}`
+      : `M${xa} ${ya}V${yb - r}Q${xa} ${yb} ${xa + s * r} ${yb}H${xb}`;
   };
 
   const rowEls = [];
@@ -126,7 +117,6 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     const lc = color(l.col);
     const prevWip = rows[i - 1]?.wip;
 
-    // ---- 線段：每段依它連接的兩個提交決定亮暗，不看所在列 ----
     const lit: string[] = [], dark: string[] = [];
     const P = (d: string, col: number, from: string | null, to: string | null, dash = false) =>
       (edgeLit(from, to, c.hash, focus, matches) ? lit : dark).push(`<path d="${d}" stroke="${color(col)}"${dash ? ' stroke-dasharray="3 3"' : ""}/>`);
@@ -150,7 +140,6 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     if (dark.length) segs.push(<g key={c.hash + ":d"} opacity={0.18} dangerouslySetInnerHTML={{ __html: dark.join("") }} />);
     segs.push(<g key={c.hash} dangerouslySetInnerHTML={{ __html: lit.join("") }} />);
 
-    // ---- 節點 ----
     const x = X(l.col);
     const op = dim ? 0.22 : 1;
     const merge = c.parents.length > 1;
@@ -188,7 +177,6 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
     if (sel && !c.wip && !c.stash) nodes.push(<circle key={c.hash + "-sel"} cx={x} cy={yc} r={(T.node === "ring" ? T.nodeR : merge ? 5 : T.nodeR) + 4} fill="none" stroke={lc} strokeWidth={1.5} opacity={0.7} />);
     if (focus?.fork.has(c.hash)) forks.push({ x, y: yc });
 
-    // ---- 文字列 ----
     const band = sel ? { background: `linear-gradient(90deg,${alpha(lc, T.bandAlpha + 0.08)},${alpha(lc, T.bandAlpha)} 40%,var(--sel))` } : undefined;
     rowEls.push(
       <div key={c.hash} className={`row${sel ? " sel" : ""}${dim ? " dim" : ""}${c.wip ? " wip" : ""}${c.stash ? " stash" : ""}`}

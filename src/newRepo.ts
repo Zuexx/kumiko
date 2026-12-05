@@ -1,6 +1,5 @@
-// 建立新儲存庫的純邏輯：版面設定、名稱檢查、GitHub 名稱、白話說明、錯誤訊息。
 import { adoErrText } from "./accounts";
-import { tr } from "./i18n";
+import { tr, verbatim } from "./i18n";
 
 export type NewRepoView = "A" | "B" | "C";
 export const NEW_REPO_VIEWS: { id: NewRepoView; label: string }[] = [
@@ -9,8 +8,8 @@ export const NEW_REPO_VIEWS: { id: NewRepoView; label: string }[] = [
   { id: "C", label: tr("分步驟") },
 ];
 
-/** 後端忽略清單範本的代號；「通用」是中文代號，顯示時才翻 */
-export const templateLabel = (t: string) => (t === "通用" ? tr("通用") : t); // i18n-ok 範本代號
+export const GENERAL_TEMPLATE = verbatim("通用");
+export const templateLabel = (t: string) => (t === GENERAL_TEMPLATE ? tr("通用") : t);
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };
@@ -19,18 +18,15 @@ export function loadNewRepoView(s: KV | undefined = ls()): NewRepoView {
   try {
     const v = s?.getItem("kumiko.newRepoView");
     if (v === "A" || v === "B" || v === "C") return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return "A";
 }
 export function saveNewRepoView(v: NewRepoView, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.newRepoView", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.newRepoView", v); } catch {}
 }
-
-// ---------- 名稱 ----------
 
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
-/** 資料夾名稱（兩個平台都能用） */
 export function localNameError(name: string): string | null {
   const n = name.trim();
   if (!n) return tr("請輸入名稱");
@@ -40,12 +36,10 @@ export function localNameError(name: string): string | null {
   return null;
 }
 
-/** GitHub 會把英數、. _ - 以外的字元換成 -；先照做讓使用者看到實際名稱 */
 export function ghName(name: string): string {
   return name.trim().replace(/[^A-Za-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "");
 }
 
-/** 名稱被用掉時的建議：x → x-2，x-2 → x-3 */
 export function suggestName(name: string): string {
   const m = /^(.*)-(\d+)$/.exec(name);
   return m ? `${m[1]}-${Number(m[2]) + 1}` : `${name}-2`;
@@ -57,10 +51,8 @@ export function joinPath(parent: string, name: string, windows: boolean): string
   return `${p}${s}${name}`;
 }
 
-/** 路徑最後一段（儲存庫資料夾名稱） */
 export const baseName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
 
-/** 看起來像 git 遠端網址：https://、ssh://、git@host:path、或本機路徑 */
 export function remoteUrlError(u: string): string | null {
   const s = u.trim();
   if (!s) return tr("請輸入遠端網址");
@@ -68,8 +60,6 @@ export function remoteUrlError(u: string): string | null {
   if (/^(https?|ssh|git|file):\/\/\S+/i.test(s) || /^[\w.-]+@[\w.-]+:\S+/.test(s) || /^([A-Za-z]:)?[\\/]/.test(s)) return null;
   return tr("看起來不像遠端網址");
 }
-
-// ---------- 白話說明 ----------
 
 export interface DirInfo { exists: boolean; isRepo: boolean; files: number }
 export interface PlanInput {
@@ -82,12 +72,10 @@ export interface PlanInput {
   github: { owner: string; name: string; private: boolean } | null;
 }
 
-/** 和後端 init_with 的規則一致：有檔案時看 commitExisting，否則有 README 或忽略清單才提交 */
 export function willCommit(p: Pick<PlanInput, "dir" | "readme" | "gitignore" | "commitExisting">): boolean {
   return p.dir.files > 0 ? p.commitExisting : p.readme || !!p.gitignore;
 }
 
-/** 按下建立後會做的事 */
 export function planLines(p: PlanInput): string[] {
   const has = p.dir.files > 0;
   const out = [
@@ -115,8 +103,6 @@ export function planLines(p: PlanInput): string[] {
   out.push(tr("開啟這個儲存庫"));
   return out;
 }
-
-// ---------- 錯誤 ----------
 
 const ERR: Record<string, string> = {
   NEW_REPO_IS_REPO: tr("這個資料夾已經是 git 儲存庫，直接開啟就好"),

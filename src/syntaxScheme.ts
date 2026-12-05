@@ -1,4 +1,3 @@
-// 「語法上色」設定：A 柔和（預設）／B 鮮明／C 極簡／關閉；只換 CSS（根元素的 data-syntax），不重算上色。
 import { tr } from "./i18n";
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
@@ -16,9 +15,9 @@ export function loadSyntax(s: KV | undefined = ls()): SyntaxScheme {
   try {
     const v = s?.getItem("kumiko.syntax");
     if (v === "A" || v === "B" || v === "C" || v === "off") return v;
-  } catch { /* 無法存取時用預設 */ }
+  } catch {}
   return "A";
 }
 export function saveSyntax(v: SyntaxScheme, s: KV | undefined = ls()) {
-  try { s?.setItem("kumiko.syntax", v); } catch { /* 忽略 */ }
+  try { s?.setItem("kumiko.syntax", v); } catch {}
 }
