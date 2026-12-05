@@ -256,6 +256,13 @@ fn plugin_command_names_are_url_decoded() {
 }
 
 #[test]
+fn the_capability_lets_the_frontend_set_the_window_title() {
+    let b = Bridge::start();
+    let (code, body) = b.invoke("plugin:window|set_title", serde_json::json!({ "label": "main", "value": "repo — Kumiko" }));
+    assert_eq!(code, 200, "{body}");
+}
+
+#[test]
 fn serves_dist_files_and_refuses_paths_outside_it() {
     let b = Bridge::start();
     let c = Bridge::client();
