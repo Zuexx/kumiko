@@ -33,13 +33,13 @@ export default async ({ s, shot, log }: Ctx) => {
   await s.type(".rfilter input", "ta");
   await s.wait(".recent .r", "beta");
   expect(await s.exec<number>("return document.querySelectorAll('.recent .r').length;"), 3, "篩選 ta：beta、delta、zeta");
-  expect(await cur(), "beta", "改篩選字後回到第一個");
+  await s.wait(".recent .r.cur b", "beta");
   await s.exec("document.querySelector('.welcome .acts .btn.pri').focus();");
   await s.keys("ArrowDown");
   expect(await cur(), "delta", "篩選後方向鍵");
   await s.type(".rfilter input", "");
   await s.wait(".recent .r", "alpha");
-  expect(await cur(), "alpha", "清掉篩選字也回到第一個");
+  await s.wait(".recent .r.cur b", "alpha");
   await shot("歡迎頁篩選");
   log("篩選：改字後游標回到第一個，方向鍵在篩選結果裡移動");
 
