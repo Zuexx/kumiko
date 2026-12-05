@@ -1,8 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { tr } from "../i18n";
 
-// ---------- 對話框 ----------
-
 export type DialogSpec =
   | { kind: "confirm"; title: string; text: string; ok: string; danger?: boolean; onOk: () => void; cancel?: string; onCancel?: () => void }
   | { kind: "prompt"; title: string; text?: string; placeholder?: string; initial?: string; optional?: boolean; ok: string; onOk: (v: string) => void };
@@ -37,8 +35,6 @@ export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => voi
   );
 }
 
-// ---------- 選單 ----------
-
 export type MenuItem =
   | { label: ReactNode; onClick: () => void; on?: boolean; disabled?: string; danger?: boolean }
   | { label: ReactNode; sub: MenuItem[] }
@@ -49,7 +45,6 @@ export function Menu({ x, y, items, onClose }: { x: number; y: number; items: Me
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
   const [open, setOpen] = useState<number | null>(null);
-  // 子選單放右邊；右邊放不下就放左邊
   const flip = pos.x + 2 * (ref.current?.offsetWidth ?? 220) > window.innerWidth - 8;
   useLayoutEffect(() => {
     const r = ref.current!.getBoundingClientRect();
@@ -91,8 +86,6 @@ export function Menu({ x, y, items, onClose }: { x: number; y: number; items: Me
   );
 }
 
-// ---------- 通知 ----------
-
 export interface ToastAction { label: string; onClick: () => void }
 export interface Toast { id: number; text: string; err?: boolean; action?: ToastAction }
 
@@ -109,9 +102,6 @@ export function Toasts({ list, onDismiss }: { list: Toast[]; onDismiss: (id: num
   );
 }
 
-// ---------- 拖曳調整寬度 ----------
-
-/** 拖曳把手：dir 為 1 表示往右拖變寬，-1 表示往左拖變寬；雙擊還原預設。 */
 export function Resizer({ value, min, max, dir = 1, onChange, onReset, className, style }: {
   value: number; min: number; max: number; dir?: 1 | -1;
   onChange: (v: number) => void; onReset?: () => void;

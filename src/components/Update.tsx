@@ -4,9 +4,6 @@ import { api, type UpdateInfo } from "../ipc/api";
 import { CHECK_EVERY_MS, errorText, notesList, progressText } from "../update";
 import { tr } from "../i18n";
 
-// 自動更新：開 app 後在背景檢查（之後每 6 小時），有新版時工具列出現標籤，點了開對話框。
-// 背景檢查失敗不提示；「關於」手動檢查才顯示原因。
-
 type State =
   | { kind: "idle" }
   | { kind: "checking" }
@@ -32,7 +29,6 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   cur.current = state;
 
   const check = useCallback((manual: boolean) => {
-    // 下載中或正在檢查就不再查
     if (busy.current || cur.current.kind === "downloading") return;
     busy.current = true;
     if (manual) setState({ kind: "checking" });
@@ -47,7 +43,6 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     if (s.kind !== "available") return;
     setState({ kind: "downloading", info: s.info, done: 0, total: null });
     setDialog(true);
-    // 成功時 app 會重開（Windows 由安裝程式關掉），所以只處理失敗
     api.updateInstall().catch((e) => setState({ kind: "available", info: s.info, error: errorText(String(e)) }));
   }, []);
 
@@ -69,7 +64,6 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
 export const useUpdate = () => useContext(UpdateCtx);
 
-/** 工具列右側的「新版 x.y.z」標籤；沒有新版時不顯示 */
 export function UpdatePill() {
   const { state, open } = useUpdate();
   if (state.kind !== "available" && state.kind !== "downloading") return null;
@@ -119,7 +113,6 @@ function UpdateDialog({ state, onInstall, onClose }: { state: State; onInstall: 
   );
 }
 
-/** 「關於」視窗裡的更新區：手動檢查、結果與錯誤原因 */
 export function AboutUpdate() {
   const { state, check, install } = useUpdate();
   let line: ReactNode = null;

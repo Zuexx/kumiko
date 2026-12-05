@@ -6,7 +6,6 @@ import { tr } from "../i18n";
 
 export const GIT_DOWNLOAD_URL = "https://git-scm.com/downloads";
 
-/** 啟動時檢查一次 git；找不到才顯示頂端橫幅，可重新檢查。 */
 export function GitMissing() {
   const [missing, setMissing] = useState(false);
   const [checking, setChecking] = useState(false);

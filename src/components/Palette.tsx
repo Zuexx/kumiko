@@ -23,19 +23,16 @@ function Label({ text, hits }: { text: string; hits: number[] }) {
   return <>{out}</>;
 }
 
-/** 搜尋框下面展開的結果（C） */
 export function PaletteList({ groups, sel, mac, empty, onPick, onHover }: {
   groups: { group: PalGroup; items: PalHit[] }[];
   sel: number;
   mac: boolean;
-  /** 還沒打字：顯示前綴說明 */
   empty: boolean;
   onPick: (h: PalHit) => void;
   onHover: (i: number) => void;
 }) {
   let n = 0;
   return (
-    // 按下時不讓輸入框失去焦點，點擊才收得到
     <div className="palette" onMouseDown={(e) => e.preventDefault()}>
       {empty && (
         <div className="pal-hint"><span><b>&gt;</b> {tr("動作")}</span><span><b>@</b> {tr("分支")}</span><span><b>#</b> {tr("提交")}</span><span><b>/</b> {tr("檔案")}</span>

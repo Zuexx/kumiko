@@ -12,14 +12,10 @@ export interface ActionConfirmProps {
   preview: ActionPreview;
   sha: string;
   mode: ResetMode;
-  /** 有已追蹤的未提交變更 */
   dirty: boolean;
-  /** 右鍵點的那一列；B 樣式靠它定位 */
   anchor: DOMRect | null;
-  /** 目前分支的顏色 */
   color: string;
   busy: boolean;
-  /** 所在分頁是不是目前分頁；不是就不聽鍵盤與外部點擊 */
   active?: boolean;
   onMode: (m: ResetMode) => void;
   onOk: () => void;
@@ -107,7 +103,6 @@ export function ActionConfirm(props: ActionConfirmProps) {
   return <Frame view={view} danger={c.danger} anchor={props.anchor} active={props.active !== false} onClose={props.onClose}>{body}</Frame>;
 }
 
-/** A 中央對話框、B 就地展開、C 側邊面板；危險操作加紅色上框 */
 export function Frame({ view, danger, anchor, active, onClose, children }: {
   view: MergeView; danger: boolean; anchor: DOMRect | null; active: boolean; onClose: () => void; children: ReactNode;
 }) {

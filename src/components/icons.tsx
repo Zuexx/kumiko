@@ -18,7 +18,6 @@ export const IcSearch = (p: P) => <svg {...base} {...p}><circle cx="11" cy="11" 
 export const IcClose = (p: P) => <svg {...base} {...p}><path d="M6 6l12 12M18 6 6 18" /></svg>;
 export const IcPlus = (p: P) => <svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>;
 export const IcMinus = (p: P) => <svg {...base} {...p}><path d="M5 12h14" /></svg>;
-/** 取消解決：逆時針箭頭圍著驚嘆號，表示回到衝突 */
 export const IcUnresolve = (p: P) => <svg {...base} {...p}><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 8v5" /><path d="M12 16.5v.01" /></svg>;
 export const IcUndo =(p: P) => <svg {...base} {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>;
 export const IcRedo = (p: P) => <svg {...base} {...p}><path d="m15 14 5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h3" /></svg>;
@@ -26,11 +25,9 @@ export const IcHistory = (p: P) => <svg {...base} {...p}><path d="M3 12a9 9 0 1 
 export const IcFolder = (p: P) => <svg viewBox="0 0 24 24" fill="currentColor" {...p}><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" opacity=".55" /></svg>;
 export const IcFile = (p: P) => <svg {...base} strokeWidth={1.8} {...p}><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" /><path d="M14 3v5h5" /></svg>;
 
-// 參照標籤用的小圖示
 export const IcHead = (p: P) => <svg {...base} strokeWidth={3} {...p}><path d="m5 12 5 5 9-10" /></svg>;
 export const IcLocal = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><rect x="3" y="5" width="18" height="12" rx="2" /><path d="M8 21h8" /></svg>;
 export const IcRemote = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z" /></svg>;
-/** 雲朵斜線：只在本機、還沒推送 */
 export const IcCloudOff = (p: P) => <svg {...base} strokeWidth={2} {...p}><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z" /><path d="M3 3l18 18" /></svg>;
 export const IcTag = (p: P) => <svg {...base} strokeWidth={2.4} {...p}><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="8.5" r="1.2" /></svg>;
 export const IcBack = (p: P) => <svg {...base} {...p}><path d="m15 18-6-6 6-6" /></svg>;

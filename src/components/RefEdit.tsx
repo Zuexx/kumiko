@@ -1,5 +1,3 @@
-// 標籤與分支的編輯：建立標籤、刪除標籤、分支改名、設定上游。
-// A 用中央對話框；B 在提交圖或側欄就地編輯，旁邊跳小卡片。刪除標籤兩種都用確認窗。
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { api, errText, type PrSummary, type Ref, type Refs } from "../ipc/api";
 import { adoErrText } from "../accounts";
@@ -18,21 +16,16 @@ interface Ctx {
   repo: string;
   refs: Refs;
   view: RefEditView;
-  /** null＝還不知道遠端有哪些標籤 */
   remoteTags: Set<string> | null;
   openPrs: PrSummary[];
-  /** 提交在不在目前載入的提交圖裡（B 樣式要在那一列就地編輯） */
   inGraph: (hash: string) => boolean;
-  /** 捲到那一列 */
   jump: (hash: string) => void;
   toast: (text: string, err?: boolean) => void;
-  /** 動過參照之後重讀；tags 為 true 時也重查遠端標籤 */
   changed: (tags: boolean) => void;
 }
 
 const msg = (e: unknown) => adoErrText(errText(e));
 const short = (h: string) => h.slice(0, 7);
-/** 推送與刪除遠端用的遠端（同後端 pick_remote，沒指定分支時） */
 const defaultRemote = (remotes: string[]) => remotes.find((r) => r === "origin") ?? remotes[0] ?? null;
 
 export function useRefEdit(c: Ctx) {
@@ -51,7 +44,6 @@ export function useRefEdit(c: Ctx) {
   const localNames = c.refs.refs.filter((r) => r.kind === "local").map((r) => r.name);
   const remoteName = defaultRemote(c.refs.remotes);
 
-  // 右鍵選單的 callback 可能是舊的，start 一律讀最新的資料
   const live = useRef({ c, tagNames });
   live.current = { c, tagNames };
 
@@ -75,7 +67,6 @@ export function useRefEdit(c: Ctx) {
   };
   const close = () => { if (!busy) setReq(null); };
 
-  // 送出：成功就關掉並顯示結果；失敗留著讓使用者改
   const go = async (fn: () => Promise<{ text: string; err?: boolean }>, tags: boolean) => {
     setBusy(true); setFail(null);
     try {
@@ -90,9 +81,7 @@ export function useRefEdit(c: Ctx) {
     }
   };
 
-  // ---------- 建立標籤 ----------
   const sug = suggestTags(tagNames);
-  // 送出中不重新檢查名稱：本機已經改好、還在推送時，名稱會被當成「已經有了」
   const tagErr = req?.kind === "tag" && !busy ? refNameError(name, tagNames, "tag") : null;
   const submitTag = () => {
     if (req?.kind !== "tag" || tagErr || busy) return;
@@ -122,7 +111,6 @@ export function useRefEdit(c: Ctx) {
     </>
   );
 
-  // ---------- 改名 ----------
   const plan = req?.kind === "rename" ? renamePlan(req.ref, c.refs.refs, c.openPrs) : null;
   const renameErr = req?.kind === "rename" && !busy
     ? (name.trim() === req.ref.name ? tr("和原本的名稱一樣") : refNameError(name, localNames, "branch")) : null;
@@ -152,7 +140,6 @@ export function useRefEdit(c: Ctx) {
     </div>
   );
 
-  // ---------- 上游 ----------
   const choices = req?.kind === "upstream" ? upstreamChoices(req.ref, c.refs.refs, query) : [];
   const setUp = (b: Ref, up: string | null) => {
     if (busy) return;
@@ -177,7 +164,6 @@ export function useRefEdit(c: Ctx) {
   );
   const goneNote = (b: Ref) => b.gone && <p className="re-note">{tr("原本追蹤的遠端分支已經不在了")}</p>;
 
-  // ---------- 畫面 ----------
   const failLine = fail && <div className="re-err">{fail}</div>;
   let layer: ReactNode = null;
   let graphSlot: { hash: string; node: ReactNode } | null = null;
@@ -339,7 +325,6 @@ function Modal({ children, onClose, onEnter }: { children: ReactNode; onClose: (
   );
 }
 
-/** 貼著 [data-inline-edit] 的小卡片；捲動時跟著走，錨點不見了就取消，點外面也取消 */
 function InlineCard({ children, onCancel, place, hidden }: { children?: ReactNode; onCancel: () => void; place: "below" | "right"; hidden?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const cancel = useRef(onCancel);
@@ -349,7 +334,6 @@ function InlineCard({ children, onCancel, place, hidden }: { children?: ReactNod
     let raf = 0, misses = 0;
     const update = () => {
       const a = document.querySelector("[data-inline-edit]");
-      // 剛捲過去時那一列可能還沒畫出來，多等幾格
       if (!a) { if (++misses > 20) cancel.current(); else raf = requestAnimationFrame(update); return; }
       misses = 0;
       const r = a.getBoundingClientRect();

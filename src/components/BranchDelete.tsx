@@ -4,7 +4,6 @@ import { api, errText } from "../ipc/api";
 import { buildJobs, tidyRows, upstreamOffers, type DeletePlan, type Jobs, type PlanItem, type TidyFilter, type DeleteCtx } from "../branchSelect";
 import { tr } from "../i18n";
 
-/** 刪除多個分支的確認窗：已合併預設勾、未合併預設不勾（勾了才強制刪）、不能刪的灰掉並寫原因 */
 export function DeleteBranchesDialog({ plan, busy, onOk, onClose }: {
   plan: DeletePlan; busy: boolean; onOk: (jobs: Jobs) => void; onClose: () => void;
 }) {
@@ -72,7 +71,6 @@ const FILTERS: { id: keyof TidyFilter; label: string }[] = [
   { id: "remote", label: tr("遠端分支") },
 ];
 
-/** 整理分支視窗：篩選出可以清的分支，勾選後交給刪除確認窗 */
 export function TidyDialog({ root, refs, ctx, onDelete, onClose }: {
   root: string; refs: Ref[]; ctx: DeleteCtx; onDelete: (keys: string[]) => void; onClose: () => void;
 }) {

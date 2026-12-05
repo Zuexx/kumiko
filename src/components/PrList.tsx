@@ -30,7 +30,6 @@ export function PrRows({ prs, viewer, selected, onOpen }: { prs: PrSummary[]; vi
   );
 }
 
-/** 把 text 裡的指令用等寬字顯示 */
 function hintText({ text, code = [] }: { text: string; code?: string[] }) {
   return code.reduce<(string | JSX.Element)[]>((parts, c) => parts.flatMap((p, i) => {
     if (typeof p !== "string") return [p];
@@ -39,10 +38,8 @@ function hintText({ text, code = [] }: { text: string; code?: string[] }) {
   }), [text]);
 }
 
-/** 側欄的「拉取要求」區；origin 不是 GitHub 也不是 Azure DevOps 時整區不顯示 */
 export function PrList({ state, selected, onOpen, onNew, onSettings }: {
   state: PullRequests; selected: number | null; onOpen: (n: number) => void; onNew: () => void;
-  /** 打開設定頁的「帳號」區 */
   onSettings: () => void;
 }) {
   const [closed, setClosed] = useState(false);

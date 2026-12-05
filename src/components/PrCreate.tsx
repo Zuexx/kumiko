@@ -9,7 +9,6 @@ interface Props {
   root: string;
   forge: Connected;
   refs: Refs;
-  /** 預設的來源分支；null 用目前分支 */
   initialHead: string | null;
   existing: (head: string) => PrSummary | undefined;
   busy: boolean;
@@ -36,7 +35,6 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
   const [draft, setDraft] = useState(false);
   const [commits, setCommits] = useState<LocalCommit[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  // Azure DevOps：審查者
   const [reviewers, setReviewers] = useState<PersonHit[]>([]);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<PersonHit[] | null>(null);
@@ -55,7 +53,6 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
     return () => { live = false; };
   }, [root, head, base]);
 
-  // 停止輸入 300ms 後才查
   useEffect(() => {
     const query = q.trim();
     setHits(null); setHitErr(null);

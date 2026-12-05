@@ -11,19 +11,15 @@ import { tr } from "../i18n";
 interface Props {
   gh: GhState | null;
   reloadGh: () => Promise<void> | void;
-  /** 最近開啟＋分頁的資料夾，用來認「已在電腦上」 */
   candidates: string[];
   cloneRoot: string;
   cloneByOwner: boolean;
-  /** 回傳是否成功開啟 */
   onOpen: (root: string) => Promise<boolean> | boolean;
   onSettings: () => void;
   toast: (text: string, err?: boolean) => void;
-  /** 設定關掉時加一，用來重抓 Azure DevOps 帳號與清單 */
   rev: number;
 }
 
-// 關掉程式就沒了；先顯示上次的結果，背景再抓
 const cache = new Map<string, RemoteList>();
 const SVC_KEY = "kumiko.remoteService";
 const NAMES: Record<Service, string> = { github: "GitHub", ado: "Azure DevOps" };
@@ -32,7 +28,7 @@ const LANG: Record<string, string> = {
   CSS: "#663399", HTML: "#e34c26", Swift: "#F05138", Kotlin: "#A97BFF", Java: "#b07219", "C#": "#178600", "C++": "#f34b7d", C: "#555555",
 };
 const loadSvc = () => { try { return localStorage.getItem(SVC_KEY); } catch { return null; } };
-const saveSvc = (s: Service) => { try { localStorage.setItem(SVC_KEY, s); } catch { /* 忽略 */ } };
+const saveSvc = (s: Service) => { try { localStorage.setItem(SVC_KEY, s); } catch {} };
 
 type Load = { state: "loading" } | { state: "ok"; list: RemoteList } | { state: "err"; code: string };
 
@@ -73,7 +69,6 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   const root = cloneRoot || (home ? defaultCloneRoot(home, windows) : "");
   const done = async (repo: RemoteRepo, dest: string) => {
     setClone(null);
-    // 下載好的這列馬上標成已在電腦上
     const cur = cache.get(key);
     if (cur) {
       const list = { ...cur, repos: cur.repos.map((r) => (r.key === repo.key ? { ...r, localPath: dest } : r)) };
@@ -140,7 +135,6 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   }
 
   return (
-    // 方向鍵與 Enter 留給這裡的輸入框，不要讓左欄「最近開啟」接到
     <div className="remote" onKeyDown={(e) => { if (["ArrowUp", "ArrowDown", "Enter"].includes(e.key)) e.stopPropagation(); }}>
       <div className="rhead">
         {services.length > 1 ? (

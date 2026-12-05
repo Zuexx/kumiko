@@ -13,7 +13,6 @@ import { Code } from "./Code";
 interface Props {
   path: string;
   load: () => Promise<ConflictFile>;
-  /** 進行中的操作（merge、rebase…），決定兩邊怎麼稱呼 */
   operation: string | null;
   headBranch: string | null;
   defaultView: ConflictView;
@@ -21,11 +20,9 @@ interface Props {
   onSave: (content: string) => void;
   onSide: (side: "ours" | "theirs") => void;
   onClose: () => void;
-  /** 所在分頁是不是目前分頁；不是就不聽鍵盤 */
   active?: boolean;
 }
 
-/** 共同段落超過這麼多行就折起來，只留衝突前後各 CTX 行 */
 const FOLD = 10, CTX = 3;
 
 const BLOCK_MODES: [BlockMode, string][] = [["o", tr("用目前的")], ["t", tr("用合併進來的")], ["ot", tr("兩邊都要（目前在前）")], ["to", tr("兩邊都要（合併在前）")]];
@@ -56,7 +53,6 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
   const left = picks.filter((p) => !isResolved(p)).length;
   const output = parsed && confs.length ? buildText(parsed, picks) : null;
 
-  // 上色：我方、他方、結果各自接成一份文件整段上色（手改的文字框不上色）
   const lang = useMemo(() => langOf(path), [path]);
   const oDoc = useMemo(() => (parsed ? sideDoc(parsed, (c) => c.ours) : null), [parsed]);
   const tDoc = useMemo(() => (parsed ? sideDoc(parsed, (c) => c.theirs) : null), [parsed]);
@@ -97,11 +93,9 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     return () => window.removeEventListener("keydown", key);
   });
 
-  // ---------- 共用片段 ----------
   const code = (t: string, toks?: Tok[]) => <span className="code"><Code text={t} toks={toks} /></span>;
   const tag = (s: "o" | "t") => <span className={`ctag ${s}`}>{s === "o" ? oursName : theirsName}</span>;
 
-  /** 依折疊狀態列出共同段落要顯示的行；null 代表折起來的那一列 */
   const ctxRows = (si: number, lines: string[], first: boolean, last: boolean): (number | null)[] => {
     if (lines.length <= FOLD || open.has(si)) return lines.map((_, k) => k);
     const head = first ? 0 : CTX, tail = last ? 0 : CTX;
@@ -139,7 +133,6 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     <div key={k} className={`cr ${l.from}`}><span className="ln">{ln()}</span><span className="bar" />{code(l.text, tk("r", si, k))}</div>
   ));
 
-  // ---------- 三種版面 ----------
   const renderC = (p: ParsedConflicts) => {
     let on = 0, tn = 0, rn = 0, n = -1;
     return (
@@ -280,7 +273,6 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     );
   };
 
-  // ---------- 外框 ----------
   let body: ReactNode;
   if (err) body = <div className="diffnote">{err}</div>;
   else if (!file) body = <div className="diffnote">{tr("載入中…")}</div>;

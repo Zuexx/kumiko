@@ -7,7 +7,6 @@ import { IcStash } from "./icons";
 import type { TreeMode } from "./Detail";
 import { tr, trn } from "../i18n";
 
-/** 點了暫存裡的某個檔案：hash 是看差異要用的提交（未追蹤檔在第三個父提交） */
 export interface StashFile { key: string; path: string; origPath: string | null; status: string; hash: string }
 
 export interface StashActs {
@@ -62,7 +61,6 @@ const Buttons = ({ stash, busy, acts, small }: { stash: Stash; busy: boolean; ac
   </div>
 );
 
-/** A／B：右側像看提交一樣，上面按鈕、下面檔案清單 */
 export function StashDetail({ repo, stash, treeMode, selectedKey, busy, acts, onFile, onJump, onCopy }: {
   repo: string; stash: Stash; treeMode: TreeMode; selectedKey: string | null; busy: boolean; acts: StashActs;
   onFile: (f: StashFile) => void; onJump: (hash: string) => void; onCopy: (text: string) => void;
@@ -88,7 +86,6 @@ export function StashDetail({ repo, stash, treeMode, selectedKey, busy, acts, on
   );
 }
 
-/** C：在側欄原地展開 */
 export function StashInline({ repo, stash, selectedKey, busy, acts, onFile }: {
   repo: string; stash: Stash; selectedKey: string | null; busy: boolean; acts: StashActs; onFile: (f: StashFile) => void;
 }) {

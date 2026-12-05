@@ -4,7 +4,6 @@ import { hue, initials } from "../themes";
 
 const sized = (url: string, px: number) => url + (url.includes("?") ? "&" : "?") + "s=" + px;
 
-// Azure DevOps 的頭像要帶權杖下載（avatar 以「ado:」開頭）；同一個網址只下載一次，失敗的下次再試
 const adoCache = new Map<string, Promise<string>>();
 function adoAvatar(url: string): Promise<string> {
   let p = adoCache.get(url);
@@ -16,7 +15,6 @@ function adoAvatar(url: string): Promise<string> {
   return p;
 }
 
-/** GitHub／Azure DevOps 頭像；沒有網址或載入失敗時顯示姓名縮寫 */
 export function Avatar({ p, size = 16 }: { p: Person; size?: number }) {
   const [bad, setBad] = useState(false);
   const ado = p.avatar.startsWith("ado:") ? p.avatar.slice(4) : null;

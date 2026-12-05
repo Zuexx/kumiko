@@ -9,14 +9,12 @@ export interface PushRejectedProps {
   view: MergeView;
   rejection: Rejection;
   busy: boolean;
-  /** 所在分頁是不是目前分頁；不是就不聽鍵盤與外部點擊 */
   active?: boolean;
   onForce: () => void;
   onPull: () => void;
   onClose: () => void;
 }
 
-/** 推送被拒：說明遠端有哪些提交會被蓋掉，選強制推送或先拉取合併。 */
 export function PushRejected({ view, rejection: r, busy, active, onForce, onPull, onClose }: PushRejectedProps) {
   const [ack, setAck] = useState(false);
   const remote = r.upstream.split("/")[0];

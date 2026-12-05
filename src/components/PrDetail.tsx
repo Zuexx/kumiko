@@ -19,13 +19,11 @@ import { tr, trn } from "../i18n";
 
 type Tab = "conv" | "commits" | "checks" | "files";
 
-/** Azure DevOps 投票成功後的提示 */
 const VOTE_DONE: Record<number, string> = {
   [VOTES.approve]: tr("已核准"), [VOTES.suggest]: tr("已核准（有建議）"), [VOTES.wait]: tr("已投「等作者修改」"),
   [VOTES.reject]: tr("已拒絕"), [VOTES.none]: tr("已取消投票"),
 };
 
-/** 留言串沒有留言就不顯示 */
 const shown = (t: PrThread) => t.comments.length > 0;
 
 interface Props {
@@ -36,11 +34,9 @@ interface Props {
   active: boolean;
   busy: boolean;
   run: (label: string, fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
-  /** PR 有變動，要重查清單 */
   onChanged: () => void;
   onCheckout: () => void;
   onResolve: () => void;
-  /** 合併成功（問要不要刪遠端分支、擷取） */
   onMerged: () => void;
 }
 
@@ -58,20 +54,15 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const [ver, setVer] = useState(0);
   const [text, setText] = useState("");
   const [wayState, setWayState] = useState<MergeWay>(() => loadMergeWay(allowed));
-  // Azure DevOps 每個 PR 允許的方式可能不同：記住的不在清單裡就用預設
   const way = allowed.includes(wayState) ? wayState : loadMergeWay(allowed);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [voteMenu, setVoteMenu] = useState<{ x: number; y: number } | null>(null);
   const setWay = (w: MergeWay) => { setWayState(w); saveMergeWay(w); };
-  // 逐行留言：正在新增的範圍（掛在 row 那一列底下）
   const [compose, setCompose] = useState<{ path: string; row: number; side: Side; start: number; end: number } | null>(null);
-  // 從對話分頁點「在 <檔案> 第 <行> 行」跳過來，要捲到的串
   const [jumpTo, setJumpTo] = useState<number | null>(null);
   const diffRef = useRef<HTMLDivElement>(null);
-  // 錯誤碼轉白話（不是錯誤碼的文字原樣傳回）
   const say = (e: unknown) => adoErrText(errText(e));
 
-  // 換 PR 時回到對話分頁
   useEffect(() => { setTab("conv"); setDetail(null); setFiles(null); setFilesErr(null); setOpenFile(null); setText(""); setCompose(null); setJumpTo(null); }, [n]);
   useEffect(() => setCompose(null), [openFile]);
   useEffect(() => {
@@ -80,8 +71,6 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     api.prDetail(root, n).then((d) => live && setDetail(d)).catch((e) => live && setErr(say(e)));
     return () => { live = false; };
   }, [root, n, pr.updatedAt, ver]);
-  // Azure DevOps 在對話分頁也要差異，才能判斷逐行留言的程式是否已變更；每個 PR head 只查一次
-  // GitHub 照舊：在檔案分頁、PR 更新或有動作後才查
   const filesKey = ado ? `ado:${ado.sourceCommit}` : `${tab}|${pr.updatedAt}|${ver}`;
   useEffect(() => {
     if (tab !== "files" && !ado) return;
@@ -90,13 +79,11 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     api.prFiles(root, n).then((f) => {
       if (!live) return;
       setFiles(f);
-      // 有新提交時換成新的差異（行號要和留言串對得上）
       if (ado) setOpenFile((o) => (o ? f.find((x) => x.path === o.path && x.patch !== o.patch) ?? o : o));
     }).catch((e) => live && setFilesErr(say(e)));
     return () => { live = false; };
   }, [root, n, filesKey]);
 
-  // 跳到指定的串：差異是非同步載入的，等它出現再捲過去
   useEffect(() => {
     if (jumpTo === null || !openFile) return;
     let tries = 0, raf = 0;
@@ -109,13 +96,11 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     return () => cancelAnimationFrame(raf);
   }, [jumpTo, openFile]);
 
-  // 各檔目前差異的列；索引和 DiffView 的列索引一致（同一份 patch 文字）
   const parsed = useMemo(() => {
     const m = new Map<string, DiffLine[] | null>();
     if (ado) for (const f of files ?? []) m.set(f.path, f.patch === null ? null : parseDiff(f.patch));
     return m;
   }, [files, !!ado]);
-  // 給 threadChanged：檔案清單還沒到當成「無從判斷」，不在清單裡是 undefined
   const linesOf = (path: string) => (!files ? null : parsed.has(path) ? parsed.get(path)! : undefined);
   const threads = useMemo(() => (detail?.threads ?? []).filter(shown), [detail]);
   const counts = useMemo(() => threadCounts(threads), [threads]);
@@ -147,7 +132,6 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     const ok = kind === "approve" ? tr("已核准") : kind === "request-changes" ? tr("已要求修改") : tr("已留言");
     act("pr-review", fn, ok).then((done) => done && setText(""));
   };
-  // 留言串的動作：失敗時丟出，讓留言框保留文字
   const must = async (label: string, fn: () => Promise<unknown>, ok: string) => {
     if (!(await act(label, fn, ok))) throw new Error(label);
   };
@@ -249,9 +233,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     </div>
   );
 
-  // 留言串沒有留言的不顯示（timeline 本身不過濾）
   const items = detail ? timeline(detail).filter((it) => (it.kind !== "thread" && it.kind !== "event") || shown(it.t)) : [];
-  // B、C 版夠寬：檔案分頁左邊放清單、右邊放差異（小樣 A）
   const wide = layout !== "A";
 
   const fileRow = (f: PrFile) => {
@@ -264,7 +246,6 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
       </div>
     );
   };
-  // 差異下方的留言串與新留言框；列索引對應 parseDiff(openFile.patch)
   const inlineFor = (f: PrFile, lines: DiffLine[]) => {
     const { at } = placeThreads(lines, threads, f.path);
     const rows = new Map<number, ReactNode>();
@@ -375,7 +356,6 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
       {failed.length > 0 && <div><button className="btn sm" disabled={busy}
         onClick={() => act("pr-rerun", () => api.prRerunFailed(root, failed), tr("已重新執行失敗的檢查"))}>{tr("重新執行失敗的檢查")}</button></div>}
     </>;
-    // 檔案
     if (ado) return adoFiles();
     if (openFile) return (
       <div className="pr-diff">

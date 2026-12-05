@@ -10,17 +10,14 @@ import { tr } from "../i18n";
 export interface NewRepoProps {
   view: NewRepoView;
   gh: GhState | null;
-  /** 預設放在下載位置；空字串＝預設 */
   cloneRoot: string;
   onOpen: (root: string) => void;
-  /** 打開設定頁的帳號分類 */
   onSettings: () => void;
 }
 
 type StepKey = "init" | "create" | "push";
 interface Step { key: StepKey; label: string; state: "wait" | "run" | "ok" | "err" }
 
-/** 建立新儲存庫：A 對話框、B 歡迎頁左欄就地展開、C 分步驟對話框；三種共用同一份表單狀態 */
 export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoProps) {
   const [shown, setShown] = useState(false);
   const [home, setHome] = useState("");
@@ -72,7 +69,6 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
     api.gitignoreTemplates().then(setTemplates).catch(() => {});
   }, [shown, templates.length]);
 
-  // 擁有者清單：每次打開重抓（組織可能變了）
   useEffect(() => {
     if (!shown || !login) return;
     setOwners([login]); setOwner(login);
@@ -81,7 +77,6 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
     return () => { alive = false; };
   }, [shown, login]);
 
-  // 資料夾狀態：路徑停下來 250ms 才查
   useEffect(() => {
     setDir(null);
     if (!shown || !path) return;
@@ -90,7 +85,6 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
     return () => { alive = false; clearTimeout(t); };
   }, [shown, path]);
 
-  // GitHub 名稱有沒有被用：停下來 400ms 才查；查不到就先放行，建立時 GitHub 會再擋
   useEffect(() => {
     setFree(null);
     if (!shown || !github || !owner || !remoteName) return;
@@ -123,7 +117,6 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
     if (d !== null) setParent(d);
   };
 
-  /** 從第一個還沒成功的步驟往下做；失敗停在那一步 */
   const run = async (list: Step[]) => {
     const set = (k: StepKey, state: Step["state"]) => { list = list.map((s) => (s.key === k ? { ...s, state } : s)); setSteps(list); };
     setErr("");
@@ -160,8 +153,6 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
     }
     void run(list);
   };
-
-  // ---------- 畫面片段 ----------
 
   const cut = path.length - name.trim().length;
   const local = (

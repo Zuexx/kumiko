@@ -11,7 +11,6 @@ const useEsc = (onClose: () => void) => useEffect(() => {
   return () => window.removeEventListener("keydown", k);
 }, [onClose]);
 
-/** 新增工作樹：選現有分支、開新分支，或用遠端分支；資料夾預設放在 <主工作樹>/.worktrees/ 底下 */
 export function AddWorktreeDialog({ list, local, remote, head, initial, onOk, onClose }: {
   list: Worktree[];
   local: string[];
@@ -93,7 +92,6 @@ export function AddWorktreeDialog({ list, local, remote, head, initial, onOk, on
   );
 }
 
-/** 移除工作樹：先查有沒有未提交的變更，有的話紅字警告，要明確確認才用 --force */
 export function RemoveWorktreeDialog({ wt, onOk, onClose }: { wt: Worktree; onOk: (force: boolean) => Promise<void>; onClose: () => void }) {
   useEsc(onClose);
   const [ch, setCh] = useState<WorktreeChanges | null>(null);

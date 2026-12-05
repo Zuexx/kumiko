@@ -10,7 +10,6 @@ interface Props {
   selectedKey: string | null;
   onSelect: (f: FileItem) => void;
   actions?: (f: FileItem) => ReactNode;
-  /** 檔案右鍵 */
   onContext?: (f: FileItem, x: number, y: number) => void;
 }
 

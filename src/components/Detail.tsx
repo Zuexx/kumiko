@@ -19,7 +19,6 @@ function Seg({ mode, set }: { mode: TreeMode; set: (m: TreeMode) => void }) {
   );
 }
 
-/** 提交者頭像；沒有網址或載入失敗時顯示姓名縮寫。size 不給就用 .av 的預設大小 */
 export function CommitAvatar({ name, avatar, size }: { name: string; avatar: string; size?: number }) {
   const [bad, setBad] = useState(false);
   const dim = size ? { width: size, height: size, fontSize: Math.round(size * 0.45) } : undefined;
@@ -28,8 +27,6 @@ export function CommitAvatar({ name, avatar, size }: { name: string; avatar: str
 }
 
 const Avatar = ({ c }: { c: Commit }) => <CommitAvatar name={c.author} avatar={c.avatar} />;
-
-// ---------- 提交詳情 ----------
 
 interface CommitProps {
   repo: string;
@@ -41,7 +38,6 @@ interface CommitProps {
   onJump: (hash: string) => void;
   onCopy: (text: string) => void;
   onFileMenu?: (f: FileChange, x: number, y: number) => void;
-  /** 檔案清單下方的額外內容（例如檔案歷史附的小差異） */
   extra?: ReactNode;
 }
 
@@ -93,8 +89,6 @@ export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedK
   );
 }
 
-// ---------- 進行中的變更 ----------
-
 interface WipProps {
   status: Status;
   headBranch: string | null;
@@ -116,7 +110,6 @@ interface WipProps {
   onCommit: () => void;
   onAbort: () => void;
   onContinue: () => void;
-  /** 橫幅下方的補充提醒（例如合併前自動存入的暫存） */
   note?: string;
   onFileMenu?: (f: WipFile, x: number, y: number) => void;
 }
