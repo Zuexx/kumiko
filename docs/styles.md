@@ -6,6 +6,7 @@
 - 沒在看的分頁用 `.page.hidden { visibility: hidden; }` 疊在同一個位置藏起來，不用 `display: none`：Mac 的 WebView（WebKit）會把藏起來那頁的捲動位置歸零。瀏覽器 e2e 跑的是 Chromium，改成 `display: none` 照樣會過（2026-12-05 實測），只有在 Mac 真 app 上看得出來。
 - 拖曳分支時用到的 `user-select: none`（`merge.css` 的 `[data-branch]`、`body.branch-dragging`）同時寫 `-webkit-user-select: none`，原本的理由是 Mac 的 WebView 不加前綴會在拖曳時選到字。其他地方（包括 `body`）只寫了不帶前綴的；哪個說法對，還沒在 Mac 真 app 驗證。
 - PR 內文的表格（`pr.css` 的 `.md table`）儲存格只在空白處換行（`overflow-wrap: normal`），不用 `anywhere`：`anywhere` 會把欄寬壓到一個字。表格太寬就左右捲動。
+- 欄頭（`.colhead`）用 `isolation: isolate` 把裡面的拖曳把手（`.resizer`，`z-index: 6`）關在欄頭內。拿掉的話，把手會浮到蓋在列表上的差異檢視、衝突編輯器（`.diffview`，`z-index: 5`）上面，擋住右上角的按鈕（e2e：`conflict` 在 1440 寬點「儲存並標記為已解決」「全用合併進來的」）。
 - 歡迎頁主按鈕上的快捷鍵（`.welcome .btn.pri kbd`）沿用按鈕字色，不用全域 `kbd` 的灰字灰框：在紫色底上看不清楚。
 
 ## 類別名稱的範圍
