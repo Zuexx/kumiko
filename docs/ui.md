@@ -1,11 +1,11 @@
 # 畫面元件（`src/components/`）
 
-元件不寫註解。從程式本身看不出來的規則記在這裡；能寫成測試的已經寫成測試，這裡只留測不到或還沒有元件測試的部分。
+元件不寫註解。從程式本身看不出來的規則記在這裡。標「e2e」的由 `e2e/flows/keys-and-drag.ts` 守著（改壞會失敗）；其他的還沒有測試（kumiko 沒有元件測試工具），改到相關程式時要自己看一遍。
 
 ## 分頁
-- 每個分頁的畫面都一直掛著，沒在看的分頁加 `inert` 藏起來（見 `docs/styles.md`）。所以元件的 `active` prop 表示「所在分頁是目前分頁」：`false` 時不聽鍵盤、也不理會外部點擊。直接在 `window` 上聽 Esc 的元件（`CloneDialog`）改用 `closest("[inert]")` 判斷。
+- 每個分頁的畫面都一直掛著，沒在看的分頁加 `inert` 藏起來（見 `docs/styles.md`）。所以元件的 `active` prop 表示「所在分頁是目前分頁」：`false` 時不聽鍵盤、也不理會外部點擊（e2e：合併確認窗）。直接在 `window` 上聽 Esc 的元件（`CloneDialog`）改用 `closest("[inert]")` 判斷。
 - 每個分頁都掛一份分支拖放（`useBranchDrag`），不看 `active` 的話兩個分頁會同時觸發放下。
-- 分支拖放用 pointer 事件，不用 HTML5 拖放，才能自訂游標旁的提示。按住 `[data-branch]` 移動超過 5px 開始拖，放到 `[data-drop]` 上觸發合併；就地改名的輸入框裡拖曳是選字，不是拖分支。放開時瀏覽器還會送一次 `click`，要吞掉，不然會變成「點分支＝聚焦」；沒送的話在下一輪拿掉，不能吃掉之後真的點擊。
+- 分支拖放用 pointer 事件，不用 HTML5 拖放，才能自訂游標旁的提示。按住 `[data-branch]` 移動超過 5px 開始拖（e2e），放到 `[data-drop]` 上觸發合併；就地改名的輸入框裡拖曳是選字，不是拖分支。放開時瀏覽器還會送一次 `click`，要吞掉，不然會變成「點分支＝聚焦」（e2e）；沒送的話在下一輪拿掉，不能吃掉之後真的點擊。
 - 分頁列（`RepoTabs`）按住移動超過 5px 才開始拖；滑到別的分頁上就換位置。放開時瀏覽器還會送一次 `click`，要吞掉，不然會變成點分頁；沒送的話在下一輪拿掉這個旗標。
 - 空白分頁和「找不到這個儲存庫」也用分頁的外框，B、C 版要把分頁畫在同樣的位置。
 
@@ -28,7 +28,7 @@
 `Blame`、`FileHistory`、`Organize` 回傳中央和右欄兩塊，由 `RepoView` 放到各自的位置。危險操作的確認窗加紅色上框。`UndoDialogs`、`AboutDialog`、`Update` 沿用 `MergeConfirm` A 版的外框。
 
 ## 鍵盤與焦點
-- 合併訊息框（`MergeConfirm`）：Enter 換行，Ctrl+Enter 或 ⌘Enter 才送出。
+- 合併訊息框（`MergeConfirm`）：Enter 換行，Ctrl+Enter 或 ⌘Enter 才送出（e2e）。
 - 逐行留言的新留言框（`LineThread`）：Esc 取消，而且不能讓差異檢視的 Esc 跟著關掉。
 - `PrFrame` 的 B、C 版按 Esc 關閉；正在打字，或裡面開著差異檢視（差異自己用 Esc 關）時不關。`FileHistory` C 版同理，差異自己處理 Esc。
 - 整理提交（`Organize`）開著時：⌘Z 退回整理中的上一步，Esc 關掉；`RepoView` 看 `opened` 讓開自己的快捷鍵。
