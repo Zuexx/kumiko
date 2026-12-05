@@ -4,14 +4,9 @@ import { tr, trn } from "../i18n";
 interface Opts {
   canDrop: (source: string, target: string | null) => boolean;
   onDrop: (source: string, target: string, rect: DOMRect) => void;
-  /** 所在分頁是不是目前分頁；每個分頁都掛一份，不擋的話兩個分頁會同時觸發 onDrop */
   active: boolean;
 }
 
-/**
- * 分支拖放：按住 [data-branch] 移動超過 5px 開始拖，放到 [data-drop] 上觸發 onDrop。
- * 用 pointer 事件而不是 HTML5 拖放，才能自訂游標旁的提示。回傳要渲染的提示。
- */
 export function useBranchDrag(opts: Opts): ReactNode {
   const o = useRef(opts);
   o.current = opts;
@@ -22,7 +17,6 @@ export function useBranchDrag(opts: Opts): ReactNode {
     const clear = () => document.querySelectorAll(".drop-hot").forEach((x) => x.classList.remove("drop-hot"));
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || !o.current.active) return;
-      // 就地改名的輸入框裡拖曳是選字，不是拖分支
       if ((e.target as HTMLElement).closest("input, textarea")) return;
       const el = (e.target as HTMLElement).closest<HTMLElement>("[data-branch]");
       if (el) d = { source: el.dataset.branch!, el, x: e.clientX, y: e.clientY, on: false, hot: null };
@@ -53,7 +47,6 @@ export function useBranchDrag(opts: Opts): ReactNode {
       x.el.classList.remove("drag-src");
       clear();
       setGhost(null);
-      // 拖完放開時瀏覽器還會送一次 click，別讓它變成「點分支＝聚焦」；沒送就在下一輪拿掉，不吃掉之後真的點擊
       const eat = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
       window.addEventListener("click", eat, { capture: true, once: true });
       setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);

@@ -230,26 +230,6 @@
       "count": 3
     }
   },
-  "src/hooks/useBranchDrag.tsx": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
-  "src/hooks/useBranchOps.tsx": {
-    "niwa/no-comments": {
-      "count": 7
-    }
-  },
-  "src/hooks/usePullRequests.ts": {
-    "niwa/no-comments": {
-      "count": 12
-    }
-  },
-  "src/hooks/useSyntax.ts": {
-    "niwa/no-comments": {
-      "count": 4
-    }
-  },
   "src/ipc/api.ts": {
     "niwa/no-comments": {
       "count": 17
