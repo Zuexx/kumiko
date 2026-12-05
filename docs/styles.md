@@ -13,6 +13,10 @@
 - Azure DevOps 的 PR 畫面，類別都帶 `pr-`、`prs-`、`pc-` 前綴，或限定在 PR 畫面底下。
 - 逐行留言（差異檢視的「＋」和行內留言串）全部掛在 `.lc` 底下。
 
+## 共用的外框（改一處，好幾個畫面跟著變）
+- `.mconfirm.a`（定義在 `merge.css`）是確認對話框共用的外框，用在 `MergeConfirm`、`ActionConfirm`、`UndoDialogs`、`AboutDialog`、`Update`。改 `merge.css` 的外框時，這五個都要看。
+- `.clone-dlg`（定義在 `remote.css`）是下載對話框的表單樣式，`CloneDialog` 以外，`NewRepo`、`PublishRepo` 也用它的欄位樣式。
+
 ## 語法上色（`syntax.css`、`themes.css`）
 - 顏色變數在 `themes.css`（`--syn-*`），方案由 `data-syntax` 切換：A 柔和（預設）、B 鮮明、C 極簡、`off` 關閉。
 - 方案只設定 `--sk-*` 變數，最近的 `data-syntax` 生效，所以設定頁的縮圖可以各自帶一個方案。

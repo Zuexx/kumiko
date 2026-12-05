@@ -58,6 +58,11 @@ export function findCssComments(source: string): FoundComment[] {
       advanceTo(end);
       continue;
     }
+    if (char === "\\") {
+      sawToken = true;
+      advanceTo(Math.min(index + 2, source.length));
+      continue;
+    }
     if (char === '"' || char === "'") {
       sawToken = true;
       advanceTo(stringEnd(index));
