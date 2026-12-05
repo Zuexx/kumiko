@@ -1,4 +1,3 @@
-/* 建立新儲存庫：表單沿用下載對話框（.clone-dlg）的欄位樣式 */
 .welcome .nr-right, .welcome .nr-dim { min-width: 0; }
 .welcome .nr-dim { opacity: .35; pointer-events: none; transition: opacity .15s; }
 .modal.nr { width: 540px; max-height: calc(100vh - 48px); overflow: auto; gap: 12px; }

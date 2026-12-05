@@ -1,4 +1,3 @@
-/* 多選刪除分支、整理分支、工作樹 */
 .modal.bd { width: 520px; max-height: calc(100vh - 48px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .modal.bd.wide { width: 680px; }
 .modal.bd h3 { margin: 0; }

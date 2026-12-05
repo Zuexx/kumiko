@@ -10,7 +10,7 @@
     "tauri": "tauri",
     "test": "vitest run",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --features bridge",
-    "lint": "eslint . && node lint/niwa/rust-comments.ts && node lint/niwa/suppressions-guard.ts",
+    "lint": "eslint . && node lint/niwa/rust-comments.ts && node lint/niwa/css-comments.ts && node lint/niwa/suppressions-guard.ts",
     "lint:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --features bridge -- -D warnings",
     "check": "pnpm build && pnpm lint && vitest run && pnpm lint:rust",
     "release": "node scripts/release.ts",
