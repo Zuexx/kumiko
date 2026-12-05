@@ -1,5 +1,3 @@
-// 出版腳本用的純函式：算下一個版號、檢查能不能出版。
-
 export type RepoState = { branch: string; dirty: boolean; behind: number; ahead: number };
 
 const BETA = /^(\d+)\.(\d+)\.(\d+)-beta\.(\d+)$/;
@@ -10,7 +8,6 @@ function parse(v: string): number[] {
   return m.slice(1).map(Number);
 }
 
-/** bump 省略＝beta 加一；patch／minor／major 進位後從 beta.1 開始；也可直接給 X.Y.Z-beta.N。 */
 export function nextVersion(current: string, bump: string = "beta"): string {
   const [x, y, z, n] = parse(current);
   switch (bump) {
@@ -24,7 +21,6 @@ export function nextVersion(current: string, bump: string = "beta"): string {
   }
 }
 
-/** null＝可以出版；否則回中文原因。 */
 export function checkClean(s: RepoState): string | null {
   if (s.branch !== "main") return `目前在「${s.branch}」，出版只能在 main 上做。`;
   if (s.dirty) return "工作目錄有未提交的變更，請先提交或收起來。";
@@ -33,19 +29,15 @@ export function checkClean(s: RepoState): string | null {
   return null;
 }
 
-/** 要執行的程式：Windows 的 pnpm 是 pnpm.cmd，Node 規定 .cmd 要透過 shell；
- *  其他指令不走 shell，否則含空白的參數（例如提交訊息）會被拆開。 */
 export function commandFor(cmd: string, platform: string): { file: string; shell: boolean } {
   if (platform === "win32" && cmd === "pnpm") return { file: "pnpm.cmd", shell: true };
   return { file: cmd, shell: false };
 }
 
-/** 提交與 tag 一起推送：要嘛都上去，要嘛都沒上去 */
 export function pushArgs(tag: string): string[] {
   return ["push", "--atomic", "origin", "main", tag];
 }
 
-/** 改完檔案後某一步失敗時，告訴 user 現在的狀態與下一步。stage＝最後成功的那一步。 */
 export function recoveryHint(stage: "files" | "commit" | "tag", tag: string): string {
   switch (stage) {
     case "files":

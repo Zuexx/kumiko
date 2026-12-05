@@ -1,14 +1,4 @@
 {
-  "scripts/release.ts": {
-    "niwa/no-comments": {
-      "count": 3
-    }
-  },
-  "scripts/version.ts": {
-    "niwa/no-comments": {
-      "count": 6
-    }
-  },
   "src/App.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 10

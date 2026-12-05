@@ -6,7 +6,7 @@
 共用的流程與規則（最高原則、grill-me → pstack、TDD、worktree、PR、實測、不寫註解）見 Home（`../`）的 `docs/workflow.md` 和 `docs/coding-standards.md`。skills 在 Home 的 `.claude/skills/`，session 從 Home 開。這裡只寫本專案專屬的：
 - 測試：後端 `pnpm test:rust`（src-tauri/src/commands_tests.rs，在暫存目錄建真的 git 儲存庫）；前端純邏輯 `pnpm test`（vitest，`*.test.ts`）
 - 實測：`pnpm e2e:browser`（Mac、Windows、CI：瀏覽器＋bridge 跑真的後端，見 `docs/e2e.md`）；真 app 的 `pnpm e2e` 只能在 Windows 跑
-- 發版：`pnpm release`，一定先問 user
+- 發版：`pnpm release [beta|patch|minor|major|X.Y.Z-beta.N]`（省略＝beta 加一），一定先問 user。流程：檢查 → 跑測試 → 改版號 → 提交、打 tag → 推送（推 tag 會觸發雲端打包）
 - grill-me 額外分支：權杖失效、衝突中、空儲存庫、大儲存庫；git 狀態絕對不能被弄壞
 - 拷問改動：動到 git 操作或復原邏輯的改動，一律開獨立審查 session
 
