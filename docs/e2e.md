@@ -27,6 +27,7 @@
 - `s.find`／`wait`／`click` 的文字比對是「包含」：「極簡」也會比對到「石墨極簡」。selector 要限定在那一區（例如 `.settings-opt:has(.syn-thumb)`、`.lang-seg button:nth-child(2)`）。
 - 等狀態，不要等時間：操作完先等畫面上看得到的結果（例如側欄的分支消失、「已復原」的 toast、按鈕變成可以按），再用 git 檢查。瀏覽器模式比 WebDriver 快很多，靠時間差的流程會在這裡失敗。
 - 用 `s.exec` 直接呼叫 DOM 的 `.click()` 時，不會等按鈕可以按；按鈕在 `busy` 時是 `disabled`，點了沒反應。非得這樣點，先 `s.wait("… .btn:not(:disabled)", …)`。
+- 切到還沒開過的分頁後，先等那頁讀完（例如 `.page:not(.hidden) .rows .row`）再拖曳或量位置：讀完工具列才出現，整個版面往下移，拖曳會用到舊座標（`tabs` 在 Windows CI 踩過）。
 - WebDriver 的 `clear` 不會觸發 React 的 `onChange`；要取代輸入框裡的字，用快捷鍵全選後直接 `keys(...)`（見 `palette`）。
 - `keys("Control", …)` 在瀏覽器模式是「主要修飾鍵」：Mac 上按 ⌘，Windows 上按 Ctrl。
 
