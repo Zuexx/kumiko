@@ -62,7 +62,7 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .side .empty { padding: 2px 14px; color: var(--muted); font-size: 12px; }
 
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
-.colhead { display: grid; height: 28px; align-items: center; font-size: 11px; color: var(--muted); letter-spacing: .04em; border-bottom: 1px solid var(--line); background: var(--panel2); flex: none; }
+.colhead { isolation: isolate; display: grid; height: 28px; align-items: center; font-size: 11px; color: var(--muted); letter-spacing: .04em; border-bottom: 1px solid var(--line); background: var(--panel2); flex: none; }
 .colhead > div { padding: 0 10px; white-space: nowrap; position: relative; height: 100%; display: flex; align-items: center; min-width: 0; }
 .scroller { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; outline: none; }
 .rows { position: relative; }
