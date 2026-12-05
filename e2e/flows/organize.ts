@@ -1,6 +1,7 @@
 import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
+import { sleep } from "../driver.ts";
 
 export default async ({ s, shot, open, prefs, log }: Ctx) => {
   const r = Repo.basic("organize");
@@ -9,7 +10,26 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   const subjects = () => r.git("log", "--format=%s", "main..feature").split("\n");
   expect(subjects(), ["feature 三", "feature 二", "feature 一"], "整理前");
   await open(r.dir);
+  const badge = () => s.exec<string | null>("return [...document.querySelectorAll('button.tb')].find((b) => b.textContent.includes('整理提交'))?.querySelector('.badge')?.textContent ?? null;");
 
+  expect(await badge(), "3", "整理提交的數字是 3");
+  await s.click("button.tb", "整理提交");
+  await s.wait(".org-dialog", "整理 feature 的提交");
+  await s.wait(".org-summary", "還沒有任何改變");
+  await s.keys("Escape");
+  await s.gone(".org-dialog");
+  await s.click("button.tb", "整理提交");
+  await s.wait(".org-dialog", "整理 feature 的提交");
+  await s.click(".org-list .ci", "feature 二");
+  await s.click(".org-list .ci:nth-child(3) input[type=checkbox]");
+  await s.click(".org-tools button", "合併成一筆（2）");
+  await s.wait(".org-summary", "3 筆 → 2 筆");
+  await s.click(".org-dialog .org-summary");
+  await s.keys("Control", "z");
+  await s.wait(".org-summary", "還沒有任何改變");
+  log("Esc 關掉整理；Ctrl+Z 退回上一步");
+  await s.keys("Escape");
+  await s.gone(".org-dialog");
   await s.click("button.tb", "整理提交");
   await s.wait(".org-dialog", "整理 feature 的提交");
   await s.wait(".org-summary", "還沒有任何改變");
@@ -26,6 +46,12 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.wait(".toast", "已整理：3 筆 → 2 筆");
   expect(subjects(), ["feature 三", "feature 一"], "套用後");
   expect(r.git("show", "feature:src/feat.ts"), "export const f = 3;", "套用後內容不變");
+  await s.wait(".rows .row.sel", "feature 三");
+  expect(await s.exec("return document.querySelector('.rows .row.sel .msg').textContent;"), "feature 三", "套用後選到新的 HEAD");
+  await s.wait(".toast", "已整理");
+  for (let i = 0; i < 50 && (await badge()) !== "2"; i++) await sleep(100);
+  expect(await badge(), "2", "整理提交的數字跟著變成 2");
+  log("套用後選到新的 HEAD，按鈕上的數字更新");
 
   await s.click("button.tb", "復原");
   await s.wait(".toast", "已復原");
