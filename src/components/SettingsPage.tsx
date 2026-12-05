@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { homeDir, pickFolder } from "../ipc/native";
 import type { GhState } from "../ipc/api";
 import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
@@ -14,6 +14,9 @@ import { AppIcon, CopyVersion, useAboutInfo } from "./AboutDialog";
 import { osLabel } from "../about";
 import { loadLang, tr } from "../i18n";
 import { LANG_ORDER, langLabel, switchLang, sysLang } from "../lang";
+import { useLoad } from "../hooks/useLoad";
+import { useScrollToSection } from "../hooks/useScrollToSection";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 
 interface Props {
   values: Settings;
@@ -28,15 +31,14 @@ interface Props {
 const SEC_ICON: Record<SectionId, ReactNode> = { look: <IcPalette />, layout: <IcLayout />, confirm: <IcShield />, sync: <IcFetch />, acct: <IcUser />, about: <IcInfo /> };
 
 export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh, onAbout }: Props) {
-  const [cur, setCur] = useState<SectionId>("look");
+  const [cur, setCur] = useState<SectionId>(section ?? "look");
+  const [jumped, setJumped] = useState(section);
+  if (jumped !== section) { setJumped(section); if (section) setCur(section); }
   const body = useRef<HTMLDivElement>(null);
   const secs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".overlay")) { e.preventDefault(); onClose(); } };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape" && !document.querySelector(".overlay")) { e.preventDefault(); onClose(); } });
+  useScrollToSection(body, (id: SectionId) => secs.current[id], section);
 
   const onScroll = () => {
     const el = body.current;
@@ -48,10 +50,6 @@ export function SettingsPage({ values, onChange, onClose, section, gh, reloadGh,
     const el = body.current, sec = secs.current[id];
     if (el && sec) el.scrollTo({ top: sec.offsetTop - el.offsetTop - 10, behavior: "smooth" });
   };
-  useEffect(() => {
-    const el = body.current, sec = section && secs.current[section];
-    if (el && sec) { el.scrollTop = sec.offsetTop - el.offsetTop - 10; setCur(section!); }
-  }, [section]);
   const reset = () => (Object.keys(SETTING_DEFAULTS) as SettingKey[]).forEach((k) => onChange(k, SETTING_DEFAULTS[k]));
 
   return (
@@ -145,8 +143,7 @@ function FetchSetting({ value, onChange }: { value: FetchInterval; onChange: (v:
 }
 
 function CloneSetting({ root, byOwner, onRoot, onByOwner }: { root: string; byOwner: boolean; onRoot: (v: string) => void; onByOwner: (v: boolean) => void }) {
-  const [home, setHome] = useState("");
-  useEffect(() => { homeDir().then(setHome).catch(() => {}); }, []);
+  const home = useLoad("home", homeDir).data ?? "";
   const def = defaultCloneRoot(home, home.includes("\\"));
   const shown = root || (home ? def : "~/Documents/GitHub");
   const change = async () => {

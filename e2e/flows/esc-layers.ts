@@ -5,6 +5,7 @@ import { expect } from "../expect.ts";
 
 export default async ({ s, open, prefs, log }: Ctx) => {
   const r = Repo.basic("esc-layers");
+  r.git("switch", "-q", "feature");
   r.write("src/app.ts", "export const a = 2;\n");
   r.write("logs/debug.log", "d\n");
   await open(r.dir);
@@ -62,4 +63,26 @@ export default async ({ s, open, prefs, log }: Ctx) => {
     expect(await card(), { diff: false, card: false }, `第 ${round + 1} 次：第二次 Esc 才關差異`);
   }
   log("忽略小卡（檔案選單 C）開在差異上：同樣一次只關最上層");
+
+  const org = async () => ({ file: !!(await s.find(".diffview, .fh, .blame")), org: !!(await s.find(".org-inplace, .org-dialog")) });
+  for (const view of ["B", "A"]) {
+    await prefs({ "kumiko.organizeView": view });
+    for (const [round, [tab, settle]] of ([[null, 0], [null, 1500], ["逐行追溯", 0], ["檔案歷史", 1500]] as const).entries()) {
+      await s.click(".rows .row.wip");
+      await s.click(".detail .tn", "app.ts");
+      await s.wait(".diffview");
+      if (tab) await s.click(".ftabs button", tab);
+      await s.click("button.tb", "整理提交");
+      await s.wait(view === "B" ? ".org-inplace" : ".org-dialog");
+      if (settle) await sleep(settle);
+      const what = `第 ${round + 1} 次（整理 ${view}、${tab ?? "差異"}）`;
+      await s.keys("Escape");
+      await sleep(400);
+      expect(await org(), { file: view === "A", org: view === "B" }, `${what}：第一次 Esc 只關最上層`);
+      await s.keys("Escape");
+      await sleep(400);
+      expect(await org(), { file: false, org: false }, `${what}：第二次 Esc 才關下面那層`);
+    }
+  }
+  log("整理提交和差異、逐行追溯、檔案歷史疊在一起：B 先關檔案，A 先關整理對話框");
 };

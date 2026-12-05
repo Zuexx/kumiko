@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, errText, type Commit, type FileHistory as History, type HistoryEntry } from "../ipc/api";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { api, type Commit, type HistoryEntry } from "../ipc/api";
 import { parseDiff } from "../diff";
 import { gapsBetween, historyNote, type HistoryView } from "../history";
 import { relTime } from "../themes";
@@ -9,6 +9,8 @@ import { IcClose } from "./icons";
 import { tr } from "../i18n";
 import { langOf } from "../syntax";
 import { useDiffTokens } from "../hooks/useSyntax";
+import { useLoad } from "../hooks/useLoad";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import { Code } from "./Code";
 
 const LIMIT = 1000;
@@ -35,14 +37,8 @@ function Stat({ e }: { e: HistoryEntry }) {
 }
 
 function MiniDiff({ path, load }: { path: string; load: () => Promise<{ text: string; binary: boolean }> }) {
-  const [text, setText] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    setText(null); setErr(null);
-    load().then((d) => live && setText(d.binary ? "" : d.text)).catch((e) => live && setErr(errText(e)));
-    return () => { live = false; };
-  }, [load]);
+  const { data, err } = useLoad(load, load);
+  const text = data && (data.binary ? "" : data.text);
   const lines = useMemo(() => (text ? parseDiff(text) : []), [text]);
   const shown = useMemo(() => lines.slice(0, MINI_LINES), [lines]);
   const toks = useDiffTokens(shown, useMemo(() => langOf(path), [path]));
@@ -60,18 +56,12 @@ function MiniDiff({ path, load }: { path: string; load: () => Promise<{ text: st
 }
 
 export function useFileHistory(p: FileHistoryProps | null): { center: ReactNode; detail: ReactNode } | null {
-  const [data, setData] = useState<History | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [sel, setSel] = useState(0);
   const repo = p?.repo, path = p?.path, rev = p?.rev;
-
-  useEffect(() => {
-    if (!repo || !path) return;
-    let live = true;
-    setData(null); setErr(null); setSel(0);
-    api.fileHistory(repo, path, rev ?? null, LIMIT).then((d) => live && setData(d)).catch((e) => live && setErr(errText(e)));
-    return () => { live = false; };
-  }, [repo, path, rev]);
+  const key = repo && path ? `${repo}\n${rev ?? ""}\n${path}` : null;
+  const { data, err } = useLoad(key, () => api.fileHistory(repo!, path!, rev ?? null, LIMIT));
+  const [sel, setSel] = useState(0);
+  const [selFor, setSelFor] = useState(key);
+  if (selFor !== key) { setSelFor(key); setSel(0); }
 
   const entry = data?.entries[sel];
   const load = useCallback((ws: boolean) => api.diff(repo!, "commit", entry!.path, entry!.origPath, entry!.commit.hash, ws),
@@ -80,14 +70,7 @@ export function useFileHistory(p: FileHistoryProps | null): { center: ReactNode;
   const gaps = useMemo(() => (data && p?.view === "B" ? gapsBetween(data.entries.map((e) => e.commit.hash), p.graph) : []),
     [data, p?.view, p?.graph]);
 
-  const onClose = p?.onClose;
-  const listensEsc = !!p && p.active && p.view !== "C";
-  useEffect(() => {
-    if (!listensEsc) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose?.(); };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [listensEsc, onClose]);
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape") p?.onClose(); }, { enabled: !!p && p.active && p.view !== "C" });
 
   if (!p) return null;
   const n = data?.entries.length ?? 0;

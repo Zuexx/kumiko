@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useRef, useState, type MouseEvent } from "react";
 import { api, errText, type OrgRange, type OrgResult } from "../ipc/api";
 import { chip, init, move, moveTo, reset, reword, squash, summary, toGroups, toggleDrop, undo, unsquash, type OrgItem, type OrgState, type OrganizeView } from "../organize";
 import { isTypingTarget } from "../undo";
 import { tr } from "../i18n";
+import { useLoad } from "../hooks/useLoad";
+import { useFollowHead } from "../hooks/useFollowHead";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 
 interface Session { range: OrgRange; s: OrgState; sel: Set<string>; editing: string | null }
 
@@ -10,6 +13,7 @@ export interface OrganizeOpts {
   root: string | null;
   view: OrganizeView;
   active: boolean;
+  fileOpen: boolean;
   busy: boolean;
   headHash: string | null;
   stamp: string;
@@ -19,33 +23,20 @@ export interface OrganizeOpts {
 }
 
 export function useOrganize(o: OrganizeOpts) {
-  const [count, setCount] = useState(0);
+  const count = useLoad(o.root, () => api.organizeCount(o.root!).catch(() => 0), { refresh: o.stamp }).data ?? 0;
   const [ses, setSes] = useState<Session | null>(null);
-  const waitFrom = useRef<string | null>(null);
+  const followHead = useFollowHead(o.headHash, o.onSelect);
 
-  useEffect(() => {
-    if (!o.root) return;
-    let live = true;
-    api.organizeCount(o.root).then((n) => live && setCount(n)).catch(() => live && setCount(0));
-    return () => { live = false; };
-  }, [o.root, o.stamp]);
-
-  useEffect(() => {
-    if (waitFrom.current && o.headHash && o.headHash !== waitFrom.current) {
-      waitFrom.current = null;
-      o.onSelect(o.headHash);
-    }
-  }, [o.headHash]);
-
+  const { root, toast } = o;
   const open = useCallback(async (focus?: string) => {
-    if (!o.root) return;
+    if (!root) return;
     try {
-      const range = await api.organizeRange(o.root);
-      if (range.blocked) return o.toast(range.blocked, true);
+      const range = await api.organizeRange(root);
+      if (range.blocked) return toast(range.blocked, true);
       const sel = new Set(focus && range.commits.some((c) => c.sha === focus) ? [focus] : []);
       setSes({ range, s: init(range.commits), sel, editing: null });
-    } catch (e) { o.toast(errText(e), true); }
-  }, [o.root, o.toast]);
+    } catch (e) { toast(errText(e), true); }
+  }, [root, toast]);
 
   const close = () => setSes(null);
   const edit = (f: (s: OrgState) => OrgState, sel?: Set<string>) =>
@@ -76,19 +67,19 @@ export function useOrganize(o: OrganizeOpts) {
       r.emptied ? tr("{n} 筆整理後沒有改動，已一併拿掉。", { n: r.emptied }) : "",
       r.stashKept ? tr("未提交的改動放回時衝突，留在暫存區。") : "",
     ].filter(Boolean).join(" "));
-    waitFrom.current = range.head;
+    followHead(range.head);
   };
 
-  useEffect(() => {
-    if (!ses || !o.active) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (isTypingTarget(document.activeElement)) return;
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") { e.preventDefault(); edit(undo); }
-      else if (e.key === "Escape" && !ses.editing) close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  useWindowEvent("keydown", (e) => {
+    if (!ses || isTypingTarget(document.activeElement)) return;
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") { e.preventDefault(); edit(undo); }
+  }, { enabled: !!ses && o.active });
+  useWindowEvent("keydown", (e) => {
+    if (e.key !== "Escape" || !ses || ses.editing || isTypingTarget(document.activeElement)) return;
+    if (o.view === "B" && o.fileOpen) return;
+    e.stopPropagation();
+    close();
+  }, { enabled: !!ses && o.active, capture: true });
 
   const parts = ses ? partsOf({ ses, setSes, edit, busy: o.busy, onApply: apply, onClose: close }) : null;
   const v = o.view;

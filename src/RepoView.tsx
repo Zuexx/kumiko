@@ -320,7 +320,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     }
   }, [repo, refresh, toast, prs.refresh, loadRemoteTags]);
 
-  const org = useOrganize({ root: repo?.root ?? null, view: organizeView, active, busy: !!busy, headHash: refs?.headHash ?? null,
+  const org = useOrganize({ root: repo?.root ?? null, view: organizeView, active, fileOpen: !!diffTarget, busy: !!busy, headHash: refs?.headHash ?? null,
     stamp: `${status?.operation}|${refs?.headBranch}|${refs?.refs.map((r) => r.hash).join()}`, run, toast, onSelect: jump });
   const ops = useBranchOps({ root, refs, busy: !!busy, run, toast, onOpenPath, onCloseRoot, onToggleHidden: (names) => setHidden((h) => toggleHidden(h, names)) });
 

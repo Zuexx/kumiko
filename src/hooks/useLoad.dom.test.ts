@@ -108,4 +108,65 @@ describe("useLoad", () => {
     await act(async () => h.calls[1].resolve("A2"));
     expect(h.last()).toMatchObject({ data: "A2", loading: false });
   });
+
+  describe("refresh", () => {
+    function refreshHarness() {
+      const calls: Pending[] = [];
+      const seen: Loaded<string>[] = [];
+      function Probe({ k, v }: { k: string; v: number }) {
+        seen.push(useLoad(k, () => new Promise<string>((resolve, reject) => calls.push({ key: `${k}${v}`, resolve, reject })), { refresh: v }));
+        return null;
+      }
+      root = createRoot(document.createElement("div"));
+      const render = (k: string, v: number) => act(() => root!.render(createElement(Probe, { k, v })));
+      return { calls, last: () => seen[seen.length - 1], render };
+    }
+
+    it("同一個 key 換了 refresh：重新載入，載入完成前保留目前資料", async () => {
+      const h = refreshHarness();
+      await h.render("a", 1);
+      await act(async () => h.calls[0].resolve("A1"));
+      await h.render("a", 2);
+      expect(h.calls.map((c) => c.key)).toEqual(["a1", "a2"]);
+      expect(h.last()).toMatchObject({ data: "A1", loading: true });
+      await act(async () => h.calls[1].resolve("A2"));
+      expect(h.last()).toMatchObject({ data: "A2", loading: false });
+    });
+
+    it("refresh 沒變就不重新載入", async () => {
+      const h = refreshHarness();
+      await h.render("a", 1);
+      await act(async () => h.calls[0].resolve("A1"));
+      await h.render("a", 1);
+      expect(h.calls).toHaveLength(1);
+    });
+
+    it("key 和 refresh 一起換：只載入一次，不保留舊 key 的資料", async () => {
+      const h = refreshHarness();
+      await h.render("a", 1);
+      await act(async () => h.calls[0].resolve("A1"));
+      await h.render("b", 2);
+      expect(h.calls.map((c) => c.key)).toEqual(["a1", "b2"]);
+      expect(h.last()).toMatchObject({ data: null, loading: true });
+    });
+
+    it("refresh 重新載入失敗：保留目前資料，顯示錯誤", async () => {
+      const h = refreshHarness();
+      await h.render("a", 1);
+      await act(async () => h.calls[0].resolve("A1"));
+      await h.render("a", 2);
+      await act(async () => h.calls[1].reject("boom"));
+      expect(h.last()).toMatchObject({ data: "A1", err: "boom", loading: false });
+    });
+
+    it("失敗後再 refresh：載入中就清掉錯誤，保留目前資料", async () => {
+      const h = refreshHarness();
+      await h.render("a", 1);
+      await act(async () => h.calls[0].resolve("A1"));
+      await h.render("a", 2);
+      await act(async () => h.calls[1].reject("boom"));
+      await h.render("a", 3);
+      expect(h.last()).toMatchObject({ data: "A1", err: null, loading: true });
+    });
+  });
 });

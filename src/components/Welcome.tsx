@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type RepoSummary } from "../ipc/api";
+import { useMemo, useRef, useState } from "react";
 import type { RecentRepo } from "../recent";
 import { relTime } from "../themes";
 import { IcBranch, IcClose, IcFolder, IcPalette, IcSearch } from "./icons";
@@ -7,6 +6,7 @@ import { RemoteRepos } from "./RemoteRepos";
 import { useNewRepo, type NewRepoProps } from "./NewRepo";
 import { tr } from "../i18n";
 import { UpdatePill } from "./Update";
+import { useRepoSummaries } from "../hooks/useRepoSummaries";
 
 interface Props {
   recent: RecentRepo[];
@@ -25,24 +25,16 @@ const FILTER_AT = 6;
 
 export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, mac, onSettings, remote, newRepo }: Props) {
   const nr = useNewRepo(newRepo);
-  const [sums, setSums] = useState<Record<string, RepoSummary>>({});
+  const sums = useRepoSummaries(recent);
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let alive = true;
-    for (const r of recent) {
-      api.repoSummary(r.root).then((s) => alive && setSums((m) => ({ ...m, [r.root]: s }))).catch(() => {});
-    }
-    return () => { alive = false; };
-  }, [recent]);
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
     return t ? recent.filter((r) => r.name.toLowerCase().includes(t) || r.root.toLowerCase().includes(t)) : recent;
   }, [recent, q]);
-  useEffect(() => setCur(0), [q]);
+  const search = (v: string) => { setQ(v); setCur(0); };
 
   const onKey = (e: React.KeyboardEvent) => {
     if (nr.shown || (e.target as HTMLElement).closest("input, select, textarea")) return;
@@ -88,7 +80,7 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
               <h4>{tr("最近開啟")}</h4>
               {recent.length >= FILTER_AT && (
                 <label className="rfilter"><IcSearch />
-                  <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("篩選")} spellCheck={false} />
+                  <input autoFocus value={q} onChange={(e) => search(e.target.value)} placeholder={tr("篩選")} spellCheck={false} />
                 </label>
               )}
             </div>

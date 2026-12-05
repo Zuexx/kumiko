@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useRef, useState, type ReactNode } from "react";
 import type { Commit, PrSummary, Stash } from "../ipc/api";
 import { stashLabel } from "../stash";
 import { checkSummary, CK_ICON, prNum } from "../pr";
@@ -6,6 +6,8 @@ import { edgeLit, type RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
 import { IcHead, IcLocal, IcRemote, IcTag } from "./icons";
 import { Resizer } from "./ui";
+import { useResizeObserver } from "../hooks/useResizeObserver";
+import { useNearEnd, useRevealRow, type ScrollRequest } from "../hooks/useGraphScroll";
 import { dateLocale, tr } from "../i18n";
 
 export interface GraphRowData {
@@ -36,7 +38,7 @@ interface Props {
   focus: { set: Set<string>; fork: Set<string> } | null;
   matches: Set<string> | null;
   wipText: string;
-  scrollTo: { hash: string; n: number } | null;
+  scrollTo: ScrollRequest | null;
   onSelect: (hash: string) => void;
   onMove: (delta: number) => void;
   onPill: (p: Pill, dbl: boolean) => void;
@@ -71,28 +73,12 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
   const X = (c: number) => REFW + W * 0.9 + c * W;
   const color = (i: number) => T.palette[i % T.palette.length];
 
-  useLayoutEffect(() => {
-    const el = sc.current!;
-    const ro = new ResizeObserver(() => setView({ top: el.scrollTop, h: el.clientHeight }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!props.scrollTo) return;
-    const i = rows.findIndex((r) => r.hash === props.scrollTo!.hash);
-    const el = sc.current;
-    if (i < 0 || !el) return;
-    const y = i * R;
-    if (y < el.scrollTop || y + R > el.scrollTop + el.clientHeight) {
-      el.scrollTop = Math.abs(y - el.scrollTop) > el.clientHeight * 2 ? y - el.clientHeight / 3 : y < el.scrollTop ? y : y + R - el.clientHeight;
-    }
-  }, [props.scrollTo]);
+  useResizeObserver(sc, (el) => setView({ top: el.scrollTop, h: el.clientHeight }));
+  useRevealRow(sc, props.scrollTo, (hash) => rows.findIndex((r) => r.hash === hash), R);
 
   const first = Math.max(0, Math.floor(view.top / R) - OVERSCAN);
   const last = Math.min(rows.length - 1, Math.ceil((view.top + view.h) / R) + OVERSCAN);
-  const { onNearEnd } = props;
-  useEffect(() => { onNearEnd?.(rows.length - 1 - last); }, [last, rows.length, onNearEnd]);
+  useNearEnd(rows.length, last, props.onNearEnd);
   const dimmed = (h: string) => (focus ? !focus.set.has(h) : matches ? !matches.has(h) : false);
 
   const curve = (xa: number, ya: number, xb: number, yb: number, down: boolean) => {
