@@ -20,7 +20,7 @@ export class PwDriver implements Driver {
   }
 
   static async start(browser: Browser, url: string, shim: ShimConfig): Promise<PwDriver> {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-TW" });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-TW", permissions: ["clipboard-read", "clipboard-write"] });
     await context.addInitScript(installShim, shim);
     const page = await context.newPage();
     await page.goto(url);
