@@ -64,14 +64,14 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await s.wait(".conflictview .ccount", "還有 2 處衝突");
   await s.click(".conflictview .seg span", "三窗格");
   await s.click(".conflictview .ca-pane .ph button", "全部用這邊");
-  await s.wait(".conflictview .diffhead .btn.pri", "儲存並標記為已解決");
+  await s.wait(".conflictview .diffhead .btn.pri:not(:disabled)", "儲存並標記為已解決");
   await s.exec(`document.querySelector(".conflictview .diffhead .btn.pri").click();`);
   await s.wait(".conflictview .path", "src/app.ts");
   await until(() => !r.git("diff", "--name-only", "--diff-filter=U").includes("README.md"));
   expect(r.git("show", ":README.md"), lines({ 2: "main 的第 2 行", 11: "main 的第 11 行" }).trimEnd(), "README 用目前這邊");
   log("儲存後自動跳到下一個衝突檔案");
 
-  await s.wait(".conflictview .diffhead .btn", "全用合併進來的");
+  await s.wait(".conflictview .diffhead .btn:not(:disabled)", "全用合併進來的");
   await s.exec(`[...document.querySelectorAll(".conflictview .diffhead .btn")].find((b) => b.textContent === "全用合併進來的").click();`);
   await s.gone(".conflictview");
   await until(() => r.git("diff", "--name-only", "--diff-filter=U") === "");
