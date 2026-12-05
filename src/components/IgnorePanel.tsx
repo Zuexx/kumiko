@@ -1,18 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, errText, type IgnoreHit } from "../ipc/api";
+import { useRef, useState } from "react";
+import { api } from "../ipc/api";
+import { useLoad } from "../hooks/useLoad";
+import { useEscapeClosesTopLayer, useWindowEvent } from "../hooks/useWindowEvent";
+import { clampToViewport, usePlacement } from "../hooks/usePlacement";
 import type { IgnoreRule } from "../fileMenu";
 import { tr } from "../i18n";
 
 function useIgnoreHits(repo: string, rules: IgnoreRule[]) {
-  const [hits, setHits] = useState<IgnoreHit[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const key = rules.map((r) => r.pattern).join("\n");
-  useEffect(() => {
-    let live = true;
-    setHits(null); setErr(null);
-    api.ignorePreview(repo, key.split("\n")).then((h) => live && setHits(h)).catch((e) => live && setErr(errText(e)));
-    return () => { live = false; };
-  }, [repo, key]);
+  const patterns = rules.map((r) => r.pattern);
+  const { data: hits, err } = useLoad(`${repo}\n${patterns.join("\n")}`, () => api.ignorePreview(repo, patterns));
   return { hits, err };
 }
 
@@ -31,9 +27,10 @@ export function IgnoreDialog({ repo, rules, onAdd, onClose }: IgnoreProps) {
   const [untrack, setUntrack] = useState(true);
   const hit = hits?.[pick];
   const submit = () => { onAdd(rules[pick].pattern, untrack && !!hit?.tracked.length); onClose(); };
+  useEscapeClosesTopLayer(onClose);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal ignore-dlg" tabIndex={-1} autoFocus onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter") submit(); }}>
+      <div className="modal ignore-dlg" tabIndex={-1} autoFocus onKeyDown={(e) => { if (e.key === "Enter") submit(); }}>
         <h3>{tr("加入忽略清單")}</h3>
         <p>{tr("寫進儲存庫根目錄的 .gitignore，之後 Git 不會再列出符合的檔案。")}</p>
         {rules.map((r, i) => {
@@ -68,18 +65,9 @@ export function IgnoreCard({ repo, rules, onAdd, onClose, x, y }: IgnoreProps & 
   const { hits, err } = useIgnoreHits(repo, rules);
   const [pick, setPick] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x, y });
-  useLayoutEffect(() => {
-    const r = ref.current!.getBoundingClientRect();
-    setPos({ x: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)), y: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) });
-  }, [x, y]);
-  useEffect(() => {
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
-  }, [onClose]);
+  const pos = usePlacement(ref, `${x},${y}`, (el) => clampToViewport(el, x, y, 8)) ?? { x, y };
+  useWindowEvent("mousedown", (e) => { if (!ref.current?.contains(e.target as Node)) onClose(); });
+  useEscapeClosesTopLayer(onClose);
   const hit = hits?.[pick];
   const n = hit?.tracked.length ?? 0;
   return (

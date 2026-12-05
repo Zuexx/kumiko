@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { tr, trn } from "../i18n";
+import { swallowNextClick } from "./swallowNextClick";
 
 interface Opts {
   canDrop: (source: string, target: string | null) => boolean;
@@ -47,9 +48,7 @@ export function useBranchDrag(opts: Opts): ReactNode {
       x.el.classList.remove("drag-src");
       clear();
       setGhost(null);
-      const eat = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
-      window.addEventListener("click", eat, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);
+      swallowNextClick();
       if (x.hot) o.current.onDrop(x.source, x.hot.dataset.drop!, x.hot.getBoundingClientRect());
     };
     window.addEventListener("pointerdown", down, true);

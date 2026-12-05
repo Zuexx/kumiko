@@ -481,10 +481,18 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const conflictLoad = useCallback(() => api.conflictFile(repo!.root, diffTarget!.path), [diffTarget, repo]);
   const openConflict = (path: string) => setDiffTarget({ key: "c:" + path, path, origPath: null, mode: "unstaged", label: tr("衝突") });
   const resolved = (fn: () => Promise<unknown>) => {
-    if (!repo || !diffTarget || !status) return;
+    if (!repo || !diffTarget) return;
+    const root = repo.root;
     const path = diffTarget.path;
-    const next = wipFiles(status).conflicts.find((f) => f.path !== path);
-    run("resolve", fn, next ? tr("已解決 {path}", { path }) : tr("衝突都解決了")).then(() => (next ? openConflict(next.path) : setDiffTarget(null)));
+    let next: string | undefined;
+    run("resolve", async () => {
+      await fn();
+      next = wipFiles(await api.status(root)).conflicts.find((f) => f.path !== path)?.path;
+    }).then((ok) => {
+      if (!ok) return;
+      toast(next ? tr("已解決 {path}", { path }) : tr("衝突都解決了"));
+      if (next) openConflict(next); else setDiffTarget(null);
+    });
   };
   const abortOp = () => {
     if (!repo || !status?.operation) return;

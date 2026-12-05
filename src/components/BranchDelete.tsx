@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import type { BranchStatus, Ref } from "../ipc/api";
-import { api, errText } from "../ipc/api";
+import { useMemo, useState } from "react";
+import type { Ref } from "../ipc/api";
+import { api } from "../ipc/api";
+import { useWindowEvent } from "../hooks/useWindowEvent";
+import { useLoad } from "../hooks/useLoad";
 import { buildJobs, tidyRows, upstreamOffers, type DeletePlan, type Jobs, type PlanItem, type TidyFilter, type DeleteCtx } from "../branchSelect";
 import { tr } from "../i18n";
 
@@ -14,11 +16,7 @@ export function DeleteBranchesDialog({ plan, busy, onOk, onClose }: {
   const jobs = buildJobs(plan, checked, new Set(withUp ? offers : []));
   const n = jobs.local.length + jobs.remote.length;
   const hasRemote = jobs.remote.length > 0;
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape") onClose(); });
 
   const row = (x: PlanItem, why: string) => (
     <label key={x.name} className="bd-row">
@@ -74,16 +72,10 @@ const FILTERS: { id: keyof TidyFilter; label: string }[] = [
 export function TidyDialog({ root, refs, ctx, onDelete, onClose }: {
   root: string; refs: Ref[]; ctx: DeleteCtx; onDelete: (keys: string[]) => void; onClose: () => void;
 }) {
-  const [status, setStatus] = useState<BranchStatus[] | null>(null);
-  const [err, setErr] = useState("");
+  const { data: status, err } = useLoad(root, () => api.branchStatus(root));
   const [f, setF] = useState<TidyFilter>({ merged: true, gone: false, stale: false, remote: false });
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  useEffect(() => { api.branchStatus(root).then(setStatus).catch((e) => setErr(errText(e))); }, [root]);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape") onClose(); });
   const rows = useMemo(() => (status ? tidyRows(refs, status, ctx, f, Math.floor(Date.now() / 1000)) : []), [refs, status, ctx, f]);
   const usable = rows.filter((r) => !r.blocked);
   const sel = usable.filter((r) => picked.has(r.key));

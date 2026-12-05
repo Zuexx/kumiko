@@ -3,6 +3,7 @@ import { hue } from "../themes";
 import type { TabView } from "../tabs";
 import { IcClose, IcPlus } from "./icons";
 import { tr } from "../i18n";
+import { swallowNextClick } from "../hooks/swallowNextClick";
 
 export interface TabItem { id: string; name: string; branch: string | null; wip: boolean; blank: boolean }
 
@@ -39,9 +40,7 @@ function startReorder(e: React.PointerEvent<HTMLElement>, id: string, onMove: (i
     window.removeEventListener("pointerup", up);
     if (!on) return;
     document.body.classList.remove("tab-dragging");
-    const eat = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
-    window.addEventListener("click", eat, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);
+    swallowNextClick();
   };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);

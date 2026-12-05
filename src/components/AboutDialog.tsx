@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useWindowEvent } from "../hooks/useWindowEvent";
+import { useLoad } from "../hooks/useLoad";
+import { useFlash } from "../hooks/useFlash";
 import { appVersion, openExternal } from "../ipc/native";
 import { api } from "../ipc/api";
 import { ABOUT_URL, copyText, osLabel } from "../about";
@@ -7,13 +9,14 @@ import { AboutUpdate } from "./Update";
 
 export interface AboutInfo { version: string; os: string; arch: string }
 
+const NO_INFO: AboutInfo = { version: "", os: "", arch: "" };
+
+const loadAboutInfo = (): Promise<AboutInfo> =>
+  Promise.all([appVersion().catch(() => ""), api.platformInfo().catch(() => ({ os: "", arch: "" }))])
+    .then(([version, p]) => ({ version, ...p }));
+
 export function useAboutInfo(): AboutInfo {
-  const [info, setInfo] = useState<AboutInfo>({ version: "", os: "", arch: "" });
-  useEffect(() => {
-    Promise.all([appVersion().catch(() => ""), api.platformInfo().catch(() => ({ os: "", arch: "" }))])
-      .then(([version, p]) => setInfo({ version, ...p }));
-  }, []);
-  return info;
+  return useLoad("about", loadAboutInfo).data ?? NO_INFO;
 }
 
 export function AppIcon({ size = 64 }: { size?: number }) {
@@ -37,10 +40,10 @@ export function AppIcon({ size = 64 }: { size?: number }) {
 }
 
 export function CopyVersion({ info }: { info: AboutInfo }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useFlash(1500);
   const copy = () => {
     navigator.clipboard?.writeText(copyText(info.version, info.os, info.arch))
-      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })
+      .then(flashCopied)
       .catch(() => {});
   };
   return <button className="btn" disabled={!info.version} onClick={copy}>{copied ? tr("已複製") : tr("複製版本資訊")}</button>;
@@ -48,12 +51,9 @@ export function CopyVersion({ info }: { info: AboutInfo }) {
 
 export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const info = useAboutInfo();
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, onClose]);
+  useWindowEvent("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
+  }, { enabled: open, capture: true });
   if (!open) return null;
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

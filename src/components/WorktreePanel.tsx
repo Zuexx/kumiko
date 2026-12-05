@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { api, errText, type DirState, type Worktree, type WorktreeAdd, type WorktreeChanges } from "../ipc/api";
+import { useWindowEvent } from "../hooks/useWindowEvent";
+import { useLoad } from "../hooks/useLoad";
 import { addableBranches, defaultWorktreeDir, displayPath, normPath } from "../worktree";
 import { tr } from "../i18n";
 
 type Mode = WorktreeAdd["mode"];
 
-const useEsc = (onClose: () => void) => useEffect(() => {
-  const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-  window.addEventListener("keydown", k);
-  return () => window.removeEventListener("keydown", k);
-}, [onClose]);
+const useEsc = (onClose: () => void) => useWindowEvent("keydown", (e) => { if (e.key === "Escape") onClose(); });
+
+const NO_CHANGES: WorktreeChanges = { count: 0, files: [], operation: null };
 
 export function AddWorktreeDialog({ list, local, remote, head, initial, onOk, onClose }: {
   list: Worktree[];
@@ -94,19 +94,15 @@ export function AddWorktreeDialog({ list, local, remote, head, initial, onOk, on
 
 export function RemoveWorktreeDialog({ wt, onOk, onClose }: { wt: Worktree; onOk: (force: boolean) => Promise<void>; onClose: () => void }) {
   useEsc(onClose);
-  const [ch, setCh] = useState<WorktreeChanges | null>(null);
-  const [err, setErr] = useState("");
+  const changes = useLoad(wt.prunable ? null : wt.path, () => api.worktreeChanges(wt.path));
+  const ch = wt.prunable ? NO_CHANGES : changes.data;
+  const [goErr, setGoErr] = useState("");
+  const err = goErr || changes.err;
   const [busy, setBusy] = useState(false);
-  const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => {
-    if (wt.prunable) { setCh({ count: 0, files: [], operation: null }); return; }
-    api.worktreeChanges(wt.path).then(setCh).catch((e) => setErr(errText(e)));
-  }, [wt]);
   const risky = !!ch && (ch.count > 0 || !!ch.operation);
   const go = async () => {
-    setBusy(true); setErr("");
-    try { await onOk(risky); } catch (e) { if (alive.current) { setErr(errText(e)); setBusy(false); } }
+    setBusy(true); setGoErr("");
+    try { await onOk(risky); } catch (e) { setGoErr(errText(e)); setBusy(false); }
   };
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

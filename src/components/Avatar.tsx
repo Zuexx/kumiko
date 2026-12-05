@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLoad } from "../hooks/useLoad";
 import { api, type Person } from "../ipc/api";
 import { hue, initials } from "../themes";
 
@@ -16,19 +17,13 @@ function adoAvatar(url: string): Promise<string> {
 }
 
 export function Avatar({ p, size = 16 }: { p: Person; size?: number }) {
-  const [bad, setBad] = useState(false);
+  const [badSrc, setBadSrc] = useState<string | null>(null);
   const ado = p.avatar.startsWith("ado:") ? p.avatar.slice(4) : null;
-  const [data, setData] = useState<string | null>(null);
-  useEffect(() => {
-    setData(null); setBad(false);
-    if (!ado) return;
-    let live = true;
-    adoAvatar(ado).then((s) => live && setData(s)).catch(() => {});
-    return () => { live = false; };
-  }, [ado]);
-  const src = bad ? null : ado !== null ? data : p.avatar ? sized(p.avatar, size * 2) : null;
+  const { data } = useLoad(ado || null, () => adoAvatar(ado!));
+  const loaded = ado !== null ? data : p.avatar ? sized(p.avatar, size * 2) : null;
+  const src = loaded === badSrc ? null : loaded;
   if (src) {
-    return <img className="av" src={src} width={size} height={size} style={{ width: size, height: size }} alt="" title={p.login} onError={() => setBad(true)} />;
+    return <img className="av" src={src} width={size} height={size} style={{ width: size, height: size }} alt="" title={p.login} onError={() => setBadSrc(src)} />;
   }
   return (
     <span className="av" title={p.login}

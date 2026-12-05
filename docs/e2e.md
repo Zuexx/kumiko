@@ -26,6 +26,8 @@
 - 要網路或帳號的 command，用 `fake(command, 值)` 在 IPC 層給固定資料；只在瀏覽器模式有效，真 app 會自動跳過。
 - `s.find`／`wait`／`click` 的文字比對是「包含」：「極簡」也會比對到「石墨極簡」。selector 要限定在那一區（例如 `.settings-opt:has(.syn-thumb)`、`.lang-seg button:nth-child(2)`）。
 - 等狀態，不要等時間：操作完先等畫面上看得到的結果（例如側欄的分支消失、「已復原」的 toast、按鈕變成可以按），再用 git 檢查。瀏覽器模式比 WebDriver 快很多，靠時間差的流程會在這裡失敗。
+- 用 `s.exec` 直接呼叫 DOM 的 `.click()` 時，不會等按鈕可以按；按鈕在 `busy` 時是 `disabled`，點了沒反應。非得這樣點，先 `s.wait("… .btn:not(:disabled)", …)`。
+- 切到還沒開過的分頁後，先等那頁讀完（例如 `.page:not(.hidden) .rows .row`）再拖曳或量位置：讀完工具列才出現，整個版面往下移，拖曳會用到舊座標（`tabs` 在 Windows CI 踩過）。
 - WebDriver 的 `clear` 不會觸發 React 的 `onChange`；要取代輸入框裡的字，用快捷鍵全選後直接 `keys(...)`（見 `palette`）。
 - `keys("Control", …)` 在瀏覽器模式是「主要修飾鍵」：Mac 上按 ⌘，Windows 上按 Ctrl。
 
@@ -44,6 +46,16 @@
 | `merge-message` | 拖放合併時改合併訊息：預填 git 預設 → 改字 → 合併 → 用 git 確認；快轉時不顯示訊息框 |
 | `organize` | 整理提交：勾兩筆合併 → 套用 → 一步復原；B、C 版面 |
 | `stash` | 暫存區：看內容、套用但保留、刪除（確認窗）、復原放回原位、取出、衝突時先不取出／解決衝突；B、C 版面 |
-| `worktree` | 用指令面板新增工作樹 → 資料夾在 `.worktrees/` → git 認得 → 側欄列出、分支旁標 ⌂ |
+| `worktree` | 用指令面板新增工作樹 → 資料夾在 `.worktrees/` → git 認得 → 側欄列出、分支旁標 ⌂；移除：列出未提交的檔案、Esc 取消、丟掉變更並移除（分支留著） |
+| `actions` | 提交右鍵：複製（Esc 取消、Enter 確定）、抵消、退回（完全丟棄要勾確認，換模式勾選重設；保留檔案退回）；都能復原；B 點外面關、C 側邊 |
+| `conflict` | 合併衝突自動開衝突編輯器 → Alt+↑／↓ 循環 → 三窗格「全部用這邊」→ Esc 關 → 換檔案重新載入 → 儲存後跳下一個 → 完成合併 |
+| `push-rejected` | 本機 bare 遠端：推送被拒列出遠端多的提交，Esc 取消，勾確認後強制推送 |
+| `about` | 用替身送 `show-about` 事件開關於視窗：版本、複製版本資訊（「已複製」會變回來）、GitHub 連結、Esc／點外面關 |
+| `tabs` | 分頁：點選、Ctrl+數字、拖曳排序（放開的 click 不切換）、× 關閉；A、B 版面 |
+| `avatar` | `fake` PR 清單：Azure DevOps 頭像經後端取回、圖片載入失敗顯示縮寫、沒頭像顯示縮寫 |
+| `git-missing` | `fake` 讓 `git_check` 回 false 顯示提示，改回 true 按「重新檢查」消失（真的拿掉 git 列進驗收） |
+| `undo-steps` | 歷史下拉「退回到這一步之前」：退回兩步確認窗，Esc 取消、Enter 確定 |
+| `ref-inline` | 標籤 B 就地：小卡片貼在輸入框下面、Esc／點外面取消、Enter 建立 |
+| `esc-layers` | 右鍵選單、忽略對話框（檔案選單 B）、忽略小卡（檔案選單 C）開在差異檢視上：第一次 Esc 只關最上層、差異留著，第二次才關差異；重複多次結果相同 |
 | `palette` | 指令面板與快捷鍵：Ctrl+P、`>` 動作、`@` 切換分支、找提交、最近用過、Ctrl+/、Ctrl+B |
 | `syntax` | 語法上色：差異依副檔名上色；設定頁切 A／B／C／關閉；上色後逐行暫存只暫存選到的行 |
