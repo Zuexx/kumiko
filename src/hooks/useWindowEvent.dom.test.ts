@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { useWindowEvent } from "./useWindowEvent";
+import { useEscapeClosesTopLayer, useWindowEvent } from "./useWindowEvent";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -38,5 +38,27 @@ describe("useWindowEvent", () => {
     root = null;
     press("c");
     expect(got).toEqual(["x:b"]);
+  });
+});
+
+describe("useEscapeClosesTopLayer", () => {
+  it("Esc 只關這一層，比它早掛和晚掛的 window 監聽都收不到", () => {
+    const got: string[] = [];
+    const below = (e: KeyboardEvent) => got.push(`下層:${e.key}`);
+    window.addEventListener("keydown", below);
+    function Layer() {
+      useEscapeClosesTopLayer(() => got.push("上層關"));
+      return null;
+    }
+    root = createRoot(document.createElement("div"));
+    act(() => root!.render(createElement(Layer)));
+    const later = (e: KeyboardEvent) => got.push(`晚掛:${e.key}`);
+    window.addEventListener("keydown", later);
+    const hit = (key: string) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    hit("Escape");
+    hit("a");
+    window.removeEventListener("keydown", below);
+    window.removeEventListener("keydown", later);
+    expect(got).toEqual(["上層關", "下層:a", "晚掛:a"]);
   });
 });

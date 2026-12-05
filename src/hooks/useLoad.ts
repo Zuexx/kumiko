@@ -13,6 +13,11 @@ interface Settled<T> { key: unknown; gen: number; data: T | null; err: string | 
 export function useLoad<T>(key: unknown, load: () => Promise<T>): Loaded<T> {
   const [gen, setGen] = useState(0);
   const [got, setGot] = useState<Settled<T> | null>(null);
+  const [current, setCurrent] = useState({ key });
+  if (!Object.is(current.key, key)) {
+    setCurrent({ key });
+    setGot(null);
+  }
   const run = useEffectEvent(load);
   useEffect(() => {
     if (key === null) return;

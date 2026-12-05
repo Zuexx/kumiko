@@ -51,6 +51,44 @@ describe("useLoad", () => {
     expect(h.last()).toMatchObject({ data: null, loading: true });
   });
 
+  it("換回之前的 key 會重新載入，載入完成前不顯示上次的資料", async () => {
+    const h = harness();
+    await h.render("a");
+    await act(async () => h.calls[0].resolve("A1"));
+    await h.render("b");
+    await h.render("a");
+    expect(h.calls.map((c) => c.key)).toEqual(["a", "b", "a"]);
+    expect(h.last()).toMatchObject({ data: null, err: null, loading: true });
+    await act(async () => h.calls[2].resolve("A2"));
+    expect(h.last()).toMatchObject({ data: "A2", loading: false });
+  });
+
+  it("換回之前的 key 時，上次的錯誤也不會留著", async () => {
+    const h = harness();
+    await h.render("a");
+    await act(async () => h.calls[0].reject("壞了"));
+    await h.render("b");
+    await h.render("a");
+    expect(h.last()).toMatchObject({ data: null, err: null, loading: true });
+  });
+
+  it("key 可以是函式，換成另一個函式就重新載入", async () => {
+    const seen: Loaded<string>[] = [];
+    const calls: string[] = [];
+    function Probe({ k }: { k: () => Promise<string> }) {
+      seen.push(useLoad(k, k));
+      return null;
+    }
+    const make = (v: string) => () => { calls.push(v); return Promise.resolve(v); };
+    const one = make("一"), two = make("二");
+    root = createRoot(document.createElement("div"));
+    await act(async () => root!.render(createElement(Probe, { k: one })));
+    expect(seen[seen.length - 1]).toMatchObject({ data: "一", loading: false });
+    await act(async () => root!.render(createElement(Probe, { k: two })));
+    expect(calls).toEqual(["一", "二"]);
+    expect(seen[seen.length - 1]).toMatchObject({ data: "二", loading: false });
+  });
+
   it("舊 key 晚回來的結果不會蓋掉新 key", async () => {
     const h = harness();
     await h.render("a");

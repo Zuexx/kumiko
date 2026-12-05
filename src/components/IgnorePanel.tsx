@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { api } from "../ipc/api";
 import { useLoad } from "../hooks/useLoad";
-import { useWindowEvent } from "../hooks/useWindowEvent";
+import { useEscapeClosesTopLayer, useWindowEvent } from "../hooks/useWindowEvent";
 import { clampToViewport, usePlacement } from "../hooks/usePlacement";
 import type { IgnoreRule } from "../fileMenu";
 import { tr } from "../i18n";
@@ -66,7 +66,7 @@ export function IgnoreCard({ repo, rules, onAdd, onClose, x, y }: IgnoreProps & 
   const ref = useRef<HTMLDivElement>(null);
   const pos = usePlacement(ref, `${x},${y}`, (el) => clampToViewport(el, x, y, 8)) ?? { x, y };
   useWindowEvent("mousedown", (e) => { if (!ref.current?.contains(e.target as Node)) onClose(); });
-  useWindowEvent("keydown", (e) => { if (e.key === "Escape") onClose(); });
+  useEscapeClosesTopLayer(onClose);
   const hit = hits?.[pick];
   const n = hit?.tracked.length ?? 0;
   return (

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { tr } from "../i18n";
-import { useWindowEvent } from "../hooks/useWindowEvent";
+import { useEscapeClosesTopLayer, useWindowEvent } from "../hooks/useWindowEvent";
 import { clampToViewport, usePlacement } from "../hooks/usePlacement";
 
 export type DialogSpec =
@@ -48,7 +48,7 @@ export function Menu({ x, y, items, onClose }: { x: number; y: number; items: Me
   const [open, setOpen] = useState<number | null>(null);
   const flip = pos.x + 2 * (ref.current?.offsetWidth ?? 220) > window.innerWidth - 8;
   useWindowEvent("mousedown", (e) => { if (!ref.current?.contains(e.target as Node)) onClose(); });
-  useWindowEvent("keydown", (e) => { if (e.key === "Escape") onClose(); });
+  useEscapeClosesTopLayer(onClose);
   useWindowEvent("blur", () => onClose());
   return (
     <div className="menu" ref={ref} style={{ left: pos.x, top: pos.y }}>

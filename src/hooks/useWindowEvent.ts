@@ -13,3 +13,11 @@ export function useWindowEvent<K extends keyof WindowEventMap>(
     return () => window.removeEventListener(type, listener, capture);
   }, [type, enabled, capture]);
 }
+
+export function useEscapeClosesTopLayer(onClose: () => void) {
+  useWindowEvent("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    onClose();
+  }, { capture: true });
+}
