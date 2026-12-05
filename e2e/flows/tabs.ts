@@ -20,6 +20,7 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.wait(`${T} .rt.on`, "tabs-beta");
   await s.keys("Control", "3");
   await s.wait(`${T} .rt.on`, "tabs-gamma");
+  await s.wait(".page:not(.hidden) .rows .row");
   log("點分頁、Ctrl+3 切換");
   await shot("C 側欄分頁");
 
