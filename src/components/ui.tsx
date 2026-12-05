@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { tr } from "../i18n";
+import { useWindowEvent } from "../hooks/useWindowEvent";
+import { clampToViewport, usePlacement } from "../hooks/usePlacement";
 
 export type DialogSpec =
   | { kind: "confirm"; title: string; text: string; ok: string; danger?: boolean; onOk: () => void; cancel?: string; onCancel?: () => void }
@@ -7,9 +9,8 @@ export type DialogSpec =
 
 export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => void }) {
   const [v, setV] = useState(spec.kind === "prompt" ? spec.initial ?? "" : "");
-  const okRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (spec.kind === "confirm") okRef.current?.focus();
+  const focusOk = useCallback((el: HTMLButtonElement | null) => {
+    if (el && spec.kind === "confirm") el.focus();
   }, [spec]);
   const submit = () => {
     if (spec.kind === "prompt") {
@@ -28,7 +29,7 @@ export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => voi
         )}
         <div className="acts">
           <button className="btn" onClick={() => { if (spec.kind === "confirm") spec.onCancel?.(); onClose(); }}>{spec.kind === "confirm" && spec.cancel ? spec.cancel : tr("取消")}</button>
-          <button ref={okRef} className={`btn ${spec.kind === "confirm" && spec.danger ? "danger" : "pri"}`} onClick={submit}>{spec.ok}</button>
+          <button ref={focusOk} className={`btn ${spec.kind === "confirm" && spec.danger ? "danger" : "pri"}`} onClick={submit}>{spec.ok}</button>
         </div>
       </div>
     </div>
@@ -43,25 +44,12 @@ export type MenuItem =
 
 export function Menu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x, y });
+  const pos = usePlacement(ref, `${x},${y}`, (el) => clampToViewport(el, x, y)) ?? { x, y };
   const [open, setOpen] = useState<number | null>(null);
   const flip = pos.x + 2 * (ref.current?.offsetWidth ?? 220) > window.innerWidth - 8;
-  useLayoutEffect(() => {
-    const r = ref.current!.getBoundingClientRect();
-    setPos({ x: Math.min(x, window.innerWidth - r.width - 8), y: Math.min(y, window.innerHeight - r.height - 8) });
-  }, [x, y]);
-  useEffect(() => {
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", esc);
-    window.addEventListener("blur", onClose);
-    return () => {
-      window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", esc);
-      window.removeEventListener("blur", onClose);
-    };
-  }, [onClose]);
+  useWindowEvent("mousedown", (e) => { if (!ref.current?.contains(e.target as Node)) onClose(); });
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape") onClose(); });
+  useWindowEvent("blur", () => onClose());
   return (
     <div className="menu" ref={ref} style={{ left: pos.x, top: pos.y }}>
       {items.map((it, i) =>

@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import type { ActionPreview } from "../ipc/api";
 import { actionCopy, type ActionKind, type ResetMode } from "../commitActions";
 import type { MergeView } from "../merge";
@@ -27,20 +28,17 @@ const ICON: Record<string, string> = { pick: "⧉", revert: "↺", soft: "⤺", 
 export function ActionConfirm(props: ActionConfirmProps) {
   const { view, kind, preview: p, mode } = props;
   const c = actionCopy(kind, p, props.sha, mode, props.dirty);
+  const ackKey = `${kind}|${mode}|${props.sha}`;
   const [ack, setAck] = useState(false);
-  useEffect(() => setAck(false), [kind, mode, props.sha]);
+  const [ackFor, setAckFor] = useState(ackKey);
+  if (ackFor !== ackKey) { setAckFor(ackKey); setAck(false); }
   const can = !props.busy && (!c.confirm || ack);
   const ok = () => { if (can) props.onOk(); };
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (props.active === false) return;
-      if (e.key === "Escape") props.onClose();
-      if (e.key === "Enter" && !c.confirm) { e.preventDefault(); ok(); }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
+  useWindowEvent("keydown", (e) => {
+    if (e.key === "Escape") props.onClose();
+    if (e.key === "Enter" && !c.confirm) { e.preventDefault(); ok(); }
+  }, { enabled: props.active !== false });
 
   const soft = kind === "reset" && c.canSoft && mode === "soft";
   const icon = kind === "reset" ? (soft ? ICON.soft : ICON.hard) : ICON[kind];

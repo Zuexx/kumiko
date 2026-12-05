@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import type { Rejection } from "../ipc/api";
 import type { MergeView } from "../merge";
 import { relTime } from "../themes";
@@ -19,11 +20,7 @@ export function PushRejected({ view, rejection: r, busy, active, onForce, onPull
   const [ack, setAck] = useState(false);
   const remote = r.upstream.split("/")[0];
   const n = r.remoteOnly.length;
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (active !== false && e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape") onClose(); }, { enabled: active !== false });
   return (
     <Frame view={view} danger anchor={null} active={active !== false} onClose={onClose}>
       <div className="mtitle danger"><span className="ic">⚠</span>{tr("推送被拒絕：遠端有你本機沒有的提交")}</div>

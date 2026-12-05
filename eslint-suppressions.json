@@ -18,29 +18,11 @@
       "count": 13
     }
   },
-  "src/components/AboutDialog.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 2
-    },
-    "niwa/timers-in-hooks-dir": {
-      "count": 1
-    }
-  },
   "src/components/AccountsSection.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
     },
     "niwa/timers-in-hooks-dir": {
-      "count": 1
-    }
-  },
-  "src/components/ActionConfirm.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 2
-    }
-  },
-  "src/components/Avatar.tsx": {
-    "niwa/effects-in-hooks-dir": {
       "count": 1
     }
   },
@@ -50,11 +32,6 @@
     },
     "niwa/timers-in-hooks-dir": {
       "count": 1
-    }
-  },
-  "src/components/BranchDelete.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 3
     }
   },
   "src/components/CloneDialog.tsx": {
@@ -70,11 +47,6 @@
       "count": 1
     }
   },
-  "src/components/ConflictEditor.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 2
-    }
-  },
   "src/components/Detail.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 1
@@ -86,21 +58,6 @@
     }
   },
   "src/components/FileHistory.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 3
-    }
-  },
-  "src/components/GitMissing.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 1
-    }
-  },
-  "src/components/IgnorePanel.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 3
-    }
-  },
-  "src/components/MergeConfirm.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
     }
@@ -156,19 +113,6 @@
       "count": 1
     }
   },
-  "src/components/PushRejected.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 1
-    }
-  },
-  "src/components/RefEdit.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 2
-    },
-    "niwa/timers-in-hooks-dir": {
-      "count": 2
-    }
-  },
   "src/components/RemoteRepos.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
@@ -177,24 +121,9 @@
       "count": 1
     }
   },
-  "src/components/RepoTabs.tsx": {
-    "niwa/timers-in-hooks-dir": {
-      "count": 1
-    }
-  },
   "src/components/SettingsPage.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 3
-    }
-  },
-  "src/components/StashPanel.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 1
-    }
-  },
-  "src/components/UndoDialogs.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 1
     }
   },
   "src/components/Update.tsx": {
@@ -208,16 +137,6 @@
   "src/components/Welcome.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 2
-    }
-  },
-  "src/components/WorktreePanel.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 3
-    }
-  },
-  "src/components/ui.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 3
     }
   }
 }

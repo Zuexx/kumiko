@@ -1,5 +1,7 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { errText, type ConflictFile } from "../ipc/api";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
+import type { ConflictFile } from "../ipc/api";
+import { useLoad } from "../hooks/useLoad";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import {
   CONFLICT_VIEWS, buildText, emptyPick, isResolved, modeOf, parseConflicts, pickMode, resultOf, sideDoc, toggleLine,
   type BlockMode, type ConflictSeg, type ConflictView, type ParsedConflicts, type Pick, type ResultLine,
@@ -28,25 +30,19 @@ const FOLD = 10, CTX = 3;
 const BLOCK_MODES: [BlockMode, string][] = [["o", tr("用目前的")], ["t", tr("用合併進來的")], ["ot", tr("兩邊都要（目前在前）")], ["to", tr("兩邊都要（合併在前）")]];
 
 export function ConflictEditor({ path, load, operation, headBranch, defaultView, busy, onSave, onSide, onClose, active = true }: Props) {
-  const [file, setFile] = useState<ConflictFile | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const { data: file, err } = useLoad(load, load);
+  const [shown, setShown] = useState<ConflictFile | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
   const [view, setView] = useState<ConflictView>(defaultView);
   const [editing, setEditing] = useState<{ n: number; text: string } | null>(null);
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [cur, setCur] = useState(0);
   const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let live = true;
-    setFile(null); setErr(null); setEditing(null); setOpen(new Set()); setCur(0);
-    load().then((f) => {
-      if (!live) return;
-      setFile(f);
-      setPicks(Array.from({ length: f.text ? parseConflicts(f.text).conflicts : 0 }, emptyPick));
-    }).catch((e) => live && setErr(errText(e)));
-    return () => { live = false; };
-  }, [load, path]);
+  if (shown !== file) {
+    setShown(file);
+    setPicks(Array.from({ length: file?.text ? parseConflicts(file.text).conflicts : 0 }, emptyPick));
+    setEditing(null); setOpen(new Set()); setCur(0);
+  }
 
   const parsed = useMemo(() => (file?.text != null ? parseConflicts(file.text) : null), [file]);
   const confs = useMemo(() => (parsed ? parsed.segs.filter((s): s is ConflictSeg => s.kind === "conf") : []), [parsed]);
@@ -83,15 +79,10 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     return -1;
   };
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (!active) return;
-      if (e.key === "Escape" && !editing) onClose();
-      if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); goto(cur + (e.key === "ArrowDown" ? 1 : -1)); }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
+  useWindowEvent("keydown", (e) => {
+    if (e.key === "Escape" && !editing) onClose();
+    if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); goto(cur + (e.key === "ArrowDown" ? 1 : -1)); }
+  }, { enabled: active });
 
   const code = (t: string, toks?: Tok[]) => <span className="code"><Code text={t} toks={toks} /></span>;
   const tag = (s: "o" | "t") => <span className={`ctag ${s}`}>{s === "o" ? oursName : theirsName}</span>;

@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useWindowEvent } from "../hooks/useWindowEvent";
+import { usePlacement } from "../hooks/usePlacement";
 import type { MergePreview } from "../ipc/api";
 import { defaultMergeMsg, makesCommit, mergeCopy, mergeMessageArg, type MergeView, type Rich } from "../merge";
 import { MergeDiagram } from "./MergeDiagram";
@@ -31,16 +33,11 @@ export function MergeConfirm(props: MergeConfirmProps) {
   const needMsg = makesCommit(p, noff);
   const ok = () => { if (c.ok && !props.busy) props.onOk(noff, c.stash, needMsg ? mergeMessageArg(msg, def) : null); };
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (props.active === false) return;
-      if (e.key === "Escape") props.onClose();
-      if (e.key === "Enter" && e.target instanceof HTMLTextAreaElement && !(e.ctrlKey || e.metaKey)) return;
-      if (e.key === "Enter") { e.preventDefault(); if (c.ok) ok(); else props.onClose(); }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
+  useWindowEvent("keydown", (e) => {
+    if (e.key === "Escape") props.onClose();
+    if (e.key === "Enter" && e.target instanceof HTMLTextAreaElement && !(e.ctrlKey || e.metaKey)) return;
+    if (e.key === "Enter") { e.preventDefault(); if (c.ok) ok(); else props.onClose(); }
+  }, { enabled: props.active !== false });
 
   const chip = (name: string, color: string) => (
     <span className="mchip" style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}>{name}</span>
@@ -96,9 +93,8 @@ export function MergeConfirm(props: MergeConfirmProps) {
 
 export function Popover({ anchor, active, onClose, children, className = "mconfirm" }: { anchor: DOMRect | null; active: boolean; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number; place: "down" | "up" | "side"; arrow: number } | null>(null);
-  useLayoutEffect(() => {
-    const h = ref.current!.offsetHeight, w = ref.current!.offsetWidth;
+  const pos = usePlacement(ref, anchor, (el) => {
+    const h = el.offsetHeight, w = el.offsetWidth;
     const r = anchor ?? new DOMRect(window.innerWidth / 2, 80, 0, 0);
     let left = Math.min(Math.max(10, r.left - 20), window.innerWidth - w - 10);
     let top = r.bottom + 10, place: "down" | "up" | "side" = "down";
@@ -108,14 +104,9 @@ export function Popover({ anchor, active, onClose, children, className = "mconfi
       left = Math.min(r.right + 14, window.innerWidth - w - 10);
       top = Math.min(Math.max(10, r.top - 40), window.innerHeight - h - 10);
     }
-    setPos({ top, left, place, arrow: place === "side" ? r.top + r.height / 2 - top - 5 : Math.max(16, r.left - left + 14) });
-  }, [anchor]);
-  useEffect(() => {
-    if (!active) return;
-    const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
-    window.addEventListener("mousedown", away);
-    return () => window.removeEventListener("mousedown", away);
-  }, [onClose, active]);
+    return { top, left, place, arrow: place === "side" ? r.top + r.height / 2 - top - 5 : Math.max(16, r.left - left + 14) };
+  });
+  useWindowEvent("mousedown", (e) => { if (!ref.current?.contains(e.target as Node)) onClose(); }, { enabled: active });
   return (
     <div ref={ref} className={`${className} b ${pos?.place ?? ""}`}
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? 0, ["--arrow" as string]: `${pos?.arrow ?? 20}px` }}>

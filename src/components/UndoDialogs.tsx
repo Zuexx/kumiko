@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import type { UndoStep } from "../ipc/api";
 import { stepEffect, stepTitle } from "../undo";
 import { tr, trn } from "../i18n";
@@ -6,15 +7,10 @@ import { tr, trn } from "../i18n";
 const title = (s: UndoStep) => stepTitle(s).map((p, k) => (typeof p === "string" ? p : <code key={k}>{p.code}</code>));
 
 function Frame({ onOk, onCancel, active, children }: { onOk: () => void; onCancel: () => void; active?: boolean; children: ReactNode }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (active === false) return;
-      if (e.key === "Escape") onCancel();
-      if (e.key === "Enter") { e.preventDefault(); onOk(); }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
+  useWindowEvent("keydown", (e) => {
+    if (e.key === "Escape") onCancel();
+    if (e.key === "Enter") { e.preventDefault(); onOk(); }
+  }, { enabled: active !== false });
   return <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}><div className="mconfirm a undo-dlg">{children}</div></div>;
 }
 
