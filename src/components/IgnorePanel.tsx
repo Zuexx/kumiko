@@ -27,9 +27,10 @@ export function IgnoreDialog({ repo, rules, onAdd, onClose }: IgnoreProps) {
   const [untrack, setUntrack] = useState(true);
   const hit = hits?.[pick];
   const submit = () => { onAdd(rules[pick].pattern, untrack && !!hit?.tracked.length); onClose(); };
+  useEscapeClosesTopLayer(onClose);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal ignore-dlg" tabIndex={-1} autoFocus onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter") submit(); }}>
+      <div className="modal ignore-dlg" tabIndex={-1} autoFocus onKeyDown={(e) => { if (e.key === "Enter") submit(); }}>
         <h3>{tr("加入忽略清單")}</h3>
         <p>{tr("寫進儲存庫根目錄的 .gitignore，之後 Git 不會再列出符合的檔案。")}</p>
         {rules.map((r, i) => {

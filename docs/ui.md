@@ -29,7 +29,7 @@
 
 ## 鍵盤與焦點
 - 合併訊息框（`MergeConfirm`）：Enter 換行，Ctrl+Enter 或 ⌘Enter 才送出（e2e）。
-- 右鍵選單和忽略小卡（檔案選單 C）一律用 `useEscapeClosesTopLayer`：Esc 只關它自己，下面的差異檢視等等收不到（e2e：`esc-layers`）。
+- 右鍵選單、忽略小卡（檔案選單 C）、忽略對話框（檔案選單 B）和 `ui.tsx` 的 `Dialog` 一律用 `useEscapeClosesTopLayer`：Esc 只關它自己，下面的差異檢視等等收不到（e2e：`esc-layers`）。不要在 `.modal` 的 `onKeyDown` 裡聽 Esc：焦點不在對話框裡就收不到，而且會讓下面那層先關。
 - 逐行留言的新留言框（`LineThread`）：Esc 取消，而且不能讓差異檢視的 Esc 跟著關掉。
 - `PrFrame` 的 B、C 版按 Esc 關閉；正在打字，或裡面開著差異檢視（差異自己用 Esc 關）時不關。`FileHistory` C 版同理，差異自己處理 Esc。
 - 整理提交（`Organize`）開著時：⌘Z 退回整理中的上一步，Esc 關掉；`RepoView` 看 `opened` 讓開自己的快捷鍵。

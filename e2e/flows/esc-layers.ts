@@ -25,6 +25,25 @@ export default async ({ s, open, prefs, log }: Ctx) => {
   }
   log("選單開在差異上：Esc 一次只關最上層，重複 6 次結果相同");
 
+  await prefs({ "kumiko.fileMenuView": "B" });
+  const dlg = async () => ({ diff: !!(await s.find(".diffview")), dlg: !!(await s.find(".ignore-dlg")) });
+  for (const [round, settle] of [0, 1500, 0, 1500].entries()) {
+    await s.click(".rows .row.wip");
+    await s.click(".detail .tn", "app.ts");
+    await s.wait(".diffview");
+    await s.rightClick(".detail .tn", "debug.log");
+    await s.click(".menu .mi", "加入忽略清單…");
+    await s.wait(".ignore-dlg small", "符合");
+    if (settle) await sleep(settle);
+    await s.keys("Escape");
+    await sleep(300);
+    expect(await dlg(), { diff: true, dlg: false }, `第 ${round + 1} 次：忽略對話框開在差異上，第一次 Esc 只關對話框`);
+    await s.keys("Escape");
+    await sleep(300);
+    expect(await dlg(), { diff: false, dlg: false }, `第 ${round + 1} 次：第二次 Esc 才關差異`);
+  }
+  log("忽略對話框（檔案選單 B）開在差異上：同樣一次只關最上層");
+
   await prefs({ "kumiko.fileMenuView": "C" });
   const card = async () => ({ diff: !!(await s.find(".diffview")), card: !!(await s.find(".ig-card")) });
   for (const [round, settle] of [0, 1500, 0, 1500].entries()) {

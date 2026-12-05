@@ -19,9 +19,10 @@ export function Dialog({ spec, onClose }: { spec: DialogSpec; onClose: () => voi
     } else spec.onOk();
     onClose();
   };
+  useEscapeClosesTopLayer(onClose);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter") submit(); }}>
+      <div className="modal" onKeyDown={(e) => { if (e.key === "Enter") submit(); }}>
         <h3>{spec.title}</h3>
         {spec.text && <p>{spec.text}</p>}
         {spec.kind === "prompt" && (
