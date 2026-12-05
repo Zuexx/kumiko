@@ -25,20 +25,24 @@ function startReorder(e: React.PointerEvent<HTMLElement>, id: string, onMove: (i
   const box = e.currentTarget.closest<HTMLElement>(".rtabs")!;
   const x0 = e.clientX, y0 = e.clientY;
   let on = false;
+  const moveTo = (ev: PointerEvent) => {
+    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-tab]");
+    if (!over || !box.contains(over) || over.dataset.tab === id) return;
+    onMove(id, [...box.querySelectorAll("[data-tab]")].indexOf(over));
+  };
   const move = (ev: PointerEvent) => {
     if (!on) {
       if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
       on = true;
       document.body.classList.add("tab-dragging");
     }
-    const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-tab]");
-    if (!over || !box.contains(over) || over.dataset.tab === id) return;
-    onMove(id, [...box.querySelectorAll("[data-tab]")].indexOf(over));
+    moveTo(ev);
   };
-  const up = () => {
+  const up = (ev: PointerEvent) => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     if (!on) return;
+    moveTo(ev);
     document.body.classList.remove("tab-dragging");
     swallowNextClick();
   };
