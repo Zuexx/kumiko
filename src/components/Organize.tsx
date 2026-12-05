@@ -13,6 +13,7 @@ export interface OrganizeOpts {
   root: string | null;
   view: OrganizeView;
   active: boolean;
+  fileOpen: boolean;
   busy: boolean;
   headHash: string | null;
   stamp: string;
@@ -72,8 +73,13 @@ export function useOrganize(o: OrganizeOpts) {
   useWindowEvent("keydown", (e) => {
     if (!ses || isTypingTarget(document.activeElement)) return;
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") { e.preventDefault(); edit(undo); }
-    else if (e.key === "Escape" && !ses.editing) close();
   }, { enabled: !!ses && o.active });
+  useWindowEvent("keydown", (e) => {
+    if (e.key !== "Escape" || !ses || ses.editing || isTypingTarget(document.activeElement)) return;
+    if (o.view === "B" && o.fileOpen) return;
+    e.stopPropagation();
+    close();
+  }, { enabled: !!ses && o.active, capture: true });
 
   const parts = ses ? partsOf({ ses, setSes, edit, busy: o.busy, onApply: apply, onClose: close }) : null;
   const v = o.view;

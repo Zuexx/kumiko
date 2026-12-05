@@ -20,6 +20,7 @@ export function useLoad<T>(key: unknown, load: () => Promise<T>, { refresh }: { 
   } else if (!Object.is(current.refresh, refresh)) {
     setCurrent({ key, refresh });
     setGen((g) => g + 1);
+    setGot((g) => g && { ...g, err: null });
   }
   const run = useEffectEvent(load);
   useEffect(() => {
@@ -27,7 +28,7 @@ export function useLoad<T>(key: unknown, load: () => Promise<T>, { refresh }: { 
     let live = true;
     run().then(
       (data) => { if (live) setGot({ key, gen, data, err: null }); },
-      (e: unknown) => { if (live) setGot({ key, gen, data: null, err: errText(e) }); },
+      (e: unknown) => { if (live) setGot((g) => ({ key, gen, data: g && Object.is(g.key, key) ? g.data : null, err: errText(e) })); },
     );
     return () => { live = false; };
   }, [key, gen]);

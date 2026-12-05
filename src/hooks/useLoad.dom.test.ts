@@ -149,5 +149,24 @@ describe("useLoad", () => {
       expect(h.calls.map((c) => c.key)).toEqual(["a1", "b2"]);
       expect(h.last()).toMatchObject({ data: null, loading: true });
     });
+
+    it("refresh 重新載入失敗：保留目前資料，顯示錯誤", async () => {
+      const h = refreshHarness();
+      await h.render("a", 1);
+      await act(async () => h.calls[0].resolve("A1"));
+      await h.render("a", 2);
+      await act(async () => h.calls[1].reject("boom"));
+      expect(h.last()).toMatchObject({ data: "A1", err: "boom", loading: false });
+    });
+
+    it("失敗後再 refresh：載入中就清掉錯誤，保留目前資料", async () => {
+      const h = refreshHarness();
+      await h.render("a", 1);
+      await act(async () => h.calls[0].resolve("A1"));
+      await h.render("a", 2);
+      await act(async () => h.calls[1].reject("boom"));
+      await h.render("a", 3);
+      expect(h.last()).toMatchObject({ data: "A1", err: null, loading: true });
+    });
   });
 });
