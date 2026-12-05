@@ -229,10 +229,5 @@
     "niwa/effects-in-hooks-dir": {
       "count": 3
     }
-  },
-  "src/ipc/api.ts": {
-    "niwa/no-comments": {
-      "count": 17
-    }
   }
 }
