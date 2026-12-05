@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
-import { homeDir } from "@tauri-apps/api/path";
+import { homeDir, pickFolder } from "../ipc/native";
 import { api, type DirInfo, type GhState } from "../ipc/api";
 import { defaultCloneRoot } from "../remoteRepos";
 import { refNameError } from "../refEdit";
@@ -120,8 +119,8 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
   }) : [];
 
   const pickParent = async () => {
-    const d = await open({ directory: true, title: tr("選擇放在哪裡"), defaultPath: base || undefined });
-    if (typeof d === "string") setParent(d);
+    const d = await pickFolder({ title: tr("選擇放在哪裡"), defaultPath: base || undefined });
+    if (d !== null) setParent(d);
   };
 
   /** 從第一個還沒成功的步驟往下做；失敗停在那一步 */

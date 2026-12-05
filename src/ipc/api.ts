@@ -140,6 +140,7 @@ export interface RemoteList { repos: RemoteRepo[]; errors: { org: string; code: 
 export interface DirInfo { exists: boolean; isRepo: boolean; files: number }
 export interface InitOpts { path: string; name: string; branch: string; gitignore: string | null; readme: boolean; commitExisting: boolean }
 export interface CloneProgress { job: string; phase: "receiving" | "resolving"; percent: number }
+export interface UpdateProgress { done: number; total: number | null }
 export interface LoginCode { flow: string; userCode: string; verificationUri: string; expiresIn: number }
 
 export interface AdoRepo {

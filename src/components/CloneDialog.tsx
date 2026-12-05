@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
-import { listen } from "@tauri-apps/api/event";
+import { pickFolder } from "../ipc/native";
+import { onEvent } from "../ipc/events";
 import { api, type CloneProgress, type RemoteRepo } from "../ipc/api";
 import { errWithAccount } from "../accounts";
 import { tr } from "../i18n";
@@ -31,9 +31,9 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
 
   // 只收這次下載的事件，百分比有變才重畫
   useEffect(() => {
-    const un = listen<CloneProgress>("clone-progress", (e) => {
-      if (e.payload.job !== job.current) return;
-      const n = overall(e.payload);
+    const un = onEvent("clone-progress", (p) => {
+      if (p.job !== job.current) return;
+      const n = overall(p);
       if (n !== last.current) { last.current = n; setPct(n); }
     });
     return () => { un.then((f) => f()).catch(() => {}); };
@@ -61,8 +61,8 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   }, []);
 
   const pick = async () => {
-    const dir = await open({ directory: true, title: tr("選擇放在哪裡"), defaultPath: target });
-    if (typeof dir === "string") { setCustom(`${dir.replace(/[\\/]+$/, "")}${windows ? "\\" : "/"}${repo.name}`); setErr(""); }
+    const dir = await pickFolder({ title: tr("選擇放在哪裡"), defaultPath: target });
+    if (dir !== null) { setCustom(`${dir.replace(/[\\/]+$/, "")}${windows ? "\\" : "/"}${repo.name}`); setErr(""); }
   };
 
   const go = async () => {

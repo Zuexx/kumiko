@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openExternal } from "../ipc/native";
 import { api } from "../ipc/api";
 import { adoErrText } from "../accounts";
 import { tr } from "../i18n";
@@ -25,7 +25,7 @@ export function GitMissing() {
   return (
     <div className="gitmissing" role="alert">
       <span className="msg">{adoErrText("GIT_MISSING")}{tr("。裝好後按「重新檢查」。")}</span>
-      <button className="btn" onClick={() => void openUrl(GIT_DOWNLOAD_URL).catch(() => {})}>{tr("下載 Git ↗")}</button>
+      <button className="btn" onClick={() => void openExternal(GIT_DOWNLOAD_URL).catch(() => {})}>{tr("下載 Git ↗")}</button>
       <button className="btn" disabled={checking} onClick={() => void check()}>{checking ? tr("檢查中…") : tr("重新檢查")}</button>
     </div>
   );

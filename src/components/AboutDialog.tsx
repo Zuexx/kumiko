@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { getVersion } from "@tauri-apps/api/app";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { appVersion, openExternal } from "../ipc/native";
 import { api } from "../ipc/api";
 import { ABOUT_URL, copyText, osLabel } from "../about";
 import { tr } from "../i18n";
@@ -12,7 +11,7 @@ export interface AboutInfo { version: string; os: string; arch: string }
 export function useAboutInfo(): AboutInfo {
   const [info, setInfo] = useState<AboutInfo>({ version: "", os: "", arch: "" });
   useEffect(() => {
-    Promise.all([getVersion().catch(() => ""), api.platformInfo().catch(() => ({ os: "", arch: "" }))])
+    Promise.all([appVersion().catch(() => ""), api.platformInfo().catch(() => ({ os: "", arch: "" }))])
       .then(([version, p]) => setInfo({ version, ...p }));
   }, []);
   return info;
@@ -68,7 +67,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
         <div className="about-lead">{tr("看得懂的 Git 圖形介面")}</div>
         <div className="about-acts">
           <CopyVersion info={info} />
-          <button className="btn" onClick={() => void openUrl(ABOUT_URL).catch(() => {})}>{tr("GitHub 頁面 ↗")}</button>
+          <button className="btn" onClick={() => void openExternal(ABOUT_URL).catch(() => {})}>{tr("GitHub 頁面 ↗")}</button>
         </div>
         <AboutUpdate />
       </div>

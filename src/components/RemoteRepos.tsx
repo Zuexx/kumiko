@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { homeDir } from "@tauri-apps/api/path";
+import { homeDir } from "../ipc/native";
 import { api, type Account, type GhState, type RemoteList, type RemoteRepo } from "../ipc/api";
 import { chipAccount, cloneTarget, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, pickService, type Service } from "../remoteRepos";
 import { hue, relTime } from "../themes";
