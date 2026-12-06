@@ -30,13 +30,13 @@ export default async ({ s, shot, log }: Ctx) => {
   await s.keys("ArrowDown");
   await s.keys("ArrowDown");
   expect(await cur(), "gamma", "方向鍵往下兩格");
-  await s.type(".rfilter input", "ta");
-  await s.wait(".recent .r", "beta");
-  expect(await s.exec<number>("return document.querySelectorAll('.recent .r').length;"), 3, "篩選 ta：beta、delta、zeta");
+  await s.type(".rfilter input", "eta");
+  await s.gone(".recent .r", "alpha");
+  expect(await s.exec<number>("return document.querySelectorAll('.recent .r').length;"), 2, "篩選 eta：beta、zeta（也比對路徑，所以不能用 Windows 暫存路徑 AppData 裡有的字）");
   await s.wait(".recent .r.cur b", "beta");
   await s.exec("document.querySelector('.welcome .acts .btn.pri').focus();");
   await s.keys("ArrowDown");
-  expect(await cur(), "delta", "篩選後方向鍵");
+  expect(await cur(), "zeta", "篩選後方向鍵");
   await s.type(".rfilter input", "");
   await s.wait(".recent .r", "alpha");
   await s.wait(".recent .r.cur b", "alpha");

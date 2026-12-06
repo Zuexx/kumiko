@@ -105,6 +105,10 @@ fn main() {
             std::process::exit(2);
         }
     }
+    if let Err(e) = std::fs::write(args.home.join(".gitconfig"), "[user]\n\tuseConfigOnly = true\n") {
+        eprintln!("cannot write --home/.gitconfig: {e}");
+        std::process::exit(2);
+    }
     isolate_env(&args.home);
 
     let trace = std::env::var_os("KUMIKO_BRIDGE_TRACE").is_some().then(Trace::default);
@@ -170,6 +174,7 @@ fn main() {
 const DROPPED_ENV_PREFIXES: &[&str] = &["GH_", "GIT_CONFIG", "GCM_", "XDG_"];
 
 const DROPPED_ENV: &[&str] = &[
+    "EMAIL",
     "GITHUB_TOKEN",
     "GIT_ASKPASS",
     "SSH_ASKPASS",
