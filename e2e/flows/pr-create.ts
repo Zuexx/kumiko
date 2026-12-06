@@ -3,7 +3,7 @@ import type { Ctx } from "../harness.ts";
 import { Repo, ROOT } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { sleep } from "../driver.ts";
-import { adoRepo, bare, choose, fakedCalls, ghRepo, reject, stillThere } from "../fakes.ts";
+import { adoRepo, bare, choose, fakedCalls, ghRepo, prDetailOf, prSummary, reject, stillThere } from "../fakes.ts";
 
 const withoutRepo = (args: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(args ?? {}).filter(([k]) => k !== "repo"));
 
@@ -55,6 +55,12 @@ export default async ({ s, shot, open, prefs, fake, log }: Ctx) => {
     head: "feature", base: "main", title: "我的標題", body: "## 改了什麼\n", draft: false, push: true, reviewers: [],
   }, "建立 PR 的參數");
   log("建立：送出的參數正確，提示已建立");
+
+  await fake("pr_list", [prSummary(42, "我的標題")]);
+  await fake("pr_detail", prDetailOf("新 PR 的說明"));
+  await s.click("button.tb:not(:disabled)", "擷取");
+  await s.wait(".pd .cb", "新 PR 的說明");
+  log("剛建立的 PR 還沒出現在清單時不關掉，出現後顯示詳細頁");
 
   await fake("forge_repo", adoRepo("pr-create"));
   await fake("pr_search_people", [{ id: "u1", name: "Ann Lee", email: "ann@contoso.invalid" }]);

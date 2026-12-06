@@ -98,6 +98,17 @@ export default async ({ s, shot, open, prefs, fake, log }: Ctx) => {
   await stillThere(s, ".prframe-a", "A 版面 Esc 不關 PR");
   log("C 版面：Esc、點外面關；A 版面 Esc 不關");
 
+  await fake("pr_list", [pr(2, "第二個 PR")]);
+  await s.click("button.tb", "擷取");
+  await s.gone(".prframe-a");
+  await fake("pr_list", [pr(1, "第一個 PR"), pr(2, "第二個 PR")]);
+  await s.click("button.tb:not(:disabled)", "擷取");
+  await s.wait(".prs .pr-it", "第一個 PR");
+  await sleep(300);
+  expect(await s.find(".prs .pr-it.on"), null, "PR 回到清單也不會自己選回來");
+  expect(await s.find(".prframe-a"), null, "PR 回到清單也不會自己打開");
+  log("開著的 PR 從清單消失：詳細頁關掉，之後回到清單也不會再打開");
+
   const thread = { id: 7, status: "active", system: false, path: "src/a.ts", side: "new", start: 90, end: 90, comments: [{ id: 1, author: me, body: "這行要改", at: AT }] };
   const ado = { votes: [], myVote: 0, policies: [], mergeWays: ["merge"], conflicts: false, sourceCommit: "abc" };
   await fake("forge_repo", adoRepo("pr-detail"));
