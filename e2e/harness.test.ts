@@ -49,6 +49,23 @@ async function run(mode: Mode, flows: Record<string, Flow>) {
 }
 
 describe("runFlows", () => {
+  it("adds the app's visible toasts to a failure, so a failed step shows what the app said", async () => {
+    const out = outDir();
+    const results = await runFlows({
+      mode: "app",
+      out,
+      names: ["undo"],
+      start: async () => {
+        const d = new StubDriver();
+        d.exec = async <T,>(script: string) => (script.includes(".toast") ? ["無法安全復原"] : undefined) as T;
+        return d;
+      },
+      load: async () => async () => { throw new Error("復原退回：期望 a，實際 b"); },
+      settle: 0,
+    });
+    expect(results[0].detail).toBe("復原退回：期望 a，實際 b（畫面上的提示：無法安全復原）");
+  });
+
   it("passes, fails and skips each flow on its own driver", async () => {
     const { results, drivers } = await run("browser", {
       good: async () => {},

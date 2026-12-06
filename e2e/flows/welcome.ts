@@ -26,10 +26,15 @@ export default async ({ s, shot, log }: Ctx) => {
   log("最近開啟：每個儲存庫各自讀出分支、變更數、最後一筆提交");
 
   const cur = () => s.text(".recent .r.cur b");
+  await s.hover(".recent .r", "alpha");
+  await s.wait(".recent .r.cur b", "alpha");
   await s.exec("document.querySelector('.welcome .acts .btn.pri').focus();");
   await s.keys("ArrowDown");
   await s.keys("ArrowDown");
   expect(await cur(), "gamma", "方向鍵往下兩格");
+  for (let i = 0; i < 3; i++) await s.keys("ArrowDown");
+  await sleep(300);
+  expect(await cur(), "zeta", "滑鼠停在列表上、方向鍵讓列表捲動：滑鼠沒動就不搶走選取");
   await s.type(".rfilter input", "eta");
   await s.gone(".recent .r", "alpha");
   expect(await s.exec<number>("return document.querySelectorAll('.recent .r').length;"), 2, "篩選 eta：beta、zeta（也比對路徑，所以不能用 Windows 暫存路徑 AppData 裡有的字）");

@@ -43,7 +43,13 @@ export class Session implements Driver {
   }
 
   async click(css: string, text?: string) {
-    const el = await this.wait(css, text);
+    const el = await poll(async () => {
+      const r = await this.exec<Record<string, string> | null>(
+        `const [css, text] = arguments;
+         return [...document.querySelectorAll(css)].find((e) => !e.disabled && (text == null || e.textContent.includes(text))) ?? null;`,
+        css, text ?? null);
+      return r ? { id: r[W3C_ELEMENT] } : null;
+    }, 10000, () => `等不到可以按的 ${describe(css, text)}`);
     await this.cmd("POST", `/element/${el.id}/click`, {});
   }
 
@@ -69,8 +75,11 @@ export class Session implements Driver {
   }
 
   async drag(from: string, to: string) {
-    const a = await this.wait(from), b = await this.wait(to);
-    const at = (el: El, x = 0) => ({ type: "pointerMove", duration: 100, origin: { [W3C_ELEMENT]: el.id }, x, y: 0 });
+    const elA = await this.wait(from), elB = await this.wait(to);
+    const [a, b] = await this.exec<{ x: number; y: number }[]>(
+      `return [...arguments].map((e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; });`,
+      { [W3C_ELEMENT]: elA.id }, { [W3C_ELEMENT]: elB.id });
+    const at = (p: { x: number; y: number }, dx = 0) => ({ type: "pointerMove", duration: 100, origin: "viewport", x: p.x + dx, y: p.y });
     await this.cmd("POST", "/actions", { actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
       at(a), { type: "pointerDown", button: 0 }, at(a, 12), at(b, 4), at(b), { type: "pointerUp", button: 0 },
     ] }] });
