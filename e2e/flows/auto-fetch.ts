@@ -54,6 +54,8 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
     const peer = new Repo(join(ROOT, `${name}-peer`));
     rmSync(peer.dir, { recursive: true, force: true });
     execFileSync("git", ["clone", "-q", origin, peer.dir]);
+    peer.git("config", "user.name", "同事");
+    peer.git("config", "user.email", "x@kumiko.invalid");
     const push = (msg: string) => { peer.commit(msg); peer.git("push", "-q"); };
     push("同事一");
     return { repo, push, behind: () => repo.git("rev-list", "--count", "main..origin/main") };
