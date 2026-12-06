@@ -1,5 +1,3 @@
-//! 遠端儲存庫清單（GitHub、Azure DevOps）與本機副本比對。
-
 use crate::accounts::{self, Keyring, Secrets};
 use crate::ado::{org_url, parse_ado_remote};
 use crate::ado_http::{call, Http, Reqwest as AdoReqwest};
@@ -7,7 +5,7 @@ use crate::commands::blocking;
 use crate::gh_accounts::{active_cred, mark_invalid, mark_valid, GhCli, RealGhCli};
 use crate::github::parse_remote;
 use crate::github_http::{get_json, GhHttp, Reqwest};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,21 +13,34 @@ use std::path::{Path, PathBuf};
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteRepo {
-    /// "github" | "ado"
-    pub service: String,
+    pub service: RemoteService,
     pub key: String,
-    /// GitHub 擁有者或 ADO 組織
     pub owner: String,
     pub name: String,
     pub project: Option<String>,
-    /// "mine" | "org" | "collab" | "ado"
-    pub group: String,
+    pub group: RepoGroup,
     pub private: bool,
     pub description: Option<String>,
     pub language: Option<String>,
     pub pushed_at: Option<String>,
     pub clone_url: String,
     pub local_path: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum RemoteService {
+    Github,
+    Ado,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum RepoGroup {
+    Mine,
+    Org,
+    Collab,
+    Ado,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -46,7 +57,6 @@ pub struct RemoteList {
     pub login: Option<String>,
 }
 
-/// 遠端網址的比對用 key；GitHub 與 Azure DevOps 以外回 None
 pub fn remote_key(url: &str) -> Option<String> {
     if let Some(a) = parse_ado_remote(url) {
         return Some(format!("ado/{}/{}/{}", a.org, a.project, a.repo).to_lowercase());
@@ -71,20 +81,20 @@ pub fn parse_gh_repos(v: &Value, me: &str) -> Vec<RemoteRepo> {
             let owner = r.get("owner")?;
             let login = opt(owner, "login")?;
             let group = if login.eq_ignore_ascii_case(me) {
-                "mine"
+                RepoGroup::Mine
             } else if owner.get("type").and_then(Value::as_str) == Some("Organization") {
-                "org"
+                RepoGroup::Org
             } else {
-                "collab"
+                RepoGroup::Collab
             };
             let clone_url = opt(r, "clone_url")?;
             Some(RemoteRepo {
-                service: "github".into(),
+                service: RemoteService::Github,
                 key: format!("github.com/{login}/{name}").to_lowercase(),
                 owner: login,
                 name,
                 project: None,
-                group: group.into(),
+                group,
                 private: r.get("private").and_then(Value::as_bool).unwrap_or(false),
                 description: opt(r, "description"),
                 language: opt(r, "language"),
@@ -96,14 +106,15 @@ pub fn parse_gh_repos(v: &Value, me: &str) -> Vec<RemoteRepo> {
         .collect()
 }
 
+const MAX_PAGES_IN_CASE_THE_SERVER_KEEPS_SENDING_NEXT: usize = 100;
+
 pub fn list_github(http: &dyn GhHttp, token: &str, me: &str) -> Result<Vec<RemoteRepo>, String> {
     let mut url = Some(
         "https://api.github.com/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100"
             .to_string(),
     );
     let mut out = vec![];
-    // 頁數上限避免伺服器異常時無窮迴圈
-    for _ in 0..100 {
+    for _ in 0..MAX_PAGES_IN_CASE_THE_SERVER_KEEPS_SENDING_NEXT {
         let Some(u) = url.take() else { break };
         let (v, next) = get_json(http, &u, token)?;
         out.extend(parse_gh_repos(&v, me));
@@ -124,12 +135,12 @@ pub fn parse_ado_repos(v: &Value, org: &str) -> Vec<RemoteRepo> {
             let key = remote_key(&clone_url)
                 .unwrap_or_else(|| format!("ado/{org}/{project}/{name}").to_lowercase());
             Some(RemoteRepo {
-                service: "ado".into(),
+                service: RemoteService::Ado,
                 key,
                 owner: org.to_string(),
                 name,
                 project: Some(project),
-                group: "ado".into(),
+                group: RepoGroup::Ado,
                 private: true,
                 description: None,
                 language: None,
@@ -141,12 +152,11 @@ pub fn parse_ado_repos(v: &Value, org: &str) -> Vec<RemoteRepo> {
         .collect()
 }
 
-pub type MakeHttp<'a> = dyn Fn(&str) -> Result<Box<dyn Http>, String> + 'a;
+pub type MakeHttpForToken<'a> = dyn Fn(&str) -> Result<Box<dyn Http>, String> + 'a;
 
-/// 每個組織各自呼叫；失敗的組織記進 errors，不影響其他組織
 pub fn list_ado_orgs(
     orgs: &[String],
-    mk: &MakeHttp<'_>,
+    mk: &MakeHttpForToken<'_>,
 ) -> (Vec<RemoteRepo>, Vec<OrgError>) {
     let (mut repos, mut errors) = (vec![], vec![]);
     for org in orgs {
@@ -175,7 +185,6 @@ fn collect_repos(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// 候選資料夾加上 clone_root 往下三層的儲存庫，讀所有遠端算 key；不走網路
 pub fn find_local(candidates: &[String], clone_root: &Path) -> HashMap<String, String> {
     let mut dirs: Vec<PathBuf> = candidates.iter().map(PathBuf::from).collect();
     collect_repos(clone_root, 1, &mut dirs);
@@ -198,7 +207,6 @@ fn default_root() -> PathBuf {
     PathBuf::from(home).join("Documents").join("GitHub")
 }
 
-/// 用使用中的 GitHub 帳號列清單，回 (清單, 帳號)；401 標成已失效，成功就清掉
 pub(crate) fn list_github_active(
     dir: &Path,
     s: &dyn Secrets,
@@ -223,13 +231,13 @@ pub(crate) fn list_github_active(
 #[tauri::command]
 pub async fn remote_repos<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
-    service: String,
+    service: RemoteService,
     candidates: Vec<String>,
     clone_root: String,
 ) -> Result<RemoteList, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || {
-        let (mut repos, errors, login) = if service == "github" {
+        let (mut repos, errors, login) = if service == RemoteService::Github {
             let (repos, login) = list_github_active(&dir, &Keyring, &RealGhCli, &Reqwest)?;
             (repos, vec![], Some(login))
         } else {

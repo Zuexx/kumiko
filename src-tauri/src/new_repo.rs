@@ -223,7 +223,7 @@ pub fn create(http: &dyn GhHttp, token: &str, me: &str, owner: &str, name: &str,
 
 fn with_gh<T>(dir: &Path, f: impl FnOnce(&Cred) -> Result<T, String>) -> Result<T, String> {
     let cred = active_cred(dir, &Keyring, &RealGhCli)?.ok_or("GH_NO_ACCOUNT")?;
-    crate::pr::api_call(dir, &cred.user, f(&cred))
+    crate::pr::api_call_marking_account_validity(dir, &cred.user, f(&cred))
 }
 
 #[tauri::command]

@@ -1,5 +1,3 @@
-// git_auth：用真的 git credential fill 驗證只對那一次指令有效的憑證協助程式。
-
 use crate::commands::tests::{init_repo, sh, Tmp};
 use crate::git;
 use crate::git_auth::*;
@@ -102,9 +100,8 @@ fn net_urls_only_for_network() {
     assert!(net_urls(&repo, &["status"]).is_none());
 }
 
-/// 有 GitHub 帳號但拿不到權杖
-struct NoToken;
-impl CredSource for NoToken {
+struct GithubAccountWithoutToken;
+impl CredSource for GithubAccountWithoutToken {
     fn github(&self) -> Option<Result<Cred, String>> {
         Some(Err("GH_TOKEN_UNAVAILABLE:zuexx".into()))
     }
@@ -118,7 +115,7 @@ fn account_without_token_fails_closed() {
     let t = Tmp::new();
     let repo = init_repo(&t.path("r"));
     sh(&repo, &["config", "credential.helper", "!f() { echo username=old; echo password=wrong; }; f"]);
-    let env = env_for(&urls(&["https://github.com/o/r.git"]), &NoToken);
+    let env = env_for(&urls(&["https://github.com/o/r.git"]), &GithubAccountWithoutToken);
     assert!(!env.iter().any(|(k, _)| k.starts_with("KUMIKO_CRED_")), "{env:?}");
     let e: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     let out = git::run_env(&repo, &["credential", "fill"], Some(b"protocol=https\nhost=github.com\npath=o/r.git\n\n"), &e).unwrap();
@@ -126,8 +123,7 @@ fn account_without_token_fails_closed() {
     assert!(!String::from_utf8_lossy(&out.stdout).contains("wrong"));
 }
 
-/// 透過 run_env_with 跑 push：pushurl 指向本機，pre-push 掛勾在同一個環境裡跑 credential fill
-fn fill_via_push(src: &dyn CredSource) -> String {
+fn credential_fill_seen_by_pre_push_hook_when_pushing_via_run_env_with(src: &dyn CredSource) -> String {
     let t = Tmp::new();
     let repo = init_repo(&t.path("r"));
     let bare = t.path("bare.git");
@@ -153,9 +149,9 @@ fn fill_via_push(src: &dyn CredSource) -> String {
 
 #[test]
 fn run_env_with_fails_closed_without_token() {
-    let out = fill_via_push(&NoToken);
+    let out = credential_fill_seen_by_pre_push_hook_when_pushing_via_run_env_with(&GithubAccountWithoutToken);
     assert!(!out.contains("wrong"), "{out}");
-    let out = fill_via_push(&FakeSource { none: false });
+    let out = credential_fill_seen_by_pre_push_hook_when_pushing_via_run_env_with(&FakeSource { none: false });
     assert!(out.contains("password=tok-123"), "{out}");
 }
 

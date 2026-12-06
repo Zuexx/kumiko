@@ -1,5 +1,3 @@
-// 遠端儲存庫清單測試：假的 GhHttp，fixture 是照真實 API 形狀手寫的。
-
 use crate::ado_http::Http;
 use crate::accounts_tests::{tmp, FakeHttp, MemSecrets};
 use crate::gh_accounts_tests::FakeCli;
@@ -25,6 +23,14 @@ impl GhHttp for FakeGh {
 
 fn res(body: &str, next: Option<&str>) -> Res {
     Res { status: 200, body: body.into(), next: next.map(String::from) }
+}
+
+#[test]
+fn service_and_group_serialize_to_the_strings_the_frontend_matches() {
+    let j = |v: serde_json::Value| v.to_string();
+    assert_eq!(j(serde_json::json!([RemoteService::Github, RemoteService::Ado])), r#"["github","ado"]"#);
+    assert_eq!(j(serde_json::json!([RepoGroup::Mine, RepoGroup::Org, RepoGroup::Collab, RepoGroup::Ado])), r#"["mine","org","collab","ado"]"#);
+    assert_eq!(serde_json::from_str::<RemoteService>(r#""github""#).unwrap(), RemoteService::Github);
 }
 
 #[test]
@@ -56,13 +62,13 @@ fn gh_repos_paging_and_groups() {
     let repos = list_github(&http, "tk", "zuexx").unwrap();
     assert_eq!(repos.len(), 3);
     let g = |n: &str| repos.iter().find(|r| r.name == n).unwrap();
-    assert_eq!(g("kumiko").group, "mine");
+    assert_eq!(g("kumiko").group, RepoGroup::Mine);
     assert_eq!(g("kumiko").key, "github.com/zuexx/kumiko");
     assert!(g("kumiko").private);
     assert_eq!(g("kumiko").language.as_deref(), Some("TypeScript"));
-    assert_eq!(g("kumiko-site").group, "org");
-    assert_eq!(g("shared-lib").group, "collab");
-    assert_eq!(g("shared-lib").service, "github");
+    assert_eq!(g("kumiko-site").group, RepoGroup::Org);
+    assert_eq!(g("shared-lib").group, RepoGroup::Collab);
+    assert_eq!(g("shared-lib").service, RemoteService::Github);
     assert_eq!(g("shared-lib").clone_url, "https://github.com/someone/shared-lib.git");
     assert!(g("shared-lib").local_path.is_none());
 }
@@ -79,7 +85,7 @@ fn ado_repos_skip_disabled() {
     let repos = parse_ado_repos(&v, "zuexxstudio");
     assert_eq!(repos.len(), 1);
     let r = &repos[0];
-    assert_eq!((r.service.as_str(), r.group.as_str()), ("ado", "ado"));
+    assert_eq!((r.service, r.group), (RemoteService::Ado, RepoGroup::Ado));
     assert_eq!(r.owner, "zuexxstudio");
     assert_eq!(r.project.as_deref(), Some("kumiko"));
     assert_eq!(r.key, "ado/zuexxstudio/kumiko/kumiko");
@@ -144,12 +150,11 @@ fn invalid(dir: &Path) -> bool {
 }
 
 #[test]
-fn github_glue_codes_and_validity() {
+fn github_glue_codes_where_token_unavailable_is_not_no_account_and_validity() {
     let s = MemSecrets::default();
     let ok = FakeGh(vec![("user/repos".into(), res(P2, None))]);
     let dir = tmp("remote-glue-none");
     assert_eq!(list_github_active(&dir, &s, &FakeCli::default(), &ok).unwrap_err(), "GH_NO_ACCOUNT");
-    // 有帳號但 gh 給不出權杖：不是「還沒登入」
     let dir = tmp("remote-glue");
     store(&dir, false);
     assert_eq!(list_github_active(&dir, &s, &FakeCli::default(), &ok).unwrap_err(), "GH_TOKEN_UNAVAILABLE:zuexx");

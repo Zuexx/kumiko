@@ -1,4 +1,3 @@
-//! GitHub PR 讀取（走 REST／GraphQL API，帶 Kumiko 帳號的權杖）。
 
 use crate::github::{
     detail_query, list_query, parse_detail, parse_file, parse_list, parse_repo, GhRepo, PrDetail, PrFile,
@@ -27,7 +26,6 @@ pub fn detail_with(http: &dyn GhHttp, token: &str, id: &RepoId, number: u64) -> 
     Ok(parse_detail(&graphql(http, token, &detail_query(), v)?))
 }
 
-/// 照 `Link` 標頭取完所有頁；只跟著 GitHub API 的網址，權杖不會送到別的主機
 pub fn files_with(http: &dyn GhHttp, token: &str, id: &RepoId, number: u64) -> Result<Vec<PrFile>, String> {
     let mut url = Some(format!("{API}/repos/{}/{}/pulls/{number}/files?per_page=100", id.owner, id.name));
     let mut files = vec![];
@@ -68,7 +66,6 @@ const AUTO_ON_Q: &str = "mutation($id:ID!,$method:PullRequestMergeMethod!){enabl
 const AUTO_OFF_Q: &str = "mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){clientMutationId}}";
 const READY_Q: &str = "mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){clientMutationId}}";
 
-/// GraphQL 的 mutation 要 PR 的 node id
 fn pr_node_id(http: &dyn GhHttp, token: &str, id: &RepoId, n: u64) -> Result<String, String> {
     let mut v = vars(id);
     v["number"] = json!(n);
@@ -137,19 +134,20 @@ pub fn update_branch_with(http: &dyn GhHttp, token: &str, id: &RepoId, n: u64) -
     call_json(http, "PUT", &repo_url(id, &format!("pulls/{n}/update-branch")), token, None).map(|_| ())
 }
 
-pub fn rerun_with(http: &dyn GhHttp, token: &str, id: &RepoId, run_ids: &[u64]) -> Result<(), String> {
+pub(crate) fn each_run_once(run_ids: &[u64]) -> Vec<u64> {
     let mut ids = run_ids.to_vec();
     ids.sort_unstable();
     ids.dedup();
-    for run in ids {
+    ids
+}
+
+pub fn rerun_with(http: &dyn GhHttp, token: &str, id: &RepoId, run_ids: &[u64]) -> Result<(), String> {
+    for run in each_run_once(run_ids) {
         call_json(http, "POST", &repo_url(id, &format!("actions/runs/{run}/rerun-failed-jobs")), token, None)?;
     }
     Ok(())
 }
 
-/// 取出 PR 的分支並切換過去。同儲存庫：用同名分支（沒有就建追蹤分支）；
-/// 分叉來的（或分叉已刪）：用 `pr-{n}`，內容取自 `refs/pull/{n}/head`，不設上游。
-/// 先判斷本機分支能不能安全切換，分岔就不動 HEAD。
 pub fn checkout_with(
     http: &dyn GhHttp,
     token: &str,

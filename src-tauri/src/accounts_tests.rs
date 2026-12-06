@@ -1,18 +1,21 @@
-// 帳號層測試：用 FakeHttp 與 MemSecrets，不碰真的 Azure DevOps 與鑰匙圈。
-
 use crate::accounts::{self, Secrets};
-use crate::ado_http::{call, Http};
+use crate::ado_http::{call, Http, Reqwest};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-/// 依網址子字串回傳預設的 (狀態, 內容)，並記錄請求網址
+#[derive(Clone)]
+pub(crate) struct SentRequest {
+    pub(crate) method: String,
+    pub(crate) url: String,
+    pub(crate) body: Option<Value>,
+}
+
 pub(crate) struct FakeHttp {
     replies: Vec<(String, u16, String)>,
     pub(crate) seen: Mutex<Vec<String>>,
-    /// (方法, 網址, body)
-    pub(crate) calls: Mutex<Vec<(String, String, Option<Value>)>>,
+    pub(crate) calls: Mutex<Vec<SentRequest>>,
 }
 
 impl FakeHttp {
@@ -29,22 +32,32 @@ impl FakeHttp {
 }
 
 impl Http for FakeHttp {
-    /// 回覆的鍵可加方法前綴（例如 `PATCH pullrequests/7`），不加就不分方法
     fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<(u16, String), String> {
         self.seen.lock().unwrap().push(url.to_string());
-        self.calls.lock().unwrap().push((method.to_string(), url.to_string(), body.cloned()));
+        self.calls.lock().unwrap().push(SentRequest { method: method.into(), url: url.into(), body: body.cloned() });
         self.replies
             .iter()
-            .find(|(k, _, _)| match k.split_once(' ') {
-                Some((m, rest)) if m.chars().all(|c| c.is_ascii_uppercase()) => m == method && url.contains(rest),
-                _ => url.contains(k.as_str()),
-            })
+            .find(|(k, _, _)| reply_key_matches(k, method, url))
             .map(|(_, s, b)| (*s, b.clone()))
             .ok_or_else(|| "ADO_NET".to_string())
     }
-    fn bytes(&self, _url: &str) -> Result<(String, Vec<u8>), String> {
+    fn image_with_content_type(&self, _url: &str) -> Result<(String, Vec<u8>), String> {
         Err("ADO_NET".into())
     }
+}
+
+fn reply_key_matches(key: &str, method: &str, url: &str) -> bool {
+    match key.split_once(' ') {
+        Some((m, rest)) if m.chars().all(|c| c.is_ascii_uppercase()) => m == method && url.contains(rest),
+        _ => url.contains(key),
+    }
+}
+
+#[test]
+fn fake_reply_key_may_start_with_a_method_otherwise_any_method_matches() {
+    assert!(reply_key_matches("PATCH pullrequests/7", "PATCH", "https://h/pullrequests/7"));
+    assert!(!reply_key_matches("PATCH pullrequests/7", "GET", "https://h/pullrequests/7"));
+    assert!(reply_key_matches("pullrequests/7", "GET", "https://h/pullrequests/7"));
 }
 
 #[derive(Default)]
@@ -81,6 +94,36 @@ pub(crate) const CONN: &str = r#"{"authenticatedUser":{"id":"u-1","providerDispl
 
 fn ok_http() -> FakeHttp {
     FakeHttp::new(&[("connectionData", 200, CONN)])
+}
+
+fn serve_once(response: &'static str) -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut buf = [0u8; 4096];
+            let _ = std::io::Read::read(&mut stream, &mut buf);
+            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
+        }
+    });
+    format!("http://{addr}/avatar")
+}
+
+#[test]
+fn network_errors_never_echo_the_url_or_token() {
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let url = format!("http://{closed}/x?secret=URL-SECRET");
+    let http = Reqwest::new("TOKEN-SECRET".into());
+    assert_eq!(http.send("GET", &url, None), Err("ADO_NET".into()));
+    assert_eq!(http.image_with_content_type(&url), Err("ADO_NET".into()));
+}
+
+#[test]
+fn avatar_that_is_not_an_image_means_the_token_is_bad() {
+    let url = serve_once("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 6\r\nConnection: close\r\n\r\n<html>");
+    assert_eq!(Reqwest::new("t".into()).image_with_content_type(&url), Err("ADO_AUTH".into()));
+    let url = serve_once("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 3\r\nConnection: close\r\n\r\nPNG");
+    assert_eq!(Reqwest::new("t".into()).image_with_content_type(&url), Ok(("image/png".into(), b"PNG".to_vec())));
 }
 
 #[test]
@@ -230,8 +273,7 @@ fn connect_with_trailing_slash_saves_bare_org() {
 }
 
 #[test]
-fn old_account_saved_with_slash_still_works() {
-    // 舊版會把 `admin-eric/` 原樣存起來
+fn account_stored_with_trailing_slash_by_old_versions_works_reconnects_clean_and_removes() {
     let dir = tmp("legacy");
     let s = MemSecrets::default();
     std::fs::create_dir_all(&dir).unwrap();
@@ -239,14 +281,12 @@ fn old_account_saved_with_slash_still_works() {
     s.set("ado:admin-eric/", "old").unwrap();
     assert_eq!(accounts::token_for(&dir, &s, "admin-eric").unwrap(), "old");
     assert!(accounts::account_for(&dir, "Admin-Eric").is_some());
-    // 換權杖：換成乾淨的名稱，舊的清掉
     accounts::connect(&dir, &s, &ok_http(), "admin-eric/", "new", None).unwrap();
     let list = accounts::list(&dir, &s).unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].org, "admin-eric");
     assert_eq!(s.get("ado:admin-eric/").unwrap(), None);
     assert_eq!(accounts::token_for(&dir, &s, "admin-eric").unwrap(), "new");
-    // 移除用舊名稱也行
     accounts::remove(&dir, &s, "admin-eric/").unwrap();
     assert!(accounts::list(&dir, &s).unwrap().is_empty());
     assert!(s.map.lock().unwrap().is_empty());

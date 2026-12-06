@@ -1,5 +1,3 @@
-// 自動更新：從私有 repo 的 releases 挑新版、把 latest.json 的下載網址換成 API 網址。
-
 use crate::app_update::*;
 use serde_json::json;
 
@@ -25,7 +23,7 @@ fn picks_newest_release_above_current_including_prerelease() {
     ]);
     let r = pick_release(&list, "0.1.0-beta.7").unwrap();
     assert_eq!(r.version, "0.1.0-beta.9");
-    assert_eq!(r.manifest_url, "https://api.github.com/repos/Zuexx/kumiko/releases/assets/3");
+    assert_eq!(r.manifest_api_url, "https://api.github.com/repos/Zuexx/kumiko/releases/assets/3");
 }
 
 #[test]
@@ -56,7 +54,7 @@ fn skips_drafts_bad_tags_and_releases_without_manifest() {
 }
 
 #[test]
-fn rewrites_platform_urls_to_api_asset_urls() {
+fn rewrites_platform_urls_to_api_asset_urls_and_keeps_unmatched_ones() {
     let assets = json!([
         asset(10, "Kumiko_universal.app.tar.gz"),
         asset(11, "Kumiko_0.1.0-beta.8_x64-setup.exe"),
@@ -73,7 +71,6 @@ fn rewrites_platform_urls_to_api_asset_urls() {
     assert_eq!(out["platforms"]["darwin-aarch64"]["url"], "https://api.github.com/repos/Zuexx/kumiko/releases/assets/10");
     assert_eq!(out["platforms"]["windows-x86_64"]["url"], "https://api.github.com/repos/Zuexx/kumiko/releases/assets/11");
     assert_eq!(out["platforms"]["darwin-aarch64"]["signature"], "s1");
-    // 找不到對應檔案的平台原樣保留
     assert_eq!(out["platforms"]["linux-x86_64"]["url"], "https://github.com/Zuexx/kumiko/releases/download/v0.1.0-beta.8/missing.AppImage");
 }
 

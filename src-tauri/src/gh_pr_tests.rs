@@ -1,4 +1,3 @@
-// gh_pr（GitHub PR 走 API）測試：用依序回應並記錄請求的假 GhHttp。
 
 use crate::gh_pr::*;
 use crate::github::{data, parse_detail, parse_list, parse_repo, RepoId};
@@ -11,7 +10,6 @@ const REPO: &str = include_str!("../tests/fixtures/repo.json");
 const LIST: &str = include_str!("../tests/fixtures/list.json");
 const DETAIL: &str = include_str!("../tests/fixtures/detail.json");
 
-/// 一筆請求紀錄
 #[derive(Debug, Clone)]
 pub struct Call {
     pub method: String,
@@ -19,7 +17,6 @@ pub struct Call {
     pub body: Option<Value>,
 }
 
-/// 依序回傳預設回應並記錄每個請求（Task 3 的寫入測試也用它）
 pub struct Seq {
     replies: Mutex<Vec<Result<Res, String>>>,
     pub calls: Mutex<Vec<Call>>,
@@ -135,13 +132,13 @@ const U: &str = "https://api.github.com/repos/Zuexx/kumiko";
 fn writes_send_expected_requests() {
     let ok = || res(200, "{}", None);
     let http = Seq::new(vec![
-        res(201, r#"{"number":12}"#, None), // create
-        ok(),                               // merge
-        ok(),                               // review
-        res(201, "{}", None),               // comment
-        ok(),                               // update-branch
-        res(201, "", None),                 // rerun 3
-        res(201, "", None),                 // rerun 5
+        res(201, r#"{"number":12}"#, None),
+        ok(),
+        ok(),
+        res(201, "{}", None),
+        ok(),
+        res(201, "", None),
+        res(201, "", None),
     ]);
     assert_eq!(create_with(&http, "t", &id(), "feat", "main", "標題", "內文", true).unwrap(), 12);
     merge_with(&http, "t", &id(), 7, "squash", false, Some(SHA)).unwrap();
@@ -185,9 +182,9 @@ fn graphql_writes_use_node_id() {
     let node = r#"{"data":{"repository":{"pullRequest":{"id":"PR_x"}}}}"#;
     let ok = r#"{"data":{}}"#;
     let http = Seq::new(vec![
-        res(200, node, None), res(200, ok, None), // auto merge
-        res(200, node, None), res(200, ok, None), // disable
-        res(200, node, None), res(200, ok, None), // ready
+        res(200, node, None), res(200, ok, None),
+        res(200, node, None), res(200, ok, None),
+        res(200, node, None), res(200, ok, None),
     ]);
     merge_with(&http, "t", &id(), 7, "squash", true, None).unwrap();
     disable_auto_with(&http, "t", &id(), 7).unwrap();
@@ -226,8 +223,7 @@ fn pull_json(head_ref: &str, sha: &str, head_repo: Option<&str>) -> String {
     )
 }
 
-/// 本機 a（main）、裸遠端 origin（有 main、feat、refs/pull/9/head）。回 (a, c1, c2)：遠端 feat = c2，c1 是它的父提交。
-fn fixture(t: &Tmp) -> (String, String, String) {
+fn local_main_and_origin_with_feat_parent_and_tip_also_at_pull_9(t: &Tmp) -> (String, String, String) {
     use crate::commands::tests::commit_file;
     let a = init_repo(&t.path("a"));
     with_remote(t, &a);
@@ -254,7 +250,7 @@ fn pull_reply(head_ref: &str, sha: &str, head_repo: Option<&str>) -> Seq {
 #[test]
 fn checkout_same_repo_creates_tracking_branch() {
     let t = Tmp::new();
-    let (a, _, c2) = fixture(&t);
+    let (a, _, c2) = local_main_and_origin_with_feat_parent_and_tip_also_at_pull_9(&t);
     let http = pull_reply("feat", &c2, Some("Zuexx/kumiko"));
     checkout_with(&http, "t", &a, "origin", &id(), 9).unwrap();
     assert_eq!(http.call(0).url, format!("{U}/pulls/9"));
@@ -266,7 +262,7 @@ fn checkout_same_repo_creates_tracking_branch() {
 #[test]
 fn checkout_same_repo_fast_forwards() {
     let t = Tmp::new();
-    let (a, c1, c2) = fixture(&t);
+    let (a, c1, c2) = local_main_and_origin_with_feat_parent_and_tip_also_at_pull_9(&t);
     sh(&a, &["branch", "-q", "feat", &c1]);
     let http = pull_reply("feat", &c2, Some("Zuexx/kumiko"));
     checkout_with(&http, "t", &a, "origin", &id(), 9).unwrap();
@@ -278,7 +274,7 @@ fn checkout_same_repo_fast_forwards() {
 fn checkout_diverged_does_not_switch() {
     use crate::commands::tests::commit_file;
     let t = Tmp::new();
-    let (a, c1, c2) = fixture(&t);
+    let (a, c1, c2) = local_main_and_origin_with_feat_parent_and_tip_also_at_pull_9(&t);
     sh(&a, &["checkout", "-q", "-b", "feat", &c1]);
     commit_file(&a, "mine.txt", "x\n", "mine");
     let mine = sh(&a, &["rev-parse", "HEAD"]).trim().to_string();
@@ -295,7 +291,7 @@ fn checkout_diverged_does_not_switch() {
 fn checkout_already_contains_switches_without_moving() {
     use crate::commands::tests::commit_file;
     let t = Tmp::new();
-    let (a, _, c2) = fixture(&t);
+    let (a, _, c2) = local_main_and_origin_with_feat_parent_and_tip_also_at_pull_9(&t);
     sh(&a, &["checkout", "-q", "-b", "feat", &c2]);
     commit_file(&a, "ahead.txt", "x\n", "ahead");
     let ahead = sh(&a, &["rev-parse", "HEAD"]).trim().to_string();
@@ -309,7 +305,7 @@ fn checkout_already_contains_switches_without_moving() {
 #[test]
 fn checkout_fork_uses_pull_ref() {
     let t = Tmp::new();
-    let (a, _, c2) = fixture(&t);
+    let (a, _, c2) = local_main_and_origin_with_feat_parent_and_tip_also_at_pull_9(&t);
     let http = pull_reply("feat", &c2, Some("someone/kumiko"));
     checkout_with(&http, "t", &a, "origin", &id(), 9).unwrap();
     assert_eq!(head_branch(&a), "pr-9");
@@ -320,7 +316,7 @@ fn checkout_fork_uses_pull_ref() {
 #[test]
 fn checkout_deleted_fork_is_treated_as_fork() {
     let t = Tmp::new();
-    let (a, _, c2) = fixture(&t);
+    let (a, _, c2) = local_main_and_origin_with_feat_parent_and_tip_also_at_pull_9(&t);
     let http = pull_reply("feat", &c2, None);
     checkout_with(&http, "t", &a, "origin", &id(), 9).unwrap();
     assert_eq!(head_branch(&a), "pr-9");
@@ -329,7 +325,7 @@ fn checkout_deleted_fork_is_treated_as_fork() {
 #[test]
 fn checkout_rejects_bad_ref() {
     let t = Tmp::new();
-    let (a, _, c2) = fixture(&t);
+    let (a, _, c2) = local_main_and_origin_with_feat_parent_and_tip_also_at_pull_9(&t);
     for bad in ["-x", "a..b", ""] {
         let http = pull_reply(bad, &c2, Some("Zuexx/kumiko"));
         assert_eq!(checkout_with(&http, "t", &a, "origin", &id(), 9).unwrap_err(), "GitHub 回傳的分支名稱不正確");

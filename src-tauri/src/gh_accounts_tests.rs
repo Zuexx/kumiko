@@ -1,5 +1,3 @@
-// GitHub 帳號層測試：假的 GhHttp、GhCli 與 MemSecrets，不碰真的 gh 與鑰匙圈。
-
 use crate::accounts_tests::{tmp, MemSecrets};
 use crate::gh_accounts::*;
 use crate::git_auth::CredSource;
@@ -10,7 +8,6 @@ const USER: &str = include_str!("../tests/fixtures/gh_user.json");
 const STATUS_JSON: &str = include_str!("../tests/fixtures/gh_auth_status.json");
 const STATUS_TXT: &str = include_str!("../tests/fixtures/gh_auth_status.txt");
 
-/// GET /user 一律回同一個狀態與內容
 struct FakeGh {
     status: u16,
     body: String,
@@ -68,7 +65,7 @@ fn add_first_becomes_active() {
     let dir = tmp("gh-first");
     let s = MemSecrets::default();
     let cli = FakeCli::default();
-    let a = add_token(&dir, &s, &FakeGh::ok(), "tok-1", "kumiko").unwrap();
+    let a = add_token(&dir, &s, &FakeGh::ok(), "tok-1", AccountSource::Kumiko).unwrap();
     assert_eq!(a.login, "zuexx");
     let st = state(&dir, &s, &cli).unwrap();
     assert_eq!(st.active.as_deref(), Some("zuexx"));
@@ -83,12 +80,12 @@ fn kumiko_replaces_gh_source() {
     let dir = tmp("gh-replace");
     let s = MemSecrets::default();
     let cli = FakeCli::default();
-    add_token(&dir, &s, &FakeGh::ok(), "gh-tok", "gh").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "gh-tok", AccountSource::Gh).unwrap();
     assert!(!secrets_has(&s, "gh:zuexx"));
-    add_token(&dir, &s, &FakeGh::ok(), "k-tok", "kumiko").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "k-tok", AccountSource::Kumiko).unwrap();
     let st = state(&dir, &s, &cli).unwrap();
     assert_eq!(st.accounts.len(), 1);
-    assert_eq!(st.accounts[0].source, "kumiko");
+    assert_eq!(st.accounts[0].source, AccountSource::Kumiko);
     assert!(secrets_has(&s, "gh:zuexx"));
 }
 
@@ -97,22 +94,22 @@ fn gh_does_not_replace_kumiko() {
     let dir = tmp("gh-keep");
     let s = MemSecrets::default();
     let cli = FakeCli::default();
-    add_token(&dir, &s, &FakeGh::ok(), "k-tok", "kumiko").unwrap();
-    let a = add_token(&dir, &s, &FakeGh::ok(), "gh-tok", "gh").unwrap();
-    assert_eq!(a.source, "kumiko");
+    add_token(&dir, &s, &FakeGh::ok(), "k-tok", AccountSource::Kumiko).unwrap();
+    let a = add_token(&dir, &s, &FakeGh::ok(), "gh-tok", AccountSource::Gh).unwrap();
+    assert_eq!(a.source, AccountSource::Kumiko);
     let st = state(&dir, &s, &cli).unwrap();
     assert_eq!(st.accounts.len(), 1);
-    assert_eq!(st.accounts[0].source, "kumiko");
+    assert_eq!(st.accounts[0].source, AccountSource::Kumiko);
     assert_eq!(s.map.lock().unwrap().get("gh:zuexx").map(String::as_str), Some("k-tok"));
 }
 
 #[test]
-fn remove_active_falls_back() {
+fn remove_active_falls_back_and_removing_a_gh_account_never_asks_gh() {
     let dir = tmp("gh-remove");
     let s = MemSecrets::default();
     let cli = FakeCli { tokens: vec![("work-bot".into(), "w".into())], ..Default::default() };
-    add_token(&dir, &s, &FakeGh::ok(), "k-tok", "kumiko").unwrap();
-    add_token(&dir, &s, &FakeGh::as_login("work-bot"), "w", "gh").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "k-tok", AccountSource::Kumiko).unwrap();
+    add_token(&dir, &s, &FakeGh::as_login("work-bot"), "w", AccountSource::Gh).unwrap();
     remove(&dir, &s, "zuexx").unwrap();
     assert!(!secrets_has(&s, "gh:zuexx"));
     assert_eq!(state(&dir, &s, &cli).unwrap().active.as_deref(), Some("work-bot"));
@@ -121,8 +118,21 @@ fn remove_active_falls_back() {
     let st = state(&dir, &s, &cli).unwrap();
     assert_eq!(st.active, None);
     assert!(st.accounts.is_empty());
-    // 移除 gh 來源本身不會呼叫 cli（state 之後才會）
     assert_eq!(cli.asked.lock().unwrap().len(), asked_before);
+}
+
+#[test]
+fn gh_gone_and_source_are_saved_as_the_frontend_expects() {
+    let dir = tmp("gh-file");
+    let s = MemSecrets::default();
+    add_token(&dir, &s, &FakeGh::ok(), "gh-tok", AccountSource::Gh).unwrap();
+    assert!(state(&dir, &s, &FakeCli::default()).unwrap().accounts[0].gh_gone);
+    mark_invalid(&dir, "zuexx");
+    let file = std::fs::read_to_string(dir.join("github-accounts.json")).unwrap();
+    assert!(!file.contains("ghGone") && !file.contains("gh_gone"), "{file}");
+    assert!(file.contains(r#""source": "gh""#), "{file}");
+    let json = serde_json::to_string(&[AccountSource::Kumiko, AccountSource::Gh]).unwrap();
+    assert_eq!(json, r#"["kumiko","gh"]"#);
 }
 
 #[test]
@@ -130,7 +140,7 @@ fn gh_gone_flag() {
     let dir = tmp("gh-gone");
     let s = MemSecrets::default();
     let cli = FakeCli::default();
-    add_token(&dir, &s, &FakeGh::ok(), "gh-tok", "gh").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "gh-tok", AccountSource::Gh).unwrap();
     let st = state(&dir, &s, &cli).unwrap();
     assert!(st.accounts[0].gh_gone);
     assert_eq!(active_cred(&dir, &s, &cli).err().as_deref(), Some("GH_TOKEN_UNAVAILABLE:zuexx"));
@@ -141,7 +151,7 @@ fn add_invalid_token() {
     let dir = tmp("gh-invalid");
     let s = MemSecrets::default();
     let bad = FakeGh { status: 401, body: "{}".into() };
-    assert_eq!(add_token(&dir, &s, &bad, "x", "kumiko").unwrap_err(), "GH_AUTH_EXPIRED");
+    assert_eq!(add_token(&dir, &s, &bad, "x", AccountSource::Kumiko).unwrap_err(), "GH_AUTH_EXPIRED");
     assert!(s.map.lock().unwrap().is_empty());
     assert!(!dir.join("github-accounts.json").exists());
 }
@@ -151,10 +161,10 @@ fn mark_invalid_and_relogin_clears() {
     let dir = tmp("gh-mark");
     let s = MemSecrets::default();
     let cli = FakeCli::default();
-    add_token(&dir, &s, &FakeGh::ok(), "t", "kumiko").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "t", AccountSource::Kumiko).unwrap();
     mark_invalid(&dir, "zuexx");
     assert!(state(&dir, &s, &cli).unwrap().accounts[0].invalid);
-    add_token(&dir, &s, &FakeGh::ok(), "t2", "kumiko").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "t2", AccountSource::Kumiko).unwrap();
     assert!(!state(&dir, &s, &cli).unwrap().accounts[0].invalid);
 }
 
@@ -169,7 +179,7 @@ fn adopt_uses_cli_token() {
     };
     adopt(&dir, &s, &FakeGh::ok(), &cli, "zuexx").unwrap();
     let st = state(&dir, &s, &cli).unwrap();
-    assert_eq!(st.accounts[0].source, "gh");
+    assert_eq!(st.accounts[0].source, AccountSource::Gh);
     assert_eq!(st.gh_logins, vec!["work-bot"]);
     assert!(s.map.lock().unwrap().is_empty());
     assert_eq!(active_cred(&dir, &s, &cli).unwrap().unwrap().token, "cli-tok");
@@ -183,18 +193,17 @@ fn app_creds() {
     let creds = Creds { dir: &dir, s: &s, cli: &cli };
     assert!(creds.github().is_none());
     assert!(creds.ado("org").is_none());
-    add_token(&dir, &s, &FakeGh::ok(), "k-tok", "kumiko").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "k-tok", AccountSource::Kumiko).unwrap();
     let c = creds.github().unwrap().unwrap();
     assert_eq!((c.user.as_str(), c.token.as_str()), ("zuexx", "k-tok"));
     assert!(creds.ado("org").is_none());
 }
 
 #[test]
-fn parse_combined_stderr_output() {
-    // gh 有帳號異常時文字寫在 stderr 且結束碼非零
-    let out = crate::gh::combine_output("", STATUS_TXT);
+fn parse_status_text_reads_stderr_where_gh_reports_account_problems() {
+    let out = crate::gh::stdout_and_stderr_since_gh_status_may_use_either("", STATUS_TXT);
     assert_eq!(parse_status_text(&out), vec!["zuexx", "work-bot"]);
-    let out = crate::gh::combine_output("github.com\n", "  ✓ Logged in to github.com account zuexx (keyring)\n");
+    let out = crate::gh::stdout_and_stderr_since_gh_status_may_use_either("github.com\n", "  ✓ Logged in to github.com account zuexx (keyring)\n");
     assert_eq!(parse_status_text(&out), vec!["zuexx"]);
 }
 
@@ -203,23 +212,22 @@ fn kumiko_without_keyring_token_is_invalid() {
     let dir = tmp("gh-nokey");
     let s = MemSecrets::default();
     let cli = FakeCli::default();
-    add_token(&dir, &s, &FakeGh::ok(), "t", "kumiko").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "t", AccountSource::Kumiko).unwrap();
     s.map.lock().unwrap().clear();
     assert!(state(&dir, &s, &cli).unwrap().accounts[0].invalid);
 }
 
 #[test]
-fn account_without_token_is_not_no_account() {
+fn account_without_token_is_unavailable_for_gh_and_expired_for_kumiko_not_no_account() {
     let dir = tmp("gh-notoken");
     let s = MemSecrets::default();
     let cli = FakeCli::default();
     assert!(active_cred(&dir, &s, &cli).unwrap().is_none());
-    add_token(&dir, &s, &FakeGh::ok(), "gh-tok", "gh").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "gh-tok", AccountSource::Gh).unwrap();
     let creds = Creds { dir: &dir, s: &s, cli: &cli };
     assert_eq!(creds.github().unwrap().err().as_deref(), Some("GH_TOKEN_UNAVAILABLE:zuexx"));
-    // Kumiko 登入的帳號鑰匙圈裡沒有權杖：當成已失效
     let dir = tmp("gh-notoken-k");
-    add_token(&dir, &s, &FakeGh::ok(), "k-tok", "kumiko").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "k-tok", AccountSource::Kumiko).unwrap();
     s.map.lock().unwrap().clear();
     let creds = Creds { dir: &dir, s: &s, cli: &cli };
     assert_eq!(creds.github().unwrap().err().as_deref(), Some("GH_AUTH_EXPIRED"));
@@ -238,7 +246,7 @@ fn mark_valid_clears_invalid() {
     let dir = tmp("gh-valid");
     let s = MemSecrets::default();
     let cli = FakeCli { tokens: vec![("zuexx".into(), "t".into())], ..Default::default() };
-    add_token(&dir, &s, &FakeGh::ok(), "t", "gh").unwrap();
+    add_token(&dir, &s, &FakeGh::ok(), "t", AccountSource::Gh).unwrap();
     mark_invalid(&dir, "zuexx");
     assert!(state(&dir, &s, &cli).unwrap().accounts[0].invalid);
     mark_valid(&dir, "ZUEXX");
@@ -252,7 +260,7 @@ fn concurrent_writes_keep_all() {
     std::thread::scope(|sc| {
         for i in 0..8 {
             let (dir, s) = (&dir, &s);
-            sc.spawn(move || add_token(dir, s, &FakeGh::as_login(&format!("u{i}")), "t", "kumiko").unwrap());
+            sc.spawn(move || add_token(dir, s, &FakeGh::as_login(&format!("u{i}")), "t", AccountSource::Kumiko).unwrap());
         }
     });
     let st = state(&dir, &s, &FakeCli::default()).unwrap();

@@ -35,3 +35,12 @@
 - 停在衝突時，`<gitdir>/kumiko/organize/state.json` 記著開始前的狀態，`rebase-merge/` 裡另放一個記號檔。兩個都在、`orig-head` 也對得上，才當成 Kumiko 的整理提交；記號跟著 `rebase-merge/` 被 git 刪掉，所以終端機放棄後別人開始的 rebase 不會被認錯。對不上時不刪狀態檔：剛開始套用、記號還沒寫下時，狀態輪詢也會走到這裡。
 - rebase 停下來：有衝突就等使用者解決；有沒加入的改動（git 拒絕繼續）就停在原處；其他原因（例如 hook 擋下新訊息）繼續下去新訊息會默默不見，所以放棄整理、回到原樣，把 git 的話給使用者。
 - 自動收起的改動放不回去時，用暫存清單最上面那筆有沒有變來判斷，不讀 git 的訊息（各版本措辭不同）。
+
+## 遠端服務（GitHub、Azure DevOps、更新）
+- 帳號清單存在 app 資料目錄（ADO：`accounts.json`；GitHub：`github-accounts.json`），檔案裡不放權杖。ADO 權杖和 Kumiko 自己登入（device flow）的 GitHub 權杖放系統鑰匙圈；沿用 gh 的帳號每次向 gh 取權杖。
+- `github-accounts.json` 的讀改寫整段在鎖裡，先寫暫存檔再改名。
+- PR 走哪條路每次重新判斷：ADO 走 REST；`https://github.com` 的遠端且有使用中的 Kumiko 帳號走 GitHub API；其他（企業版、SSH 遠端、沒帳號）交給 gh，登入和權杖都由 gh 管。有帳號但拿不到權杖時直接回錯誤，不退回 gh、不改用別的身分。
+- HTTP 和 gh 都經過可替換的介面（`ado_http::Http`、`github_http::GhHttp`、`gh_accounts::GhCli`、`accounts::Secrets`），測試換成假的，不連網、不碰鑰匙圈。網路錯誤一律回固定代碼（`ADO_NET`、`GH_NET`），不帶原始訊息，避免網址或權杖外洩。
+- Kumiko 自己跑的 fetch／pull／push 用 `GIT_CONFIG_*` 環境變數只對那一次指令加憑證協助程式（`git_auth.rs`），不動全域設定；權杖只放在 `KUMIKO_CRED_*` 環境變數。
+- ADO 沒有適合的 PR 檔案差異 API，所以在本機用 git 從合併基點算；提交不在本機時回 `ADO_SOURCE_GONE`。
+- 自動更新（`app_update.rs`）在 repo 還是私有時設計：用使用中 GitHub 帳號的權杖自己列 releases（含預覽版）、取 `latest.json`、把下載網址換成 API 網址，再交給 tauri-plugin-updater 驗簽章與安裝。repo 已公開，做法沒改。Windows 安裝程式會自己關掉 app；macOS 裝好後重開。

@@ -1,9 +1,6 @@
-//! Azure DevOps 相關的純函式：判斷遠端網址、組 API 與網頁網址。
-
 use percent_encoding::{percent_decode_str, utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 
-/// 路徑段要編碼的字元：除了 `-._~` 以外的非英數都編碼
-const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+const ENCODE_ALL_BUT_UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AdoId {
@@ -13,12 +10,10 @@ pub struct AdoId {
 }
 
 impl AdoId {
-    /// 編碼後的專案名稱（放進網址路徑用）
     pub fn project_seg(&self) -> String {
         enc(&self.project)
     }
 
-    /// 專案 REST API 網址；path 不含 api-version
     pub fn api(&self, path: &str) -> String {
         format!(
             "https://dev.azure.com/{}/{}/_apis/git/repositories/{}/{}",
@@ -30,12 +25,10 @@ impl AdoId {
     }
 }
 
-/// 組織層級的 API 網址（例如專案清單）
 pub fn org_url(org: &str, path: &str) -> String {
     format!("https://dev.azure.com/{org}/_apis/{path}")
 }
 
-/// 網頁上的 PR 網址
 pub fn web_pr_url(id: &AdoId, number: u64) -> String {
     format!(
         "https://dev.azure.com/{}/{}/_git/{}/pullrequest/{}",
@@ -47,17 +40,14 @@ pub fn web_pr_url(id: &AdoId, number: u64) -> String {
 }
 
 fn enc(s: &str) -> String {
-    utf8_percent_encode(s, SEGMENT).to_string()
+    utf8_percent_encode(s, ENCODE_ALL_BUT_UNRESERVED).to_string()
 }
 
-/// 解碼一個路徑段；空字串視為不合法
-fn dec(s: &str) -> Option<String> {
+fn decode_non_empty_segment(s: &str) -> Option<String> {
     let v = percent_decode_str(s).decode_utf8().ok()?.into_owned();
     (!v.is_empty()).then_some(v)
 }
 
-/// 從遠端網址取出 Azure DevOps 儲存庫；不是 Azure DevOps 回傳 None。
-/// 支援 dev.azure.com（https／scp）、ssh.dev.azure.com、舊式 <org>.visualstudio.com。
 pub fn parse_ado_remote(url: &str) -> Option<AdoId> {
     let u = url.trim();
     let scheme = ["https://", "http://", "ssh://", "git://"].iter().find_map(|p| u.strip_prefix(p));
@@ -66,7 +56,6 @@ pub fn parse_ado_remote(url: &str) -> Option<AdoId> {
         let host = hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h);
         (host.split(':').next()?.to_ascii_lowercase(), path)
     } else {
-        // scp 形式：git@ssh.dev.azure.com:v3/org/project/repo
         let (hostpart, path) = u.split_once(':')?;
         (hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h).to_ascii_lowercase(), path)
     };
@@ -96,13 +85,12 @@ pub fn parse_ado_remote(url: &str) -> Option<AdoId> {
         }
     };
     Some(AdoId {
-        org: dec(org)?.to_ascii_lowercase(),
-        project: dec(project)?,
-        repo: dec(repo)?,
+        org: decode_non_empty_segment(org)?.to_ascii_lowercase(),
+        project: decode_non_empty_segment(project)?,
+        repo: decode_non_empty_segment(repo)?,
     })
 }
 
-/// 從 connectionData 取出 (使用者 id, 顯示名稱, email)
 pub fn parse_connection(v: &serde_json::Value) -> Option<(String, String, String)> {
     let u = v.get("authenticatedUser")?;
     let id = u.get("id")?.as_str()?.to_string();
@@ -115,13 +103,10 @@ pub fn parse_connection(v: &serde_json::Value) -> Option<(String, String, String
     Some((id, name, email))
 }
 
-/// 網頁上的儲存庫網址
 pub fn web_repo_url(id: &AdoId) -> String {
     format!("https://dev.azure.com/{}/{}/_git/{}", id.org, enc(&id.project), enc(&id.repo))
 }
 
-/// 頭像網址：解析後只認 https 的 dev.azure.com／<org>.visualstudio.com（避免把權杖送到別處）。
-/// 開頭可帶 `ado:`。
 pub fn avatar_url(url: &str) -> Option<reqwest::Url> {
     let raw = url.trim();
     let u = reqwest::Url::parse(raw.strip_prefix("ado:").unwrap_or(raw)).ok()?;
@@ -133,7 +118,6 @@ pub fn avatar_url(url: &str) -> Option<reqwest::Url> {
     ok.then_some(u)
 }
 
-/// 頭像網址所屬的組織
 pub fn avatar_org(url: &str) -> Option<String> {
     let u = avatar_url(url)?;
     let host = u.host_str()?;
