@@ -1,6 +1,5 @@
 use crate::commands::{blocking, operation_of};
 use crate::git::git;
-use crate::undo::untracked;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -108,7 +107,7 @@ pub async fn worktree_add(repo: String, a: WorktreeAdd) -> Result<(), String> {
         };
         let existed = git(&repo, &["show-ref", "--verify", "--quiet", &format!("refs/heads/{b}")]).is_ok();
         let created = a.mode != "existing" && !existed;
-        let out = untracked(&repo, || git(&repo, &args));
+        let out = git(&repo, &args);
         if out.is_err() && created {
             let _ = git(&repo, &["branch", "-D", b]);
         }
