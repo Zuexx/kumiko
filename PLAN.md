@@ -55,7 +55,7 @@
 - 11/23 整理提交（互動式 rebase）：小樣 design/organize.html，user 選 A 中央對話框／B 提交圖就地／C 右側面板三種都留、預設 A（`kumiko.organizeView`）；只整理未推送、合併提交之後的；合併／改訊息／調順序／丟掉；autostash；衝突進衝突編輯器；合併訊息預設用最早那筆；規格 docs/specs/2026-11-23-organize-commits-design.md，user 已確認；接在語法上色之後
 - 11/24 整理提交：實作計畫 docs/plans/2026-11-24-organize-commits.md（用 git rebase -i＋Kumiko 準備的待辦與訊息，編輯器做法已在 macOS 實測），分支 feat/organize-commits
 - 11/24 整理提交完成：獨立審查 3 條發現都修了並補測試（套用時遇到狀態輪詢會壞、`#` 開頭的行被刪、hook 擋下訊息被說成衝突），已合回本機 main（8d0483c，未推送）。vitest 459、Rust 496 全過；e2e 沒在真 app 跑過、Windows 靠 CI
-- 12/06 Phase 3 程式清理（計畫在 Home 的 `docs/plans/2026-12-02-phase3-cleanup.md`）：PR ①～④a 已合併（瀏覽器 e2e、lint 規則、TS 註解清理、對話框與小元件的 effect）；#12（欄頭拖曳把手）已合併。PR ④b（分支 `feat/effects-views`，檢視元件的 effect 24／timer 1／exhaustive-deps 3 搬進 `src/hooks/`，新流程 history、diff、welcome）審查完、兩條發現已修，開了 PR 等 user 說「合」。接著 ④c（網路元件）。Windows 驗收清單貼在 PR #7 留言，等 user
+- 12/06 Phase 3 程式清理（計畫在 Home 的 `docs/plans/2026-12-02-phase3-cleanup.md`）：PR ①～④a 已合併（瀏覽器 e2e、lint 規則、TS 註解清理、對話框與小元件的 effect）；#12（欄頭拖曳把手）已合併。PR ④b（#13，檢視元件）已合併。PR ④c（分支 `feat/effects-network`，網路元件的 effect 28／timer 9／exhaustive-deps 5 歸 0，新流程 update、accounts、remote-repos、clone、new-repo、publish、pr-create、pr-list-detail，用 `ctx.fake`）實作完，等審查。接著 ④d（`App.tsx`）。Windows 驗收清單貼在 PR #7 留言，等 user
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段
