@@ -894,3 +894,24 @@ fn redo_rename() {
     assert!(s.branches.contains_key("side2"));
     assert!(!s.branches.contains_key("side"));
 }
+
+fn entry_of(kind: Kind, detail: Detail, state: &State) -> Source {
+    Source::Entry(Box::new(Entry { id: 1, time: 0, kind, detail, before: state.clone(), after: state.clone(), marks: (None, None) }))
+}
+
+#[test]
+fn english_messages_for_unundoable_stash_branch_and_unrecorded_remote_say_back() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let now = capture(&r).unwrap();
+    crate::i18n::in_english_on_this_thread(|| {
+        let stash_branch = entry_of(Kind::StashBranch, Detail::default(), &now);
+        let blocked = check_move(&r, &stash_branch, &now, &now, Direction::Undo).unwrap().unwrap();
+        assert!(blocked.contains("switch back to the original branch"), "{blocked}");
+
+        let no_sha = Detail { remote: Some("origin".into()), branch: Some("x".into()), ..Detail::default() };
+        let delete_remote = entry_of(Kind::DeleteRemote, no_sha, &now);
+        let failed = apply(&r, &delete_remote, &now, &now, false, Direction::Undo).unwrap_err();
+        assert!(failed.ends_with("can't be pushed back"), "{failed}");
+    });
+}

@@ -799,7 +799,7 @@ fn check_move(repo: &str, src: &Source, from: &State, want: &State, dir: Directi
             }
         }
         Source::Entry(e) if e.kind == Kind::StashBranch => {
-            return Ok(Some(tr!("從暫存建立分支無法自動復原；可以切回原本的分支，再刪掉新分支", "Creating a branch from a stash can't be undone automatically; switch undoing to the original branch and delete the new one").into()))
+            return Ok(Some(tr!("從暫存建立分支無法自動復原；可以切回原本的分支，再刪掉新分支", "Creating a branch from a stash can't be undone automatically; switch back to the original branch and delete the new one").into()))
         }
         _ => {}
     }
@@ -817,7 +817,7 @@ fn apply(repo: &str, src: &Source, from: &State, want: &State, soft: bool, dir: 
         (Some(Kind::DeleteRemote), Source::Entry(e)) => {
             let (remote, branch) = (e.detail.remote.clone().unwrap_or_default(), e.detail.branch.clone().unwrap_or_default());
             if undoing {
-                let sha = e.detail.sha.clone().ok_or(tr!("沒有記到原本的位置，無法推回去", "The original position wasn't recorded, so it can't be pushed undoing"))?;
+                let sha = e.detail.sha.clone().ok_or(tr!("沒有記到原本的位置，無法推回去", "The original position wasn't recorded, so it can't be pushed back"))?;
                 git(repo, &["push", &remote, &format!("{sha}:refs/heads/{branch}")])?;
             } else {
                 git(repo, &["push", &remote, "--delete", &branch])?;
