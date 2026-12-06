@@ -20,6 +20,7 @@ const config = [
     rules: {
       "niwa/no-comments": "error",
       "niwa/no-any": "error",
+      "niwa/no-unused-find": "error",
     },
   },
   {
