@@ -1,12 +1,4 @@
 {
-  "src/App.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 10
-    },
-    "niwa/timers-in-hooks-dir": {
-      "count": 1
-    }
-  },
   "src/RepoView.tsx": {
     "niwa/effects-in-hooks-dir": {
       "count": 17
