@@ -104,7 +104,14 @@ jobs:
           "exited: $($p.HasExited) code: $($p.ExitCode)"
           if (-not $p.HasExited) { Stop-Process $p -Force }
           Get-Content app-out.txt, app-err.txt
-          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=(Get-Date).AddMinutes(-15)} -ErrorAction SilentlyContinue | Select-Object -First 10 | Format-List TimeCreated, ProviderName, Message
+          $app = (Resolve-Path src-tauri/target/e2e/debug/kumiko.exe).Path
+          $d = Start-Process e2e/.bin/msedgedriver.exe -ArgumentList '--port=9515','--verbose','--log-path=msedgedriver.log' -PassThru
+          Start-Sleep 2
+          $body = @{ capabilities = @{ alwaysMatch = @{ browserName = 'webview2'; 'ms:edgeOptions' = @{ binary = $app; webviewOptions = @{} } } } } | ConvertTo-Json -Depth 6
+          try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9515/session -Body $body -ContentType 'application/json' -TimeoutSec 90 | ConvertTo-Json -Depth 4 } catch { $_.Exception.Message; $_.ErrorDetails.Message }
+          Stop-Process $d -Force
+          Get-Process kumiko, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Content msedgedriver.log | Select-String -Pattern 'Launching|command line|DevTools|error|Error|webview|env' | Select-Object -First 60
       - uses: actions/upload-artifact@v4
         if: always()
         with:
