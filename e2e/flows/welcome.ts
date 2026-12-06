@@ -31,7 +31,7 @@ export default async ({ s, shot, log }: Ctx) => {
   await s.keys("ArrowDown");
   expect(await cur(), "gamma", "方向鍵往下兩格");
   await s.type(".rfilter input", "ta");
-  await s.wait(".recent .r", "beta");
+  await s.gone(".recent .r", "alpha");
   expect(await s.exec<number>("return document.querySelectorAll('.recent .r').length;"), 3, "篩選 ta：beta、delta、zeta");
   await s.wait(".recent .r.cur b", "beta");
   await s.exec("document.querySelector('.welcome .acts .btn.pri').focus();");
