@@ -91,6 +91,20 @@ jobs:
           Pop-Location
           if (-not (Test-Path e2e/.bin/msedgedriver.exe)) { throw "msedgedriver.exe 沒下載到 e2e/.bin" }
       - run: pnpm e2e
+        env:
+          RUST_BACKTRACE: "1"
+      - name: 失敗時直接啟動 app 看輸出
+        if: failure()
+        shell: pwsh
+        env:
+          RUST_BACKTRACE: "1"
+        run: |
+          $p = Start-Process src-tauri/target/e2e/debug/kumiko.exe -PassThru -RedirectStandardOutput app-out.txt -RedirectStandardError app-err.txt
+          Start-Sleep 15
+          "exited: $($p.HasExited) code: $($p.ExitCode)"
+          if (-not $p.HasExited) { Stop-Process $p -Force }
+          Get-Content app-out.txt, app-err.txt
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=(Get-Date).AddMinutes(-15)} -ErrorAction SilentlyContinue | Select-Object -First 10 | Format-List TimeCreated, ProviderName, Message
       - uses: actions/upload-artifact@v4
         if: always()
         with:

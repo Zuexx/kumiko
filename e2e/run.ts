@@ -30,7 +30,7 @@ if (!existsSync(APP)) throw new Error(`找不到 ${APP}，先拿掉 --no-build �
 if (!existsSync(DRIVER)) throw new Error(`找不到 ${DRIVER}（Edge WebDriver，版本要和 WebView2 一樣）`);
 
 const tauriDriver = join(homedir(), ".cargo", "bin", process.platform === "win32" ? "tauri-driver.exe" : "tauri-driver");
-const driver = spawn(tauriDriver, ["--port", String(PORT), "--native-driver", DRIVER], { stdio: "ignore" });
+const driver = spawn(tauriDriver, ["--port", String(PORT), "--native-driver", DRIVER], { stdio: "inherit" });
 process.on("exit", () => driver.kill());
 await sleep(1000);
 
