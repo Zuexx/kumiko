@@ -210,7 +210,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   if (!active && menu) setMenu(null);
 
   const remotesKey = refs?.remotes.join(" ") ?? "";
-  const originLoad = useLoad(root, () => api.originIsGithub(root), { refresh: `${JSON.stringify(prs.forge)}\n${remotesKey}` });
+  const originRefresh = useMemo(() => ({ forge: prs.forge, remotesKey }), [prs.forge, remotesKey]);
+  const originLoad = useLoad(root, () => api.originIsGithub(root), { refresh: originRefresh });
   const ghOrigin = originLoad.err === null && originLoad.data === true;
 
   const wipCount = status ? new Set(status.entries.map((e) => e.path)).size : 0;

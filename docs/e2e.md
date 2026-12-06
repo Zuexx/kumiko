@@ -58,7 +58,7 @@
 | `theme` | 設定頁換主題：立即套用到 `data-theme`、記住、重新載入後還在 |
 | `background-tab` | 分頁跟著儲存庫顯示目前分支和未提交標記；背景分頁不輪詢、切回來立刻讀一次；切走時右鍵選單關掉 |
 | `missing-repo` | 儲存庫搬走後顯示「找不到這個儲存庫」，搬回來按重試重新讀取 |
-| `account-chip` | 瀏覽器模式 `fake` `origin_is_github`、兩個 GitHub 帳號：origin 是 GitHub 才有帳號標籤，加／拿掉 origin 後跟著出現／消失 |
+| `account-chip` | 瀏覽器模式 `fake` `origin_is_github`、兩個 GitHub 帳號：origin 是 GitHub 才有帳號標籤，加／拿掉 origin 後跟著出現／消失；forge 是 `ghAuth` 時 origin 改成 HTTPS（遠端名稱、forge 結果都不變），F5 擷取後重讀、標籤出現 |
 | `drop` | 用替身送 `tauri://drag-*` 事件：拖進來出現放開提示、拖出去消失、放開資料夾開成分頁（只在瀏覽器模式） |
 | `avatar` | `fake` PR 清單：Azure DevOps 頭像經後端取回、圖片載入失敗顯示縮寫、沒頭像顯示縮寫 |
 | `git-missing` | `fake` 讓 `git_check` 回 false 顯示提示，改回 true 按「重新檢查」消失（真的拿掉 git 列進驗收） |
