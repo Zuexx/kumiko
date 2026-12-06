@@ -1,4 +1,3 @@
-
 use crate::gh_pr::*;
 use crate::github::{data, parse_detail, parse_list, parse_repo, RepoId};
 use crate::commands::tests::{init_repo, sh, with_remote, Tmp};

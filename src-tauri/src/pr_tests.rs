@@ -179,7 +179,7 @@ fn origin_url_prefers_origin_then_first_remote() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     assert_eq!(origin_url(&r), None);
-    sh(&r, &["remote", "add", "upstream", "https://github.com/a/up.git"]);
+    sh(&r, &["remote", "add", "backup", "https://github.com/a/up.git"]);
     assert_eq!(origin_url(&r).as_deref(), Some("https://github.com/a/up.git"));
     sh(&r, &["remote", "add", "origin", "https://github.com/a/mine.git"]);
     assert_eq!(origin_url(&r).as_deref(), Some("https://github.com/a/mine.git"));
@@ -406,7 +406,7 @@ fn https_github_com_only() {
     for url in ["https://github.com/zuexx/kumiko.git", "https://github.com/zuexx/kumiko", "HTTPS://GitHub.com/zuexx/kumiko", "https://user:tok@github.com/zuexx/kumiko.git", "https://github.com:443/zuexx/kumiko", "HTTPS://GITHUB.COM:443/zuexx/kumiko"] {
         assert!(is_https_github(url), "{url}");
     }
-    for url in ["git@github.com:zuexx/kumiko.git", "ssh://git@github.com/zuexx/kumiko.git", "http://github.com/zuexx/kumiko", "https://github.corp.com/a/b", "https://dev.azure.com/o/p/_git/r", "https://github.com.evil.io/a/b", "https://github.com:8443/a/b", ""] {
+    for url in ["git@github.com:zuexx/kumiko.git", "ssh://git@github.com/zuexx/kumiko.git", "http://github.com/zuexx/kumiko", "https://github.corp.com/a/b", "https://dev.azure.com/o/p/_git/r", "https://github.com.evil.io/a/b", "https://notgithub.com/a/b", "https://github.com:8443/a/b", ""] {
         assert!(!is_https_github(url), "{url}");
     }
 }

@@ -160,6 +160,21 @@ fn policy_and_thread_enums_serialize_to_the_strings_the_frontend_matches() {
 }
 
 #[test]
+fn policy_without_result_is_a_skipped_check_and_left_out_of_list_build_state() {
+    let build = |status: &str, name: &str| {
+        serde_json::json!({
+            "status": status,
+            "configuration": { "type": { "id": "0609b952-1397-4640-95ec-e00a01b2c241", "displayName": name }, "isBlocking": true }
+        })
+    };
+    let policies = serde_json::json!({ "value": [build("notApplicable", "CI old"), build("approved", "CI")] });
+    let d = ado_pr::parse_detail(&json(PR_ONE), &Value::Null, &policies, &Value::Null, &kumiko());
+    let states: Vec<_> = d.checks.iter().map(|c| (c.name.as_str(), c.state.as_str())).collect();
+    assert_eq!(states, [("CI old", "skip"), ("CI", "ok")]);
+    assert_eq!(ado_pr::parse_summary(&json(PR_ONE), &policies, &kumiko(), "").checks, ["ok"]);
+}
+
+#[test]
 fn fork_pr_is_cross_repo() {
     let mut pr = json(PR_ONE);
     assert!(!ado_pr::parse_summary(&pr, &Value::Null, &kumiko(), "").cross_repo);

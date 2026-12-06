@@ -128,8 +128,9 @@ fn avatar_that_is_not_an_image_means_the_token_is_bad() {
 
 #[test]
 fn call_maps_status_codes() {
-    let cases: [(u16, &str, &str); 6] = [
+    let cases: [(u16, &str, &str); 7] = [
         (203, "<html>login</html>", "ADO_AUTH"),
+        (203, "", "ADO_AUTH"),
         (401, "", "ADO_AUTH"),
         (403, "{}", "ADO_SCOPE"),
         (404, "{}", "ADO_NOT_FOUND"),

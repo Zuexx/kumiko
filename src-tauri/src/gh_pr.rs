@@ -1,4 +1,3 @@
-
 use crate::github::{
     detail_query, list_query, parse_detail, parse_file, parse_list, parse_repo, GhRepo, PrDetail, PrFile,
     PrSummary, RepoId, REPO_Q,

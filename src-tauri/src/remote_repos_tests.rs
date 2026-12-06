@@ -98,7 +98,7 @@ fn ado_orgs_fail_independently() {
     let mk = |_org: &str| -> Result<Box<dyn Http>, String> {
         Ok(Box::new(FakeHttp::new(&[("zuexxstudio/_apis/git/repositories", 200, ADO), ("bad/_apis/git/repositories", 401, "")])))
     };
-    let (repos, errors) = list_ado_orgs(&["zuexxstudio".into(), "bad".into()], &mk);
+    let (repos, errors) = list_ado_orgs(&["bad".into(), "zuexxstudio".into()], &mk);
     assert_eq!(repos.len(), 1);
     assert_eq!(errors.len(), 1);
     assert_eq!((errors[0].org.as_str(), errors[0].code.as_str()), ("bad", "ADO_AUTH"));

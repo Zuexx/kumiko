@@ -1,4 +1,3 @@
-
 use crate::ado_pr::{AdoPrInfo, PrThread};
 use serde::Serialize;
 use serde_json::Value;
