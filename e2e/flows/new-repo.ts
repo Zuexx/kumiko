@@ -4,7 +4,8 @@ import { execFileSync } from "node:child_process";
 import type { Ctx } from "../harness.ts";
 import { Repo, ROOT } from "../repo.ts";
 import { expect } from "../expect.ts";
-import { bare, choose, fakedCalls, ghUser, welcome } from "../fakes.ts";
+import { poll } from "../driver.ts";
+import { bare, choose, fakedCalls, ghUsers, switchGhAccount, welcome } from "../fakes.ts";
 
 const DLG = ".nr[role=dialog]";
 
@@ -15,7 +16,7 @@ export default async ({ s, shot, fake, log }: Ctx) => {
   Repo.init("newrepo-parent/exists").commit("已經有", { "a.txt": "a\n" });
   const remote = bare(join(ROOT, "newrepo-remote.git"));
 
-  await fake("gh_accounts", ghUser("octo"));
+  await fake("gh_accounts", ghUsers("octo", ["octo", "bob"]));
   await fake("accounts_list", []);
   await fake("remote_repos", { repos: [], errors: [], login: "octo" });
   await fake("gh_new_repo_owners", { login: "octo", owners: ["octo", "acme"] });
@@ -41,6 +42,12 @@ export default async ({ s, shot, fake, log }: Ctx) => {
   await s.wait(`${DLG} .sub`, "可以用");
   expect((await fakedCalls(s, "gh_repo_name_free")).at(-1), { owner: "acme", name: "proj-2" }, "換擁有者重新檢查");
   log("GitHub 名稱：被用走顯示建議，點建議後可以用；換擁有者重新檢查");
+
+  await switchGhAccount(s, fake, "bob", ["octo", "bob"], ["bob"]);
+  await s.wait(`${DLG} .msg`, "用 bob 建立");
+  await poll(async () => (await fakedCalls(s, "gh_repo_name_free")).at(-1)?.owner === "bob", 4000, () => "選了組織之後切換帳號，名稱檢查應該改用新帳號");
+  expect(await s.exec<string>(`return document.querySelector(arguments[0]).value;`, `${DLG} .nr-sub select`), "bob", "擁有者換成新帳號");
+  log("選了組織之後切換帳號：擁有者和名稱檢查都換成新帳號");
 
   await s.type(`${DLG} input[placeholder="my-project"]`, "exists");
   await s.wait(`${DLG} .sub.err`, "這個資料夾已經是 git 儲存庫");
@@ -69,7 +76,7 @@ export default async ({ s, shot, fake, log }: Ctx) => {
   await s.click(`${DLG} .btn.pri`, "再試一次");
   await s.wait(".rows .row", "第一筆提交");
   expect(execFileSync("git", ["-C", remote, "log", "--format=%s", "main"], { encoding: "utf8" }).trim(), "第一筆提交", "推送到遠端");
-  expect((await fakedCalls(s, "gh_create_repo")).at(-1), { owner: "octo", name: "proj", private: true, description: "" }, "在 GitHub 建立的參數");
+  expect((await fakedCalls(s, "gh_create_repo")).at(-1), { owner: "bob", name: "proj", private: true, description: "" }, "在 GitHub 建立的參數");
   await shot("建立並開啟");
   log("建立並推送：本機建立、GitHub 建立（假資料）、推到遠端，開啟新的儲存庫");
 
