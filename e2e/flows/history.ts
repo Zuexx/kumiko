@@ -112,4 +112,16 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.gone(".fh-tl");
   expect(await s.find(".diffview"), null, "C：Esc 關掉");
   log("檔案歷史 C：前一版、時間軸點選、Esc 關閉");
+
+  r.write("other.txt", "y\n");
+  await openFile();
+  await tab("檔案歷史");
+  await s.wait(".fh-tl .tli.on", "加第四行");
+  await s.keys("Control", "p");
+  await s.type(".search input", "/other");
+  await s.wait(".pal-opt.on", "other.txt");
+  await s.keys("Enter");
+  await s.gone(".fh-tl");
+  await s.wait(".diffview .dl.add", "y");
+  log("檔案歷史開著時從搜尋框開別的檔案：換成那個檔案的差異");
 };

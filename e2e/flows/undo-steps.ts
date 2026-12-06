@@ -35,4 +35,10 @@ export default async ({ s, shot, open, log }: Ctx) => {
   expect(head(), "main 再一筆", "Enter 確定退回兩步");
   log("Enter 確定，退回到兩步之前");
   await shot("退回後");
+
+  if (!(await s.find(".undo-drop"))) await s.click(".dd");
+  await s.wait(".undo-drop");
+  await s.click(".rows .row", "main 再一筆");
+  await s.gone(".undo-drop");
+  log("點操作歷史外面：關掉");
 };

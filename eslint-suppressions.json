@@ -1,13 +1,2 @@
 {
-  "src/RepoView.tsx": {
-    "niwa/effects-in-hooks-dir": {
-      "count": 17
-    },
-    "niwa/timers-in-hooks-dir": {
-      "count": 4
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 13
-    }
-  }
 }

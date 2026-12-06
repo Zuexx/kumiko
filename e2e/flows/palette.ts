@@ -60,7 +60,32 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await s.wait(".pal-opt", "feature");
   log("沒打字時最近用過排最前面");
   await shot("最近用過");
-  await s.keys("Escape");
+
+  const selIndex = () => s.exec<number>(`return [...document.querySelectorAll(".palette .pal-opt")].findIndex((e) => e.classList.contains("on"));`);
+  const selVisible = () => s.exec<{ scrolls: boolean; inside: boolean }>(`const list = document.querySelector(".palette .pal-list");
+    const box = list.getBoundingClientRect(), on = document.querySelector(".palette .pal-opt.on").getBoundingClientRect();
+    return { scrolls: list.scrollHeight > list.clientHeight, inside: on.top >= box.top - 1 && on.bottom <= box.bottom + 1 };`);
+  await s.keys("ArrowUp");
+  expect(await selIndex(), await s.exec<number>(`return document.querySelectorAll(".palette .pal-opt").length - 1;`), "往上繞到最後一項");
+  expect(await selVisible(), { scrolls: true, inside: true }, "選到的項目捲進可見範圍");
+  log("方向鍵選到清單外的項目：自動捲過去");
+
+  await s.type(".search input", ">");
+  await s.wait(".pal-grp", "動作");
+  expect(await selIndex(), 0, "改搜尋字後選第一項");
+  await s.keys("ArrowDown");
+  await s.keys("ArrowDown");
+  expect(await selIndex(), 2, "往下兩項");
+  await s.type(".search input", ">提交");
+  await s.wait(".pal-opt.on", "提交…");
+  expect(await selIndex(), 0, "再改搜尋字又回到第一項");
+  log("改搜尋字：選取回到第一項");
+
+  await s.keys("Enter");
+  await s.gone(".palette");
+  await s.wait(".commitbox input:focus");
+  log("> 提交：切到進行中的變更並把游標放進摘要");
+  await shot("提交游標");
 
   await s.click(".graph-wrap, .scroller");
   await s.keys("Control", "/");
