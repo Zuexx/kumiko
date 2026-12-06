@@ -1,5 +1,3 @@
-// 工作樹：在暫存目錄建真的儲存庫，用 git CLI 驗證。
-
 use super::*;
 use crate::commands::tests::{branches, init_repo, run, sh, write, Tmp};
 use crate::commands::{delete_branches, BranchDeletion};
@@ -24,7 +22,7 @@ fn list_main_only() {
 }
 
 #[test]
-fn list_linked_dirty_and_detached() {
+fn list_linked_dirty_and_detached_with_main_first_from_any_worktree() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     let (a, b) = (t.path("wa"), t.path("wb"));
@@ -38,13 +36,12 @@ fn list_linked_dirty_and_detached() {
     assert_eq!((wa.branch.as_deref(), wa.dirty, wa.is_main), (Some("feat"), 2, false));
     let wb = l.iter().find(|w| same(&w.path, &b)).unwrap();
     assert_eq!((wb.branch.clone(), wb.head.len()), (None, 7));
-    // 從連結的工作樹查，主工作樹仍然排第一
     let l2 = run(worktree_list(a.clone())).unwrap();
     assert!(l2[0].is_main && same(&l2[0].path, &r));
 }
 
 #[test]
-fn list_marks_missing_folder_as_prunable() {
+fn missing_folder_is_prunable_and_plain_remove_clears_it() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     let a = t.path("wa");
@@ -54,7 +51,6 @@ fn list_marks_missing_folder_as_prunable() {
     let w = l.iter().find(|w| !w.is_main).unwrap();
     assert!(w.prunable);
     assert_eq!(w.dirty, 0);
-    // 資料夾不見了，一般 remove 就能清掉紀錄
     run(worktree_remove(r.clone(), w.path.clone(), false)).unwrap();
     assert_eq!(run(worktree_list(r.clone())).unwrap().len(), 1);
 }
@@ -101,13 +97,23 @@ fn add_in_dot_worktrees_is_excluded_once() {
 }
 
 #[test]
-fn add_into_non_empty_folder_fails_with_message() {
+fn add_into_non_empty_folder_fails_and_leaves_no_new_branch() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     std::fs::create_dir_all(t.path("w")).unwrap();
     write(&t.path("w"), "f.txt", "x");
     assert!(add(&r, &t.path("w"), "new", "x", None).is_err());
     assert!(!branches(&r).contains(&"x".to_string()), "失敗後不該留下分支");
+}
+
+#[test]
+fn add_new_branch_adds_no_external_undo_step_to_main_repo() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let external = |repo: &str| -> Vec<String> { crate::undo::history(repo).unwrap().into_iter().filter(|s| s.external).map(|s| s.kind).collect() };
+    let before = external(&r);
+    add(&r, &t.path("w"), "new", "feat", None).unwrap();
+    assert_eq!(external(&r), before);
 }
 
 #[test]
@@ -155,7 +161,6 @@ fn changes_lists_files_and_operation() {
     }
     let c = run(worktree_changes(a.clone())).unwrap();
     assert_eq!((c.count, c.files.len(), c.operation.clone()), (12, 8, None));
-    // 合併中的工作樹
     sh(&a, &["config", "user.name", "t"]);
     sh(&a, &["config", "user.email", "t@e.com"]);
     write(&a, "README.md", "feat\n");
@@ -212,8 +217,6 @@ fn dir_state_reports_missing_empty_occupied() {
     assert_eq!(run(dir_state(format!("{d}/f.txt"))).unwrap(), "occupied");
 }
 
-// ---------- 審查後補的回歸測試 ----------
-
 fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(crate::undo::undo(r.into(), "local".into(), None)) }
 fn redo1(r: &str) -> Result<crate::undo::Step, String> { run(crate::undo::redo(r.into(), None)) }
 
@@ -254,13 +257,11 @@ fn undo_still_works_when_the_branch_is_checked_out_here() {
 #[test]
 fn open_repo_names_submodule_and_separate_git_dir_by_folder() {
     let t = Tmp::new();
-    // 子模組
     let lib = init_repo(&t.path("libsrc"));
     let sup = init_repo(&t.path("super"));
     sh(&sup, &["-c", "protocol.file.allow=always", "submodule", "add", "-q", &lib, "modules/lib"]);
     let sub = format!("{sup}/modules/lib");
     assert_eq!(run(crate::commands::open_repo(sub)).unwrap().name, "lib");
-    // --separate-git-dir
     std::fs::create_dir_all(t.path("store")).unwrap();
     let work = t.path("store/work");
     std::fs::create_dir_all(&work).unwrap();

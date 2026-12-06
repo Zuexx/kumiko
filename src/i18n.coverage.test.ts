@@ -60,12 +60,13 @@ describe("後端翻譯", () => {
   it("沒有包起來的中文", () => {
     const bad: string[] = [];
     for (const f of RS) {
-      const raw = readFileSync(f, "utf8"), orig = raw.split("\n");
+      const raw = readFileSync(f, "utf8");
       const src = stripComments(raw)
         .replace(/#\[cfg\(test\)\][\s\S]*$/, "")
-        .replace(/trf?!\(\s*"(?:\\.|[^"\\])*"/g, "tr!(");
+        .replace(/trf?!\(\s*"(?:\\.|[^"\\])*"/g, "tr!(")
+        .replace(/verbatim!\(\s*"(?:\\.|[^"\\])*"\s*\)/g, "verbatim!()");
       src.split("\n").forEach((line, i) => {
-        if (!orig[i].includes("i18n-ok") && CJK.test(line)) bad.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
+        if (CJK.test(line)) bad.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
       });
     }
     expect(bad).toEqual([]);

@@ -1,5 +1,3 @@
-//! 下載（clone）遠端儲存庫：進度、停止、清理。
-
 use crate::commands::blocking;
 use crate::git_auth;
 use serde::Serialize;
@@ -22,7 +20,6 @@ pub enum Phase {
     Resolving,
 }
 
-/// 解析 `Receiving objects:  45% (9/20)`、`Resolving deltas: 100% (3/3), done.`
 pub fn parse_progress(line: &str) -> Option<(Phase, u8)> {
     let line = line.trim();
     let (phase, rest) = if let Some(r) = line.strip_prefix("Receiving objects:") {
@@ -35,13 +32,11 @@ pub fn parse_progress(line: &str) -> Option<(Phase, u8)> {
     Some((phase, pct.min(100)))
 }
 
-/// prepare_dest 的結果：目標是不是這次建的，以及這次建的上層資料夾（由深到淺）
 pub struct Prepared {
     pub created: bool,
     pub parents: Vec<PathBuf>,
 }
 
-/// 不存在 → 建上層資料夾、created＝true；空資料夾 → false；其他 → CLONE_EXISTS
 pub fn prepare_dest(dest: &Path) -> Result<Prepared, String> {
     if dest.exists() {
         let empty = dest.is_dir() && std::fs::read_dir(dest).map_err(|e| e.to_string())?.next().is_none();
@@ -55,7 +50,6 @@ pub fn prepare_dest(dest: &Path) -> Result<Prepared, String> {
     Ok(Prepared { created: true, parents })
 }
 
-/// 把 `scheme://user:pw@` 換成 `scheme://`
 fn strip_userinfo(s: &str) -> String {
     let mut out = String::new();
     let mut rest = s;
@@ -92,11 +86,9 @@ pub fn check_https(url: &str) -> Result<(), String> {
     }
 }
 
-/// 失敗或停止後清理：這次建的就整個刪（連同這次建、還是空的上層），事先存在的空資料夾只清內容
 fn cleanup(dest: &Path, prep: &Prepared) {
     if prep.created {
         let _ = std::fs::remove_dir_all(dest);
-        // remove_dir 只刪空資料夾，期間被放了別的東西就留著
         for p in &prep.parents {
             if std::fs::remove_dir(p).is_err() {
                 break;
@@ -146,7 +138,6 @@ pub fn clone_with(
         }
     };
 
-    // stderr 在另一條執行緒讀，依 \r、\n 切行送回來
     let mut pipe = child.stderr.take().expect("stderr piped");
     let (tx, rx) = mpsc::channel::<String>();
     let reader = std::thread::spawn(move || {
@@ -201,7 +192,6 @@ pub fn clone_with(
         let _ = child.wait();
     }
     let _ = reader.join();
-    // 讀完執行緒留下的最後幾行
     while let Ok(line) = rx.try_recv() {
         if parse_progress(&line).is_none() {
             tail.push(line);

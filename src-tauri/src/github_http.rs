@@ -242,7 +242,7 @@ pub fn poll_once(http: &dyn GhHttp, device_code: &str) -> Result<Poll, String> {
 
 /// 連不上或伺服器 5xx：可能只是一時的
 fn transient(e: &str) -> bool {
-    e == "GH_NET" || ["GitHub 回應 5", "GitHub responded 5"].iter().any(|p| e.strip_prefix(p).is_some_and(|r| r.len() == 2)) // i18n-ok 兩種語言的訊息都認
+    e == "GH_NET" || [verbatim!("GitHub 回應 5"), "GitHub responded 5"].iter().any(|p| e.strip_prefix(p).is_some_and(|r| r.len() == 2))
 }
 
 /// 連續幾次一時的失敗之內仍繼續輪詢

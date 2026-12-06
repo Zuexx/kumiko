@@ -6,7 +6,7 @@ use crate::undo::{track, track_if, untracked, Detail, Kind};
 use serde::Serialize;
 
 /// 前端靠這段訊息找出操作前自動存入的暫存。
-pub const ACTION_STASH_MSG: &str = "Kumiko：操作前自動存入"; // i18n-ok 寫進 git 的暫存訊息，前端靠它認出來
+pub const ACTION_STASH_MSG: &str = verbatim!("Kumiko：操作前自動存入");
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]

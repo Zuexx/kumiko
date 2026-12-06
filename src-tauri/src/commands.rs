@@ -1308,7 +1308,7 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
 // ---------- 拖放合併 ----------
 
 /// 前端靠這段訊息找出合併前自動存入的暫存。
-pub const AUTO_STASH_MSG: &str = "Kumiko：拖放合併前自動存入"; // i18n-ok 寫進 git 的暫存訊息，前端靠它認出來
+pub const AUTO_STASH_MSG: &str = verbatim!("Kumiko：拖放合併前自動存入");
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]

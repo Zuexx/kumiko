@@ -9,7 +9,7 @@
     "count": 12
   },
   "src-tauri/src/actions.rs": {
-    "count": 31
+    "count": 30
   },
   "src-tauri/src/ado_http.rs": {
     "count": 8
@@ -29,29 +29,11 @@
   "src-tauri/src/app_update.rs": {
     "count": 14
   },
-  "src-tauri/src/branch_status_tests.rs": {
-    "count": 2
-  },
-  "src-tauri/src/branch_status.rs": {
-    "count": 4
-  },
-  "src-tauri/src/clone_tests.rs": {
-    "count": 3
-  },
-  "src-tauri/src/clone.rs": {
-    "count": 9
-  },
   "src-tauri/src/commands_tests.rs": {
     "count": 46
   },
   "src-tauri/src/commands.rs": {
-    "count": 97
-  },
-  "src-tauri/src/files_tests.rs": {
-    "count": 3
-  },
-  "src-tauri/src/files.rs": {
-    "count": 9
+    "count": 96
   },
   "src-tauri/src/gh_accounts_tests.rs": {
     "count": 5
@@ -74,17 +56,11 @@
   "src-tauri/src/git_auth.rs": {
     "count": 9
   },
-  "src-tauri/src/git_tests.rs": {
-    "count": 7
-  },
-  "src-tauri/src/git.rs": {
-    "count": 14
-  },
   "src-tauri/src/github_http_tests.rs": {
     "count": 7
   },
   "src-tauri/src/github_http.rs": {
-    "count": 16
+    "count": 15
   },
   "src-tauri/src/github.rs": {
     "count": 25
@@ -94,21 +70,6 @@
   },
   "src-tauri/src/history.rs": {
     "count": 18
-  },
-  "src-tauri/src/i18n.rs": {
-    "count": 4
-  },
-  "src-tauri/src/lib.rs": {
-    "count": 3
-  },
-  "src-tauri/src/main.rs": {
-    "count": 1
-  },
-  "src-tauri/src/new_repo_tests.rs": {
-    "count": 8
-  },
-  "src-tauri/src/new_repo.rs": {
-    "count": 16
   },
   "src-tauri/src/organize_tests.rs": {
     "count": 29
@@ -139,11 +100,5 @@
   },
   "src-tauri/src/undo.rs": {
     "count": 77
-  },
-  "src-tauri/src/worktree_tests.rs": {
-    "count": 7
-  },
-  "src-tauri/src/worktree.rs": {
-    "count": 10
   }
 }

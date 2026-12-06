@@ -48,14 +48,12 @@ mod github_http_tests;
 #[cfg(test)]
 mod remote_repos_tests;
 
-/// macOS 預設選單的「關閉視窗」佔用 ⌘W，讓給關閉分頁；其他照預設
 #[cfg(target_os = "macos")]
-fn mac_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
+fn mac_menu_leaving_cmd_w_to_close_tab<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem as P, Submenu};
     let name = app.package_info().name.clone();
     Menu::with_items(app, &[
         &Submenu::with_items(app, name, true, &[
-            // 自訂項目：送事件給前端開 Kumiko 自己的關於視窗，兩個平台長一樣
             &MenuItem::with_id(app, "about", "關於 Kumiko", true, None::<&str>)?,
             &P::separator(app)?,
             &P::services(app, None)?,
@@ -213,7 +211,7 @@ pub fn invoke_handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> 
     ]
 }
 
-pub fn setup<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String> {
+pub fn use_app_accounts_for_git<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String> {
     let dir = accounts::data_dir(app)?;
     git_auth::set_source(Box::new(gh_accounts::AppCreds { dir }));
     Ok(())
@@ -230,7 +228,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(mac_menu).on_menu_event(|app, e| {
+    let builder = builder.menu(mac_menu_leaving_cmd_w_to_close_tab).on_menu_event(|app, e| {
         use tauri::Emitter;
         if e.id() == "about" {
             let _ = app.emit(events::SHOW_ABOUT, ());
@@ -238,8 +236,7 @@ pub fn run() {
     });
     builder
         .setup(|app| {
-            // 讓 Kumiko 的網路 git 指令用目前的 GitHub／Azure DevOps 帳號
-            setup(app.handle())?;
+            use_app_accounts_for_git(app.handle())?;
             Ok(())
         })
         .invoke_handler(invoke_handler())
