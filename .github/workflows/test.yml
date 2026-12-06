@@ -108,10 +108,17 @@ jobs:
           $d = Start-Process e2e/.bin/msedgedriver.exe -ArgumentList '--port=9515','--verbose','--log-path=msedgedriver.log' -PassThru
           Start-Sleep 2
           $body = @{ capabilities = @{ alwaysMatch = @{ browserName = 'webview2'; 'ms:edgeOptions' = @{ binary = $app; webviewOptions = @{} } } } } | ConvertTo-Json -Depth 6
-          try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9515/session -Body $body -ContentType 'application/json' -TimeoutSec 90 | ConvertTo-Json -Depth 4 } catch { $_.Exception.Message; $_.ErrorDetails.Message }
+          $job = Start-Job { param($b) try { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9515/session -Body $b -ContentType 'application/json' -TimeoutSec 90 | ConvertTo-Json -Depth 4 } catch { $_.ErrorDetails.Message } } -ArgumentList $body
+          Start-Sleep 20
+          "--- 程序"
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'kumiko.exe','msedgewebview2.exe' } | ForEach-Object { "$($_.Name): $($_.CommandLine)" } | Select-Object -First 4
+          "--- DevToolsActivePort"
+          Get-ChildItem -Path $env:LOCALAPPDATA, $env:TEMP, $env:APPDATA -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.LastWriteTime)" }
+          Receive-Job $job -Wait | Select-Object -First 3
           Stop-Process $d -Force
           Get-Process kumiko, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
-          Get-Content msedgedriver.log | Select-String -Pattern 'Launching|command line|DevTools|error|Error|webview|env' | Select-Object -First 60
+          "--- msedgedriver.log"
+          Get-Content msedgedriver.log | Select-Object -First 40
       - uses: actions/upload-artifact@v4
         if: always()
         with:
