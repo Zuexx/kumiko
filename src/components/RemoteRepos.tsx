@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { homeDir } from "../ipc/native";
+import { useMemo, useState } from "react";
+import { useHomeDir } from "../hooks/useHomeDir";
+import { useLoad } from "../hooks/useLoad";
 import { api, type Account, type GhState, type RemoteList, type RemoteRepo } from "../ipc/api";
 import { chipAccount, cloneTarget, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, pickService, type Service } from "../remoteRepos";
 import { hue, relTime } from "../themes";
@@ -27,16 +28,17 @@ const LANG: Record<string, string> = {
   TypeScript: "#3178c6", JavaScript: "#f1e05a", Rust: "#dea584", Python: "#3572A5", Go: "#00ADD8", Shell: "#89e051",
   CSS: "#663399", HTML: "#e34c26", Swift: "#F05138", Kotlin: "#A97BFF", Java: "#b07219", "C#": "#178600", "C++": "#f34b7d", C: "#555555",
 };
+const ACCOUNTS = { list: "accounts" };
+const NO_ACCOUNTS: Account[] = [];
 const loadSvc = () => { try { return localStorage.getItem(SVC_KEY); } catch { return null; } };
 const saveSvc = (s: Service) => { try { localStorage.setItem(SVC_KEY, s); } catch {} };
 
 type Load = { state: "loading" } | { state: "ok"; list: RemoteList } | { state: "err"; code: string };
 
 export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen, onSettings, toast, rev }: Props) {
-  const [ado, setAdo] = useState<Account[] | null>(null);
-  useEffect(() => { api.accountsList().then(setAdo).catch(() => setAdo([])); }, [rev]);
-  const [home, setHome] = useState("");
-  useEffect(() => { homeDir().then(setHome).catch(() => {}); }, []);
+  const accounts = useLoad(ACCOUNTS, api.accountsList, { refresh: rev });
+  const ado = accounts.err !== null ? NO_ACCOUNTS : accounts.data;
+  const home = useHomeDir();
   const windows = home.includes("\\");
 
   const services = useMemo(() => connectedServices(gh, ado ?? []), [gh, ado]);
@@ -45,24 +47,21 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   const chip = svc === "github" ? chipAccount(gh) : null;
   const key = svc === "github" ? `github:${gh?.active ?? ""}` : "ado";
 
-  const [load, setLoad] = useState<Load>({ state: "loading" });
   const [q, setQ] = useState("");
   const [clone, setClone] = useState<RemoteRepo | null>(null);
-  const cand = useRef(candidates);
-  cand.current = candidates;
-  const seq = useRef(0);
+  const [retries, setRetries] = useState(0);
+  const [cloned, setCloned] = useState<Record<string, string>>({});
 
-  const loaded = ado !== null;
-  const fetchList = useCallback(() => {
-    if (!svc || !loaded) return;
-    const n = ++seq.current;
-    const have = cache.get(key);
-    setLoad(have ? { state: "ok", list: have } : { state: "loading" });
-    api.remoteRepos(svc, cand.current, cloneRoot)
-      .then((list) => { cache.set(key, list); if (n === seq.current) setLoad({ state: "ok", list }); })
-      .catch((e) => { if (n === seq.current) setLoad({ state: "err", code: String(e) }); });
-  }, [svc, key, cloneRoot, loaded, rev]);
-  useEffect(fetchList, [fetchList]);
+  const list = useLoad(svc && ado !== null ? `${key}\n${cloneRoot}` : null, async () => {
+    const got = await api.remoteRepos(svc!, candidates, cloneRoot);
+    cache.set(key, got);
+    return got;
+  }, { refresh: `${rev}\n${retries}` });
+  const shownList = list.data ?? cache.get(key);
+  const load: Load = list.err !== null ? { state: "err", code: list.err }
+    : shownList ? { state: "ok", list: withLocal(shownList, cloned) }
+    : { state: "loading" };
+  const fetchList = () => setRetries((n) => n + 1);
 
   const choose = (s: Service) => { setSaved(s); saveSvc(s); setQ(""); };
 
@@ -70,11 +69,8 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   const done = async (repo: RemoteRepo, dest: string) => {
     setClone(null);
     const cur = cache.get(key);
-    if (cur) {
-      const list = { ...cur, repos: cur.repos.map((r) => (r.key === repo.key ? { ...r, localPath: dest } : r)) };
-      cache.set(key, list);
-      setLoad({ state: "ok", list });
-    }
+    if (cur) cache.set(key, withLocal(cur, { [repo.key]: dest }));
+    setCloned((c) => ({ ...c, [repo.key]: dest }));
     if (await onOpen(dest)) toast(tr("已下載並開啟 {name}", { name: repo.name }));
   };
 
@@ -157,6 +153,9 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
     </div>
   );
 }
+
+const withLocal = (list: RemoteList, local: Record<string, string>): RemoteList =>
+  Object.keys(local).length === 0 ? list : { ...list, repos: list.repos.map((r) => (local[r.key] ? { ...r, localPath: local[r.key] } : r)) };
 
 function Row({ r, onClick }: { r: RemoteRepo; onClick: () => void }) {
   const t = r.pushedAt ? Date.parse(r.pushedAt) : NaN;

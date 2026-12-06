@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { onEvent } from "../ipc/events";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { useBackendEvent } from "../hooks/useBackendEvent";
+import { usePeriodic } from "../hooks/usePeriodic";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import { api, type UpdateInfo } from "../ipc/api";
-import { CHECK_EVERY_MS, errorText, notesList, progressText } from "../update";
+import { CHECK_EVERY_MS, FIRST_CHECK_MS, errorText, notesList, progressText } from "../update";
 import { tr } from "../i18n";
 
 type State =
@@ -46,13 +48,9 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     api.updateInstall().catch((e) => setState({ kind: "available", info: s.info, error: errorText(String(e)) }));
   }, []);
 
-  useEffect(() => {
-    const un = onEvent("update-progress", (payload) =>
-      setState((s) => (s.kind === "downloading" ? { ...s, done: payload.done, total: payload.total } : s)));
-    const first = setTimeout(() => check(false), 5000);
-    const every = setInterval(() => check(false), CHECK_EVERY_MS);
-    return () => { void un.then((f) => f()); clearTimeout(first); clearInterval(every); };
-  }, [check]);
+  useBackendEvent("update-progress", (payload) =>
+    setState((s) => (s.kind === "downloading" ? { ...s, done: payload.done, total: payload.total } : s)));
+  usePeriodic(() => check(false), FIRST_CHECK_MS, CHECK_EVERY_MS);
 
   return (
     <UpdateCtx.Provider value={{ state, check, install, open: () => setDialog(true) }}>
@@ -81,11 +79,9 @@ function Progress({ done, total }: { done: number; total: number | null }) {
 
 function UpdateDialog({ state, onInstall, onClose }: { state: State; onInstall: () => void; onClose: () => void }) {
   const downloading = state.kind === "downloading";
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !downloading) { e.preventDefault(); e.stopPropagation(); onClose(); } };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [downloading, onClose]);
+  useWindowEvent("keydown", (e) => {
+    if (e.key === "Escape" && !downloading) { e.preventDefault(); e.stopPropagation(); onClose(); }
+  }, { capture: true });
   if (state.kind !== "available" && state.kind !== "downloading") return null;
   const notes = notesList(state.info.notes);
   return (

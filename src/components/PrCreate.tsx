@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { api, errText, type LocalCommit, type PersonHit, type PrSummary, type Refs } from "../ipc/api";
+import { useMemo, useState } from "react";
+import { api, type LocalCommit, type PersonHit, type PrSummary, type Refs } from "../ipc/api";
+import { useDebouncedLoad } from "../hooks/useDebounced";
+import { useLoad } from "../hooks/useLoad";
 import { adoErrText } from "../accounts";
 import { defaultTitle, needsPush, prNum } from "../pr";
 import type { Connected } from "../hooks/usePullRequests";
@@ -31,40 +33,25 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
   const [base, setBase] = useState(repo.defaultBranch);
   const [title, setTitle] = useState("");
   const [titleTouched, setTitleTouched] = useState(false);
-  const [body, setBody] = useState("");
+  const [bodyEdit, setBodyEdit] = useState<string | null>(null);
+  const template = useLoad(root, () => api.prTemplate(root)).data;
+  const body = bodyEdit ?? template ?? "";
   const [draft, setDraft] = useState(false);
-  const [commits, setCommits] = useState<LocalCommit[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const range = head && base ? `${root}\n${base}\n${head}` : null;
+  const commitsLoad = useLoad(range, () => api.prCommitsLocal(root, base, head));
+  const commits = commitsLoad.data;
+  const err = commitsLoad.err;
+  const [titledFrom, setTitledFrom] = useState<LocalCommit[] | null>(null);
+  if (commits && commits !== titledFrom) {
+    setTitledFrom(commits);
+    if (!titleTouched) setTitle(defaultTitle(commits.map((x) => x.subject), head));
+  }
   const [reviewers, setReviewers] = useState<PersonHit[]>([]);
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<PersonHit[] | null>(null);
-  const [hitErr, setHitErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.prTemplate(root).then((t) => { if (t) setBody((b) => b || t); }).catch(() => {});
-  }, [root]);
-  useEffect(() => {
-    let live = true;
-    setCommits(null); setErr(null);
-    if (!head || !base) return;
-    api.prCommitsLocal(root, base, head)
-      .then((c) => { if (!live) return; setCommits(c); if (!titleTouched) setTitle(defaultTitle(c.map((x) => x.subject), head)); })
-      .catch((e) => live && setErr(errText(e)));
-    return () => { live = false; };
-  }, [root, head, base]);
-
-  useEffect(() => {
-    const query = q.trim();
-    setHits(null); setHitErr(null);
-    if (!ado || !query) return;
-    let live = true;
-    const t = setTimeout(() => {
-      api.prSearchPeople(root, query)
-        .then((h) => live && setHits(h))
-        .catch((e) => live && setHitErr(adoErrText(errText(e))));
-    }, 300);
-    return () => { live = false; clearTimeout(t); };
-  }, [ado, root, q]);
+  const query = q.trim();
+  const people = useDebouncedLoad(ado && query ? `${root}\n${query}` : null, 300, () => api.prSearchPeople(root, query));
+  const hits = people.data;
+  const hitErr = people.err !== null ? adoErrText(people.err) : null;
   const pick = (h: PersonHit) => {
     setReviewers((l) => (l.some((x) => x.id === h.id) ? l : [...l, h]));
     setQ("");
@@ -99,7 +86,7 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
           <label><div className="lbl">{tr("標題")}</div>
             <input type="text" value={title} spellCheck={false} onChange={(e) => { setTitle(e.target.value); setTitleTouched(true); }} /></label>
           <label><div className="lbl">{tr("說明")}</div>
-            <textarea value={body} spellCheck={false} onChange={(e) => setBody(e.target.value)} placeholder={tr("說明這個 PR 改了什麼（可用 Markdown）")} /></label>
+            <textarea value={body} spellCheck={false} onChange={(e) => setBodyEdit(e.target.value)} placeholder={tr("說明這個 PR 改了什麼（可用 Markdown）")} /></label>
           {ado && (
             <div className="pc-rvw">
               <div className="lbl">{tr("審查者")}</div>

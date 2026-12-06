@@ -811,7 +811,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         busy={!!busy} run={run} onCancel={closePr}
         onCreated={(n) => { toast(tr("已建立 {v}", { v: prNum(n, forge.kind === "ado") })); justCreated.current = n; setPrOpen({ kind: "detail", number: n }); }} />
     ) : openedPr ? (
-      <PrDetail root={repo.root} forge={forge} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
+      <PrDetail key={openedPr.number} root={repo.root} forge={forge} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
         onChanged={() => prs.refresh()} onCheckout={() => prCheckout(openedPr)} onResolve={() => prResolve(openedPr)}
         onMerged={() => prMerged(openedPr)} />
     ) : null;

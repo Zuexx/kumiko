@@ -1,6 +1,7 @@
 import { tr, verbatim } from "./i18n";
 
 export const CHECK_EVERY_MS = 6 * 3600 * 1000;
+export const FIRST_CHECK_MS = 5000;
 
 export function errorText(code: string): string {
   switch (code) {
