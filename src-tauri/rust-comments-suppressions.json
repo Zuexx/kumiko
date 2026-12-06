@@ -5,12 +5,6 @@
   "src-tauri/src/accounts.rs": {
     "count": 12
   },
-  "src-tauri/src/actions_tests.rs": {
-    "count": 12
-  },
-  "src-tauri/src/actions.rs": {
-    "count": 30
-  },
   "src-tauri/src/ado_http.rs": {
     "count": 8
   },
@@ -28,12 +22,6 @@
   },
   "src-tauri/src/app_update.rs": {
     "count": 14
-  },
-  "src-tauri/src/commands_tests.rs": {
-    "count": 46
-  },
-  "src-tauri/src/commands.rs": {
-    "count": 96
   },
   "src-tauri/src/gh_accounts_tests.rs": {
     "count": 5
@@ -64,12 +52,6 @@
   },
   "src-tauri/src/github.rs": {
     "count": 25
-  },
-  "src-tauri/src/organize_tests.rs": {
-    "count": 29
-  },
-  "src-tauri/src/organize.rs": {
-    "count": 54
   },
   "src-tauri/src/pr_tests.rs": {
     "count": 19

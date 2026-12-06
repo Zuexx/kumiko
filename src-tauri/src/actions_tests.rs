@@ -1,9 +1,6 @@
-// actions 的整合測試：在暫存目錄建真的 git 儲存庫。
-
 use super::*;
 use crate::commands::tests::{clone_of, commit_file, head, init_repo, run, sh, with_remote, write, Tmp};
 
-/// main：初始提交 → a → b → c；feature 從 a 分出，有一筆 f（加 f.txt）。目前在 main。
 fn sample(t: &Tmp) -> (String, String, String) {
     let r = init_repo(&t.path("r"));
     commit_file(&r, "x.txt", "a\n", "a");
@@ -33,8 +30,6 @@ fn stash_count(r: &str) -> usize {
     sh(r, &["stash", "list"]).lines().count()
 }
 
-// ---------- 預覽 ----------
-
 #[test]
 fn preview_lists_leave_and_join() {
     let t = Tmp::new();
@@ -52,7 +47,7 @@ fn preview_lists_leave_and_join() {
 }
 
 #[test]
-fn preview_marks_pushed_and_dirty() {
+fn preview_marks_pushed_and_lists_only_tracked_dirty_files() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     commit_file(&r, "x.txt", "a\n", "a");
@@ -65,6 +60,14 @@ fn preview_marks_pushed_and_dirty() {
     write(&r, "x.txt", "改了\n");
     write(&r, "new.txt", "新檔\n");
     assert_eq!(preview(&r, &a).dirty_files, ["x.txt"]);
+}
+
+#[test]
+fn preview_counts_head_itself_as_in_head() {
+    let t = Tmp::new();
+    let (r, _, _) = sample(&t);
+    let p = preview(&r, &head(&r));
+    assert!(p.is_head && p.in_head);
 }
 
 #[test]
@@ -102,15 +105,10 @@ fn preview_reports_operation_and_detached() {
     sh(&r, &["checkout", "-q", "--detach", "HEAD"]);
     assert_eq!(preview(&r, &a).branch, None);
     sh(&r, &["checkout", "-q", "main"]);
-    // feature 也改 x.txt，合併時衝突
-    sh(&r, &["checkout", "-q", "feature"]);
-    commit_file(&r, "x.txt", "feature\n", "fx");
-    sh(&r, &["checkout", "-q", "main"]);
+    add_feature_commit_conflicting_with_main(&r);
     assert!(git(&r, &["merge", "feature"]).is_err());
     assert_eq!(preview(&r, &a).operation.as_deref(), Some("合併"));
 }
-
-// ---------- 重設 ----------
 
 fn reset(r: &str, sha: &str, hard: bool) -> Result<ActionOutcome, String> {
     run(reset_to(r.into(), sha.into(), hard))
@@ -187,14 +185,10 @@ fn reset_refuses_during_operation_and_detached() {
     sh(&r, &["checkout", "-q", "--detach", "HEAD"]);
     assert!(reset(&r, &a, true).unwrap_err().contains("目前不在分支上"));
     sh(&r, &["checkout", "-q", "main"]);
-    sh(&r, &["checkout", "-q", "feature"]);
-    commit_file(&r, "x.txt", "feature\n", "fx");
-    sh(&r, &["checkout", "-q", "main"]);
+    add_feature_commit_conflicting_with_main(&r);
     assert!(git(&r, &["merge", "feature"]).is_err());
     assert!(reset(&r, &a, true).unwrap_err().contains("先完成或中止進行中的合併"));
 }
-
-// ---------- 揀選與反轉 ----------
 
 fn pick(r: &str, sha: &str, stash: bool) -> Result<ActionOutcome, String> {
     run(cherry_pick(r.into(), sha.into(), stash))
@@ -208,8 +202,7 @@ fn exists(r: &str, f: &str) -> bool {
     std::path::Path::new(r).join(f).exists()
 }
 
-/// feature 再加一筆 fx，和 main 改同一行 x.txt
-fn conflicting(r: &str) -> String {
+fn add_feature_commit_conflicting_with_main(r: &str) -> String {
     sh(r, &["checkout", "-q", "feature"]);
     commit_file(r, "x.txt", "feature\n", "fx");
     let fx = head(r);
@@ -245,11 +238,26 @@ fn cherry_pick_already_applied_is_cleaned_up() {
 fn cherry_pick_conflict_stops_and_keeps_stash() {
     let t = Tmp::new();
     let (r, _, _) = sample(&t);
-    let fx = conflicting(&r);
+    let fx = add_feature_commit_conflicting_with_main(&r);
     write(&r, "README.md", "改了\n");
     let o = pick(&r, &fx, true).unwrap();
     assert!(o.conflict && o.stashed);
     assert_eq!(crate::commands::operation_of(&r).unwrap(), Some("cherry-pick"));
+    assert!(sh(&r, &["stash", "list"]).contains(ACTION_STASH_MSG));
+}
+
+#[test]
+fn cherry_pick_reports_pop_failed_and_keeps_stash_when_restoring_changes_conflicts() {
+    let t = Tmp::new();
+    let (r, _, _) = sample(&t);
+    sh(&r, &["checkout", "-q", "feature"]);
+    commit_file(&r, "README.md", "feature 版\n", "改 README");
+    let readme_commit = head(&r);
+    sh(&r, &["checkout", "-q", "main"]);
+    write(&r, "README.md", "我還沒提交的\n");
+    let o = pick(&r, &readme_commit, true).unwrap();
+    assert!(!o.conflict && o.stashed && o.pop_failed);
+    assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "改 README");
     assert!(sh(&r, &["stash", "list"]).contains(ACTION_STASH_MSG));
 }
 
@@ -300,15 +308,14 @@ fn revert_refuses_non_ancestor() {
 fn continue_records_cherry_pick_and_revert() {
     let t = Tmp::new();
     let (r, _, _) = sample(&t);
-    let fx = conflicting(&r);
+    let fx = add_feature_commit_conflicting_with_main(&r);
     assert!(pick(&r, &fx, false).unwrap().conflict);
     write(&r, "x.txt", "解決\n");
     sh(&r, &["add", "x.txt"]);
     run(crate::commands::continue_operation(r.clone())).unwrap();
     assert_eq!(crate::undo::history(&r).unwrap()[0].kind, "cherryPick");
-    // 反轉 b：之後的提交又改了同一行，會衝突
-    let b = sh(&r, &["rev-parse", "HEAD~2"]).trim().to_string();
-    assert!(revert(&r, &b).unwrap().conflict);
+    let b_whose_line_later_commits_changed = sh(&r, &["rev-parse", "HEAD~2"]).trim().to_string();
+    assert!(revert(&r, &b_whose_line_later_commits_changed).unwrap().conflict);
     write(&r, "x.txt", "再解決\n");
     sh(&r, &["add", "x.txt"]);
     run(crate::commands::continue_operation(r.clone())).unwrap();
@@ -319,11 +326,11 @@ fn continue_records_cherry_pick_and_revert() {
 fn continue_with_empty_result_skips_instead_of_getting_stuck() {
     let t = Tmp::new();
     let (r, _, _) = sample(&t);
-    let fx = conflicting(&r);
+    let fx = add_feature_commit_conflicting_with_main(&r);
     let before = head(&r);
     assert!(pick(&r, &fx, false).unwrap().conflict);
-    // 解決時整個留 main 的版本：結果沒有任何改動
-    write(&r, "x.txt", "c\n");
+    let mains_version = "c\n";
+    write(&r, "x.txt", mains_version);
     sh(&r, &["add", "x.txt"]);
     let e = run(crate::commands::continue_operation(r.clone())).unwrap_err();
     assert!(e.contains("沒有新增提交"), "{e}");
@@ -342,18 +349,21 @@ fn cherry_pick_is_undoable() {
     assert!(!exists(&r, "f.txt"));
 }
 
-// ---------- 推送被拒與強制推送 ----------
+struct Diverged {
+    pushed_x: String,
+    stale_clone_with_y: String,
+    remote: String,
+}
 
-/// r 推送 x；另一份 b 沒拉取就提交 y。回傳 (r, b, 遠端)
-fn diverged(t: &Tmp) -> (String, String, String) {
-    let r = init_repo(&t.path("r"));
-    commit_file(&r, "x.txt", "a\n", "a");
-    let remote = with_remote(t, &r);
-    let b = clone_of(t, &remote, "b");
-    commit_file(&r, "x.txt", "x\n", "x");
-    sh(&r, &["push", "-q"]);
-    commit_file(&b, "y.txt", "y\n", "y");
-    (r, b, remote)
+fn diverged(t: &Tmp) -> Diverged {
+    let pushed_x = init_repo(&t.path("r"));
+    commit_file(&pushed_x, "x.txt", "a\n", "a");
+    let remote = with_remote(t, &pushed_x);
+    let stale_clone_with_y = clone_of(t, &remote, "b");
+    commit_file(&pushed_x, "x.txt", "x\n", "x");
+    sh(&pushed_x, &["push", "-q"]);
+    commit_file(&stale_clone_with_y, "y.txt", "y\n", "y");
+    Diverged { pushed_x, stale_clone_with_y, remote }
 }
 
 fn remote_main(remote: &str) -> String {
@@ -363,12 +373,21 @@ fn remote_main(remote: &str) -> String {
 #[test]
 fn rejection_lists_remote_only_commits() {
     let t = Tmp::new();
-    let (_, b, remote) = diverged(&t);
+    let Diverged { stale_clone_with_y: b, remote, .. } = diverged(&t);
     let rj = run(push_rejection(b.clone())).unwrap().unwrap();
     assert_eq!(rj.branch, "main");
     assert_eq!(rj.upstream, "origin/main");
     assert_eq!(rj.remote_only.iter().map(|c| c.subject.as_str()).collect::<Vec<_>>(), ["x"]);
     assert_eq!(rj.lease, remote_main(&remote));
+}
+
+#[test]
+fn rejection_commit_time_is_unix_seconds() {
+    let t = Tmp::new();
+    let Diverged { stale_clone_with_y: b, remote, .. } = diverged(&t);
+    let rj = run(push_rejection(b.clone())).unwrap().unwrap();
+    let committed_at: i64 = sh(&remote, &["log", "-1", "--format=%ct", "main"]).trim().parse().unwrap();
+    assert_eq!(rj.remote_only[0].when, committed_at);
 }
 
 #[test]
@@ -385,21 +404,31 @@ fn rejection_none_without_upstream_or_when_ahead() {
 #[test]
 fn force_push_replaces_remote() {
     let t = Tmp::new();
-    let (_, b, remote) = diverged(&t);
+    let Diverged { stale_clone_with_y: b, remote, .. } = diverged(&t);
     let rj = run(push_rejection(b.clone())).unwrap().unwrap();
     run(force_push(b.clone(), rj.lease)).unwrap();
     assert_eq!(remote_main(&remote), head(&b));
 }
 
 #[test]
-fn force_push_fails_when_remote_moved() {
+fn force_push_is_not_an_undo_step() {
     let t = Tmp::new();
-    let (r, b, remote) = diverged(&t);
+    let Diverged { stale_clone_with_y: b, .. } = diverged(&t);
+    let rj = run(push_rejection(b.clone())).unwrap().unwrap();
+    let ids = |r: &str| crate::undo::history(r).unwrap().into_iter().map(|s| s.id).collect::<Vec<_>>();
+    let before = ids(&b);
+    run(force_push(b.clone(), rj.lease)).unwrap();
+    assert_eq!(ids(&b), before);
+}
+
+#[test]
+fn force_push_fails_when_remote_moved_after_confirmation_even_if_fetched_since() {
+    let t = Tmp::new();
+    let Diverged { pushed_x: r, stale_clone_with_y: b, remote } = diverged(&t);
     let rj = run(push_rejection(b.clone())).unwrap().unwrap();
     commit_file(&r, "x.txt", "z\n", "z");
     sh(&r, &["push", "-q"]);
     let z = head(&r);
-    // b 又擷取一次，遠端追蹤參照已經是 z，但確認窗看到的還是舊的
     sh(&b, &["fetch", "-q"]);
     assert!(run(force_push(b.clone(), rj.lease)).unwrap_err().contains("請重新推送一次"));
     assert_eq!(remote_main(&remote), z);

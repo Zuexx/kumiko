@@ -1,10 +1,7 @@
-// 整理提交：在暫存目錄建真的儲存庫，用 git CLI 驗證。
-
 use super::*;
 use crate::commands::tests::{init_repo, run, sh, write, Tmp};
 use std::path::Path;
 
-/// 在目前分支加一筆提交（改 file 的內容），回傳完整編號
 fn commit(r: &str, file: &str, text: &str, msg: &str) -> String {
     write(r, file, text);
     sh(r, &["add", "-A"]);
@@ -24,7 +21,6 @@ fn shas(o: &OrgRange) -> Vec<String> {
     o.commits.iter().map(|c| c.sha.clone()).collect()
 }
 
-/// main 上一筆初始提交，切 feat 做三筆（a、b、c）
 fn feat3(t: &Tmp) -> (String, Vec<String>) {
     let r = init_repo(&t.path("r"));
     sh(&r, &["checkout", "-q", "-b", "feat"]);
@@ -33,8 +29,6 @@ fn feat3(t: &Tmp) -> (String, Vec<String>) {
     let c = commit(&r, "c.txt", "c\n", "加 c");
     (r, vec![a, b, c])
 }
-
-// ---------- 範圍 ----------
 
 #[test]
 fn range_with_remote_lists_only_unpushed() {
@@ -46,14 +40,16 @@ fn range_with_remote_lists_only_unpushed() {
     sh(&r, &["remote", "add", "origin", &remote]);
     sh(&r, &["push", "-q", "-u", "origin", &format!("{}:refs/heads/feat", s[0])]);
     sh(&r, &["fetch", "-q", "origin"]);
+    sh(&r, &["branch", "-q", "-u", "origin/feat"]);
     let o = range(&r);
     assert_eq!(shas(&o), vec![s[2].clone(), s[1].clone()]);
     assert_eq!(o.base.as_deref(), Some(s[0].as_str()));
     assert_eq!(o.branch, "feat");
     assert_eq!(o.head, s[2]);
-    assert_eq!(o.locked.first().map(|l| (l.sha.as_str(), l.reason)), Some((s[0].as_str(), "pushed")));
+    assert_eq!(o.locked.first().map(|l| (l.sha.as_str(), l.reason)), Some((s[0].as_str(), LockReason::Pushed)));
     assert!(o.locked.len() <= 3);
     assert_eq!(o.blocked, None);
+    assert_eq!(o.base_label, "origin/feat");
     assert_eq!(run(organize_count(r.clone())).unwrap(), 2);
 }
 
@@ -66,21 +62,21 @@ fn range_without_remote_skips_main_commits() {
     assert_eq!(shas(&o), vec![s[2].clone(), s[1].clone(), s[0].clone()]);
     assert_eq!(o.base.as_deref(), Some(main.as_str()));
     assert_eq!(o.base_label, "main");
-    assert_eq!(o.locked.first().map(|l| l.reason), Some("base"));
+    assert_eq!(o.locked.first().map(|l| l.reason), Some(LockReason::Base));
     assert_eq!(o.commits[0].subject, "加 c");
     assert_eq!(o.commits[0].files, vec!["c.txt".to_string()]);
 }
 
 #[test]
-fn range_on_main_without_remote_lists_main_itself() {
+fn range_on_main_without_remote_lists_main_itself_down_to_the_root() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     let a = commit(&r, "a.txt", "a\n", "加 a");
     let o = range(&r);
     assert_eq!(o.commits.len(), 2);
     assert_eq!(o.commits[0].sha, a);
-    // 範圍到根提交
     assert_eq!(o.base, None);
+    assert_eq!(o.base_label, "最早的提交");
 }
 
 #[test]
@@ -98,12 +94,12 @@ fn range_stops_at_merge_commit() {
     assert_eq!(shas(&o), vec![e, d]);
     assert_eq!(o.base.as_deref(), Some(m.as_str()));
     assert_eq!(o.locked[0].sha, m);
-    assert_eq!(o.locked[0].reason, "merge");
+    assert_eq!(o.locked[0].reason, LockReason::Merge);
     assert!(o.locked.len() <= 3);
 }
 
 #[test]
-fn range_caps_at_100() {
+fn range_caps_at_100_and_shows_no_locked_commits_when_older_ones_remain() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     sh(&r, &["checkout", "-q", "-b", "feat"]);
@@ -115,9 +111,9 @@ fn range_caps_at_100() {
     assert_eq!(o.older, 5);
     assert_eq!(o.commits[0].subject, "c104");
     assert_eq!(o.commits[99].subject, "c5");
-    // 起點是第 100 筆的父提交
-    let parent = sh(&r, &["rev-parse", &format!("{}^", o.commits[99].sha)]).trim().to_string();
-    assert_eq!(o.base.as_deref(), Some(parent.as_str()));
+    let parent_of_100th = sh(&r, &["rev-parse", &format!("{}^", o.commits[99].sha)]).trim().to_string();
+    assert_eq!(o.base.as_deref(), Some(parent_of_100th.as_str()));
+    assert!(o.locked.is_empty());
     assert_eq!(run(organize_count(r.clone())).unwrap(), 100);
 }
 
@@ -161,8 +157,6 @@ fn range_blocked_when_nothing_to_organize() {
     assert!(o.blocked.is_some());
 }
 
-// ---------- 套用 ----------
-
 fn g(shas: &[&String], message: Option<&str>) -> Group {
     Group { shas: shas.iter().map(|s| s.to_string()).collect(), message: message.map(String::from), drop: false }
 }
@@ -180,9 +174,12 @@ fn read(r: &str, f: &str) -> Option<String> {
     std::fs::read_to_string(Path::new(r).join(f)).ok()
 }
 
-/// 時間軸（種類, 是不是 Kumiko 外的操作）
-fn steps(r: &str) -> Vec<(String, bool)> {
+fn timeline_kind_and_external(r: &str) -> Vec<(String, bool)> {
     undo::history(r).unwrap().into_iter().map(|x| (x.kind, x.external)).collect()
+}
+
+fn organize_state_left(r: &str) -> bool {
+    dir(r).unwrap().exists()
 }
 
 fn kinds(r: &str) -> Vec<Kind> {
@@ -200,8 +197,7 @@ fn squash_adjacent_keeps_first_message_and_both_changes() {
     assert_eq!(sh(&r, &["show", "--format=", "--name-only", "HEAD~1"]).split_whitespace().collect::<Vec<_>>(), vec!["a.txt", "b.txt"]);
     assert_eq!(kinds(&r).last(), Some(&Kind::Organize));
     assert_eq!(undo::load(&r).entries.last().unwrap().detail.subject.as_deref(), Some("3 → 2"));
-    // 標記刪掉了
-    assert!(!dir(&r).unwrap().exists());
+    assert!(!organize_state_left(&r));
 }
 
 #[test]
@@ -247,9 +243,8 @@ fn commit_that_becomes_empty_is_dropped() {
     sh(&r, &["checkout", "-q", "-b", "feat"]);
     let a = commit(&r, "x.txt", "1\n", "x=1");
     let b = commit(&r, "x.txt", "2\n", "x=2");
-    let c = commit(&r, "x.txt", "1\n", "x 改回 1");
-    // c 接在 a 後面就沒有改動了
-    let out = apply_now(&r, vec![g(&[&a], None), g(&[&c], None), g(&[&b], None)]).unwrap();
+    let c_back_to_1 = commit(&r, "x.txt", "1\n", "x 改回 1");
+    let out = apply_now(&r, vec![g(&[&a], None), g(&[&c_back_to_1], None), g(&[&b], None)]).unwrap();
     assert_eq!((out.after, out.emptied), (2, 1));
     assert_eq!(subjects(&r, "main..feat"), vec!["x=2", "x=1"]);
 }
@@ -268,14 +263,20 @@ fn uncommitted_changes_survive() {
 }
 
 #[test]
-fn refuses_when_head_changed_or_list_mismatch() {
+fn refuses_when_head_changed_since_opening() {
     let t = Tmp::new();
     let (r, s) = feat3(&t);
     let o = range(&r);
     commit(&r, "d.txt", "d\n", "加 d");
     let err = run(organize_commits(r.clone(), o.head.clone(), o.base.clone(), vec![g(&[&s[0], &s[1], &s[2]], None)])).unwrap_err();
     assert!(err.contains("變動") || err.contains("changed"), "{err}");
-    // 少一筆：不能讓 git 默默丟掉
+}
+
+#[test]
+fn refuses_list_missing_a_commit_instead_of_letting_git_drop_it() {
+    let t = Tmp::new();
+    let (r, s) = feat3(&t);
+    commit(&r, "d.txt", "d\n", "加 d");
     let o = range(&r);
     let err = run(organize_commits(r.clone(), o.head, o.base, vec![g(&[&s[0], &s[1], &s[2]], None)])).unwrap_err();
     assert!(!err.is_empty());
@@ -283,7 +284,7 @@ fn refuses_when_head_changed_or_list_mismatch() {
 }
 
 #[test]
-fn user_config_does_not_change_the_result() {
+fn user_config_does_not_change_the_result_or_move_other_branches() {
     let t = Tmp::new();
     let (r, s) = feat3(&t);
     sh(&r, &["config", "core.editor", "false"]);
@@ -295,7 +296,6 @@ fn user_config_does_not_change_the_result() {
     sh(&r, &["branch", "other", &s[1]]);
     apply_now(&r, vec![g(&[&s[0]], Some("新的 a")), g(&[&s[1], &s[2]], None)]).unwrap();
     assert_eq!(subjects(&r, "main..feat"), vec!["加 b", "新的 a"]);
-    // 其他分支不跟著改
     assert_eq!(sh(&r, &["rev-parse", "other"]).trim(), s[1]);
 }
 
@@ -314,10 +314,7 @@ fn works_with_commit_signing() {
     assert_eq!(subjects(&r, "main..feat"), vec!["加 b", "簽過的 a"]);
 }
 
-// ---------- 衝突、繼續、放棄、復原 ----------
-
-/// main 有 x=0；feat：a 改 x=1、b 加 y、c 改 x=2。丟掉 a 之後 c 會衝突。
-fn conflicting(t: &Tmp) -> (String, Vec<String>) {
+fn feat_where_dropping_a_makes_c_conflict(t: &Tmp) -> (String, Vec<String>) {
     let r = init_repo(&t.path("r"));
     commit(&r, "x.txt", "0\n", "x=0");
     sh(&r, &["checkout", "-q", "-b", "feat"]);
@@ -332,10 +329,10 @@ fn stop_at_conflict(r: &str, s: &[String]) -> OrgResult {
 }
 
 #[test]
-fn conflict_then_continue_records_one_step() {
+fn conflict_then_continue_records_one_organize_step_and_no_external_ones() {
     let t = Tmp::new();
-    let (r, s) = conflicting(&t);
-    let pre = steps(&r);
+    let (r, s) = feat_where_dropping_a_makes_c_conflict(&t);
+    let pre = timeline_kind_and_external(&r);
     let out = stop_at_conflict(&r, &s);
     assert!(out.stopped);
     let st = run(crate::commands::status(r.clone())).unwrap();
@@ -348,9 +345,8 @@ fn conflict_then_continue_records_one_step() {
     assert_eq!(subjects(&r, "main..feat"), vec!["新的 c", "加 y"]);
     assert_eq!(kinds(&r).last(), Some(&Kind::Organize));
     assert_eq!(undo::load(&r).entries.last().unwrap().detail.subject.as_deref(), Some("3 → 2"));
-    assert!(!dir(&r).unwrap().exists());
-    // 時間軸只多一步整理提交，rebase 的 reflog 不算成 Kumiko 外的操作
-    let h = steps(&r);
+    assert!(!organize_state_left(&r));
+    let h = timeline_kind_and_external(&r);
     assert_eq!(h[0], ("organize".to_string(), false));
     assert_eq!(h[1..], pre[..]);
 }
@@ -358,19 +354,19 @@ fn conflict_then_continue_records_one_step() {
 #[test]
 fn abort_restores_everything() {
     let t = Tmp::new();
-    let (r, s) = conflicting(&t);
+    let (r, s) = feat_where_dropping_a_makes_c_conflict(&t);
     write(&r, "README.md", "還沒提交\n");
     let head = sh(&r, &["rev-parse", "HEAD"]);
-    let pre = steps(&r);
+    let pre = timeline_kind_and_external(&r);
     assert!(stop_at_conflict(&r, &s).stopped);
     run(crate::commands::abort_operation(r.clone())).unwrap();
     assert_eq!(sh(&r, &["rev-parse", "HEAD"]), head);
     assert_eq!(sh(&r, &["symbolic-ref", "--short", "HEAD"]).trim(), "feat");
     assert_eq!(read(&r, "README.md").as_deref(), Some("還沒提交\n"));
     assert!(sh(&r, &["stash", "list"]).trim().is_empty());
-    assert!(!dir(&r).unwrap().exists());
+    assert!(!organize_state_left(&r));
     assert_ne!(kinds(&r).last(), Some(&Kind::Organize));
-    assert_eq!(steps(&r), pre);
+    assert_eq!(timeline_kind_and_external(&r), pre);
 }
 
 #[test]
@@ -403,11 +399,10 @@ fn undo_and_redo_organize() {
 }
 
 #[test]
-fn stale_marker_does_not_hijack_a_terminal_rebase() {
+fn stale_marker_does_not_hijack_a_terminal_rebase_after_terminal_abort() {
     let t = Tmp::new();
-    let (r, s) = conflicting(&t);
+    let (r, s) = feat_where_dropping_a_makes_c_conflict(&t);
     assert!(stop_at_conflict(&r, &s).stopped);
-    // 使用者在終端機放棄，再自己做一個會衝突的 rebase（同一個起點）
     sh(&r, &["rebase", "--abort"]);
     sh(&r, &["checkout", "-q", "-b", "m2", "main"]);
     commit(&r, "x.txt", "9\n", "x=9");
@@ -419,9 +414,6 @@ fn stale_marker_does_not_hijack_a_terminal_rebase() {
     assert_ne!(kinds(&r).last(), Some(&Kind::Organize));
 }
 
-// ---------- 審查發現 ----------
-
-/// 審查 1：套用中剛好有狀態輪詢（status 在有 rebase 時讀進度），不能把整理用的檔案刪掉
 #[test]
 fn status_polling_during_apply_does_not_break_it() {
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -447,7 +439,6 @@ fn status_polling_during_apply_does_not_break_it() {
     }
 }
 
-/// 審查 2：# 開頭的行（議題編號、Markdown 標題）不能被當成註解刪掉
 #[test]
 fn hash_lines_in_message_are_kept() {
     let t = Tmp::new();
@@ -464,11 +455,10 @@ fn hash_lines_in_message_are_kept() {
     assert_eq!(sh(&r, &["log", "-1", "--format=%B", "HEAD~1"]).trim_end(), msg);
 }
 
-/// 審查 2：衝突停在改訊息那筆、繼續後，# 開頭的行也要在，git 自己的註解不能混進來
 #[test]
-fn hash_lines_survive_conflict_and_continue() {
+fn hash_lines_survive_conflict_and_continue_without_gits_own_comments() {
     let t = Tmp::new();
-    let (r, s) = conflicting(&t);
+    let (r, s) = feat_where_dropping_a_makes_c_conflict(&t);
     let out = apply_now(&r, vec![dropped(&[&s[0]]), g(&[&s[1]], None), g(&[&s[2]], Some("#7 新的 c"))]).unwrap();
     assert!(out.stopped);
     write(&r, "x.txt", "2\n");
@@ -478,9 +468,8 @@ fn hash_lines_survive_conflict_and_continue() {
     assert_eq!(sh(&r, &["log", "-1", "--format=%B", "HEAD~1"]).trim_end(), "加 y");
 }
 
-/// 審查 3：commit-msg hook 擋下改訊息：不能說成衝突、停在半套；要原封不動並把 hook 的話給 user
 #[test]
-fn rejected_message_restores_branch_and_reports_why() {
+fn rejected_message_is_not_a_conflict_restores_branch_and_reports_why() {
     let t = Tmp::new();
     let (r, s) = feat3(&t);
     write(&r, "README.md", "還沒提交\n");
@@ -492,7 +481,7 @@ fn rejected_message_restores_branch_and_reports_why() {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let pre = steps(&r);
+    let pre = timeline_kind_and_external(&r);
     let err = apply_now(&r, vec![g(&[&s[0]], Some("沒有前綴")), g(&[&s[1]], None), g(&[&s[2]], None)]).unwrap_err();
     assert!(err.contains("need JIRA-"), "{err}");
     assert!(!err.contains("--continue") && !err.contains("Rebasing ("), "{err}");
@@ -501,8 +490,7 @@ fn rejected_message_restores_branch_and_reports_why() {
     assert_eq!(sh(&r, &["symbolic-ref", "--short", "HEAD"]).trim(), "feat");
     assert_eq!(read(&r, "README.md").as_deref(), Some("還沒提交\n"));
     assert!(sh(&r, &["stash", "list"]).trim().is_empty());
-    assert_eq!(steps(&r), pre);
-    // 照 hook 的規矩改就能套用
+    assert_eq!(timeline_kind_and_external(&r), pre);
     apply_now(&r, vec![g(&[&s[0]], Some("JIRA-1 有前綴")), g(&[&s[1]], None), g(&[&s[2]], None)]).unwrap();
     assert_eq!(subjects(&r, "main..feat"), vec!["加 c", "加 b", "JIRA-1 有前綴"]);
 }
@@ -526,11 +514,10 @@ fn hook(r: &str, body: &str) {
     }
 }
 
-/// 審查 1（afa44ce 後）：衝突時另外改了別的檔案沒加入，按繼續 git 會拒絕；不能放棄整理把那些改動洗掉
 #[test]
 fn continue_refused_for_unstaged_edit_keeps_it() {
     let t = Tmp::new();
-    let (r, s) = conflicting(&t);
+    let (r, s) = feat_where_dropping_a_makes_c_conflict(&t);
     assert!(stop_at_conflict(&r, &s).stopped);
     write(&r, "x.txt", "2\n");
     sh(&r, &["add", "x.txt"]);
@@ -544,29 +531,26 @@ fn continue_refused_for_unstaged_edit_keeps_it() {
     assert_eq!(read(&r, "README.md").as_deref(), Some("也改了\n"));
     assert_eq!(read(&r, "x.txt").as_deref(), Some("2\n"));
     assert!(pending(&r).is_some());
-    // 加入後就能繼續完成
     sh(&r, &["add", "y.txt", "README.md"]);
     run(crate::commands::continue_operation(r.clone())).unwrap();
     assert_eq!(subjects(&r, "main..feat"), vec!["新的 c", "加 y"]);
     assert_eq!(kinds(&r).last(), Some(&Kind::Organize));
 }
 
-/// 衝突還沒解完就按繼續：停在原處，錯誤要有 git 的話（git 寫在 stdout）
 #[test]
-fn continue_with_unresolved_conflict_says_why() {
+fn continue_with_unresolved_conflict_says_why_from_gits_stdout() {
     let t = Tmp::new();
-    let (r, s) = conflicting(&t);
+    let (r, s) = feat_where_dropping_a_makes_c_conflict(&t);
     assert!(stop_at_conflict(&r, &s).stopped);
     let err = run(crate::commands::continue_operation(r.clone())).unwrap_err();
     assert!(err.contains("git add"), "{err:?}");
     assert!(rebasing(&r));
 }
 
-/// 審查 2：解完衝突繼續，下一筆改訊息被 hook 擋下：放棄時要明說解好的衝突也一併放棄
 #[test]
 fn rejected_after_continue_says_resolution_is_discarded() {
     let t = Tmp::new();
-    let (r, s) = conflicting(&t);
+    let (r, s) = feat_where_dropping_a_makes_c_conflict(&t);
     let out = apply_now(&r, vec![dropped(&[&s[0]]), g(&[&s[2]], None), g(&[&s[1]], Some("沒有前綴"))]).unwrap();
     assert!(out.stopped);
     write(&r, "x.txt", "我解好的\n");
@@ -580,7 +564,6 @@ fn rejected_after_continue_says_resolution_is_discarded() {
     assert_eq!(sh(&r, &["rev-parse", "HEAD"]).trim(), s[2]);
 }
 
-/// 審查 3：hook 的話分好幾段時要全部給 user
 #[test]
 fn hook_reason_keeps_every_paragraph() {
     let t = Tmp::new();
@@ -591,11 +574,10 @@ fn hook_reason_keeps_every_paragraph() {
     assert!(!err.contains("--continue") && !err.contains("--amend") && !err.contains("Could not apply"), "{err}");
 }
 
-/// 停下之後才改、沒加入的檔案：放棄（rebase --abort）會洗掉，所以擋下，要先加入或還原
 #[test]
 fn abort_refused_while_unstaged_edits_exist() {
     let t = Tmp::new();
-    let (r, s) = conflicting(&t);
+    let (r, s) = feat_where_dropping_a_makes_c_conflict(&t);
     assert!(stop_at_conflict(&r, &s).stopped);
     write(&r, "y.txt", "我另外改的\n");
     let err = run(crate::commands::abort_operation(r.clone())).unwrap_err();
@@ -603,8 +585,39 @@ fn abort_refused_while_unstaged_edits_exist() {
     assert!(rebasing(&r));
     assert!(pending(&r).is_some());
     assert_eq!(read(&r, "y.txt").as_deref(), Some("我另外改的\n"));
-    // 還原後就能放棄
     sh(&r, &["checkout", "--", "y.txt"]);
     run(crate::commands::abort_operation(r.clone())).unwrap();
     assert!(!rebasing(&r));
+}
+
+#[test]
+fn range_lists_first_three_files_and_counts_the_rest() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    for f in ["1.txt", "2.txt", "3.txt", "4.txt", "5.txt"] {
+        write(&r, f, "x\n");
+    }
+    sh(&r, &["add", "-A"]);
+    sh(&r, &["commit", "-q", "-m", "五個檔"]);
+    let c = &range(&r).commits[0];
+    assert_eq!(c.files, ["1.txt", "2.txt", "3.txt"]);
+    assert_eq!(c.more_files, 2);
+}
+
+#[test]
+fn groups_must_cover_range_exactly_once_with_no_empty_group() {
+    let commit_with = |sha: &str| OrgCommit { sha: sha.into(), subject: String::new(), body: String::new(), files: vec![], more_files: 0 };
+    let range = [commit_with("a"), commit_with("b")];
+    let (a, b) = ("a".to_string(), "b".to_string());
+    assert!(groups_cover_range_exactly(&range, &[g(&[&b], None), g(&[&a], None)]));
+    assert!(!groups_cover_range_exactly(&range, &[g(&[&a], None)]));
+    assert!(!groups_cover_range_exactly(&range, &[g(&[&a, &a], None), g(&[&b], None)]));
+    assert!(!groups_cover_range_exactly(&range, &[g(&[&a, &b], None), g(&[], None)]));
+}
+
+#[test]
+fn sh_single_quoted_escapes_single_quotes_and_uses_forward_slashes() {
+    assert_eq!(sh_single_quoted(Path::new("/tmp/it's")), r"'/tmp/it'\''s'");
+    assert_eq!(sh_single_quoted(Path::new(r"C:\a b")), "'C:/a b'");
 }

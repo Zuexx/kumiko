@@ -28,3 +28,10 @@
 ## 暫存區（`stash.rs`）
 - 前端用提交編號指定哪一筆暫存，`stash@{n}` 會隨增刪變動，後端每次再換成目前的位置。
 - 改訊息、復原刪除或取出時，只重寫從最上面到第一筆不同的位置，下面沒變的暫存保持原樣。
+
+## 整理提交（`organize.rs`）
+- 介面不提 rebase，實際是 `git rebase -i`，待辦清單和新訊息由 Kumiko 先寫好：`GIT_SEQUENCE_EDITOR` 換掉待辦，`GIT_EDITOR` 跑 `<gitdir>/kumiko/organize/editor.sh`，它看 `rebase-merge/done` 最後一行的提交編號，有 `msgs/<編號>` 就換上那則訊息。
+- 範圍只到「沒推送、不在主幹上、最近一個合併提交之後」；主幹名單和前端 `src/refs.ts` 的 `BASE_NAMES` 共用（`sharedStrings.test.ts` 比對）。
+- 停在衝突時，`<gitdir>/kumiko/organize/state.json` 記著開始前的狀態，`rebase-merge/` 裡另放一個記號檔。兩個都在、`orig-head` 也對得上，才當成 Kumiko 的整理提交；記號跟著 `rebase-merge/` 被 git 刪掉，所以終端機放棄後別人開始的 rebase 不會被認錯。對不上時不刪狀態檔：剛開始套用、記號還沒寫下時，狀態輪詢也會走到這裡。
+- rebase 停下來：有衝突就等使用者解決；有沒加入的改動（git 拒絕繼續）就停在原處；其他原因（例如 hook 擋下新訊息）繼續下去新訊息會默默不見，所以放棄整理、回到原樣，把 git 的話給使用者。
+- 自動收起的改動放不回去時，用暫存清單最上面那筆有沒有變來判斷，不讀 git 的訊息（各版本措辭不同）。

@@ -23,7 +23,7 @@ export function groupPills(refs: Refs | null): Map<string, Pill[]> {
   return m;
 }
 
-const BASE_NAMES = ["main", "master", "development", "develop", "trunk"];
+export const BASE_NAMES = ["main", "master", "development", "develop", "trunk"];
 
 export function baseTip(refs: Refs | null): string | null {
   if (!refs) return null;

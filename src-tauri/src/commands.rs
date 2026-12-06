@@ -17,8 +17,6 @@ pub(crate) async fn blocking<T: Send + 'static>(
         .map_err(|e| e.to_string())?
 }
 
-// ---------- 儲存庫 ----------
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoInfo {
@@ -33,13 +31,11 @@ pub struct PlatformInfo {
     pub arch: &'static str,
 }
 
-/// 作業系統與架構（關於視窗的「複製版本資訊」用）
 #[tauri::command]
 pub fn platform_info() -> PlatformInfo {
     PlatformInfo { os: std::env::consts::OS, arch: std::env::consts::ARCH }
 }
 
-/// 這台電腦能不能執行 git（沒裝 Git 時前端顯示提示）
 #[tauri::command]
 pub async fn git_check() -> bool {
     tauri::async_runtime::spawn_blocking(|| crate::git::check_with(&crate::git::git_program())).await.unwrap_or(true)
@@ -54,8 +50,6 @@ pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
             .to_string();
         let folder = |p: &str| Path::new(p).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string());
         let mut name = folder(&root);
-        // 連結的工作樹（git-dir 不等於 common-dir）：分頁名稱寫「儲存庫 · 資料夾」才分得出來
-        // 子模組、--separate-git-dir 的兩者相同，維持只顯示資料夾名稱
         let abs = |flag: &str| git(&root, &["rev-parse", "--path-format=absolute", flag]).map(|s| s.trim().to_string());
         if let (Ok(gd), Ok(common)) = (abs("--git-dir"), abs("--git-common-dir"))
             && !same_path(&gd, &common) {
@@ -76,14 +70,11 @@ fn same_path(a: &str, b: &str) -> bool {
     c(a) == c(b)
 }
 
-/// 歡迎頁上每個最近儲存庫的摘要。資料夾不見了不算錯誤，exists 為 false。
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoSummary {
     exists: bool,
-    /// 目前分支；分離 HEAD 時為 None
     branch: Option<String>,
-    /// 未提交的檔案數（含未追蹤）
     changes: u32,
     last_subject: Option<String>,
     last_time: Option<i64>,
@@ -108,7 +99,6 @@ pub async fn repo_summary(root: String) -> Result<RepoSummary, String> {
         let mut changes = 0;
         while let Some(e) = items.next() {
             changes += 1;
-            // 改名／複製的下一段是原路徑
             if e.starts_with('R') || e.starts_with('C') {
                 items.next();
             }
@@ -124,8 +114,6 @@ pub async fn repo_summary(root: String) -> Result<RepoSummary, String> {
     .await
 }
 
-// ---------- 提交記錄 ----------
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Commit {
@@ -139,7 +127,6 @@ pub struct Commit {
     pub(crate) body: String,
 }
 
-/// GitHub noreply 信箱可直接對應帳號頭像，其餘用 Gravatar（查不到時前端顯示縮寫）。
 pub(crate) fn avatar_url(email: &str) -> String {
     let e = email.trim().to_lowercase();
     if let Some(local) = e.strip_suffix("@users.noreply.github.com") {
@@ -154,7 +141,6 @@ pub(crate) fn avatar_url(email: &str) -> String {
     format!("https://www.gravatar.com/avatar/{hex}?s=64&d=404")
 }
 
-/// 把 git2 的提交轉成前端用的格式（提交圖、檔案歷史共用）。
 pub(crate) fn commit_of_git(c: &git2::Commit) -> Commit {
     let author = c.author();
     let email = author.email().unwrap_or("").to_string();
@@ -180,7 +166,6 @@ pub async fn log(repo: String, limit: u32, hidden: Vec<String>) -> Result<Vec<Co
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
         let mut walk = all_commits(&r, &hidden)?;
-        // 與 git log --date-order 相同：父提交一定排在子提交之後，其餘依時間
         walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME).map_err(e2s)?;
         let mut out = Vec::new();
         for oid in walk.take(limit as usize) {
@@ -191,8 +176,6 @@ pub async fn log(repo: String, limit: u32, hidden: Vec<String>) -> Result<Vec<Co
     .await
 }
 
-/// 提交圖會列出的提交：所有分支、遠端分支、標籤和 HEAD。
-/// hidden 是使用者在側欄藏起來的分支（完整名稱 refs/heads/x、refs/remotes/o/x）；HEAD 一律列出。
 fn all_commits<'r>(r: &'r Repository, hidden: &[String]) -> Result<git2::Revwalk<'r>, String> {
     let mut walk = r.revwalk().map_err(e2s)?;
     for rf in r.references().map_err(e2s)? {
@@ -201,7 +184,6 @@ fn all_commits<'r>(r: &'r Repository, hidden: &[String]) -> Result<git2::Revwalk
         if !["refs/heads/", "refs/remotes/", "refs/tags/"].iter().any(|p| name.starts_with(p)) {
             continue;
         }
-        // origin/HEAD 指向藏起來的分支時也一起略過
         let target = rf.symbolic_target().ok().flatten().unwrap_or(name);
         if hidden.iter().any(|h| h == name || h == target) {
             continue;
@@ -210,11 +192,10 @@ fn all_commits<'r>(r: &'r Repository, hidden: &[String]) -> Result<git2::Revwalk
             walk.push(c.id()).map_err(e2s)?;
         }
     }
-    let _ = walk.push_head(); // 還沒有提交或分離 HEAD 都可能失敗
+    let _ = walk.push_head();
     Ok(walk)
 }
 
-/// 提交圖總共有幾筆（不排序，比 log 快）；算不出來回 None
 #[tauri::command]
 pub async fn commit_count(repo: String, hidden: Vec<String>) -> Result<Option<u32>, String> {
     blocking(move || {
@@ -225,22 +206,17 @@ pub async fn commit_count(repo: String, hidden: Vec<String>) -> Result<Option<u3
     .await
 }
 
-// ---------- 參照：分支、標籤、暫存 ----------
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Ref {
     name: String,
-    /// local | remote | tag
     kind: String,
-    /// 遠端名稱（kind = remote 時）
     remote: Option<String>,
     hash: String,
     upstream: Option<String>,
     ahead: u32,
     behind: u32,
     gone: bool,
-    /// 遠端分支是不是該遠端的預設分支（refs/remotes/<遠端>/HEAD 指向它）
     remote_head: bool,
 }
 
@@ -251,14 +227,12 @@ pub struct Stash {
     pub(crate) hash: String,
     pub(crate) message: String,
     pub(crate) time: i64,
-    /// 存入時所在的提交
     pub(crate) base: Option<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Refs {
-    /// 目前分支；分離 HEAD 時為 None
     head_branch: Option<String>,
     head_hash: Option<String>,
     refs: Vec<Ref>,
@@ -300,7 +274,6 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
                         behind = bh as u32;
                     }
                 }
-                // 有設定上游但遠端分支已不存在
                 Err(_) => gone = b.get().name().map(|n| r.branch_upstream_name(n).is_ok()).unwrap_or(false),
             }
             list.push(Ref { name, kind: "local".into(), remote: None, hash: target.to_string(), upstream, ahead, behind, gone, remote_head: false });
@@ -308,7 +281,7 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
         for rf in r.references_glob("refs/tags/*").map_err(e2s)? {
             let rf = rf.map_err(e2s)?;
             let Some(name) = rf.shorthand().ok().map(String::from) else { continue };
-            let Ok(c) = rf.peel_to_commit() else { continue }; // 指向非提交的標籤略過
+            let Ok(c) = rf.peel_to_commit() else { continue };
             list.push(Ref { name, kind: "tag".into(), remote: None, hash: c.id().to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head: false });
         }
         let head = r.find_reference("HEAD").ok();
@@ -338,16 +311,12 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
     .await
 }
 
-// ---------- 工作目錄狀態 ----------
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusEntry {
     path: String,
     orig_path: Option<String>,
-    /// 暫存區狀態：M A D R C T，'.' 表示無變更
     index: char,
-    /// 工作目錄狀態，'.' 表示無變更
     worktree: char,
     untracked: bool,
     conflicted: bool,
@@ -360,15 +329,11 @@ pub struct Status {
     ahead: u32,
     behind: u32,
     upstream: Option<String>,
-    /// 進行中的合併／rebase／cherry-pick
     operation: Option<String>,
-    /// 進行中的操作裡已解決、還能取消解決的檔案
     resolved: Vec<String>,
-    /// 整理提交中：(第幾筆, 共幾筆)
     organize: Option<(u32, u32)>,
 }
 
-/// 進行中的 rebase／合併／cherry-pick／還原。
 pub(crate) fn operation_of(repo: &str) -> Result<Option<&'static str>, String> {
     let gitdir = git(repo, &["rev-parse", "--absolute-git-dir"])?.trim().to_string();
     let g = Path::new(&gitdir);
@@ -445,8 +410,6 @@ pub async fn status(repo: String) -> Result<Status, String> {
     .await
 }
 
-// ---------- 提交內容 ----------
-
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct FileChange {
@@ -455,7 +418,6 @@ pub struct FileChange {
     pub(crate) orig_path: Option<String>,
 }
 
-/// 兩個樹之間的檔案變更（含改名偵測）
 pub(crate) fn tree_changes(r: &Repository, old: Option<&git2::Tree>, new: &git2::Tree) -> Result<Vec<FileChange>, String> {
     let mut diff = r.diff_tree_to_tree(old, Some(new), None).map_err(e2s)?;
     diff.find_similar(Some(DiffFindOptions::new().renames(true))).map_err(e2s)?;
@@ -490,8 +452,6 @@ pub async fn commit_files(repo: String, hash: String) -> Result<Vec<FileChange>,
     .await
 }
 
-// ---------- 差異 ----------
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Diff {
@@ -515,7 +475,6 @@ fn finish_diff(mut text: String) -> Diff {
     Diff { text, binary, truncated }
 }
 
-/// mode：commit（需 hash）、staged、unstaged、untracked
 #[tauri::command]
 pub async fn diff(
     repo: String,
@@ -526,7 +485,6 @@ pub async fn diff(
     ignore_ws: Option<bool>,
 ) -> Result<Diff, String> {
     blocking(move || {
-        // 忽略空白：只影響顯示，前端此時不允許逐行暫存
         let ws = |mut a: Vec<String>| {
             if ignore_ws.unwrap_or(false) {
                 a.insert(1, "-w".into());
@@ -551,7 +509,6 @@ pub async fn diff(
                 }
                 let content = String::from_utf8_lossy(&bytes);
                 let lines: Vec<&str> = content.lines().collect();
-                // 和 git diff 一樣的完整檔頭，逐行暫存時組出的 patch 才能直接套用
                 let mut text = format!(
                     "diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{} @@\n",
                     lines.len()
@@ -585,8 +542,6 @@ pub async fn diff(
     .await
 }
 
-// ---------- 寫入操作 ----------
-
 fn with_paths<'a>(base: &[&'a str], paths: &'a [String]) -> Vec<&'a str> {
     let mut a = base.to_vec();
     a.push("--");
@@ -598,8 +553,6 @@ fn with_paths<'a>(base: &[&'a str], paths: &'a [String]) -> Vec<&'a str> {
 pub async fn stage(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         if paths.is_empty() {
-            // 全部暫存時跳過還在衝突的檔案，免得連同衝突標記一起被標成已解決
-            // （add -A 的排除條件管不到衝突中的檔案，只能列出其餘要暫存的檔案）
             let conflicted = unmerged(&repo)?;
             if conflicted.is_empty() {
                 git(&repo, &["add", "-A"])?;
@@ -627,7 +580,6 @@ pub async fn unstage(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         let has_head = git(&repo, &["rev-parse", "--verify", "-q", "HEAD"]).is_ok();
         match (has_head, paths.is_empty()) {
-            // 合併／rebase 中不帶路徑的 reset 會結束整個操作，改成只重設已暫存的檔案
             (true, true) if operation_of(&repo)?.is_some() => {
                 let conflicted = unmerged(&repo)?;
                 let staged: Vec<String> = git(&repo, &["diff", "--cached", "--name-only", "--no-renames", "-z"])?
@@ -642,7 +594,6 @@ pub async fn unstage(repo: String, paths: Vec<String>) -> Result<(), String> {
             }
             (true, true) => git(&repo, &["reset", "-q"])?,
             (true, false) => git(&repo, &with_paths(&["reset", "-q", "HEAD"], &paths))?,
-            // 初始提交前沒有 HEAD，只能從索引移除
             (false, true) => git(&repo, &["rm", "--cached", "-r", "-q", "."])?,
             (false, false) => git(&repo, &with_paths(&["rm", "--cached", "-r", "-q"], &paths))?,
         };
@@ -651,7 +602,6 @@ pub async fn unstage(repo: String, paths: Vec<String>) -> Result<(), String> {
     .await
 }
 
-/// 捨棄工作目錄的變更。tracked 還原成暫存區版本，untracked 直接刪除。
 #[tauri::command]
 pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>) -> Result<(), String> {
     blocking(move || {
@@ -669,7 +619,6 @@ pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>)
     .await
 }
 
-/// 把未追蹤的檔案標成「打算加入」（git add -N），之後就能像一般修改一樣逐行暫存。
 #[tauri::command]
 pub async fn intent_to_add(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
@@ -679,7 +628,6 @@ pub async fn intent_to_add(repo: String, paths: Vec<String>) -> Result<(), Strin
     .await
 }
 
-/// 套用部分差異：cached 套到暫存區、否則套到工作目錄；reverse 為反向套用（取消暫存、捨棄）。
 #[tauri::command]
 pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: bool) -> Result<(), String> {
     blocking(move || {
@@ -695,7 +643,6 @@ pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: boo
         if cached || !reverse {
             return apply();
         }
-        // 逐行捨棄：可以復原
         let files = patch
             .lines()
             .filter_map(|l| l.strip_prefix("diff --git a/"))
@@ -707,7 +654,6 @@ pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: boo
     .await
 }
 
-/// 提交被擋下時錯誤訊息的開頭，前端靠它判斷要不要問使用者「仍要提交」。
 pub fn markers_err() -> &'static str {
     tr!("暫存的檔案裡還有衝突標記", "Staged files still contain conflict markers")
 }
@@ -716,7 +662,6 @@ pub fn markers_err() -> &'static str {
 pub async fn commit(repo: String, message: String, amend: bool, allow_markers: bool) -> Result<(), String> {
     blocking(move || {
         if !allow_markers {
-            // git diff --check 有問題時結束碼非零，所以直接看輸出
             let out = crate::git::run(&repo, &["diff", "--cached", "--check"], None)?;
             let mut files: Vec<String> = String::from_utf8_lossy(&out.stdout)
                 .lines()
@@ -764,7 +709,6 @@ pub async fn checkout(repo: String, branch: String) -> Result<(), String> {
     .await
 }
 
-/// 從遠端分支建立同名的本機追蹤分支並切換過去。
 #[tauri::command]
 pub async fn checkout_remote(repo: String, remote_branch: String) -> Result<(), String> {
     blocking(move || {
@@ -799,7 +743,6 @@ pub async fn create_branch(repo: String, name: String, start: Option<String>, ch
     .await
 }
 
-/// 刪除本機分支；force 為 true 時連未合併的也刪。
 #[tauri::command]
 pub async fn delete_branch(repo: String, name: String, force: bool) -> Result<(), String> {
     blocking(move || {
@@ -824,7 +767,6 @@ pub struct BranchDeleteOutcome {
     pub error: Option<String>,
 }
 
-/// 一次刪除多個本機分支。一個失敗不影響其他的，回傳每個的結果；至少刪成一個才記成一步復原。
 #[tauri::command]
 pub async fn delete_branches(repo: String, items: Vec<BranchDeletion>) -> Result<Vec<BranchDeleteOutcome>, String> {
     blocking(move || {
@@ -848,7 +790,6 @@ pub async fn delete_branches(repo: String, items: Vec<BranchDeletion>) -> Result
     .await
 }
 
-/// 刪除遠端上的分支。
 #[tauri::command]
 pub async fn delete_remote_branch(repo: String, remote: String, branch: String) -> Result<(), String> {
     blocking(move || {
@@ -862,9 +803,6 @@ pub async fn delete_remote_branch(repo: String, remote: String, branch: String) 
     .await
 }
 
-// ---------- 標籤與分支 ----------
-
-/// 推送與刪除遠端時用哪個遠端：分支有上游用上游的遠端，否則 origin，沒有就第一個。
 pub(crate) fn pick_remote(repo: &str, branch: Option<&str>) -> Option<String> {
     let remotes: Vec<String> = git(repo, &["remote"]).ok()?.lines().map(String::from).collect();
     if let Some(b) = branch
@@ -906,13 +844,11 @@ fn ref_name_error(repo: &str, kind: &str, name: &str) -> Option<String> {
     None
 }
 
-/// 檢查標籤或分支名稱（kind：tag | branch）；沒問題回 None，否則回白話說明。
 #[tauri::command]
 pub async fn check_ref_name(repo: String, kind: String, name: String) -> Result<Option<String>, String> {
     blocking(move || Ok(ref_name_error(&repo, &kind, &name))).await
 }
 
-/// 遠端上有哪些標籤；沒有遠端回空清單，連不上回 None（前端當作「不知道」）。
 #[tauri::command]
 pub async fn remote_tags(repo: String) -> Result<Option<Vec<String>>, String> {
     blocking(move || {
@@ -931,7 +867,6 @@ pub async fn remote_tags(repo: String) -> Result<Option<Vec<String>>, String> {
     .await
 }
 
-/// 遠端那一步的結果：error 為 None 表示成功。
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteStep {
@@ -946,7 +881,6 @@ fn remote_step(repo: &str, remote: String, args: &[&str]) -> RemoteStep {
     RemoteStep { remote, error }
 }
 
-/// 建立標籤；message 有字就建附註標籤。push 時推到遠端，推送失敗不算整個失敗。
 #[tauri::command]
 pub async fn create_tag(
     repo: String,
@@ -972,7 +906,6 @@ pub async fn create_tag(
     .await
 }
 
-/// 把一個標籤推到遠端，回傳遠端名稱。
 #[tauri::command]
 pub async fn push_tag(repo: String, name: String) -> Result<String, String> {
     blocking(move || {
@@ -983,7 +916,6 @@ pub async fn push_tag(repo: String, name: String) -> Result<String, String> {
     .await
 }
 
-/// 刪除本機標籤；remote 時也從遠端刪除，遠端失敗不算整個失敗。
 #[tauri::command]
 pub async fn delete_tag(repo: String, name: String, remote: bool) -> Result<Option<RemoteStep>, String> {
     blocking(move || {
@@ -997,7 +929,6 @@ pub async fn delete_tag(repo: String, name: String, remote: bool) -> Result<Opti
     .await
 }
 
-/// 改名結果：remote 有值表示試過改遠端；push_error／delete_error 分別是推送新名稱、刪除舊名稱失敗的原因。
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RenameResult {
@@ -1006,7 +937,6 @@ pub struct RenameResult {
     delete_error: Option<String>,
 }
 
-/// 本機分支改名；remote 時推送新名稱、刪除遠端舊名稱並改追蹤新名稱（上游名稱必須和舊名相同）。
 #[tauri::command]
 pub async fn rename_branch(repo: String, old: String, new: String, remote: bool) -> Result<RenameResult, String> {
     blocking(move || {
@@ -1039,7 +969,6 @@ pub async fn rename_branch(repo: String, old: String, new: String, remote: bool)
     .await
 }
 
-/// 設定上游（upstream 是遠端分支全名，例如 origin/main）；None 為不追蹤。
 #[tauri::command]
 pub async fn set_upstream(repo: String, branch: String, upstream: Option<String>) -> Result<(), String> {
     blocking(move || {
@@ -1061,18 +990,16 @@ pub async fn fetch(repo: String) -> Result<(), String> {
     .await
 }
 
-/// 背景定時擷取：需要輸入帳密的遠端直接失敗，不跳登入視窗；不碰分支和工作目錄
 #[tauri::command]
 pub async fn auto_fetch(repo: String) -> Result<(), String> {
     blocking(move || {
-        let quiet = [("GCM_INTERACTIVE", "never"), ("SSH_ASKPASS_REQUIRE", "never"), ("GIT_ASKPASS", "")];
-        git_env(&repo, &["fetch", "--all", "--prune", "--quiet"], &quiet)?;
+        let never_prompt_for_credentials = [("GCM_INTERACTIVE", "never"), ("SSH_ASKPASS_REQUIRE", "never"), ("GIT_ASKPASS", "")];
+        git_env(&repo, &["fetch", "--all", "--prune", "--quiet"], &never_prompt_for_credentials)?;
         Ok(())
     })
     .await
 }
 
-/// 能快轉就快轉，不能就合併（GitKraken 的預設行為）。
 #[tauri::command]
 pub async fn pull(repo: String) -> Result<(), String> {
     blocking(move || {
@@ -1128,7 +1055,6 @@ pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String>
         if let Some(n) = name.as_deref() {
             args.push(n);
         }
-        // 記下取出的是哪一筆，復原時才放回同一筆
         let sha = git(&repo, &["rev-parse", "--verify", "-q", name.as_deref().unwrap_or("stash@{0}")]).ok().map(|s| s.trim().to_string());
         track(&repo, Kind::StashPop, Detail { subject: name.clone(), sha, ..Default::default() }, true, || {
             git(&repo, &args)?;
@@ -1138,15 +1064,11 @@ pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String>
     .await
 }
 
-// ---------- 衝突 ----------
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConflictFile {
-    /// 工作目錄裡含衝突標記的內容；二進位或檔案已不存在時為 None
     text: Option<String>,
     binary: bool,
-    /// 目前這邊（ours）有沒有這個檔案；false 代表這邊刪掉了
     ours: bool,
     theirs: bool,
 }
@@ -1162,7 +1084,6 @@ pub async fn conflict_file(repo: String, path: String) -> Result<ConflictFile, S
             Ok(b) if b.contains(&0) => (None, true),
             Ok(b) => match String::from_utf8(b) {
                 Ok(s) => (Some(s), false),
-                // 不是 UTF-8 就不在編輯器裡改，免得存回去時弄壞編碼
                 Err(_) => (None, true),
             },
         };
@@ -1171,7 +1092,6 @@ pub async fn conflict_file(repo: String, path: String) -> Result<ConflictFile, S
     .await
 }
 
-/// 寫入解決後的內容並暫存，等於標記為已解決。
 #[tauri::command]
 pub async fn resolve_conflict(repo: String, path: String, content: String) -> Result<(), String> {
     blocking(move || {
@@ -1182,7 +1102,6 @@ pub async fn resolve_conflict(repo: String, path: String, content: String) -> Re
     .await
 }
 
-/// 整個檔案採用其中一邊。side 為 "ours" 或 "theirs"；那邊刪掉了檔案就刪除。
 #[tauri::command]
 pub async fn resolve_side(repo: String, path: String, side: String) -> Result<(), String> {
     blocking(move || {
@@ -1203,7 +1122,6 @@ pub async fn resolve_side(repo: String, path: String, side: String) -> Result<()
     .await
 }
 
-/// 目前還在衝突中的檔案。
 fn unmerged(repo: &str) -> Result<Vec<String>, String> {
     let mut list: Vec<String> = git(repo, &["ls-files", "-u", "-z"])?
         .split('\0')
@@ -1213,7 +1131,6 @@ fn unmerged(repo: &str) -> Result<Vec<String>, String> {
     Ok(list)
 }
 
-/// 索引裡記得解決前衝突狀態（resolve-undo）、而且目前不在衝突中的檔案。
 fn resolve_undo(repo: &str) -> Result<Vec<String>, String> {
     let paths = |out: String| -> Vec<String> {
         out.split('\0').filter_map(|e| e.split_once('\t').map(|(_, p)| p.to_string())).collect()
@@ -1225,7 +1142,6 @@ fn resolve_undo(repo: &str) -> Result<Vec<String>, String> {
     Ok(list)
 }
 
-/// 取消解決：把檔案恢復成解決前的衝突狀態，內容檔重新寫入衝突標記。
 #[tauri::command]
 pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
@@ -1239,7 +1155,6 @@ pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
             let has = |n: &str| stages.split('\0').any(|e| e.split_whitespace().nth(2) == Some(n));
             match (has("2"), has("3")) {
                 (true, true) => git(&repo, &["checkout", "-m", "--", p])?,
-                // 一邊刪除的衝突：把還存在的那一邊放回工作目錄
                 (true, false) => git(&repo, &["checkout", "--ours", "--", p])?,
                 (false, true) => git(&repo, &["checkout", "--theirs", "--", p])?,
                 (false, false) => String::new(),
@@ -1250,15 +1165,13 @@ pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
     .await
 }
 
-/// 中止進行中的合併／rebase／cherry-pick／還原。
 #[tauri::command]
 pub async fn abort_operation(repo: String) -> Result<(), String> {
     blocking(move || {
         let op = operation_of(&repo)?.ok_or(tr!("目前沒有進行中的合併或 rebase", "No merge or rebase in progress"))?;
-        // rebase 的中止會重設整個工作區（合併、cherry-pick、revert 的中止會保留沒加入的改動）
-        let lost = if op == "rebase" { crate::organize::unstaged(&repo) } else { vec![] };
-        if !lost.is_empty() {
-            let files = lost.join("\n");
+        let unstaged_lost_by_rebase_abort = if op == "rebase" { crate::organize::unstaged(&repo) } else { vec![] };
+        if !unstaged_lost_by_rebase_abort.is_empty() {
+            let files = unstaged_lost_by_rebase_abort.join("\n");
             return Err(trf!("還有改動沒加入，放棄會讓它們不見：\n{files}\n要留下就先加入，不要就先還原，再放棄。",
                 "Some changes aren't staged and would be lost:\n{files}\nStage them to keep them, or discard them, then abort."
             ));
@@ -1272,7 +1185,6 @@ pub async fn abort_operation(repo: String) -> Result<(), String> {
     .await
 }
 
-/// 衝突解決後繼續：合併用預設訊息提交，其餘執行 --continue，都不開編輯器。
 #[tauri::command]
 pub async fn continue_operation(repo: String) -> Result<(), String> {
     blocking(move || {
@@ -1284,7 +1196,6 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
             let detail = Detail { branch: current_branch(&repo), subject, ..Default::default() };
             track(&repo, Kind::Merge, detail, false, || git(&repo, &["commit", "--no-edit"]))?;
         } else if op == "cherry-pick" || op == "revert" {
-            // 解決後和目前分支一模一樣：git 會停在「空的提交」要人下指令，這裡直接跳過
             if git(&repo, &["diff", "--cached", "--quiet", "HEAD"]).is_ok() && git(&repo, &["ls-files", "-u"])?.trim().is_empty() {
                 git(&repo, &[op, "--skip"])?;
                 return Err(tr!("解決後的結果和目前分支一樣，沒有新增提交", "The resolved result is the same as the current branch; no commit was added").into());
@@ -1305,25 +1216,26 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
     .await
 }
 
-// ---------- 拖放合併 ----------
-
-/// 前端靠這段訊息找出合併前自動存入的暫存。
 pub const AUTO_STASH_MSG: &str = verbatim!("Kumiko：拖放合併前自動存入");
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct MergePreview {
-    /// merge：兩邊都有新提交；ff：目標可以直接往前移；included：目標已包含來源
-    kind: &'static str,
+    kind: MergeKind,
     source_only: u32,
     target_only: u32,
-    /// 目標不是目前分支，要先切換
     need_switch: bool,
-    /// 已追蹤的檔案有未提交的變更（未追蹤檔不算）
     dirty: bool,
 }
 
-/// 分支名（本機或遠端）→ 提交。
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum MergeKind {
+    Merge,
+    Ff,
+    Included,
+}
+
 fn commit_of(r: &Repository, name: &str) -> Result<Oid, String> {
     r.revparse_single(name)
         .and_then(|o| o.peel_to_commit())
@@ -1331,7 +1243,6 @@ fn commit_of(r: &Repository, name: &str) -> Result<Oid, String> {
         .map_err(|_| trf!("找不到分支 {name}", "Branch {name} not found"))
 }
 
-/// 進行中的操作的中文名稱（合併、重定基底…）；沒有就 None
 pub(crate) fn operation_name(repo: &str) -> Result<Option<&'static str>, String> {
     Ok(operation_of(repo)?.map(|op| match op {
         "merge" => tr!("合併", "merge"),
@@ -1361,7 +1272,7 @@ pub async fn merge_preview(repo: String, source: String, target: String) -> Resu
         r.find_branch(&target, BranchType::Local).map_err(|_| trf!("只能合併進本機分支，{target} 不是本機分支", "Can only merge into a local branch; {target} isn't one"))?;
         let (s, t) = (commit_of(&r, &source)?, commit_of(&r, &target)?);
         let (so, to) = r.graph_ahead_behind(s, t).map_err(e2s)?;
-        let kind = if so == 0 { "included" } else if to == 0 { "ff" } else { "merge" };
+        let kind = if so == 0 { MergeKind::Included } else if to == 0 { MergeKind::Ff } else { MergeKind::Merge };
         Ok(MergePreview {
             kind,
             source_only: so as u32,
@@ -1376,18 +1287,12 @@ pub async fn merge_preview(repo: String, source: String, target: String) -> Resu
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeOutcome {
-    /// 停在合併中等使用者解決衝突
     conflict: bool,
-    /// 合併前存入了暫存區
     stashed: bool,
-    /// 合併成功但取出暫存時衝突，暫存還留著
     pop_failed: bool,
 }
 
-/// 把 source 合併進本機分支 target：需要時先存入暫存區、切換，合併成功再取出。
-/// 衝突時停在合併中，暫存區不取出，留給使用者完成或中止合併後再處理。
 #[tauri::command]
-/// message 有字時用它當合併提交的訊息（衝突時留在 MERGE_MSG，完成合併時沿用）；空白或 None 用 git 預設
 pub async fn merge(repo: String, source: String, target: String, no_ff: bool, stash: bool, message: Option<String>) -> Result<MergeOutcome, String> {
     blocking(move || {
         let detail = Detail { source: Some(source.clone()), branch: Some(target.clone()), ..Default::default() };
@@ -1402,7 +1307,6 @@ fn merge_now(repo: &str, source: &str, target: &str, no_ff: bool, stash: bool, m
         if stashed {
             git(repo, &["stash", "push", "-m", AUTO_STASH_MSG])?;
         }
-        // 合併沒開始就失敗：把暫存放回去再回報
         let bail = |e: String| -> Result<MergeOutcome, String> {
             if stashed {
                 let _ = git(repo, &["stash", "pop"]);
