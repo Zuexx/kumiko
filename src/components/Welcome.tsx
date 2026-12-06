@@ -7,6 +7,7 @@ import { useNewRepo, type NewRepoProps } from "./NewRepo";
 import { tr } from "../i18n";
 import { UpdatePill } from "./Update";
 import { useRepoSummaries } from "../hooks/useRepoSummaries";
+import { revealInScroller } from "../scroll";
 
 interface Props {
   recent: RecentRepo[];
@@ -42,7 +43,8 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
       e.preventDefault();
       const n = Math.max(0, Math.min(shown.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
       setCur(n);
-      listRef.current?.children[n]?.scrollIntoView({ block: "nearest" });
+      const row = listRef.current?.children[n];
+      if (row) revealInScroller(row);
     } else if (e.key === "Enter" && shown[cur]) {
       onOpen(shown[cur].root);
     }

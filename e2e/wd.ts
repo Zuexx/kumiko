@@ -55,8 +55,8 @@ export class Session implements Driver {
 
   async type(css: string, value: string) {
     const el = await this.wait(css);
-    await this.cmd("POST", `/element/${el.id}/clear`, {});
-    await this.cmd("POST", `/element/${el.id}/value`, { text: value });
+    const selectAll = `${KEYS.Control}a${KEYS.Control}`;
+    await this.cmd("POST", `/element/${el.id}/value`, { text: selectAll + (value || KEYS.Backspace) });
   }
 
   async keys(...keys: string[]) {

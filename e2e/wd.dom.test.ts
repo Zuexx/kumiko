@@ -41,3 +41,24 @@ describe("Session.click", () => {
     expect(s.clicked).toEqual(["復原 B"]);
   });
 });
+
+class TypingSession extends JsdomSession {
+  sent: string[] = [];
+  cleared = 0;
+  override async cmd<T>(method: string, path: string, body?: unknown): Promise<T> {
+    if (path.endsWith("/clear")) this.cleared++;
+    if (path.endsWith("/value")) this.sent.push((body as { text: string }).text);
+    return super.cmd<T>(method, path, body);
+  }
+}
+
+describe("Session.type", () => {
+  it("replaces the text with select-all and typing instead of WebDriver clear, which never fires React's onChange", async () => {
+    document.body.innerHTML = `<input value="eta">`;
+    const s = new TypingSession();
+    await s.type("input", "");
+    await s.type("input", "abc");
+    expect(s.cleared).toBe(0);
+    expect(s.sent).toEqual(["a", "aabc"]);
+  });
+});

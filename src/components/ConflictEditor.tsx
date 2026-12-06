@@ -11,6 +11,7 @@ import { tr } from "../i18n";
 import { langOf, type Tok } from "../syntax";
 import { useLineTokens } from "../hooks/useSyntax";
 import { Code } from "./Code";
+import { revealInScroller } from "../scroll";
 
 interface Props {
   path: string;
@@ -72,7 +73,7 @@ export function ConflictEditor({ path, load, operation, headBranch, defaultView,
     if (!confs.length) return;
     const k = (n + confs.length) % confs.length;
     setCur(k);
-    root.current?.querySelectorAll(`[data-c="${k}"]`).forEach((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }));
+    root.current?.querySelectorAll(`[data-c="${k}"]`).forEach((el) => revealInScroller(el, "center", "smooth"));
   };
   const nextOpen = (from: number) => {
     for (let d = 1; d <= picks.length; d++) { const k = (from + d) % picks.length; if (!isResolved(picks[k])) return k; }

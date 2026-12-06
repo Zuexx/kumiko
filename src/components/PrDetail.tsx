@@ -17,6 +17,7 @@ import { DiffView } from "./DiffView";
 import { LineCompose, LineThread } from "./LineThread";
 import { Menu } from "./ui";
 import { tr, trn } from "../i18n";
+import { revealInScroller } from "../scroll";
 
 type Tab = "conv" | "commits" | "checks" | "files";
 
@@ -79,7 +80,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
 
   const reveal = (el: HTMLDivElement | null) => {
     if (!el) return;
-    el.scrollIntoView({ block: "center" });
+    revealInScroller(el, "center");
     setJumpTo(null);
   };
 

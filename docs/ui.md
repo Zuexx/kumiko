@@ -29,6 +29,7 @@
 
 ## 鍵盤與焦點
 - 清單的「滑鼠指到就選取」用 `onMouseMove`，不用 `onMouseEnter`（`Palette`、`Welcome`）：方向鍵讓清單捲動時，滑鼠底下換了一列，瀏覽器會補發 mouseenter，選取就被沒動的滑鼠搶走（e2e：`welcome`，只有 Windows 真 app 的 `pnpm e2e` 重現得到）。
+- 捲到某個元素用 `src/scroll.ts` 的 `revealInScroller`，不要用 `scrollIntoView`：後者連外層 `overflow: hidden` 的框也會捲，整個 app 往上移、工具列被捲出畫面（e2e：`palette`，Windows 真 app 的視窗比較矮才重現得到）。
 - 合併訊息框（`MergeConfirm`）：Enter 換行，Ctrl+Enter 或 ⌘Enter 才送出（e2e）。
 - 右鍵選單、忽略小卡（檔案選單 C）、忽略對話框（檔案選單 B）和 `ui.tsx` 的 `Dialog` 一律用 `useEscapeClosesTopLayer`：Esc 只關它自己，下面的差異檢視等等收不到（e2e：`esc-layers`）。不要在 `.modal` 的 `onKeyDown` 裡聽 Esc：焦點不在對話框裡就收不到，而且會讓下面那層先關。
 - 整理提交的 Esc 也掛在 capture 階段：A 版面（對話框）先關整理並 `stopPropagation`；B 版面（畫在中間）開著差異、逐行追溯或檔案歷史時不處理，讓檔案那層先關。不要在 bubble 階段用 state 判斷「上面還有沒有一層」：前一個監聽改了 state，React 會在兩個監聽之間的 microtask 重新 render，後面的監聽讀到的已經是新值。
