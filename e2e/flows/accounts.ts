@@ -8,7 +8,13 @@ const CODE = { flow: "flow-1", userCode: "ABCD-1234", verificationUri: "https://
 const openAccounts = async (s: Ctx["s"]) => {
   await s.click(".welcome-settings .tb", "設定");
   await s.click(".settings-nav a", "帳號");
-  await s.wait(".settings-nav a.on", "帳號");
+  let last = -1;
+  await poll(async () => {
+    const top = await s.exec<number>(`return document.querySelector(".settings-body").scrollTop;`);
+    const settled = top > 0 && top === last;
+    last = top;
+    return settled;
+  }, 5000, () => "設定頁應該捲到帳號段落並停住");
   await s.wait(".accts .svc-hd b", "GitHub");
 };
 
