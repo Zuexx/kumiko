@@ -2,7 +2,7 @@ import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { sleep } from "../driver.ts";
-import { adoRepo, fakedCalls, ghRepo, reject } from "../fakes.ts";
+import { adoRepo, fakedCalls, ghRepo, reject, stillThere } from "../fakes.ts";
 
 const AT = "2026-12-01T00:00:00Z";
 const me = { login: "octo", avatar: "" };
@@ -82,14 +82,14 @@ export default async ({ s, shot, open, prefs, fake, log }: Ctx) => {
   await s.click(".prframe-b .pd-rail textarea");
   await s.keys("Escape");
   await sleep(300);
-  await s.find(".prframe-b");
+  await stillThere(s, ".prframe-b", "輸入框裡按 Esc 不關 PR");
   await s.click(".prframe-b .pd .ptabs span", "檔案");
   await s.click(".prframe-b .pd .li", "src/a.ts");
   await s.wait(".prframe-b .diffview");
   await s.exec(`document.activeElement?.blur();`);
   await s.keys("Escape");
   await s.gone(".prframe-b .diffview");
-  await s.find(".prframe-b");
+  await stillThere(s, ".prframe-b", "開著差異時 Esc 先關差異");
   await s.keys("Escape");
   await s.gone(".prframe-b");
   log("B 版面：輸入框裡按 Esc 不關；開著檔案差異時 Esc 先關差異，再按才關 PR");
@@ -110,7 +110,7 @@ export default async ({ s, shot, open, prefs, fake, log }: Ctx) => {
   await s.wait(".prframe-a .pd .cb", "PR 說明");
   await s.keys("Escape");
   await sleep(300);
-  await s.find(".prframe-a");
+  await stillThere(s, ".prframe-a", "A 版面 Esc 不關 PR");
   log("C 版面：Esc、點外面關；A 版面 Esc 不關");
 
   const thread = { id: 7, status: "active", system: false, path: "src/a.ts", side: "new", start: 90, end: 90, comments: [{ id: 1, author: me, body: "這行要改", at: AT }] };

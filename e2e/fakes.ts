@@ -53,3 +53,7 @@ export const bare = (dir: string) => {
 export const adoRepo = (name: string) => ({
   kind: "ado", repo: { org: "contoso", project: "Web", name, repoId: "r1", projectId: "p1", defaultBranch: "main", viewer: "me", viewerName: "Me", webUrl: "https://dev.azure.invalid/contoso/Web/_git/" + name, expires: null },
 });
+
+export const stillThere = async (s: Driver, css: string, what: string, text?: string) => {
+  if ((await s.find(css, text)) === null) throw new Error(`${what}：${css} 不見了`);
+};

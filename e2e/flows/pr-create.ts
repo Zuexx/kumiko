@@ -3,7 +3,7 @@ import type { Ctx } from "../harness.ts";
 import { Repo, ROOT } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { sleep } from "../driver.ts";
-import { adoRepo, bare, choose, fakedCalls, ghRepo, reject } from "../fakes.ts";
+import { adoRepo, bare, choose, fakedCalls, ghRepo, reject, stillThere } from "../fakes.ts";
 
 const withoutRepo = (args: Record<string, unknown> | undefined) => Object.fromEntries(Object.entries(args ?? {}).filter(([k]) => k !== "repo"));
 
@@ -78,7 +78,7 @@ export default async ({ s, shot, open, prefs, fake, log }: Ctx) => {
   await s.click(".pc-rvw input");
   await s.keys("Escape");
   await s.gone(".pc-hits");
-  await s.find(".pd-title", "開新 PR");
+  await stillThere(s, ".pd-title", "搜尋框的 Esc 不關掉開新 PR", "開新 PR");
   await fake("pr_search_people", reject("ADO_AUTH"));
   await s.type(".pc-rvw input", "err");
   await s.wait(".pc-hits .pc-hit.sub", "權杖");

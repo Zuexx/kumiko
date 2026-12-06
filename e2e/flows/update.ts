@@ -2,7 +2,7 @@ import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { sleep } from "../driver.ts";
-import { emit, fakedCalls, HOLD } from "../fakes.ts";
+import { HOLD, emit, fakedCalls, stillThere } from "../fakes.ts";
 
 const INFO = { current: "0.9.0", version: "9.9.9", notes: "- 修正 A\n- 新增 B" };
 
@@ -49,7 +49,7 @@ export default async ({ s, shot, open, fake, log }: Ctx) => {
   await s.wait(".update-dlg .update-bar i[style*='50%']");
   await s.keys("Escape");
   await sleep(300);
-  await s.find(".update-dlg .mtitle", "正在更新到 9.9.9");
+  await stillThere(s, ".update-dlg .mtitle", "下載中按 Esc 不關", "正在更新到 9.9.9");
   await shot("下載中");
   log("下載進度跟著 update-progress 事件更新；下載中按 Esc 不關");
 };
