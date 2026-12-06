@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { onDragDrop, pickFolder, setWindowTitle } from "./ipc/native";
-import { api, errText, type GhState } from "./ipc/api";
+import { useCallback, useRef, useState } from "react";
+import { pickFolder } from "./ipc/native";
+import { api, errText } from "./ipc/api";
 import { THEMES, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { loadSyntax, saveSyntax, type SyntaxScheme } from "./syntaxScheme";
 import { DEFAULT_COLS, type GraphCols } from "./components/CommitGraph";
@@ -21,7 +21,7 @@ import {
 } from "./history";
 import { Welcome } from "./components/Welcome";
 import { addRecent, removeRecent, sameRoot, type RecentRepo } from "./recent";
-import { Menu, Toasts, type MenuItem, type Toast, type ToastAction } from "./components/ui";
+import { Menu, Toasts, type MenuItem } from "./components/ui";
 import { matchShortcut } from "./shortcuts";
 import { activate, activeTab, closeByRoot, closeTab, cycle, isMac, isOpen, jumpTo, keyAction, loadTabView, loadTabs, moveTab, newTab, openRoot, pageAttrs, saveTabView, saveTabs, tabName, type Tab, type TabState, type TabView } from "./tabs";
 import { RepoTabs, TabFrame, type TabItem } from "./components/RepoTabs";
@@ -29,10 +29,16 @@ import { RepoView, type Panes, type TabMeta } from "./RepoView";
 import { SettingsPage } from "./components/SettingsPage";
 import { GitMissing } from "./components/GitMissing";
 import { AboutDialog } from "./components/AboutDialog";
-import { onEvent } from "./ipc/events";
 import { loadCloneByOwner, loadCloneRoot, saveCloneByOwner, saveCloneRoot, type SectionId, type SettingKey, type Settings } from "./settings";
 import { tr } from "./i18n";
 import { UpdateProvider } from "./components/Update";
+import { useRootDataset } from "./hooks/useRootDataset";
+import { useWindowEvent } from "./hooks/useWindowEvent";
+import { useWindowTitle } from "./hooks/useWindowTitle";
+import { useDragDrop } from "./hooks/useDragDrop";
+import { useGhAccounts } from "./hooks/useGhAccounts";
+import { useToasts } from "./hooks/useToasts";
+import { useBackendEvent } from "./hooks/useBackendEvent";
 
 function store<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -46,17 +52,13 @@ let seq = 0;
 const newId = () => `t${++seq}`;
 
 export default function App() {
-  const [themeId, setThemeId] = useState<ThemeId>(loadTheme);
+  const [themeId, setThemeIdState] = useState<ThemeId>(loadTheme);
+  const setThemeId = (v: ThemeId) => { setThemeIdState(v); saveTheme(v); };
   const T = THEMES[themeId];
-  useEffect(() => {
-    document.documentElement.dataset.theme = themeId;
-    saveTheme(themeId);
-  }, [themeId]);
-  const [syntax, setSyntax] = useState<SyntaxScheme>(loadSyntax);
-  useEffect(() => {
-    document.documentElement.dataset.syntax = syntax;
-    saveSyntax(syntax);
-  }, [syntax]);
+  useRootDataset("theme", themeId);
+  const [syntax, setSyntaxState] = useState<SyntaxScheme>(loadSyntax);
+  const setSyntax = (v: SyntaxScheme) => { setSyntaxState(v); saveSyntax(v); };
+  useRootDataset("syntax", syntax);
 
   const [recent, setRecentState] = useState<RecentRepo[]>(() => store("kumiko.recent", []));
   const setRecent = (f: (l: RecentRepo[]) => RecentRepo[]) => setRecentState((l) => { const n = f(l); save("kumiko.recent", n); return n; });
@@ -76,11 +78,7 @@ export default function App() {
   const [blameView, setBlameViewState] = useState<BlameView>(loadBlameView);
   const setBlameView = (v: BlameView) => { setBlameViewState(v); saveBlameView(v); };
   const [diffLayout, setDiffLayoutState] = useState<DiffLayout>(loadDiffLayout);
-  useEffect(() => {
-    const on = (e: Event) => setDiffLayoutState((e as CustomEvent<DiffLayout>).detail);
-    window.addEventListener(DIFF_LAYOUT_EVENT, on);
-    return () => window.removeEventListener(DIFF_LAYOUT_EVENT, on);
-  }, []);
+  useWindowEvent(DIFF_LAYOUT_EVENT, (e) => setDiffLayoutState(e.detail));
   const [undoView, setUndoViewState] = useState<UndoView>(loadUndoView);
   const setUndoView = (v: UndoView) => { setUndoViewState(v); saveUndoView(v); };
   const [prView, setPrViewState] = useState<PrView>(loadPrView);
@@ -97,24 +95,19 @@ export default function App() {
   const setPrView = (v: PrView) => { setPrViewState(v); savePrView(v); };
   const [treeMode, setTreeModeState] = useState<TreeMode>(() => store("kumiko.treeMode", "tree"));
   const setTreeMode = (m: TreeMode) => { setTreeModeState(m); save("kumiko.treeMode", m); };
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const toast = useCallback((text: string, err = false, action?: ToastAction) => {
-    const id = Date.now() + Math.random();
-    setToasts((l) => [...l, { id, text, err, action }]);
-    setTimeout(() => setToasts((l) => l.filter((t) => t.id !== id)), err ? 9000 : action ? 6000 : 3500);
-  }, []);
+  const { toasts, toast, dismiss } = useToasts();
 
   const [tabView, setTabViewState] = useState<TabView>(loadTabView);
   const setTabView = (v: TabView) => { setTabViewState(v); saveTabView(v); };
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  const [tabs, setTabs] = useState<TabState>(() => loadTabs(newId));
-  useEffect(() => saveTabs(tabs), [tabs]);
+  const [tabs, setTabsState] = useState<TabState>(() => loadTabs(newId));
+  const setTabs = (f: (s: TabState) => TabState) => setTabsState((s) => { const n = f(s); saveTabs(n); return n; });
   const [meta, setMeta] = useState<Record<string, TabMeta>>({});
   const seen = useRef(new Set<string>());
   seen.current.add(tabs.active);
   const cur = activeTab(tabs);
   const curName = cur.root ? meta[cur.id]?.name ?? tabName(cur.root) : null;
-  useEffect(() => { setWindowTitle(curName ? `${curName} — Kumiko` : "Kumiko").catch(() => {}); }, [curName]);
+  useWindowTitle(curName ? `${curName} — Kumiko` : "Kumiko");
   const close = (id: string) => setTabs((s) => closeTab(s, id, newId()));
 
   const closeRoot = (root: string) => setTabs((s) => closeByRoot(s, root, newId()));
@@ -131,28 +124,21 @@ export default function App() {
     }
   }, [toast]);
 
-  useEffect(() => {
-    const un = onDragDrop((p) => {
-      if (p.type === "enter" || p.type === "over") setDragging(true);
-      else if (p.type === "leave") setDragging(false);
-      else if (p.type === "drop") { setDragging(false); if (p.paths[0]) openRepo(p.paths[0]); }
-    });
-    return () => { un.then((f) => f()).catch(() => {}); };
-  }, [openRepo]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (matchShortcut(e, MAC) === "settings") { e.preventDefault(); openSettings(); return; }
-      const a = keyAction(e, MAC);
-      if (!a) return;
-      e.preventDefault();
-      if (a.kind === "open") pickRepo();
-      else setTabs((s) =>
-        a.kind === "new" ? newTab(s, newId()) :
-        a.kind === "close" ? closeTab(s, s.active, newId()) :
-        a.kind === "jump" ? jumpTo(s, a.n) : cycle(s, a.d));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  useDragDrop((p) => {
+    if (p.type === "enter" || p.type === "over") setDragging(true);
+    else if (p.type === "leave") setDragging(false);
+    else if (p.type === "drop") { setDragging(false); if (p.paths[0]) openRepo(p.paths[0]); }
+  });
+  useWindowEvent("keydown", (e) => {
+    if (matchShortcut(e, MAC) === "settings") { e.preventDefault(); openSettings(); return; }
+    const a = keyAction(e, MAC);
+    if (!a) return;
+    e.preventDefault();
+    if (a.kind === "open") pickRepo();
+    else setTabs((s) =>
+      a.kind === "new" ? newTab(s, newId()) :
+      a.kind === "close" ? closeTab(s, s.active, newId()) :
+      a.kind === "jump" ? jumpTo(s, a.n) : cycle(s, a.d));
   });
 
   const pickRepo = async () => {
@@ -164,9 +150,7 @@ export default function App() {
   const setCloneRoot = (v: string) => { setCloneRootState(v); saveCloneRoot(v); };
   const [cloneByOwner, setCloneByOwnerState] = useState(loadCloneByOwner);
   const setCloneByOwner = (v: boolean) => { setCloneByOwnerState(v); saveCloneByOwner(v); };
-  const [gh, setGh] = useState<GhState | null>(null);
-  const reloadGh = useCallback(() => api.ghAccounts().then(setGh).catch(() => setGh((g) => g ?? { active: null, accounts: [], ghLogins: [] })), []);
-  useEffect(() => { void reloadGh(); }, [reloadGh]);
+  const { gh, reloadGh } = useGhAccounts();
 
   const settings: Settings = { theme: themeId, syntax, tabView, undoView, prView, conflictView, mergeView, refEditView, historyView, blameView, diffLayout, newRepoView, stashView, fileMenuView, organizeView, fetchInterval, cloneRoot, cloneByOwner };
   const setters: { [K in SettingKey]: (v: Settings[K]) => void } = {
@@ -179,14 +163,15 @@ export default function App() {
   const [settingsSection, setSettingsSection] = useState<SectionId | undefined>();
   const [aboutOpen, setAboutOpen] = useState(false);
   const closeAbout = useCallback(() => setAboutOpen(false), []);
-  useEffect(() => {
-    const un = onEvent("show-about", () => setAboutOpen(true));
-    return () => { un.then((f) => f()).catch(() => {}); };
-  }, []);
+  useBackendEvent("show-about", () => setAboutOpen(true));
   const openSettings = useCallback((section?: SectionId) => { setSettingsSection(section); setSettingsOpen(true); }, []);
   const [settingsRev, setSettingsRev] = useState(0);
   const closeSettings = useCallback(() => { setSettingsOpen(false); setSettingsRev((n) => n + 1); }, []);
-  useEffect(() => setSettingsOpen(false), [tabs.active]);
+  const [settingsTab, setSettingsTab] = useState(tabs.active);
+  if (settingsTab !== tabs.active) {
+    setSettingsTab(tabs.active);
+    setSettingsOpen(false);
+  }
   const repoMenu = (t: Tab): MenuItem[] => {
     const others = recent.filter((r) => !t.root || !sameRoot(r.root, t.root));
     return [
@@ -245,7 +230,7 @@ export default function App() {
       </div>
       <AboutDialog open={aboutOpen} onClose={closeAbout} />
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
-      <Toasts list={toasts} onDismiss={(id) => setToasts((l) => l.filter((t) => t.id !== id))} />
+      <Toasts list={toasts} onDismiss={dismiss} />
     </div>
     </UpdateProvider>
   );

@@ -87,6 +87,22 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await s.keys("Escape");
   await s.gone(".diffview");
 
+  const layoutSet = `[...document.querySelectorAll(".settings-set")].find((e) => e.querySelector("h3")?.textContent === "差異的版面")`;
+  const layoutSetting = () => s.exec<string | null>(`return ${layoutSet}?.querySelector(".settings-opt.on .lb")?.textContent ?? null;`);
+  const pickLayout = (label: string) => s.exec(`[...${layoutSet}.querySelectorAll(".settings-opt")].find((b) => b.querySelector(".lb").textContent === arguments[0]).click();`, label);
+  await s.exec(`const mac = navigator.platform.startsWith("Mac");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", metaKey: mac, ctrlKey: !mac, bubbles: true }));`);
+  await s.wait(".settings");
+  expect(await layoutSetting(), "單欄", "差異上切的版面，設定頁跟著顯示");
+  await pickLayout("並排");
+  expect(await layoutSetting(), "並排", "設定頁選並排");
+  expect(await s.exec("return localStorage.getItem('kumiko.diffLayout');"), "split", "設定頁改版面也記住");
+  await pickLayout("單欄");
+  expect(await layoutSetting(), "單欄", "設定頁選回單欄");
+  await s.click(".settings-back");
+  await s.gone(".settings");
+  log("差異和設定頁的版面同步");
+
   await s.click(".rows .row", "只改空白");
   await s.click(".detail .tn", "ws.txt");
   await s.wait(".diffview .dl.add", "y");
