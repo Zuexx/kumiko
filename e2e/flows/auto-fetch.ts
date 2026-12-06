@@ -64,9 +64,14 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   const front = withRemote("auto-fetch-front");
   const back = withRemote("auto-fetch-back");
   await open(front.repo.dir, back.repo.dir);
+  await s.keys("Control", "2");
+  await s.wait(".page:not(.hidden) .rtabs .rt.on .nm", "auto-fetch-back");
+  await s.keys("Control", "1");
+  await s.wait(".page:not(.hidden) .rtabs .rt.on .nm", "auto-fetch-front");
   await until(() => front.behind() === "1", 10000);
+  await sleep(3000);
   expect(front.behind(), "1", "目前分頁開啟後自動擷取");
-  expect(back.behind(), "0", "背景分頁不自動擷取");
+  expect(back.behind(), "0", "背景分頁（已經開過）不自動擷取");
   await s.keys("Control", "2");
   await s.wait(".page:not(.hidden) .rtabs .rt.on .nm", "auto-fetch-back");
   await until(() => back.behind() === "1", 8000);
