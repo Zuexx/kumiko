@@ -13,10 +13,21 @@ fn clone_local_bare() {
     let t = Tmp::new();
     let url = source_repo_url(&t);
     let dest = t.path("out/dest");
-    let seen = Mutex::new(Vec::new());
-    clone_with(&url, Path::new(&dest), &[], &|p, n| seen.lock().unwrap().push((p, n)), &|| false).unwrap();
+    clone_with(&url, Path::new(&dest), &[], &|_, _| {}, &|| false).unwrap();
     assert!(Path::new(&dest).join(".git").exists());
     assert!(Path::new(&dest).join("README.md").exists());
+}
+
+#[test]
+fn progress_lines_split_on_carriage_return_reach_100() {
+    let t = Tmp::new();
+    let url = source_repo_url(&t);
+    let dest = t.path("dest");
+    let seen = Mutex::new(Vec::new());
+    clone_with(&url, Path::new(&dest), &[], &|p, n| seen.lock().unwrap().push((p, n)), &|| false).unwrap();
+    let seen = seen.into_inner().unwrap();
+    assert!(seen.contains(&(Phase::Receiving, 100)), "{seen:?}");
+    assert!(seen.len() > 1, "{seen:?}");
 }
 
 #[test]

@@ -54,7 +54,7 @@ fn mac_menu_leaving_cmd_w_to_close_tab<R: tauri::Runtime>(app: &tauri::AppHandle
     let name = app.package_info().name.clone();
     Menu::with_items(app, &[
         &Submenu::with_items(app, name, true, &[
-            &MenuItem::with_id(app, "about", "關於 Kumiko", true, None::<&str>)?,
+            &MenuItem::with_id(app, "about", verbatim!("關於 Kumiko"), true, None::<&str>)?,
             &P::separator(app)?,
             &P::services(app, None)?,
             &P::separator(app)?,

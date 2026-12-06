@@ -8,7 +8,7 @@ import { useWindowEvent } from "../hooks/useWindowEvent";
 import { api, type GhState } from "../ipc/api";
 import { defaultCloneRoot } from "../remoteRepos";
 import { refNameError } from "../refEdit";
-import { ghName, joinPath, localNameError, newRepoErr, planLines, suggestName, templateLabel, willCommit, type NewRepoView } from "../newRepo";
+import { COUNT_FILES_UP_TO, ghName, joinPath, localNameError, newRepoErr, planLines, suggestName, templateLabel, willCommit, type NewRepoView } from "../newRepo";
 import { IcPlus } from "./icons";
 import { tr } from "../i18n";
 
@@ -139,7 +139,7 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
           <button className="btn" onClick={() => void pickParent()}>{tr("選擇…")}</button>
         </div>
         {dirErr ? <span className="sub err">{dirErr}<button className="lnk" onClick={() => { setShown(false); onOpen(path); }}>{tr("開啟它")}</button></span>
-          : dir && dir.files > 0 ? <span className="sub warn">{tr("這個資料夾已經有 {n} 個檔案，但還不是 git 儲存庫。會直接在這裡建立，原本的檔案不會動。", { n: dir.files >= 10000 ? "10000+" : dir.files })}</span>
+          : dir && dir.files > 0 ? <span className="sub warn">{tr("這個資料夾已經有 {n} 個檔案，但還不是 git 儲存庫。會直接在這裡建立，原本的檔案不會動。", { n: dir.files >= COUNT_FILES_UP_TO ? `${COUNT_FILES_UP_TO}+` : dir.files })}</span>
           : dir?.exists ? <span className="sub">{tr("資料夾已存在而且是空的，直接用它")}</span>
           : <span className="sub">{parent ? tr("只有這次放在這裡；預設位置不變") : tr("預設放在下載位置（設定 → 帳號）")}</span>}
       </div>
