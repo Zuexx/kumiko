@@ -621,3 +621,9 @@ fn sh_single_quoted_escapes_single_quotes_and_uses_forward_slashes() {
     assert_eq!(sh_single_quoted(Path::new("/tmp/it's")), r"'/tmp/it'\''s'");
     assert_eq!(sh_single_quoted(Path::new(r"C:\a b")), "'C:/a b'");
 }
+
+#[test]
+fn lock_reasons_serialize_to_the_strings_the_frontend_matches() {
+    let json = serde_json::to_string(&[LockReason::Pushed, LockReason::Base, LockReason::Merge]).unwrap();
+    assert_eq!(json, r#"["pushed","base","merge"]"#);
+}

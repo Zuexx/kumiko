@@ -1817,3 +1817,9 @@ fn delete_branches_records_no_undo_step_when_none_were_deleted() {
     assert!(out.iter().all(|o| o.error.is_some()));
     assert_eq!(ids(), before);
 }
+
+#[test]
+fn merge_kinds_serialize_to_the_strings_the_frontend_matches() {
+    let json = serde_json::to_string(&[MergeKind::Merge, MergeKind::Ff, MergeKind::Included]).unwrap();
+    assert_eq!(json, r#"["merge","ff","included"]"#);
+}
