@@ -10,6 +10,10 @@
 | 截圖 | `e2e/out-browser/<流程>/` | `e2e/out/<流程>/` |
 | 算驗過的 | 前端行為、git 結果 | 再加上原生的部分 |
 
+## WebDriver 模式（Windows）
+- `run.ts` 編譯前從 `src-tauri/tauri.conf.json` 產生 `src-tauri/target/e2e/tauri.e2e.conf.json`（`e2e/tauri-config.ts`）：identifier 換成 e2e 的，每個視窗的 `additionalBrowserArgs` 加上 `--remote-debugging-port=0`。msedgedriver 用環境變數 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 傳這個參數，但 wry 一定會設 `AdditionalBrowserArguments`，環境變數就被蓋掉，WebView2 不開 DevTools 埠，開 session 會失敗：`DevToolsActivePort file doesn't exist`。
+- CI 的 `e2e-app` job 用 `msedgedriver-tool` 抓和 runner 上 WebView2 同版本的 msedgedriver；本機照做：在 `e2e/.bin/` 跑 `msedgedriver-tool`。
+
 ## 瀏覽器模式
 - `run-browser.ts`：`vite build` → `cargo build --features bridge --bin bridge` → 啟動 bridge → Playwright 開頁面並注入 `e2e/browser/shim.ts`。加 `--no-build` 跳過編譯。
 - Chromium：預設用 `playwright-core` 對應的版本（`pnpm exec playwright-core install chromium-headless-shell`）。已裝的版本對不上時，用 `KUMIKO_CHROMIUM=<執行檔>` 指定。
