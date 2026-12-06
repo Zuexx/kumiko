@@ -1,9 +1,5 @@
-// 檔案歷史、逐行追溯的測試：解析用固定字串，指令用暫存目錄裡真的儲存庫。
-
 use super::*;
 use crate::commands::tests::{commit_file, head, init_repo, run, sh, write, Tmp};
-
-// ---------- parse_log ----------
 
 #[test]
 fn parse_log_reads_plain_rename_and_binary_records() {
@@ -17,13 +13,10 @@ fn parse_log_reads_plain_rename_and_binary_records() {
 
 #[test]
 fn parse_log_keeps_commit_without_numstat() {
-    // 例如只改了檔案權限：沒有 numstat，仍列出提交
     let e = parse_log("\x1eaaa\0\n\x1ebbb\0\n3\t0\tx.txt\0");
     assert_eq!(e.len(), 2);
     assert_eq!((e[0].hash.as_str(), e[0].path.as_str(), e[0].adds), ("aaa", "", None));
 }
-
-// ---------- file_history ----------
 
 fn hist(r: &str, path: &str, rev: Option<String>, limit: u32) -> FileHistory {
     run(file_history(r.into(), path.into(), rev, limit)).unwrap()
@@ -84,13 +77,22 @@ fn file_history_binary_has_no_counts() {
 }
 
 #[test]
+fn file_history_in_repo_without_commits_is_empty() {
+    let t = Tmp::new();
+    let r = t.path("r");
+    std::fs::create_dir_all(&r).unwrap();
+    sh(&r, &["init", "-q", "-b", "main"]);
+    write(&r, "x.txt", "1\n");
+    let h = hist(&r, "x.txt", None, 10);
+    assert!(h.entries.is_empty() && !h.more);
+}
+
+#[test]
 fn file_history_unknown_path_is_empty() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     assert!(hist(&r, "nope.txt", None, 10).entries.is_empty());
 }
-
-// ---------- parse_blame ----------
 
 const Z: &str = "0000000000000000000000000000000000000000";
 
@@ -107,7 +109,7 @@ fn parse_blame_groups_lines_and_reads_previous() {
     let bl = parse_blame(&out);
     let texts: Vec<&str> = bl.lines.iter().map(|l| l.text.as_str()).collect();
     assert_eq!(texts, ["line one", "line two", "line three", ""]);
-    let cs: Vec<usize> = bl.lines.iter().map(|l| l.c).collect();
+    let cs: Vec<usize> = bl.lines.iter().map(|l| l.commit_index).collect();
     assert_eq!(cs, [0, 0, 1, 2]);
     assert_eq!(bl.commits.len(), 3);
     assert_eq!((bl.commits[0].author.as_str(), bl.commits[0].email.as_str(), bl.commits[0].time), ("小林", "k@e.com", 100));
@@ -117,8 +119,6 @@ fn parse_blame_groups_lines_and_reads_previous() {
     assert!(bl.commits[2].uncommitted);
     assert!(!bl.commits[0].uncommitted);
 }
-
-// ---------- blame ----------
 
 #[test]
 fn blame_attributes_lines_and_marks_uncommitted() {
@@ -131,15 +131,22 @@ fn blame_attributes_lines_and_marks_uncommitted() {
 
     let bl = run(blame(r.clone(), "x.txt".into(), None)).unwrap();
     assert_eq!(bl.lines.len(), 3);
-    let subj = |i: usize| bl.commits[bl.lines[i].c].summary.clone();
+    let subj = |i: usize| bl.commits[bl.lines[i].commit_index].summary.clone();
     assert_eq!(subj(0), "初版");
     assert_eq!(subj(1), "改第二行");
-    assert!(bl.commits[bl.lines[2].c].uncommitted);
-    let second = &bl.commits[bl.lines[1].c];
+    assert!(bl.commits[bl.lines[2].commit_index].uncommitted);
+    let second = &bl.commits[bl.lines[1].commit_index];
     assert_eq!(second.prev_hash.as_deref(), Some(first.as_str()));
     assert_eq!(second.prev_path.as_deref(), Some("x.txt"));
+}
 
-    // 指定版本時看那一版的內容
+#[test]
+fn blame_at_rev_reads_that_version_of_the_file() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "x.txt", "a\nb\n", "初版");
+    let first = head(&r);
+    commit_file(&r, "x.txt", "a\nB\n", "改第二行");
     let old = run(blame(r.clone(), "x.txt".into(), Some(first))).unwrap();
     let texts: Vec<&str> = old.lines.iter().map(|l| l.text.as_str()).collect();
     assert_eq!(texts, ["a", "b"]);
@@ -157,16 +164,18 @@ fn blame_rejects_binary() {
 }
 
 #[test]
-fn blame_untracked_file_is_all_uncommitted() {
+fn blame_file_missing_from_head_is_all_uncommitted_whether_untracked_or_staged() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     write(&r, "new.txt", "x\ny\n");
-    let bl = run(blame(r.clone(), "new.txt".into(), None)).unwrap();
-    assert_eq!(bl.lines.len(), 2);
-    assert!(bl.lines.iter().all(|l| bl.commits[l.c].uncommitted));
+    write(&r, "staged.txt", "s\n");
+    sh(&r, &["add", "staged.txt"]);
+    for (path, lines) in [("new.txt", 2), ("staged.txt", 1)] {
+        let bl = run(blame(r.clone(), path.into(), None)).unwrap();
+        assert_eq!(bl.lines.len(), lines, "{path}");
+        assert!(bl.lines.iter().all(|l| bl.commits[l.commit_index].uncommitted), "{path}");
+    }
 }
-
-// ---------- commit_info ----------
 
 #[test]
 fn commit_info_returns_full_commit() {

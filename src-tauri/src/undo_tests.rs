@@ -1,5 +1,3 @@
-// undo 的整合測試：在暫存目錄建真的儲存庫。
-
 use super::*;
 use crate::commands::tests::{commit_file, head, init_repo, run, sh, write, Tmp};
 
@@ -27,8 +25,6 @@ fn journal_round_trips_in_git_dir() {
     assert!(std::path::Path::new(&git_dir(&r).unwrap()).join("kumiko/undo.json").exists());
 }
 
-// ---------- reflog 解析與時間軸 ----------
-
 fn raw(old: &str, new: &str, time: i64, msg: &str) -> Raw {
     Raw { old: old.into(), new: new.into(), time, msg: msg.into() }
 }
@@ -51,23 +47,50 @@ fn parse_reflog_messages() {
     assert_eq!(parse("branch: whatever"), Ext::Other { msg: "branch: whatever".into() });
 }
 
+fn four_raws() -> Vec<Raw> {
+    vec![raw("c", "d", 4, "commit: d"), raw("b", "c", 3, "reset: moving to c"), raw("a", "b", 2, "commit: b"), raw("0", "a", 1, "commit: a")]
+}
+
+fn mark(r: &Raw) -> Option<Mark> {
+    Some(Mark { new: r.new.clone(), time: r.time, msg: r.msg.clone(), len: 0 })
+}
+
 #[test]
-fn covered_marks_ranges_between_marks() {
-    let raws = vec![raw("c", "d", 4, "commit: d"), raw("b", "c", 3, "reset: moving to c"), raw("a", "b", 2, "commit: b"), raw("0", "a", 1, "commit: a")];
-    let m = |r: &Raw| Some(Mark { new: r.new.clone(), time: r.time, msg: r.msg.clone(), len: 0 });
-    // 一個操作：之前最上面是 b，之後最上面是 c → 只涵蓋 c 那筆
-    let cov = covered(&raws, &[(m(&raws[2]), m(&raws[1]))]);
-    assert_eq!(cov, vec![false, true, false, false]);
-    // 之前沒有 reflog（新儲存庫）→ 涵蓋到底
-    let cov = covered(&raws, &[(None, m(&raws[2]))]);
-    assert_eq!(cov, vec![false, false, true, true]);
-    // 前後相同 → 沒涵蓋
-    assert_eq!(covered(&raws, &[(m(&raws[0]), m(&raws[0]))]), vec![false; 4]);
+fn covered_range_is_after_the_before_mark_up_to_the_after_mark() {
+    let raws = four_raws();
+    assert_eq!(covered(&raws, &[(mark(&raws[2]), mark(&raws[1]))]), vec![false, true, false, false]);
+}
+
+#[test]
+fn covered_range_without_before_mark_reaches_the_oldest_record() {
+    let raws = four_raws();
+    assert_eq!(covered(&raws, &[(None, mark(&raws[2]))]), vec![false, false, true, true]);
+}
+
+#[test]
+fn covered_range_with_equal_marks_is_empty() {
+    let raws = four_raws();
+    assert_eq!(covered(&raws, &[(mark(&raws[0]), mark(&raws[0]))]), vec![false; 4]);
+}
+
+#[test]
+fn locate_tells_identical_records_in_the_same_second_apart_by_reflog_length() {
+    let raws = vec![raw("m", "x", 5, "checkout: moving from main to x"), raw("x", "m", 5, "checkout: moving from x to main"), raw("m", "x", 5, "checkout: moving from main to x"), raw("0", "m", 1, "commit: m")];
+    let older = Mark { new: "x".into(), time: 5, msg: "checkout: moving from main to x".into(), len: 2 };
+    assert_eq!(locate(&raws, &older), Some(2));
+}
+
+#[test]
+fn locate_falls_back_to_newest_match_when_reflog_length_no_longer_fits() {
+    let raws = four_raws();
+    let pruned = Mark { len: 9, ..mark(&raws[2]).unwrap() };
+    assert_eq!(locate(&raws, &pruned), Some(2));
+    let shifted = Mark { len: 3, ..mark(&raws[0]).unwrap() };
+    assert_eq!(locate(&raws, &shifted), Some(0));
 }
 
 #[test]
 fn external_steps_group_rebase_and_track_branch() {
-    // 最新在前：rebase 三筆 → 一步；之前從 main 切到 feat
     let raws = vec![
         raw("r2", "r3", 9, "rebase (finish): returning to refs/heads/feat"),
         raw("r1", "r2", 9, "rebase (pick): b"),
@@ -85,14 +108,34 @@ fn external_steps_group_rebase_and_track_branch() {
 }
 
 #[test]
+fn external_steps_keep_back_to_back_rebases_apart() {
+    let raws = vec![
+        raw("s2", "e2", 9, "rebase (finish): returning to refs/heads/feat"),
+        raw("e1", "s2", 9, "rebase (start): checkout main"),
+        raw("s1", "e1", 8, "rebase (finish): returning to refs/heads/feat"),
+        raw("f0", "s1", 8, "rebase (start): checkout main"),
+    ];
+    let steps = external_steps(&raws, &[false; 4], &Head::Branch("feat".into()));
+    let spans: Vec<(&str, &str)> = steps.iter().map(|s| (s.old.as_str(), s.new.as_str())).collect();
+    assert_eq!(spans, [("e1", "e2"), ("f0", "e1")]);
+}
+
+#[test]
+fn external_steps_before_checkout_from_a_sha_are_on_detached_head() {
+    let sha = "a".repeat(40);
+    let raws = vec![raw(&sha, "m0", 3, &format!("checkout: moving from {sha} to main")), raw("0", &sha, 2, "commit: detached work")];
+    let steps = external_steps(&raws, &[false; 2], &Head::Branch("main".into()));
+    assert_eq!(steps[0].branch.as_deref(), Some("main"));
+    assert_eq!(steps[1].branch, None);
+}
+
+#[test]
 fn external_steps_skip_covered() {
     let raws = vec![raw("a", "b", 2, "commit: b"), raw("0", "a", 1, "commit: a")];
     let steps = external_steps(&raws, &[true, false], &Head::Branch("main".into()));
     assert_eq!(steps.len(), 1);
     assert_eq!(steps[0].new, "a");
 }
-
-// ---------- 由狀態算動作 ----------
 
 fn st(head: Head, br: &[(&str, &str)]) -> State {
     State { head, branches: br.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), stash: None, wip: None }
@@ -112,7 +155,6 @@ fn plan_commit_undo_is_soft_reset() {
 
 #[test]
 fn plan_drag_merge_undo_resets_then_switches_back() {
-    // 從 feat 拖到 main：切到 main 並把 main 從 m1 移到 m2
     let before = st(on("feat"), &[("main", "m1"), ("feat", "f1")]);
     let after = st(on("main"), &[("main", "m2"), ("feat", "f1")]);
     let (b, h) = touched(&before, &after);
@@ -120,7 +162,13 @@ fn plan_drag_merge_undo_resets_then_switches_back() {
         Action::Reset { soft: false, sha: "m1".into() },
         Action::Switch(on("feat")),
     ]);
-    // 重做：先切過去再移動
+}
+
+#[test]
+fn plan_drag_merge_redo_switches_then_moves() {
+    let before = st(on("feat"), &[("main", "m1"), ("feat", "f1")]);
+    let after = st(on("main"), &[("main", "m2"), ("feat", "f1")]);
+    let (b, h) = touched(&before, &after);
     assert_eq!(plan(&before, &after, &b, h, false), vec![
         Action::Switch(on("main")),
         Action::Reset { soft: false, sha: "m2".into() },
@@ -143,6 +191,14 @@ fn plan_checkout_b_undo_switches_then_deletes() {
 }
 
 #[test]
+fn plan_between_detached_heads_resets_instead_of_switching() {
+    let before = st(Head::Detached("d1".into()), &[("main", "m1")]);
+    let after = st(Head::Detached("d2".into()), &[("main", "m1")]);
+    let (b, h) = touched(&before, &after);
+    assert_eq!(plan(&after, &before, &b, h, false), vec![Action::Reset { soft: false, sha: "d1".into() }]);
+}
+
+#[test]
 fn plan_other_branch_uses_update_ref() {
     let before = st(on("main"), &[("main", "m1"), ("old", "o1")]);
     let after = st(on("main"), &[("main", "m1")]);
@@ -151,7 +207,7 @@ fn plan_other_branch_uses_update_ref() {
     let before = st(on("main"), &[("main", "m1"), ("o", "o1")]);
     let after = st(on("main"), &[("main", "m1"), ("o", "o2")]);
     let (b, h) = touched(&before, &after);
-    assert_eq!(plan(&after, &before, &b, h, false), vec![Action::Update { branch: "o".into(), sha: "o1".into(), old: "o2".into() }]);
+    assert_eq!(plan(&after, &before, &b, h, false), vec![Action::Update { branch: "o".into(), sha: "o1".into(), expected: "o2".into() }]);
 }
 
 #[test]
@@ -178,8 +234,6 @@ fn exec_runs_actions_in_real_repo() {
     assert!(!capture(&r).unwrap().branches.contains_key("x"));
 }
 
-// ---------- 工作目錄快照 ----------
-
 #[test]
 fn snapshot_is_stable_and_sees_untracked() {
     let t = Tmp::new();
@@ -190,8 +244,31 @@ fn snapshot_is_stable_and_sees_untracked() {
     let b = snapshot(&r).unwrap();
     assert_ne!(a.work, b.work);
     assert_eq!(a.index, b.index);
-    // 快照不能動到真正的暫存區
-    assert!(sh(&r, &["status", "--porcelain"]).contains("?? new.txt"));
+}
+
+#[test]
+fn snapshot_leaves_the_real_index_untouched() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "new.txt", "新檔\n");
+    write(&r, "README.md", "改過\n");
+    snapshot(&r).unwrap();
+    assert_eq!(sh(&r, &["status", "--porcelain"]), " M README.md\n?? new.txt\n");
+}
+
+#[test]
+fn snapshot_skips_ignored_files_and_restore_leaves_them_alone() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, ".gitignore", "*.log\n", "忽略 log");
+    write(&r, "a.log", "一\n");
+    let before = snapshot(&r).unwrap();
+    write(&r, "a.log", "二\n");
+    assert_eq!(snapshot(&r).unwrap(), before);
+    write(&r, "b.log", "新\n");
+    restore(&r, &before).unwrap();
+    assert_eq!(std::fs::read_to_string(format!("{r}/a.log")).unwrap(), "二\n");
+    assert!(std::path::Path::new(&format!("{r}/b.log")).exists());
 }
 
 #[test]
@@ -223,8 +300,6 @@ fn restore_tracked_change_and_index() {
     assert_eq!(snapshot(&r).unwrap(), before);
 }
 
-// ---------- 記錄 Kumiko 操作、時間軸 ----------
-
 use crate::commands;
 
 fn kinds(r: &str) -> Vec<(String, bool)> {
@@ -251,7 +326,6 @@ fn kumiko_ops_appear_as_internal_steps() {
         ("createBranch".into(), false),
         ("commit".into(), false),
     ]);
-    // 初始提交在 Kumiko 外
     assert_eq!(k[5], ("initial".into(), true));
     assert_eq!(k.len(), 6);
 }
@@ -265,6 +339,16 @@ fn terminal_ops_appear_as_external() {
     let s = history(&r).unwrap();
     assert_eq!((s[0].kind.as_str(), s[0].external), ("reset", true));
     assert_eq!((s[1].kind.as_str(), s[1].external), ("commit", true));
+    assert_eq!(s[0].message.as_deref(), Some("reset: moving to HEAD~1"));
+}
+
+#[test]
+fn kumiko_steps_carry_no_raw_reflog_message() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(commands::create_branch(r.clone(), "x".into(), None, false)).unwrap();
+    let s = history(&r).unwrap();
+    assert_eq!((s[0].kind.as_str(), s[0].message.as_deref()), ("createBranch", None));
 }
 
 #[test]
@@ -289,6 +373,51 @@ fn merge_conflict_is_not_recorded() {
 }
 
 #[test]
+fn delete_branches_step_lists_only_the_branches_that_were_deleted() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["branch", "a"]);
+    sh(&r, &["checkout", "-q", "-b", "wip"]);
+    sh(&r, &["commit", "-q", "--allow-empty", "-m", "未合併"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    let items = vec![
+        commands::BranchDeletion { name: "a".into(), force: false },
+        commands::BranchDeletion { name: "wip".into(), force: false },
+    ];
+    run(commands::delete_branches(r.clone(), items)).unwrap();
+    assert_eq!(history(&r).unwrap()[0].detail.files, vec!["a"]);
+}
+
+#[test]
+fn track_returns_the_result_even_when_the_journal_cannot_be_saved() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    std::fs::write(format!("{}/kumiko", git_dir(&r).unwrap()), "擋住資料夾").unwrap();
+    let out = track(&r, Kind::CreateBranch, Detail::default(), false, || {
+        git(&r, &["branch", "x"])?;
+        Ok(7)
+    });
+    assert_eq!(out, Ok(7));
+    assert!(capture(&r).unwrap().branches.contains_key("x"));
+}
+
+#[test]
+fn concurrent_tracks_each_keep_their_entry() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    std::thread::scope(|s| {
+        for i in 0..8 {
+            let r = r.as_str();
+            s.spawn(move || {
+                let detail = Detail { subject: Some(format!("{i}")), ..Default::default() };
+                track(r, Kind::Ignore, detail, false, || Ok(())).unwrap();
+            });
+        }
+    });
+    assert_eq!(load(&r).entries.len(), 8);
+}
+
+#[test]
 fn history_keeps_latest_50() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
@@ -302,8 +431,6 @@ fn history_keeps_latest_50() {
     assert_eq!(s[0].detail.subject.as_deref(), Some("第 54 筆"));
     assert!(load(&r).entries.len() <= LIMIT);
 }
-
-// ---------- 復原與重做 ----------
 
 use crate::commands::tests::with_remote;
 
@@ -448,9 +575,9 @@ fn undo_external_commit_reset_checkout() {
     sh(&r, &["checkout", "-q", "-b", "x"]);
     undo1(&r).unwrap();
     assert_eq!(capture(&r).unwrap().head, Head::Branch("main".into()));
-    undo1(&r).unwrap(); // 退回 reset
+    undo1(&r).unwrap();
     assert_eq!(head(&r), c2);
-    undo1(&r).unwrap(); // 退回提交
+    undo1(&r).unwrap();
     assert_eq!(head(&r), c1);
 }
 
@@ -502,18 +629,39 @@ fn undo_does_not_create_external_steps() {
 }
 
 #[test]
-fn new_op_clears_redo() {
+fn new_op_clears_redo_and_hides_the_undone_step() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    run(commands::create_branch(r.clone(), "x".into(), None, false)).unwrap();
+    let undone = undo1(&r).unwrap().id;
+    run(commands::create_branch(r.clone(), "y".into(), None, false)).unwrap();
+    assert!(redo1(&r).is_err());
+    let h = history(&r).unwrap();
+    assert!(h.iter().all(|s| !s.undone));
+    assert!(h.iter().all(|s| s.id != undone));
+}
+
+#[test]
+fn terminal_op_after_undo_clears_redo() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     run(commands::create_branch(r.clone(), "x".into(), None, false)).unwrap();
     undo1(&r).unwrap();
-    run(commands::create_branch(r.clone(), "y".into(), None, false)).unwrap();
-    assert!(redo1(&r).is_err());
-    assert!(history(&r).unwrap().iter().all(|s| !s.undone));
-    // 終端機的新操作也會清掉
-    undo1(&r).unwrap();
     commit_file(&r, "b.txt", "b\n", "終端機");
     assert!(redo1(&r).is_err());
+}
+
+#[test]
+fn undone_steps_come_first_with_the_latest_undone_last() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    for b in ["x", "y", "z"] {
+        run(commands::create_branch(r.clone(), b.into(), None, false)).unwrap();
+    }
+    undo1(&r).unwrap();
+    undo1(&r).unwrap();
+    let h: Vec<(String, bool)> = history(&r).unwrap().into_iter().take(3).map(|s| (s.detail.branch.unwrap_or_default(), s.undone)).collect();
+    assert_eq!(h, [("z".into(), true), ("y".into(), true), ("x".into(), false)]);
 }
 
 #[test]
@@ -572,8 +720,6 @@ fn undo_initial_commit_is_blocked() {
     assert!(run(undo_check(r.clone())).unwrap().blocked.is_some());
 }
 
-// ---------- 最終審查修正 ----------
-
 fn read(r: &str, f: &str) -> String { std::fs::read_to_string(format!("{r}/{f}")).unwrap() }
 
 #[test]
@@ -588,14 +734,32 @@ fn undo_pop_of_older_stash_restores_that_stash() {
     assert_eq!(read(&r, "README.md"), "older\n");
     undo1(&r).unwrap();
     assert_eq!(read(&r, "README.md"), "hello\n");
-    let list = sh(&r, &["stash", "list", "--format=%s"]);
-    assert_eq!(list.lines().count(), 2, "{list}");
+    let list = sh(&r, &["stash", "list", "--format=%gs"]);
+    assert_eq!(list.lines().collect::<Vec<_>>(), ["On main: older", "On main: newer"]);
     assert!(sh(&r, &["stash", "show", "-p", "stash@{0}"]).contains("+older"));
     redo1(&r).unwrap();
     assert_eq!(read(&r, "README.md"), "older\n");
     let list = sh(&r, &["stash", "list", "--format=%s"]);
     assert_eq!(list.lines().count(), 1, "{list}");
     assert!(list.contains("newer"));
+}
+
+#[test]
+fn undo_pop_recorded_without_sha_puts_back_the_stash_that_was_on_top() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "older\n");
+    run(commands::stash_push(r.clone(), Some("older".into()))).unwrap();
+    write(&r, "README.md", "newer\n");
+    run(commands::stash_push(r.clone(), Some("newer".into()))).unwrap();
+    run(commands::stash_pop(r.clone(), None)).unwrap();
+    let mut j = load(&r);
+    j.entries.last_mut().unwrap().detail.sha = None;
+    save(&r, &j).unwrap();
+    undo1(&r).unwrap();
+    assert_eq!(read(&r, "README.md"), "hello\n");
+    let list = sh(&r, &["stash", "list", "--format=%gs"]);
+    assert_eq!(list.lines().collect::<Vec<_>>(), ["On main: newer", "On main: older"]);
 }
 
 #[test]
@@ -729,4 +893,25 @@ fn redo_rename() {
     let s = capture(&r).unwrap();
     assert!(s.branches.contains_key("side2"));
     assert!(!s.branches.contains_key("side"));
+}
+
+fn entry_of(kind: Kind, detail: Detail, state: &State) -> Source {
+    Source::Entry(Box::new(Entry { id: 1, time: 0, kind, detail, before: state.clone(), after: state.clone(), marks: (None, None) }))
+}
+
+#[test]
+fn english_messages_for_unundoable_stash_branch_and_unrecorded_remote_say_back() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let now = capture(&r).unwrap();
+    crate::i18n::in_english_on_this_thread(|| {
+        let stash_branch = entry_of(Kind::StashBranch, Detail::default(), &now);
+        let blocked = check_move(&r, &stash_branch, &now, &now, Direction::Undo).unwrap().unwrap();
+        assert!(blocked.contains("switch back to the original branch"), "{blocked}");
+
+        let no_sha = Detail { remote: Some("origin".into()), branch: Some("x".into()), ..Detail::default() };
+        let delete_remote = entry_of(Kind::DeleteRemote, no_sha, &now);
+        let failed = apply(&r, &delete_remote, &now, &now, false, Direction::Undo).unwrap_err();
+        assert!(failed.ends_with("can't be pushed back"), "{failed}");
+    });
 }
