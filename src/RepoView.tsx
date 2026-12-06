@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { api, errText, isMarkersErr, type GhState, type Commit, type DiffMode, type FileChange, type MergePreview, type ActionPreview, type Rejection, type Ref, type RepoInfo, type Refs, type Status, type Stash, type PrSummary, type UndoStep } from "./ipc/api";
 import { focusBranch, layoutGraph } from "./graph";
 import { relTime, type GraphTheme } from "./themes";
@@ -10,7 +11,7 @@ import { useBlame } from "./components/Blame";
 import type { BlameView, HistoryView } from "./history";
 import { stashLabel, withStashes, type StashView } from "./stash";
 import { fullPath, ignoreRules, type FileMenuView } from "./fileMenu";
-import { fetchDue, fetchProblem, fetchSub, type FetchInterval, type FetchState } from "./autoFetch";
+import { fetchSub, type FetchInterval } from "./autoFetch";
 import { StashDetail, StashInline, type StashFile } from "./components/StashPanel";
 import { IgnoreCard, IgnoreDialog } from "./components/IgnorePanel";
 import { ConflictEditor } from "./components/ConflictEditor";
@@ -45,6 +46,13 @@ import { IcBranch, IcFetch, IcGlobe, IcHistory, IcPalette, IcPop, IcOrganize, Ic
 import { afterPick, backRange, isTypingTarget, remoteConfirm, stepPlain, type UndoView } from "./undo";
 import { UndoHistory } from "./components/UndoHistory";
 import { useBranchOps } from "./hooks/useBranchOps";
+import { useAutoFetch } from "./hooks/useAutoFetch";
+import { useLoad } from "./hooks/useLoad";
+import { useRepoPoll } from "./hooks/useRepoPoll";
+import { useScrollIntoView } from "./hooks/useScrollIntoView";
+import { useStableCallback } from "./hooks/useStableCallback";
+import { useTabMeta } from "./hooks/useTabMeta";
+import { useWindowEvent } from "./hooks/useWindowEvent";
 import { BackConfirm, PushedChoice } from "./components/UndoDialogs";
 import type { ToastAction } from "./components/ui";
 import { useRefEdit } from "./components/RefEdit";
@@ -112,7 +120,15 @@ export interface RepoViewProps {
 const NO_REFS: Refs = { headBranch: null, headHash: null, refs: [], remotes: [], stashes: [] };
 
 export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView, mergeView, refEditView, historyView, blameView, stashView, fileMenuView, organizeView, fetchInterval, prView, undoView, treeMode, setTreeMode, toast, repoMenu, onSettings, active, tabView, tabs, onMeta, onClose, onOpenPath, onCloseRoot, gh, reloadGh }: RepoViewProps) {
-  const [repo, setRepo] = useState<RepoInfo | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const opened = useLoad(root, async () => {
+    const info = await api.openRepo(root);
+    refresh(info.root).catch((e) => toast(errText(e), true));
+    loadRemoteTags(info.root);
+    return info;
+  }, { refresh: attempt });
+  const repo: RepoInfo | null = opened.data;
+  const missing = opened.err;
   const [commits, setCommits] = useState<Commit[]>([]);
   const [refs, setRefs] = useState<Refs | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
@@ -123,13 +139,17 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   hiddenRef.current = hidden;
   const hid = () => [...hiddenRef.current].sort();
   const [diffTarget, setDiffTarget] = useState<DiffTarget | null>(null);
-  const [diffVer, setDiffVer] = useState(0);
   const [fileView, setFileView] = useState<FileView | null>(null);
   const [merging, setMerging] = useState<{ source: string; target: string; preview: MergePreview; anchor: DOMRect } | null>(null);
   const [acting, setActing] = useState<{ kind: ActionKind; sha: string; preview: ActionPreview; mode: ResetMode; anchor: DOMRect } | null>(null);
   const [rejected, setRejected] = useState<Rejection | null>(null);
   const [publishing, setPublishing] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQueryState] = useState("");
+  const setQuery = (q: string) => {
+    if (q === query) return;
+    setQueryState(q);
+    setPalSel(0);
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
@@ -186,52 +206,22 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (changed) api.undoHistory(root).then(setUndoSteps).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (!repo || !active) return;
-    let stop = false;
-    const tick = () => { if (!stop && document.visibilityState === "visible") poll(repo.root).catch(() => {}); };
-    const t = setInterval(tick, 4000);
-    window.addEventListener("focus", tick);
-    return () => { stop = true; clearInterval(t); window.removeEventListener("focus", tick); };
-  }, [repo, poll, active]);
-  const wasActive = useRef(active);
-  useEffect(() => {
-    if (active && !wasActive.current && repo) poll(repo.root).catch(() => {});
-    wasActive.current = active;
-  }, [active, repo, poll]);
-  useEffect(() => { if (!active) setMenu(null); }, [active]);
+  useRepoPoll(repo?.root ?? null, active, poll);
+  if (!active && menu) setMenu(null);
 
-  const [missing, setMissing] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [ghOrigin, setGhOrigin] = useState(false);
-  useEffect(() => {
-    let live = true;
-    api.originIsGithub(root).then((b) => live && setGhOrigin(b)).catch(() => live && setGhOrigin(false));
-    return () => { live = false; };
-  }, [root, prs.forge, refs?.remotes.join(" ")]);
-  useEffect(() => {
-    let live = true;
-    setMissing(null);
-    api.openRepo(root)
-      .then((info) => {
-        if (!live) return;
-        setRepo(info);
-        refresh(info.root).catch((e) => toast(errText(e), true));
-        loadRemoteTags(info.root);
-      })
-      .catch((e) => live && setMissing(errText(e)));
-    return () => { live = false; };
-  }, [root, refresh, toast, attempt, loadRemoteTags]);
+  const remotesKey = refs?.remotes.join(" ") ?? "";
+  const originLoad = useLoad(root, () => api.originIsGithub(root), { refresh: `${JSON.stringify(prs.forge)}\n${remotesKey}` });
+  const ghOrigin = originLoad.err === null && originLoad.data === true;
 
   const wipCount = status ? new Set(status.entries.map((e) => e.path)).size : 0;
+  const hasWip = wipCount > 0;
+  const headHash = refs?.headHash ?? null;
+  const graphStashes = stashView === "B" ? refs?.stashes ?? null : null;
   const rows: GraphRowData[] = useMemo(() => {
     const list: GraphRowData[] = commits.map((c) => ({ hash: c.hash, parents: c.parents, commit: c }));
-    if (wipCount > 0 || commits.length === 0) {
-      const head = refs?.headHash;
-      list.unshift({ hash: WIP, parents: head ? [head] : [], wip: true });
-    }
-    return stashView === "B" && refs ? withStashes(list, refs.stashes) : list;
-  }, [commits, wipCount > 0, refs?.headHash, stashView === "B" && refs?.stashes]);
+    if (hasWip || commits.length === 0) list.unshift({ hash: WIP, parents: headHash ? [headHash] : [], wip: true });
+    return graphStashes ? withStashes(list, graphStashes) : list;
+  }, [commits, hasWip, headHash, graphStashes]);
   const graph = useMemo(() => layoutGraph(rows), [rows]);
   const parentsOf = useMemo(() => new Map(commits.map((c) => [c.hash, c.parents])), [commits]);
   const byHash = useMemo(() => new Map(commits.map((c) => [c.hash, c])), [commits]);
@@ -248,15 +238,16 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const colorOf = useCallback((h: string) => { const c = colOf.get(h); return c === undefined ? "var(--muted)" : T.palette[c % T.palette.length]; }, [colOf, T]);
 
   const pills = useMemo(() => groupPills(visibleRefs(refs, hidden)), [refs, hidden]);
-  const hiddenFirst = useRef(true);
-  useEffect(() => {
-    if (hiddenFirst.current) { hiddenFirst.current = false; return; }
-    saveHidden(root, hidden);
+  const toggleHiddenRefs = (names: string[]) => {
+    const next = toggleHidden(hiddenRef.current, names);
+    hiddenRef.current = next;
+    setHidden(next);
+    saveHidden(root, next);
     if (!repo) return;
     const r = repo.root;
     api.commitCount(r, hid()).then(setTotal).catch(() => setTotal(null));
     api.log(r, limitRef.current, hid()).then(setCommits).catch((e) => toast(errText(e), true));
-  }, [hidden]);
+  };
   const baseTip = useMemo(() => baseTipOf(refs), [refs]);
   const focus = useMemo(() => (focusTip ? focusBranch(focusTip, focusTip === baseTip ? null : baseTip, parentsOf) : null), [focusTip, baseTip, parentsOf]);
 
@@ -294,14 +285,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const prOf = useCallback((p: Pill) =>
     (p.local ? prMap.get(p.local) : undefined) ?? (p.remote ? prMap.get(p.remote.slice(p.remote.indexOf("/") + 1)) : undefined), [prMap]);
   const openPr = useCallback((n: number) => setPrOpen({ kind: "detail", number: n }), []);
-  const justCreated = useRef<number | null>(null);
-  useEffect(() => {
-    if (prOpen?.kind !== "detail" || !connected(prs.forge)) return;
+  const [justCreated, setJustCreated] = useState<number | null>(null);
+  if (prOpen?.kind === "detail" && connected(prs.forge)) {
     const found = prs.prs.some((p) => p.number === prOpen.number);
-    if (found) { if (justCreated.current === prOpen.number) justCreated.current = null; return; }
-    if (justCreated.current !== prOpen.number) setPrOpen(null);
-  }, [prs.prs, prs.forge, prOpen]);
+    if (found && justCreated === prOpen.number) setJustCreated(null);
+    else if (!found && justCreated !== prOpen.number) setPrOpen(null);
+  }
 
+  const refreshPrs = prs.refresh;
   const run = useCallback(async (label: string, fn: () => Promise<unknown>, ok?: string): Promise<boolean> => {
     if (!repo) return false;
     setBusy(label);
@@ -315,14 +306,14 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     } finally {
       setBusy(null);
       refresh(repo.root).catch((e) => toast(errText(e), true));
-      if (label === "fetch" || label === "pull" || label === "push" || label.startsWith("pr-")) prs.refresh();
+      if (label === "fetch" || label === "pull" || label === "push" || label.startsWith("pr-")) refreshPrs();
       if (label === "fetch" || label === "tag") loadRemoteTags(repo.root);
     }
-  }, [repo, refresh, toast, prs.refresh, loadRemoteTags]);
+  }, [repo, refresh, toast, refreshPrs, loadRemoteTags]);
 
   const org = useOrganize({ root: repo?.root ?? null, view: organizeView, active, fileOpen: !!diffTarget, busy: !!busy, headHash: refs?.headHash ?? null,
     stamp: `${status?.operation}|${refs?.headBranch}|${refs?.refs.map((r) => r.hash).join()}`, run, toast, onSelect: jump });
-  const ops = useBranchOps({ root, refs, busy: !!busy, run, toast, onOpenPath, onCloseRoot, onToggleHidden: (names) => setHidden((h) => toggleHidden(h, names)) });
+  const ops = useBranchOps({ root, refs, busy: !!busy, run, toast, onOpenPath, onCloseRoot, onToggleHidden: toggleHiddenRefs });
 
   const checkoutRef = (r: Ref) => {
     if (!repo || !refs) return;
@@ -386,16 +377,16 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (rows[n]) { selectRow(rows[n].hash); setScrollTo({ hash: rows[n].hash, n: Date.now() }); }
   }, [rows, selected, selectRow]);
 
-  const onPill = useCallback((p: Pill, dbl: boolean) => {
+  const onPill = useStableCallback((p: Pill, dbl: boolean) => {
     if (!refs) return;
     const r = refs.refs.find((x) => (p.local && x.kind === "local" && x.name === p.local) || (p.remote && x.kind === "remote" && x.name === p.remote) || (p.tag && x.kind === "tag" && x.name === p.tag));
     if (!r) return;
     if (dbl) { if (r.kind !== "tag") checkoutRef(p.local ? refs.refs.find((x) => x.kind === "local" && x.name === p.local)! : r); return; }
     setFocusTip((f) => (f === r.hash ? null : r.hash));
     selectRow(r.hash);
-  }, [refs, selectRow]);
+  });
 
-  const onContext = useCallback((hash: string, x: number, y: number) => {
+  const onContext = useStableCallback((hash: string, x: number, y: number) => {
     if (!repo) return;
     const st = refs?.stashes.find((s) => s.hash === hash);
     if (st) return stashMenu(st, x, y);
@@ -422,7 +413,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       ] });
     };
     api.actionPreview(repo.root, hash).then(open).catch(() => open(null));
-  }, [byHash, repo, refs, org.count, org.open]);
+  });
 
   const copy = (t: string) => navigator.clipboard.writeText(t).then(() => toast(tr("已複製"))).catch(() => {});
 
@@ -458,7 +449,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   const diffLoad = useCallback((ignoreWs: boolean) => {
     const d = diffTarget!;
     return api.diff(repo!.root, d.mode, d.path, d.origPath, d.hash, ignoreWs);
-  }, [diffTarget, repo, diffVer]);
+  }, [diffTarget, repo]);
 
   const applyLines = (patch: string, op: LineOp, n: number) => {
     if (!repo) return;
@@ -468,7 +459,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       if (fresh) await api.intentToAdd(repo.root, [t!.path]);
       await api.applyPatch(repo.root, patch, op !== "discard", op !== "stage");
       if (fresh) setDiffTarget((d) => (d?.key === t!.key ? { ...d, mode: "unstaged", label: tr("未暫存"), ops: "unstaged" } : d));
-    }, op === "discard" ? tr("已捨棄所選的變更") : undefined).then(() => setDiffVer((v) => v + 1));
+    }, op === "discard" ? tr("已捨棄所選的變更") : undefined).then(() => setDiffTarget((d) => d && { ...d }));
     if (op !== "discard") return go();
     setDialog({
       kind: "confirm", danger: true, ok: tr("捨棄"),
@@ -612,7 +603,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
   }
 
   const stashText = (s: Stash) => stashLabel(s.message).text;
-  const stashPending = useRef<{ sha: string; text: string; seen: boolean } | null>(null);
+  const [stashPending, setStashPending] = useState<{ sha: string; text: string; seen: boolean } | null>(null);
   function applyStash(s: Stash, keep: boolean) {
     if (!repo) return;
     const verb = keep ? tr("套用") : tr("取出");
@@ -622,7 +613,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
         toast(keep ? tr("已套用「{s}」，暫存保留著", { s: stashText(s) }) : tr("已取出「{s}」", { s: stashText(s) }));
         return;
       }
-      stashPending.current = keep ? null : { sha: s.hash, text: stashText(s), seen: false };
+      setStashPending(keep ? null : { sha: s.hash, text: stashText(s), seen: false });
       setDialog({
         kind: "confirm", title: keep ? tr("套用時有衝突") : tr("取出時有衝突"), ok: tr("解決衝突"), cancel: keep ? tr("先不套用") : tr("先不取出"),
         text: tr("「{v}」裡的變更和目前的檔案改到同一段。\n暫存還留著，沒有遺失。", { v: stashText(s) }),
@@ -631,24 +622,24 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
           api.status(repo.root).then((st) => { const f = wipFiles(st).conflicts[0]; if (f) openConflict(f.path); }).catch(() => {});
         },
         onCancel: () => {
-          stashPending.current = null;
+          setStashPending(null);
           if (o.backup) run("abandon", () => api.stashAbandon(repo.root, o.backup!), tr("已還原成{verb}前的樣子", { verb }));
         },
       });
     });
   }
-  useEffect(() => {
-    const p = stashPending.current;
-    if (!p || !status || !repo) return;
-    const n = wipFiles(status).conflicts.length;
-    if (n > 0) { p.seen = true; return; }
-    if (!p.seen) return;
-    stashPending.current = null;
-    if (refs?.stashes.some((s) => s.hash === p.sha)) setDialog({
-      kind: "confirm", title: tr("衝突都解決了，刪掉這筆暫存？"), text: tr("「{text}」的變更已經在工作目錄裡。\n刪錯了可以按工具列的「復原」找回。", { text: p.text }), ok: tr("刪除"),
-      onOk: () => run("drop", () => api.stashDrop(repo.root, p.sha), tr("已刪除暫存")),
-    });
-  }, [status]);
+  if (stashPending && status && repo) {
+    const p = stashPending;
+    const conflicts = wipFiles(status).conflicts.length;
+    if (conflicts > 0 && !p.seen) setStashPending({ ...p, seen: true });
+    else if (conflicts === 0 && p.seen) {
+      setStashPending(null);
+      if (refs?.stashes.some((s) => s.hash === p.sha)) setDialog({
+        kind: "confirm", title: tr("衝突都解決了，刪掉這筆暫存？"), text: tr("「{text}」的變更已經在工作目錄裡。\n刪錯了可以按工具列的「復原」找回。", { text: p.text }), ok: tr("刪除"),
+        onOk: () => run("drop", () => api.stashDrop(repo.root, p.sha), tr("已刪除暫存")),
+      });
+    }
+  }
   const dropStash = (s: Stash) => repo && setDialog({
     kind: "confirm", danger: true, ok: tr("刪除"),
     title: tr("刪除暫存「{v}」？", { v: stashText(s) }), text: tr("這筆暫存的變更會從暫存區移除，工作目錄不受影響。\n刪錯了可以按工具列的「復原」找回。"),
@@ -678,12 +669,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     ] });
   }
 
-  const metaRef = useRef(onMeta);
-  metaRef.current = onMeta;
   const metaBranch = refs ? refs.headBranch ?? (refs.headHash ? refs.headHash.slice(0, 7) : null) : null;
-  useEffect(() => {
-    if (repo) metaRef.current({ name: repo.name, branch: metaBranch, wip: wipCount > 0 });
-  }, [repo, metaBranch, wipCount > 0]);
+  useTabMeta(repo ? { name: repo.name, branch: metaBranch, wip: hasWip } : null, onMeta);
 
   const nextUndo = undoSteps.find((s) => !s.undone) ?? null;
   const nextRedo = [...undoSteps].reverse().find((s) => s.undone) ?? null;
@@ -746,23 +733,15 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
       .then((ok) => { if (ok && more > 0) undoSteps_(more); });
   };
 
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || e.altKey) return;
-      if (isTypingTarget(document.activeElement) || busy || undoAsk || dialog || merging || acting || rejected || org.opened) return;
-      e.preventDefault();
-      if (e.shiftKey) { if (nextRedo) redoN(1); } else if (nextUndo) undoSteps_(1);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-  useEffect(() => {
-    if (!undoOpen || undoView !== "A" || !active) return;
-    const away = (e: MouseEvent) => { if (!undoRef.current?.contains(e.target as Node)) setUndoOpen(false); };
-    window.addEventListener("mousedown", away);
-    return () => window.removeEventListener("mousedown", away);
-  }, [undoOpen, undoView, active]);
+  useWindowEvent("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || e.altKey) return;
+    if (isTypingTarget(document.activeElement) || busy || undoAsk || dialog || merging || acting || rejected || org.opened) return;
+    e.preventDefault();
+    if (e.shiftKey) { if (nextRedo) redoN(1); } else if (nextUndo) undoSteps_(1);
+  }, { enabled: active });
+  useWindowEvent("mousedown", (e) => {
+    if (!undoRef.current?.contains(e.target as Node)) setUndoOpen(false);
+  }, { enabled: undoOpen && undoView === "A" && active });
 
   const forge = connected(prs.forge);
   const openedPr = prOpen?.kind === "detail" ? prs.prs.find((p) => p.number === prOpen.number) : undefined;
@@ -809,7 +788,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     : prOpen?.kind === "create" && refs ? (
       <PrCreate root={repo.root} forge={forge} refs={refs} initialHead={prOpen.head} existing={(h) => prMap.get(h)}
         busy={!!busy} run={run} onCancel={closePr}
-        onCreated={(n) => { toast(tr("已建立 {v}", { v: prNum(n, forge.kind === "ado") })); justCreated.current = n; setPrOpen({ kind: "detail", number: n }); }} />
+        onCreated={(n) => { toast(tr("已建立 {v}", { v: prNum(n, forge.kind === "ado") })); setJustCreated(n); setPrOpen({ kind: "detail", number: n }); }} />
     ) : openedPr ? (
       <PrDetail key={openedPr.number} root={repo.root} forge={forge} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
         onChanged={() => prs.refresh()} onCheckout={() => prCheckout(openedPr)} onResolve={() => prResolve(openedPr)}
@@ -817,9 +796,12 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     ) : null;
   const prList = forge ? <PrRows prs={prs.prs} viewer={forge.repo.viewer} selected={openedPr?.number ?? null} onOpen={openPr} /> : null;
 
-  useEffect(() => {
-    setFileView((v) => (v && diffTarget?.path === v.path ? v : null));
-  }, [diffTarget?.key]);
+  const diffKey = diffTarget?.key ?? null;
+  const [fileViewKey, setFileViewKey] = useState(diffKey);
+  if (fileViewKey !== diffKey) {
+    setFileViewKey(diffKey);
+    if (fileView && diffTarget?.path !== fileView.path) setFileView(null);
+  }
   const closeFile = useCallback(() => { setFileView(null); setDiffTarget(null); }, []);
   const graphHashes = useMemo(() => commits.map((c) => c.hash), [commits]);
   const fileTabs: FileTabsProps | undefined = diffTarget && !diffTarget.key.startsWith("c:") ? {
@@ -853,43 +835,24 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     renderCommit,
   } : null);
   const fileOverlay = history ?? blame;
-  const [fetchSt, setFetchSt] = useState<FetchState>({ busy: false, last: null, problem: null });
-  const fetchPaused = useRef(false);
-  const [, setClock] = useState(0);
-  const fetched = (problem: FetchState["problem"]) => setFetchSt({ busy: false, last: Date.now(), problem });
-  const manualFetch = () => repo && run("fetch", async () => {
-    try {
-      await api.fetch(repo.root);
-      fetchPaused.current = false;
-      fetched(null);
-    } catch (e) {
-      fetched(fetchProblem(errText(e)));
-      throw e;
-    }
-  }, tr("已擷取所有遠端"));
-  const autoFetch = useRef(() => {});
-  autoFetch.current = () => {
-    if (!repo || !active || busy || fetchSt.busy || !refs?.remotes.length || document.visibilityState !== "visible") return;
-    if (!fetchDue({ now: Date.now(), last: fetchSt.last, minutes: fetchInterval, paused: fetchPaused.current })) return;
-    const root = repo.root;
-    setFetchSt((s) => ({ ...s, busy: true }));
-    api.autoFetch(root).then(() => {
-      fetched(null);
+  const autoFetch = useAutoFetch({
+    root: repo?.root ?? null, active, ready: !busy && !!refs?.remotes.length, minutes: fetchInterval,
+    onFetched: (root) => {
       refresh(root).catch(() => {});
       prs.refresh();
       loadRemoteTags(root);
-    }).catch((e) => {
-      const p = fetchProblem(errText(e));
-      if (p === "auth") fetchPaused.current = true;
-      fetched(p);
-    });
-  };
-  useEffect(() => {
-    const first = setTimeout(() => autoFetch.current(), 3000);
-    const t = setInterval(() => { autoFetch.current(); setClock((n) => n + 1); }, 30_000);
-    return () => { clearTimeout(first); clearInterval(t); };
-  }, []);
-  useEffect(() => { if (active) autoFetch.current(); }, [active, fetchInterval]);
+    },
+  });
+  const fetchSt = autoFetch.state;
+  const manualFetch = () => repo && run("fetch", async () => {
+    try {
+      await api.fetch(repo.root);
+      autoFetch.succeeded();
+    } catch (e) {
+      autoFetch.failed(e);
+      throw e;
+    }
+  }, tr("已擷取所有遠端"));
 
   const [ignoreUI, setIgnoreUI] = useState<{ path: string; x: number; y: number } | null>(null);
   const closeIgnore = useCallback(() => setIgnoreUI(null), []);
@@ -939,8 +902,8 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     onOk: (m) => run("stash", () => api.stashPush(repo.root, m.trim() || null), tr("已暫存")),
   });
   const startCommit = () => {
-    setSelected(WIP);
-    setTimeout(() => document.querySelector<HTMLInputElement>(".commitbox input")?.focus(), 50);
+    flushSync(() => setSelected(WIP));
+    document.querySelector<HTMLInputElement>(".commitbox input")?.focus();
   };
   const headUp = refs?.refs.find((r) => r.kind === "local" && r.name === refs.headBranch)?.upstream;
   type Act = { id: string; label: string; keys?: string; run: () => void; off?: boolean };
@@ -999,8 +962,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     closePal();
     go?.();
   };
-  useEffect(() => { setPalSel(0); }, [query]);
-  useEffect(() => { document.querySelector(".palette [data-sel]")?.scrollIntoView({ block: "nearest" }); }, [palSel]);
+  useScrollIntoView(".palette [data-sel]", palSel);
   const openPal = () => {
     const el = searchRef.current;
     if (!el) return;
@@ -1008,21 +970,16 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     el.select();
     setPalOpen(true);
   };
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (e: KeyboardEvent) => {
-      const id = matchShortcut(e, mac);
-      if (!id || id === "settings") return;
-      e.preventDefault();
-      if (id === "palette" || id === "search") return openPal();
-      if (id === "shortcuts") return setSheet((v) => !v);
-      if (busy || dialog || merging || acting || rejected || undoAsk || sheet || org.opened) return;
-      const a = acts.find((x) => x.id === id);
-      if (a && !a.off) a.run();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  useWindowEvent("keydown", (e) => {
+    const id = matchShortcut(e, mac);
+    if (!id || id === "settings") return;
+    e.preventDefault();
+    if (id === "palette" || id === "search") return openPal();
+    if (id === "shortcuts") return setSheet((v) => !v);
+    if (busy || dialog || merging || acting || rejected || undoAsk || sheet || org.opened) return;
+    const a = acts.find((x) => x.id === id);
+    if (a && !a.off) a.run();
+  }, { enabled: active });
 
   if (missing !== null) return (
     <TabFrame view={tabView} tabs={tabs} side={panes.side}>
@@ -1143,7 +1100,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
             worktrees={{ ...ops.worktreeProps, onMenu: (w, x, y) => setMenu(ops.worktreeProps.onMenu(w, x, y)) }}
             onClickRef={(r) => { ops.plainClick(r); setFocusTip((f) => (f === r.hash ? null : r.hash)); jump(r.hash); setDiffTarget(null); }}
             onCheckout={checkoutRef} remoteTags={remoteTags} editing={refEdit.sideSlot}
-            hidden={hidden} onToggleHidden={(names) => setHidden((h) => toggleHidden(h, names))}
+            hidden={hidden} onToggleHidden={toggleHiddenRefs}
             onBranchMenu={(r, x, y) => setMenu({ x, y, items: ops.multiMenu(r) ?? (r.kind === "tag" ? [
               { label: tr("切換到這個標籤（分離 HEAD）"), onClick: () => run("checkout", () => api.checkout(repo!.root, r.hash), tr("已切換到 {name}", { name: r.name })) },
               { label: tr("從這裡建立分支…"), onClick: () => newBranch(r.hash) },
