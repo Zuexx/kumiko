@@ -6,6 +6,7 @@ import timersInHooksDir from "./rules/timers-in-hooks-dir.ts";
 import invokeInIpcDir from "./rules/invoke-in-ipc-dir.ts";
 import tauriInIpcDir from "./rules/tauri-in-ipc-dir.ts";
 import noAny from "./rules/no-any.ts";
+import noUnusedFind from "./rules/no-unused-find.ts";
 
 const plugin = {
   meta: { name: "niwa" },
@@ -16,6 +17,7 @@ const plugin = {
     "invoke-in-ipc-dir": invokeInIpcDir,
     "tauri-in-ipc-dir": tauriInIpcDir,
     "no-any": noAny,
+    "no-unused-find": noUnusedFind,
   },
 } satisfies TSESLint.FlatConfig.Plugin;
 

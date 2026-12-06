@@ -26,7 +26,7 @@
 - 要網路或帳號的 command，用 `fake(command, 值)` 在 IPC 層給固定資料；只在瀏覽器模式有效，真 app 會自動跳過。
 - 假資料的特殊值（`e2e/fakes.ts`）：`reject(code)` 讓 command 失敗；`HOLD` 讓它一直不回來（下載中、等登入）；`fake(cmd, undefined)` 取消假資料，改走真後端。替身把假 command 收到的參數記在 `window.__e2eFaked`，用 `fakedCalls(s, cmd)` 讀（檢查送出的參數、防抖只呼叫一次、clone 的 job id）。後端事件用 `emit(s, 事件, 內容)` 送。
 - 切換 GitHub 帳號：`switchGhAccount(s, fake, 新帳號, 全部帳號, 新帳號的擁有者)` 換掉假資料、用 ⌘,／Ctrl+, 打開設定、按「切換成這個」再回來，對話框保持開著。
-- `s.find` 找不到只回 `null`，不會失敗。要確認「按了 Esc 還開著」用 `stillThere(s, css, 說明)`；`await s.find(...)` 單獨一行什麼都沒驗到。
+- `s.find` 找不到只回 `null`，不會失敗。要確認「按了 Esc 還開著」用 `stillThere(s, css, 說明)`；`s.find` 的結果丟掉（單獨一行 `await s.find(...)`）什麼都沒驗到，lint（`niwa/no-unused-find`）會擋。
 - `s.find`／`wait`／`click` 的文字比對是「包含」：「極簡」也會比對到「石墨極簡」。selector 要限定在那一區（例如 `.settings-opt:has(.syn-thumb)`、`.lang-seg button:nth-child(2)`）。
 - 等狀態，不要等時間：操作完先等畫面上看得到的結果（例如側欄的分支消失、「已復原」的 toast、按鈕變成可以按），再用 git 檢查。瀏覽器模式比 WebDriver 快很多，靠時間差的流程會在這裡失敗。
 - 用 `s.exec` 直接呼叫 DOM 的 `.click()` 時，不會等按鈕可以按；按鈕在 `busy` 時是 `disabled`，點了沒反應。非得這樣點，先 `s.wait("… .btn:not(:disabled)", …)`。
