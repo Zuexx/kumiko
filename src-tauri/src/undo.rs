@@ -1009,7 +1009,7 @@ pub fn redo_one(repo: &str, expected_step_id: Option<&str>) -> Result<Step, Stri
         let (_, tip) = tips(&it.src).ok_or(tr!("無法重做", "Can't redo"))?;
         let index = git(repo, &["write-tree"]).map_err(|_| tr!("有衝突中的檔案，無法重做", "Some files are in conflict, so it can't be redone").to_string())?;
         if index.trim() != git(repo, &["rev-parse", &format!("{tip}^{{tree}}")])?.trim() {
-            return Err(tr!("暫存區之後又變了，無法安全重做", "The stash list changed since then, so it can't be redone safely").into());
+            return Err(tr!("已暫存的內容之後又變了，無法安全重做", "The staged changes were modified since then, so it can't be redone safely").into());
         }
     }
     covering(repo, &mut j, || apply(repo, &it.src, &before, &after, soft, Direction::Redo))?;
