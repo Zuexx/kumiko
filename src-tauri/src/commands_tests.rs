@@ -1,15 +1,11 @@
-// commands 的整合測試：每個測試在暫存目錄建真的 git 儲存庫，透過 git CLI 驗證結果。
-
 use super::*;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 static SEQ: AtomicU32 = AtomicU32::new(0);
 
-/// 測試用暫存目錄，離開範圍時刪除。
 pub(crate) struct Tmp(pub(crate) PathBuf);
 
-/// 不讓使用者自己的全域 git 設定（gpg 簽章、pull.rebase…）影響測試。
 fn isolate_git_config() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -50,7 +46,6 @@ pub(crate) fn sh(repo: &str, args: &[&str]) -> String {
     git(repo, args).unwrap_or_else(|e| panic!("git {args:?} 失敗：{e}"))
 }
 
-/// 建一個有一筆初始提交的 main 分支儲存庫。
 pub(crate) fn init_repo(dir: &str) -> String {
     std::fs::create_dir_all(dir).unwrap();
     sh(dir, &["init", "-q", "-b", "main"]);
@@ -74,8 +69,6 @@ pub(crate) fn run<F: std::future::Future>(f: F) -> F::Output {
     tauri::async_runtime::block_on(f)
 }
 
-// ---------- 刪除分支 ----------
-
 #[test]
 fn delete_branch_removes_merged_branch() {
     let t = Tmp::new();
@@ -86,14 +79,13 @@ fn delete_branch_removes_merged_branch() {
 }
 
 #[test]
-fn delete_branch_refuses_unmerged_without_force() {
+fn delete_branch_refuses_unmerged_with_the_not_fully_merged_text_the_frontend_matches() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     sh(&r, &["checkout", "-q", "-b", "wip"]);
     sh(&r, &["commit", "-q", "--allow-empty", "-m", "未合併"]);
     sh(&r, &["checkout", "-q", "main"]);
     let err = run(delete_branch(r.clone(), "wip".into(), false)).unwrap_err();
-    // 前端靠這段英文判斷要不要改問強制刪除
     assert!(err.contains("not fully merged"), "錯誤訊息：{err}");
     assert!(branches(&r).contains(&"wip".to_string()));
 }
@@ -124,13 +116,12 @@ fn item(name: &str, force: bool) -> BranchDeletion {
 }
 
 #[test]
-fn delete_branches_mixed_reports_each_and_keeps_going() {
+fn delete_branches_mixed_reports_each_in_order_and_keeps_going() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     mk_branch(&r, "a", false);
     mk_branch(&r, "wip", true);
     mk_branch(&r, "b", false);
-    // wip 沒勾強制 → 失敗；其他照刪，順序保持
     let out = run(delete_branches(r.clone(), vec![item("a", false), item("wip", false), item("b", false)])).unwrap();
     assert_eq!(out.iter().map(|o| (o.name.as_str(), o.error.is_none())).collect::<Vec<_>>(), vec![("a", true), ("wip", false), ("b", true)]);
     assert!(out[1].error.as_ref().unwrap().contains("not fully merged"));
@@ -170,8 +161,6 @@ fn delete_remote_branch_removes_it_on_remote() {
     run(delete_remote_branch(r.clone(), "origin".into(), "feature/x".into())).unwrap();
     assert_eq!(branches(&remote), vec!["main"]);
 }
-
-// ---------- 既有功能 ----------
 
 #[test]
 fn create_branch_with_checkout_switches_to_it() {
@@ -215,8 +204,6 @@ fn stash_push_and_pop_round_trip() {
     run(stash_pop(r.clone(), None)).unwrap();
     assert_eq!(run(status(r.clone())).unwrap().entries.len(), 1);
 }
-
-// ---------- 歡迎頁摘要 ----------
 
 #[test]
 fn repo_summary_reports_branch_changes_and_last_commit() {
@@ -281,11 +268,6 @@ fn repo_summary_accepts_a_subfolder_of_the_repo() {
     assert!(s.exists);
     assert_eq!(s.branch.as_deref(), Some("main"));
 }
-
-// ======================================================================
-// v1 補測（TDD 前就寫好的功能，事後補上）
-// ======================================================================
-
 pub(crate) fn commit_file(repo: &str, file: &str, text: &str, msg: &str) {
     write(repo, file, text);
     sh(repo, &["add", "-A"]);
@@ -296,7 +278,6 @@ pub(crate) fn head(repo: &str) -> String {
     sh(repo, &["rev-parse", "HEAD"]).trim().to_string()
 }
 
-/// 建一個 bare 遠端，把 r 的 main 推上去並設好上游。
 pub(crate) fn with_remote(t: &Tmp, r: &str) -> String {
     let remote = t.path("remote.git");
     std::fs::create_dir_all(&remote).unwrap();
@@ -306,7 +287,6 @@ pub(crate) fn with_remote(t: &Tmp, r: &str) -> String {
     remote
 }
 
-/// 從遠端另外 clone 一份，模擬別人推了新提交。
 pub(crate) fn clone_of(t: &Tmp, remote: &str, dir: &str) -> String {
     let d = t.path(dir);
     sh(&t.path(""), &["clone", "-q", remote, &d]);
@@ -315,8 +295,7 @@ pub(crate) fn clone_of(t: &Tmp, remote: &str, dir: &str) -> String {
     d
 }
 
-/// 比對兩個路徑是否指向同一處：macOS 的 /var 是 /private/var 的捷徑，Windows 不分大小寫與斜線方向
-fn sameish(a: &str, b: &str) -> bool {
+fn same_place_ignoring_symlinks_case_and_slashes(a: &str, b: &str) -> bool {
     let norm = |p: &str| {
         let real = std::fs::canonicalize(p)
             .map(|c| c.to_string_lossy().into_owned())
@@ -326,8 +305,6 @@ fn sameish(a: &str, b: &str) -> bool {
     norm(a) == norm(b)
 }
 
-// ---------- open_repo ----------
-
 #[test]
 fn open_repo_resolves_toplevel_from_subfolder() {
     let t = Tmp::new();
@@ -335,7 +312,7 @@ fn open_repo_resolves_toplevel_from_subfolder() {
     std::fs::create_dir_all(format!("{r}/a/b")).unwrap();
     let info = run(open_repo(format!("{r}/a/b"))).unwrap();
     assert_eq!(info.name, "我的專案");
-    assert!(sameish(&info.root, &r), "{} vs {r}", info.root);
+    assert!(same_place_ignoring_symlinks_case_and_slashes(&info.root, &r), "{} vs {r}", info.root);
 }
 
 #[test]
@@ -343,13 +320,11 @@ fn open_repo_rejects_plain_folder() {
     let t = Tmp::new();
     let d = t.path("plain");
     std::fs::create_dir_all(&d).unwrap();
-    // 暫存目錄本身不在任何儲存庫裡時才有意義
-    if git(&d, &["rev-parse", "--show-toplevel"]).is_err() {
+    let temp_dir_is_outside_any_repo = git(&d, &["rev-parse", "--show-toplevel"]).is_err();
+    if temp_dir_is_outside_any_repo {
         assert_eq!(run(open_repo(d)).err().unwrap(), "這個資料夾不是 git 儲存庫");
     }
 }
-
-// ---------- log ----------
 
 #[test]
 fn log_lists_all_branches_children_before_parents() {
@@ -480,15 +455,13 @@ fn log_on_empty_repo_is_empty() {
 }
 
 #[test]
-fn avatar_url_handles_github_noreply_and_gravatar() {
+fn avatar_url_handles_github_noreply_and_gravatar_ignoring_case_and_spaces() {
     assert_eq!(avatar_url("123+someone@users.noreply.github.com"), "https://avatars.githubusercontent.com/u/123?s=64");
     assert_eq!(avatar_url("someone@users.noreply.github.com"), "https://github.com/someone.png?size=64");
     assert_eq!(avatar_url("dependabot[bot]@users.noreply.github.com"), "https://github.com/dependabot.png?size=64");
-    // md5("test@example.com")，大小寫與前後空白不影響
-    assert_eq!(avatar_url(" Test@Example.com "), "https://www.gravatar.com/avatar/55502f40dc8b7c769880b10874abc9d0?s=64&d=404");
+    let md5_of_test_at_example_com = "55502f40dc8b7c769880b10874abc9d0";
+    assert_eq!(avatar_url(" Test@Example.com "), format!("https://www.gravatar.com/avatar/{md5_of_test_at_example_com}?s=64&d=404"));
 }
-
-// ---------- refs ----------
 
 #[test]
 fn refs_reports_upstream_ahead_behind_tags_and_head() {
@@ -571,17 +544,15 @@ fn refs_on_detached_head_has_hash_but_no_branch() {
     assert_eq!(x.head_hash.as_deref(), Some(head(&r).as_str()));
 }
 
-// ---------- status ----------
-
 #[test]
-fn status_reports_staged_rename_with_original_path() {
+fn status_reports_staged_rename_with_original_path_and_dot_for_the_unchanged_side() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     sh(&r, &["mv", "README.md", "讀我.md"]);
     let s = run(status(r.clone())).unwrap();
     assert_eq!(s.entries.len(), 1);
     let e = &s.entries[0];
-    assert_eq!((e.path.as_str(), e.orig_path.as_deref(), e.index), ("讀我.md", Some("README.md"), 'R'));
+    assert_eq!((e.path.as_str(), e.orig_path.as_deref(), e.index, e.worktree), ("讀我.md", Some("README.md"), 'R', '.'));
 }
 
 #[test]
@@ -620,8 +591,6 @@ fn status_reports_ahead_behind_against_upstream() {
     assert_eq!((s.upstream.as_deref(), s.ahead, s.behind, s.operation), (Some("origin/main"), 2, 0, None));
 }
 
-// ---------- commit_files ----------
-
 #[test]
 fn commit_files_lists_added_modified_deleted_renamed() {
     let t = Tmp::new();
@@ -655,8 +624,6 @@ fn commit_files_of_root_commit_are_all_added() {
     assert_eq!((f[0].status, f[0].path.as_str()), ('A', "README.md"));
 }
 
-// ---------- diff ----------
-
 #[test]
 fn diff_unstaged_and_staged_show_their_own_changes() {
     let t = Tmp::new();
@@ -680,12 +647,11 @@ fn diff_staged_rename_includes_both_paths() {
 }
 
 #[test]
-fn diff_untracked_is_synthesized_as_all_added() {
+fn diff_untracked_is_synthesized_as_all_added_with_the_full_header_partial_staging_needs() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     write(&r, "新.txt", "一\n二\n");
     let d = run(diff(r.clone(), "untracked".into(), "新.txt".into(), None, None, None)).unwrap();
-    // 要有完整的檔頭，逐行暫存組出來的 patch 才套得上
     assert_eq!(d.text, "diff --git a/新.txt b/新.txt\nnew file mode 100644\n--- /dev/null\n+++ b/新.txt\n@@ -0,0 +1,2 @@\n+一\n+二\n");
     assert!(!d.binary);
 }
@@ -705,9 +671,8 @@ fn intent_to_add_then_partial_patch_stages_some_lines_of_new_file() {
     let r = init_repo(&t.path("r"));
     write(&r, "new.txt", "a\nb\nc\n");
     run(intent_to_add(r.clone(), vec!["new.txt".into()])).unwrap();
-    // 前端從未追蹤差異只選 b 時組出的 patch
-    let patch = "diff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,1 @@\n+b\n";
-    run(apply_patch(r.clone(), patch.into(), true, false)).unwrap();
+    let patch_selecting_only_b_from_the_untracked_diff = "diff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,1 @@\n+b\n";
+    run(apply_patch(r.clone(), patch_selecting_only_b_from_the_untracked_diff.into(), true, false)).unwrap();
     assert_eq!(sh(&r, &["show", ":new.txt"]), "b\n");
     let s = run(status(r.clone())).unwrap();
     let e = s.entries.iter().find(|e| e.path == "new.txt").unwrap();
@@ -769,16 +734,14 @@ fn diff_rejects_unknown_mode_and_missing_hash() {
 
 #[test]
 fn finish_diff_truncates_on_char_boundary() {
-    let big = "中".repeat(DIFF_LIMIT / 3 + 10); // 每字 3 位元組，超過上限
-    let d = finish_diff(big);
+    let three_bytes_each_over_the_limit = "中".repeat(DIFF_LIMIT / 3 + 10);
+    let d = finish_diff(three_bytes_each_over_the_limit);
     assert!(d.truncated);
     assert!(d.text.len() <= DIFF_LIMIT);
     assert!(d.text.chars().all(|c| c == '中'));
     let small = finish_diff("+a\n".into());
     assert!(!small.truncated && !small.binary);
 }
-
-// ---------- 暫存／捨棄／提交 ----------
 
 #[test]
 fn stage_selected_paths_only() {
@@ -856,8 +819,6 @@ fn commit_with_nothing_staged_fails() {
     assert!(run(commit(r.clone(), "空的".into(), false, false)).is_err());
 }
 
-// ---------- 分支切換 ----------
-
 #[test]
 fn checkout_switches_branch_and_detaches_on_hash() {
     let t = Tmp::new();
@@ -898,8 +859,6 @@ fn create_branch_without_checkout_at_start_point() {
     assert_eq!(sh(&r, &["rev-parse", "old"]).trim(), first);
 }
 
-// ---------- 同步 ----------
-
 #[test]
 fn fetch_prunes_deleted_remote_branches() {
     let t = Tmp::new();
@@ -936,7 +895,7 @@ fn auto_fetch_reports_unreachable_remote() {
 }
 
 #[test]
-fn pull_fast_forwards_and_merges_when_diverged() {
+fn pull_fast_forwards_and_merges_when_diverged_even_with_pull_rebase_set() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     let remote = with_remote(&t, &r);
@@ -949,7 +908,7 @@ fn pull_fast_forwards_and_merges_when_diverged() {
     commit_file(&other, "o2.txt", "o", "別人二");
     sh(&other, &["push", "-q"]);
     commit_file(&r, "mine.txt", "m", "我的");
-    sh(&r, &["config", "pull.rebase", "true"]); // 使用者設定了也要照 GitKraken 的方式合併
+    sh(&r, &["config", "pull.rebase", "true"]);
     run(pull(r.clone())).unwrap();
     assert_eq!(sh(&r, &["log", "-1", "--format=%P"]).split_whitespace().count(), 2, "分岔時產生合併提交");
 }
@@ -991,8 +950,6 @@ fn push_rejected_returns_git_error() {
     assert!(err.contains("rejected"), "{err}");
 }
 
-// ---------- 暫存區 ----------
-
 #[test]
 fn stash_push_includes_untracked_and_pop_by_name() {
     let t = Tmp::new();
@@ -1009,8 +966,6 @@ fn stash_push_includes_untracked_and_pop_by_name() {
     assert_eq!(left.len(), 1);
     assert!(!left[0].message.contains("第一個"));
 }
-
-// ---------- 逐行暫存 ----------
 
 const PART_PATCH: &str = "--- a/README.md\n+++ b/README.md\n@@ -1,1 +1,2 @@\n hello\n+one\n";
 
@@ -1048,16 +1003,11 @@ fn apply_patch_tolerates_wrong_hunk_counts_and_reports_conflicts() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     write(&r, "README.md", "hello\none\n");
-    // 行數寫錯也要能套（--recount）
     run(apply_patch(r.clone(), PART_PATCH.replace("-1,1 +1,2", "-1,9 +1,9"), true, false)).unwrap();
-    // 內容對不上要回錯誤，不能默默成功
     assert!(run(apply_patch(r.clone(), PART_PATCH.replace(" hello", " nope"), true, false)).is_err());
 }
 
-// ---------- 衝突 ----------
-
-/// main 與 feat 都改了 f.txt 同一行，合併後停在衝突。
-fn merge_conflict(dir: &str) -> String {
+fn stopped_at_merge_conflict_on_f_txt(dir: &str) -> String {
     let r = init_repo(dir);
     write(&r, "f.txt", "a\nbase\nz\n");
     sh(&r, &["add", "-A"]);
@@ -1083,7 +1033,7 @@ fn conflicted(repo: &str) -> Vec<String> {
 #[test]
 fn conflict_file_returns_marked_text_and_sides() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     let c = run(conflict_file(r.clone(), "f.txt".into())).unwrap();
     let text = c.text.unwrap();
     assert!(text.contains("<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feat\n"), "{text}");
@@ -1091,7 +1041,7 @@ fn conflict_file_returns_marked_text_and_sides() {
 }
 
 #[test]
-fn conflict_file_reports_deleted_side() {
+fn conflict_file_reports_deleted_side_and_taking_it_removes_the_file() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     write(&r, "f.txt", "a\n");
@@ -1106,7 +1056,6 @@ fn conflict_file_reports_deleted_side() {
     assert!(git(&r, &["merge", "feat"]).is_err());
     let c = run(conflict_file(r.clone(), "f.txt".into())).unwrap();
     assert!(c.ours && !c.theirs);
-    // 選刪除的那邊就把檔案移除
     run(resolve_side(r.clone(), "f.txt".into(), "theirs".into())).unwrap();
     assert!(conflicted(&r).is_empty());
     assert!(!Path::new(&r).join("f.txt").exists());
@@ -1115,7 +1064,7 @@ fn conflict_file_reports_deleted_side() {
 #[test]
 fn resolve_conflict_writes_content_and_marks_resolved() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     run(resolve_conflict(r.clone(), "f.txt".into(), "a\nours\ntheirs\nz\n".into())).unwrap();
     assert_eq!(read(&r, "f.txt"), "a\nours\ntheirs\nz\n");
     assert!(conflicted(&r).is_empty());
@@ -1125,7 +1074,7 @@ fn resolve_conflict_writes_content_and_marks_resolved() {
 #[test]
 fn resolve_side_takes_whole_file_from_one_side() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     run(resolve_side(r.clone(), "f.txt".into(), "theirs".into())).unwrap();
     assert_eq!(read(&r, "f.txt"), "a\ntheirs\nz\n");
     assert!(conflicted(&r).is_empty());
@@ -1135,7 +1084,7 @@ fn resolve_side_takes_whole_file_from_one_side() {
 #[test]
 fn abort_operation_aborts_merge() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     run(abort_operation(r.clone())).unwrap();
     assert_eq!(read(&r, "f.txt"), "a\nours\nz\n");
     assert!(git(&r, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_err());
@@ -1145,7 +1094,7 @@ fn abort_operation_aborts_merge() {
 #[test]
 fn continue_operation_finishes_merge_with_default_message() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     run(resolve_side(r.clone(), "f.txt".into(), "ours".into())).unwrap();
     run(continue_operation(r.clone())).unwrap();
     assert_eq!(sh(&r, &["rev-list", "--parents", "-n1", "HEAD"]).split_whitespace().count(), 3);
@@ -1155,7 +1104,7 @@ fn continue_operation_finishes_merge_with_default_message() {
 #[test]
 fn continue_operation_continues_rebase_without_editor() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     sh(&r, &["merge", "--abort"]);
     sh(&r, &["checkout", "-q", "feat"]);
     assert!(git(&r, &["rebase", "main"]).is_err());
@@ -1170,7 +1119,7 @@ fn continue_operation_continues_rebase_without_editor() {
 #[test]
 fn status_lists_resolved_files_during_merge() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     assert!(run(status(r.clone())).unwrap().resolved.is_empty());
     run(resolve_side(r.clone(), "f.txt".into(), "ours".into())).unwrap();
     assert_eq!(run(status(r.clone())).unwrap().resolved, vec!["f.txt"]);
@@ -1179,7 +1128,7 @@ fn status_lists_resolved_files_during_merge() {
 #[test]
 fn unresolve_restores_conflict_markers() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     run(resolve_conflict(r.clone(), "f.txt".into(), "壞掉的內容\n".into())).unwrap();
     run(unresolve(r.clone(), vec!["f.txt".into()])).unwrap();
     assert_eq!(conflicted(&r), vec!["f.txt"]);
@@ -1211,13 +1160,11 @@ fn unresolve_restores_delete_conflict_and_file() {
 #[test]
 fn unresolve_rejects_file_without_conflict_history() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     write(&r, "README.md", "changed\n");
     sh(&r, &["add", "README.md"]);
     assert!(run(unresolve(r.clone(), vec!["README.md".into()])).is_err());
 }
-
-// ---------- 合併中的安全措施 ----------
 
 fn merging(repo: &str) -> bool {
     git(repo, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok()
@@ -1226,7 +1173,7 @@ fn merging(repo: &str) -> bool {
 #[test]
 fn unstage_all_during_merge_keeps_merge_in_progress() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     run(resolve_conflict(r.clone(), "f.txt".into(), "a\nboth\nz\n".into())).unwrap();
     run(unstage(r.clone(), vec![])).unwrap();
     assert!(merging(&r), "全部取消暫存不能結束合併");
@@ -1237,7 +1184,7 @@ fn unstage_all_during_merge_keeps_merge_in_progress() {
 #[test]
 fn stage_all_during_merge_skips_conflicted_files() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     write(&r, "x.txt", "新檔\n");
     run(stage(r.clone(), vec![])).unwrap();
     assert_eq!(conflicted(&r), vec!["f.txt"], "衝突檔不能被全部暫存順便標成已解決");
@@ -1259,7 +1206,7 @@ fn commit_refuses_conflict_markers_unless_allowed() {
 #[test]
 fn unresolve_works_after_unstaging_resolved_file() {
     let t = Tmp::new();
-    let r = merge_conflict(&t.path("r"));
+    let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     run(resolve_conflict(r.clone(), "f.txt".into(), "選錯了\n".into())).unwrap();
     run(unstage(r.clone(), vec![])).unwrap();
     assert_eq!(run(status(r.clone())).unwrap().resolved, vec!["f.txt"], "取消暫存後仍可取消解決");
@@ -1268,10 +1215,7 @@ fn unresolve_works_after_unstaging_resolved_file() {
     assert!(read(&r, "f.txt").contains("ours\n=======\ntheirs\n"));
 }
 
-// ---------- 拖放合併 ----------
-
-/// main 與 feat 各有一筆對方沒有的提交；old 停在初始提交（落後 main）。
-fn diverged(dir: &str) -> String {
+fn main_and_feat_diverged_with_old_behind_main(dir: &str) -> String {
     let r = init_repo(dir);
     sh(&r, &["branch", "old"]);
     sh(&r, &["checkout", "-q", "-b", "feat"]);
@@ -1292,21 +1236,21 @@ fn preview(r: &str, s: &str, t: &str) -> MergePreview {
 #[test]
 fn merge_preview_reports_kinds() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     let p = preview(&r, "feat", "main");
-    assert_eq!((p.kind, p.source_only, p.target_only, p.need_switch, p.dirty), ("merge", 1, 1, false, false));
+    assert_eq!((p.kind, p.source_only, p.target_only, p.need_switch, p.dirty), (MergeKind::Merge, 1, 1, false, false));
     let p = preview(&r, "main", "feat");
-    assert_eq!((p.kind, p.need_switch), ("merge", true));
+    assert_eq!((p.kind, p.need_switch), (MergeKind::Merge, true));
     let p = preview(&r, "main", "old");
-    assert_eq!((p.kind, p.source_only, p.target_only), ("ff", 1, 0));
+    assert_eq!((p.kind, p.source_only, p.target_only), (MergeKind::Ff, 1, 0));
     let p = preview(&r, "old", "main");
-    assert_eq!((p.kind, p.source_only), ("included", 0));
+    assert_eq!((p.kind, p.source_only), (MergeKind::Included, 0));
 }
 
 #[test]
 fn merge_preview_dirty_counts_tracked_changes_only() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     write(&r, "新檔.txt", "x\n");
     assert!(!preview(&r, "feat", "main").dirty, "未追蹤檔不算");
     write(&r, "README.md", "changed\n");
@@ -1316,17 +1260,17 @@ fn merge_preview_dirty_counts_tracked_changes_only() {
 #[test]
 fn merge_preview_accepts_remote_source() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     let feat = sh(&r, &["rev-parse", "feat"]);
     sh(&r, &["update-ref", "refs/remotes/origin/feat", feat.trim()]);
     let p = preview(&r, "origin/feat", "main");
-    assert_eq!((p.kind, p.source_only), ("merge", 1));
+    assert_eq!((p.kind, p.source_only), (MergeKind::Merge, 1));
 }
 
 #[test]
 fn merge_preview_rejects_non_local_target_and_missing_source() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     let feat = sh(&r, &["rev-parse", "feat"]);
     sh(&r, &["update-ref", "refs/remotes/origin/feat", feat.trim()]);
     assert!(run(merge_preview(r.clone(), "main".into(), "origin/feat".into())).is_err());
@@ -1348,7 +1292,7 @@ fn do_merge(r: &str, s: &str, t: &str, no_ff: bool, stash: bool) -> Result<Merge
 #[test]
 fn merge_creates_merge_commit() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     let o = do_merge(&r, "feat", "main", false, false).unwrap();
     assert_eq!((o.conflict, o.stashed, o.pop_failed), (false, false, false));
     assert_eq!(parents(&r), 2);
@@ -1358,7 +1302,7 @@ fn merge_creates_merge_commit() {
 #[test]
 fn merge_uses_custom_message() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     run(merge(r.clone(), "feat".into(), "main".into(), false, false, Some("合併 feat：新功能
 
 內文".into()))).unwrap();
@@ -1371,7 +1315,7 @@ fn merge_uses_custom_message() {
 #[test]
 fn merge_blank_message_keeps_git_default() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     run(merge(r.clone(), "feat".into(), "main".into(), false, false, Some("  
 ".into()))).unwrap();
     assert_eq!(sh(&r, &["log", "-1", "--format=%s"]).trim(), "Merge branch 'feat'");
@@ -1408,7 +1352,7 @@ z
 #[test]
 fn merge_switches_then_fast_forwards() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     do_merge(&r, "main", "old", false, false).unwrap();
     assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "old");
     assert_eq!(sh(&r, &["rev-parse", "old"]), sh(&r, &["rev-parse", "main"]));
@@ -1418,7 +1362,7 @@ fn merge_switches_then_fast_forwards() {
 #[test]
 fn merge_no_ff_creates_merge_commit_even_when_fast_forward_possible() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     do_merge(&r, "main", "old", true, false).unwrap();
     assert_eq!(parents(&r), 2);
 }
@@ -1426,7 +1370,7 @@ fn merge_no_ff_creates_merge_commit_even_when_fast_forward_possible() {
 #[test]
 fn merge_stashes_switches_and_restores_changes() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
     write(&r, "README.md", "改了\n");
     let o = do_merge(&r, "main", "feat", false, true).unwrap();
     assert_eq!((o.stashed, o.pop_failed, o.conflict), (true, false, false));
@@ -1460,9 +1404,9 @@ fn merge_conflict_stops_in_merge_and_keeps_stash() {
 #[test]
 fn merge_refused_before_start_restores_stash() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
-    // main 上有一個未追蹤的 feat.txt，合併 feat 會覆蓋它，git 直接拒絕
-    write(&r, "feat.txt", "本機版本\n");
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
+    let untracked_file_that_feat_adds = "feat.txt";
+    write(&r, untracked_file_that_feat_adds, "本機版本\n");
     write(&r, "README.md", "改了\n");
     let err = do_merge(&r, "feat", "main", false, true).unwrap_err();
     assert!(!err.is_empty());
@@ -1474,9 +1418,9 @@ fn merge_refused_before_start_restores_stash() {
 #[test]
 fn merge_switch_failure_restores_stash() {
     let t = Tmp::new();
-    let r = diverged(&t.path("r"));
-    // 切到 feat 會覆蓋未追蹤的 feat.txt，切換失敗
-    write(&r, "feat.txt", "本機版本\n");
+    let r = main_and_feat_diverged_with_old_behind_main(&t.path("r"));
+    let untracked_file_that_switching_to_feat_overwrites = "feat.txt";
+    write(&r, untracked_file_that_switching_to_feat_overwrites, "本機版本\n");
     write(&r, "README.md", "改了\n");
     assert!(do_merge(&r, "main", "feat", false, true).is_err());
     assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "main");
@@ -1484,14 +1428,11 @@ fn merge_switch_failure_restores_stash() {
     assert_eq!(stash_count(&r), 0);
 }
 
-// ---------- 標籤與分支 ----------
-
 fn tags(repo: &str) -> Vec<String> {
     sh(repo, &["tag", "--list"]).lines().map(String::from).collect()
 }
 
-/// 遠端拒絕所有刪除（pre-receive hook）
-fn reject_deletes(remote: &str) {
+fn make_remote_reject_all_deletes(remote: &str) {
     let hook = Path::new(remote).join("hooks").join("pre-receive");
     std::fs::write(&hook, "#!/bin/sh\nwhile read o n r; do\n  case $n in 0000000000000000000000000000000000000000) echo 不准刪除 >&2; exit 1;; esac\ndone\nexit 0\n").unwrap();
     #[cfg(unix)]
@@ -1560,7 +1501,7 @@ fn remote_tags_none_when_unreachable() {
 }
 
 #[test]
-fn create_lightweight_tag() {
+fn create_lightweight_tag_also_when_message_is_blank() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     let h = head(&r);
@@ -1620,7 +1561,8 @@ fn push_tag_pushes_only_that_tag() {
     let remote = with_remote(&t, &r);
     sh(&r, &["tag", "v1"]);
     sh(&r, &["tag", "v2"]);
-    sh(&r, &["branch", "v1"]); // 同名分支不能被推上去
+    let same_named_branch = "v1";
+    sh(&r, &["branch", same_named_branch]);
     assert_eq!(run(push_tag(r.clone(), "v1".into())).unwrap(), "origin");
     assert_eq!(tags(&remote), vec!["v1"]);
     assert!(!sh(&remote, &["branch", "--list", "v1"]).contains("v1"));
@@ -1658,7 +1600,7 @@ fn delete_tag_remote_fails_reports() {
     let remote = with_remote(&t, &r);
     sh(&r, &["tag", "v1"]);
     sh(&r, &["push", "-q", "origin", "v1"]);
-    reject_deletes(&remote);
+    make_remote_reject_all_deletes(&remote);
     let step = run(delete_tag(r.clone(), "v1".into(), true)).unwrap().unwrap();
     assert!(step.error.is_some());
     assert!(tags(&r).is_empty(), "本機已刪除");
@@ -1668,7 +1610,6 @@ fn upstream_of(repo: &str, b: &str) -> String {
     git(repo, &["rev-parse", "--abbrev-ref", &format!("{b}@{{u}}")]).map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
-/// main 之外再推一個 feat 分支並設上游
 fn pushed_feat(t: &Tmp) -> (String, String) {
     let r = init_repo(&t.path("r"));
     let remote = with_remote(t, &r);
@@ -1720,7 +1661,7 @@ fn rename_with_remote() {
 fn rename_remote_delete_fails_reports_step() {
     let t = Tmp::new();
     let (r, remote) = pushed_feat(&t);
-    reject_deletes(&remote);
+    make_remote_reject_all_deletes(&remote);
     let res = run(rename_branch(r.clone(), "feat".into(), "feat2".into(), true)).unwrap();
     assert_eq!(res.push_error, None, "新名稱已推送");
     assert!(res.delete_error.is_some());
@@ -1785,4 +1726,100 @@ fn diff_ignore_ws_hides_indent_only_changes() {
     write(&r, "x.txt", "a\n\tb\nC\n");
     let un = run(diff(r.clone(), "unstaged".into(), "x.txt".into(), None, None, Some(true))).unwrap();
     assert!(un.text.is_empty());
+}
+
+#[test]
+fn open_repo_with_separate_git_dir_shows_only_the_folder_name() {
+    let t = Tmp::new();
+    let proj = t.path("proj");
+    sh(&t.path(""), &["init", "-q", "-b", "main", "--separate-git-dir", &t.path("elsewhere.git"), &proj]);
+    assert_eq!(run(open_repo(proj)).unwrap().name, "proj");
+}
+
+#[test]
+fn log_skips_origin_head_when_it_points_at_a_hidden_branch() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    with_remote(&t, &r);
+    sh(&r, &["checkout", "-q", "-b", "side"]);
+    commit_file(&r, "s.txt", "s", "側枝");
+    sh(&r, &["push", "-q", "origin", "side"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    sh(&r, &["branch", "-q", "-D", "side"]);
+    sh(&r, &["remote", "set-head", "origin", "side"]);
+    let l = run(log(r.clone(), 100, vec!["refs/remotes/origin/side".into()])).unwrap();
+    assert!(l.iter().all(|c| c.subject != "側枝"));
+}
+
+#[test]
+fn refs_skips_tags_that_point_at_non_commits() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let tree = sh(&r, &["rev-parse", "HEAD^{tree}"]).trim().to_string();
+    sh(&r, &["tag", "tree-tag", &tree]);
+    sh(&r, &["tag", "v1"]);
+    let tags: Vec<String> = run(refs(r.clone())).unwrap().refs.into_iter().filter(|f| f.kind == "tag").map(|f| f.name).collect();
+    assert_eq!(tags, ["v1"]);
+}
+
+#[test]
+fn partial_discard_is_undoable() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    write(&r, "README.md", "hello\none\n");
+    run(apply_patch(r.clone(), PART_PATCH.into(), false, true)).unwrap();
+    assert_eq!(read(&r, "README.md").replace("\r\n", "\n"), "hello\n");
+    crate::undo::undo_one(&r, "local", None).unwrap();
+    assert_eq!(read(&r, "README.md").replace("\r\n", "\n"), "hello\none\n");
+}
+
+#[test]
+fn conflict_file_treats_non_utf8_text_as_binary() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let latin1 = |side: &str| [b"caf\xe9 ".as_slice(), side.as_bytes(), b"\n"].concat();
+    std::fs::write(Path::new(&r).join("f.txt"), latin1("base")).unwrap();
+    sh(&r, &["add", "f.txt"]);
+    sh(&r, &["commit", "-q", "-m", "base"]);
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    std::fs::write(Path::new(&r).join("f.txt"), latin1("theirs")).unwrap();
+    sh(&r, &["commit", "-q", "-am", "feat"]);
+    sh(&r, &["checkout", "-q", "main"]);
+    std::fs::write(Path::new(&r).join("f.txt"), latin1("ours")).unwrap();
+    sh(&r, &["commit", "-q", "-am", "main"]);
+    assert!(git(&r, &["merge", "feat"]).is_err());
+    let c = run(conflict_file(r.clone(), "f.txt".into())).unwrap();
+    assert_eq!((c.text, c.binary), (None, true));
+}
+
+#[test]
+fn merge_reports_pop_failed_and_keeps_stash_when_restoring_changes_conflicts() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["checkout", "-q", "-b", "feat"]);
+    commit_file(&r, "README.md", "feat 版\n", "改 README");
+    sh(&r, &["checkout", "-q", "main"]);
+    commit_file(&r, "main.txt", "main\n", "main");
+    write(&r, "README.md", "我還沒提交的\n");
+    let o = do_merge(&r, "feat", "main", false, true).unwrap();
+    assert_eq!((o.conflict, o.stashed, o.pop_failed), (false, true, true));
+    assert!(sh(&r, &["stash", "list"]).contains(AUTO_STASH_MSG));
+}
+
+#[test]
+fn delete_branches_records_no_undo_step_when_none_were_deleted() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    commit_file(&r, "x.txt", "x", "x");
+    let ids = || crate::undo::history(&r).unwrap().into_iter().map(|s| s.id).collect::<Vec<_>>();
+    let before = ids();
+    let out = run(delete_branches(r.clone(), vec![item("main", true), item("nope", false)])).unwrap();
+    assert!(out.iter().all(|o| o.error.is_some()));
+    assert_eq!(ids(), before);
+}
+
+#[test]
+fn merge_kinds_serialize_to_the_strings_the_frontend_matches() {
+    let json = serde_json::to_string(&[MergeKind::Merge, MergeKind::Ff, MergeKind::Included]).unwrap();
+    assert_eq!(json, r#"["merge","ff","included"]"#);
 }

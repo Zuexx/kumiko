@@ -1,11 +1,8 @@
-// 提交右鍵選單的操作：預覽、揀選、反轉、重設，以及推送被拒時的強制推送。
-
 use crate::commands::{blocking, current_branch_name, operation_name, operation_of, tracked_dirty};
 use crate::git::git;
 use crate::undo::{track, track_if, untracked, Detail, Kind};
 use serde::Serialize;
 
-/// 前端靠這段訊息找出操作前自動存入的暫存。
 pub const ACTION_STASH_MSG: &str = verbatim!("Kumiko：操作前自動存入");
 
 #[derive(Serialize, Debug)]
@@ -13,40 +10,29 @@ pub const ACTION_STASH_MSG: &str = verbatim!("Kumiko：操作前自動存入");
 pub struct CommitLine {
     pub sha: String,
     pub subject: String,
-    /// 已經在上游裡
     pub pushed: bool,
 }
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionPreview {
-    /// 目前分支；分離 HEAD 時沒有
     pub branch: Option<String>,
-    /// 進行中的操作（合併、重定基底…）
     pub operation: Option<String>,
     pub is_head: bool,
-    /// 提交是 HEAD 的祖先（或就是 HEAD）
     pub in_head: bool,
     pub is_merge: bool,
     pub subject: String,
-    /// 已追蹤且有未提交變更的檔案
     pub dirty_files: Vec<String>,
-    /// 未追蹤、但目標提交裡有同名檔案的檔案：完全丟棄時會被蓋掉
     pub replaced_files: Vec<String>,
-    /// 退回後會離開目前分支的提交（由新到舊）
     pub leave: Vec<CommitLine>,
-    /// 退回後會加入目前分支的提交（由新到舊）
     pub join: Vec<CommitLine>,
 }
 
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionOutcome {
-    /// 停在衝突等使用者解決
     pub conflict: bool,
-    /// 操作前存入了暫存區
     pub stashed: bool,
-    /// 操作成功但取出暫存時衝突，暫存還留著
     pub pop_failed: bool,
 }
 
@@ -69,7 +55,6 @@ pub(crate) fn is_merge(repo: &str, sha: &str) -> Result<bool, String> {
 }
 
 fn lines(repo: &str, range: &str) -> Result<Vec<CommitLine>, String> {
-    // 沒推送的提交一次查出來，不要每筆各問一次 git
     let unpushed: Option<std::collections::HashSet<String>> = git(repo, &["rev-parse", "--verify", "-q", "@{upstream}"])
         .ok()
         .map(|_| git(repo, &["rev-list", range, "--not", "@{upstream}"]))
@@ -86,7 +71,6 @@ fn lines(repo: &str, range: &str) -> Result<Vec<CommitLine>, String> {
         .collect())
 }
 
-/// 未追蹤的檔案裡，sha 也有同名檔案的（reset --hard 會直接用提交裡的版本蓋掉）
 fn replaced_files(repo: &str, sha: &str) -> Result<Vec<String>, String> {
     let untracked = git(repo, &["ls-files", "--others", "--exclude-standard"])?;
     if untracked.trim().is_empty() {
@@ -96,7 +80,6 @@ fn replaced_files(repo: &str, sha: &str) -> Result<Vec<String>, String> {
     Ok(untracked.lines().filter(|f| tree.contains(*f)).map(String::from).collect())
 }
 
-/// 有進行中的操作就擋下
 pub(crate) fn no_operation(repo: &str) -> Result<(), String> {
     match operation_name(repo)? {
         Some(op) => Err(trf!("先完成或中止進行中的{op}", "Finish or abort the {op} in progress first")),
@@ -125,7 +108,6 @@ pub async fn action_preview(repo: String, sha: String) -> Result<ActionPreview, 
     .await
 }
 
-/// 反轉一個提交的 git 參數；合併提交以第一個父提交為主線。復原上一步的「新增反轉提交」也用這個。
 pub(crate) fn revert_args(repo: &str, sha: &str) -> Result<Vec<String>, String> {
     let mut a: Vec<String> = vec!["revert".into(), "--no-edit".into()];
     if is_merge(repo, sha)? {
@@ -135,8 +117,6 @@ pub(crate) fn revert_args(repo: &str, sha: &str) -> Result<Vec<String>, String> 
     Ok(a)
 }
 
-/// 揀選或反轉 sha 到目前分支。需要時先存入暫存區；衝突就停下（不取出），
-/// 結果是空的（目前分支已經有／已經沒有這些改動）就中止並回報 empty。
 fn apply_commit(repo: &str, sha: &str, stash: bool, kind: Kind, args: Vec<String>, op: &str, empty: &str) -> Result<ActionOutcome, String> {
     let detail = Detail {
         branch: current_branch_name(repo),
@@ -173,7 +153,6 @@ fn apply_commit(repo: &str, sha: &str, stash: bool, kind: Kind, args: Vec<String
     }, |o| !o.conflict)
 }
 
-/// 把 sha 複製一份到目前分支（git cherry-pick）
 #[tauri::command]
 pub async fn cherry_pick(repo: String, sha: String, stash: bool) -> Result<ActionOutcome, String> {
     blocking(move || {
@@ -191,7 +170,6 @@ pub async fn cherry_pick(repo: String, sha: String, stash: bool) -> Result<Actio
     .await
 }
 
-/// 新增一個提交抵消 sha 的改動（git revert）
 #[tauri::command]
 pub async fn revert_commit(repo: String, sha: String, stash: bool) -> Result<ActionOutcome, String> {
     blocking(move || {
@@ -206,8 +184,6 @@ pub async fn revert_commit(repo: String, sha: String, stash: bool) -> Result<Act
     .await
 }
 
-/// 把目前分支移到 sha。hard 連未提交的變更一起丟掉（未追蹤檔不動）；
-/// 否則只能往回退，提交的內容留在已暫存區，原本的未提交變更先存入暫存區、完成後取出。
 #[tauri::command]
 pub async fn reset_to(repo: String, sha: String, hard: bool) -> Result<ActionOutcome, String> {
     blocking(move || {
@@ -253,7 +229,6 @@ pub struct RemoteLine {
     pub sha: String,
     pub subject: String,
     pub author: String,
-    /// 提交時間（Unix 秒）
     pub when: i64,
 }
 
@@ -261,15 +236,11 @@ pub struct RemoteLine {
 #[serde(rename_all = "camelCase")]
 pub struct Rejection {
     pub branch: String,
-    /// 例如 origin/main
     pub upstream: String,
-    /// 遠端有、本機沒有的提交（強制推送會蓋掉）
     pub remote_only: Vec<RemoteLine>,
-    /// 擷取後看到的上游提交；強制推送時只在遠端還是它才蓋掉
     pub lease: String,
 }
 
-/// 目前分支的（分支、遠端、遠端上的分支名）；沒有上游就 None
 fn upstream_of(repo: &str) -> Option<(String, String, String)> {
     let branch = current_branch_name(repo)?;
     let remote = git(repo, &["config", &format!("branch.{branch}.remote")]).ok()?.trim().to_string();
@@ -278,7 +249,6 @@ fn upstream_of(repo: &str) -> Option<(String, String, String)> {
     Some((branch, remote, name))
 }
 
-/// 推送被拒時：擷取上游，列出遠端有、本機沒有的提交。沒有上游或遠端沒有新提交就 None。
 #[tauri::command]
 pub async fn push_rejection(repo: String) -> Result<Option<Rejection>, String> {
     blocking(move || {
@@ -306,7 +276,6 @@ pub async fn push_rejection(repo: String) -> Result<Option<Rejection>, String> {
     .await
 }
 
-/// 用本機版本蓋掉遠端，但只在遠端還是 lease 時才蓋（--force-with-lease）。不在復原範圍內。
 #[tauri::command]
 pub async fn force_push(repo: String, lease: String) -> Result<(), String> {
     blocking(move || {

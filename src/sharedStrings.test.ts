@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ACTION_STASH_MSG } from "./commitActions";
 import { AUTO_STASH_MSG, isMarkersErr } from "./ipc/api";
 import { COUNT_FILES_UP_TO, GENERAL_TEMPLATE } from "./newRepo";
+import { BASE_NAMES } from "./refs";
 import { CHANGES_HEADING } from "./update";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -29,6 +30,11 @@ describe("和後端、發版流程共用的字串（改一邊另一邊要跟著�
   it("資料夾檔案數數到的上限和後端一致，到上限時才顯示「N+」", () => {
     const rust = /const COUNT_FILES_UP_TO: usize = ([\d_]+);/.exec(read("src-tauri/src/new_repo.rs"))?.[1];
     expect(Number(rust?.replace(/_/g, ""))).toBe(COUNT_FILES_UP_TO);
+  });
+
+  it("主幹分支名單和後端整理提交用的一致，兩邊對「已在主幹上」的判斷才會相同", () => {
+    const rust = /const BASE_NAMES: \[&str; \d+\] = \[([^\]]*)\];/.exec(read("src-tauri/src/organize.rs"))?.[1];
+    expect(rust?.split(",").map((n) => n.trim().replace(/"/g, ""))).toEqual(BASE_NAMES);
   });
 
   it("更新說明的標題和 release.yml 寫進 Releases 的一致", () => {
