@@ -105,6 +105,10 @@ fn main() {
             std::process::exit(2);
         }
     }
+    if let Err(e) = std::fs::write(args.home.join(".gitconfig"), "[user]\n\tuseConfigOnly = true\n") {
+        eprintln!("cannot write --home/.gitconfig: {e}");
+        std::process::exit(2);
+    }
     isolate_env(&args.home);
 
     let trace = std::env::var_os("KUMIKO_BRIDGE_TRACE").is_some().then(Trace::default);
@@ -196,9 +200,6 @@ fn isolate_env(home: &Path) {
         std::env::set_var("HOME", home);
         std::env::set_var("USERPROFILE", home);
         std::env::set_var("GIT_CONFIG_NOSYSTEM", "1");
-        std::env::set_var("GIT_CONFIG_COUNT", "1");
-        std::env::set_var("GIT_CONFIG_KEY_0", "user.useConfigOnly");
-        std::env::set_var("GIT_CONFIG_VALUE_0", "true");
         std::env::set_var("XDG_CONFIG_HOME", home.join(".config"));
         std::env::set_var("XDG_DATA_HOME", home.join(".local/share"));
         std::env::set_var("XDG_STATE_HOME", home.join(".local/state"));
