@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { pickFolder } from "../ipc/native";
 import { useDebouncedLoad } from "../hooks/useDebounced";
 import { useHomeDir } from "../hooks/useHomeDir";
+import { useGhOwner } from "../hooks/useGhOwner";
 import { useLoad } from "../hooks/useLoad";
 import { useWindowEvent } from "../hooks/useWindowEvent";
 import { api, type GhState } from "../ipc/api";
@@ -40,10 +41,7 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
 
   const login = gh?.active ?? null;
   const [ghOn, setGhOn] = useState(true);
-  const ownersLoad = useLoad(shown && login ? login : null, api.ghNewRepoOwners);
-  const owners = ownersLoad.data?.owners ?? (login ? [login] : []);
-  const [ownerPick, setOwnerPick] = useState<string | null>(null);
-  const owner = ownerPick ?? ownersLoad.data?.login ?? login ?? "";
+  const { owners, owner, pick: pickOwner, reset: resetOwner } = useGhOwner(login, shown);
   const [priv, setPriv] = useState(true);
   const [ghNm, setGhNm] = useState<string | null>(null);
   const [desc, setDesc] = useState("");
@@ -63,7 +61,7 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
 
   const start = () => {
     setName(""); setParent(null); setBranch("main"); setGitignore(null); setReadme(true); setCommitExisting(true);
-    setGhOn(true); setOwnerPick(null); setPriv(true); setGhNm(null); setDesc("");
+    setGhOn(true); resetOwner(); setPriv(true); setGhNm(null); setDesc("");
     setStep(0); setSteps(null); setErr(""); made.current = null;
     setShown(true);
   };
@@ -171,7 +169,7 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
       <div className="row2">
         <div className="fld">
           <label>{tr("擁有者")}</label>
-          <select value={owner} onChange={(e) => setOwnerPick(e.target.value)}>
+          <select value={owner} onChange={(e) => pickOwner(e.target.value)}>
             {owners.map((o) => <option key={o} value={o}>{o === login ? tr("{o}（個人）", { o }) : tr("{o}（組織）", { o })}</option>)}
           </select>
         </div>

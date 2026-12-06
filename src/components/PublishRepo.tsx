@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useDebouncedLoad } from "../hooks/useDebounced";
-import { useLoad } from "../hooks/useLoad";
+import { useGhOwner } from "../hooks/useGhOwner";
 import { useWindowEvent } from "../hooks/useWindowEvent";
 import { api, type GhState } from "../ipc/api";
 import { baseName, ghName, newRepoErr, remoteUrlError, suggestName } from "../newRepo";
@@ -25,10 +25,7 @@ export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onCl
   const login = gh?.active ?? null;
   const local = baseName(root);
   const [mode, setMode] = useState<Mode>(login ? "github" : "url");
-  const ownersLoad = useLoad(login, api.ghNewRepoOwners);
-  const owners = ownersLoad.data?.owners ?? (login ? [login] : []);
-  const [ownerPick, setOwnerPick] = useState<string | null>(null);
-  const owner = ownerPick ?? ownersLoad.data?.login ?? login ?? "";
+  const { owners, owner, pick: pickOwner } = useGhOwner(login);
   const [priv, setPriv] = useState(true);
   const [ghNm, setGhNm] = useState<string | null>(null);
   const [desc, setDesc] = useState("");
@@ -116,7 +113,7 @@ export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onCl
             <div className="row2">
               <div className="fld">
                 <label>{tr("擁有者")}</label>
-                <select value={owner} onChange={(e) => setOwnerPick(e.target.value)}>
+                <select value={owner} onChange={(e) => pickOwner(e.target.value)}>
                   {owners.map((o) => <option key={o} value={o}>{o === login ? tr("{o}（個人）", { o }) : tr("{o}（組織）", { o })}</option>)}
                 </select>
               </div>
