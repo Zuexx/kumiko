@@ -57,3 +57,18 @@ export const adoRepo = (name: string) => ({
 export const stillThere = async (s: Driver, css: string, what: string, text?: string) => {
   if ((await s.find(css, text)) === null) throw new Error(`${what}：${css} 不見了`);
 };
+
+export const AT = "2026-12-01T00:00:00Z";
+export const me = { login: "octo", avatar: "" };
+
+export const prSummary = (number: number, title: string, extra: Record<string, unknown> = {}) => ({
+  number, title, url: `https://example.invalid/pr/${number}`, isDraft: false, updatedAt: AT, author: me,
+  head: `feat-${number}`, base: "main", crossRepo: false, reviewDecision: null, requested: [],
+  mergeable: "MERGEABLE", mergeState: "CLEAN", autoMerge: false, viewerIsAuthor: false, checks: ["ok"], ...extra,
+});
+
+export const prDetailOf = (body: string, threads: unknown[] = []) => ({
+  body, createdAt: AT, comments: [{ author: me, body: "第一則留言", at: AT, path: null, line: null }], reviews: [],
+  commits: [{ oid: "a".repeat(40), headline: "改了 a", author: me }],
+  checks: [{ name: "build", state: "ok", startedAt: AT, completedAt: AT, url: null, runId: null }], threads,
+});

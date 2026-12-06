@@ -2,22 +2,7 @@ import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 import { sleep } from "../driver.ts";
-import { adoRepo, fakedCalls, ghRepo, reject, stillThere } from "../fakes.ts";
-
-const AT = "2026-12-01T00:00:00Z";
-const me = { login: "octo", avatar: "" };
-
-const pr = (number: number, title: string, extra: Record<string, unknown> = {}) => ({
-  number, title, url: `https://example.invalid/pr/${number}`, isDraft: false, updatedAt: AT, author: me,
-  head: `feat-${number}`, base: "main", crossRepo: false, reviewDecision: null, requested: [],
-  mergeable: "MERGEABLE", mergeState: "CLEAN", autoMerge: false, viewerIsAuthor: false, checks: ["ok"], ...extra,
-});
-
-const detail = (body: string, threads: unknown[] = []) => ({
-  body, createdAt: AT, comments: [{ author: me, body: "第一則留言", at: AT, path: null, line: null }], reviews: [],
-  commits: [{ oid: "a".repeat(40), headline: "改了 a", author: me }],
-  checks: [{ name: "build", state: "ok", startedAt: AT, completedAt: AT, url: null, runId: null }], threads,
-});
+import { adoRepo, AT, fakedCalls, ghRepo, me, prDetailOf as detail, prSummary as pr, reject, stillThere } from "../fakes.ts";
 
 const patch = (n: number) => `@@ -1,${n} +1,${n} @@\n` + Array.from({ length: n }, (_, i) => (i === 89 ? `-old ${i + 1}\n+new ${i + 1}` : ` line ${i + 1}`)).join("\n");
 const files = [
