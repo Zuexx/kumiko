@@ -1,6 +1,3 @@
-//! GitHub 帳號：清單存 app 資料目錄的 github-accounts.json（不含權杖）。
-//! 兩種來源：Kumiko 自己 device flow 登入（權杖在鑰匙圈）、沿用 gh（每次向 gh 取）。
-
 use crate::accounts::{self, Keyring, Secrets};
 use crate::commands::blocking;
 use crate::gh::{Gh, GH_MISSING};
@@ -20,13 +17,18 @@ const FILE: &str = "github-accounts.json";
 pub struct GhAccount {
     pub login: String,
     pub avatar: String,
-    /// "kumiko" | "gh"
-    pub source: String,
+    pub source: AccountSource,
     #[serde(default)]
     pub invalid: bool,
-    /// gh 來源但 gh 已取不到權杖；只給前端看，不寫回檔案
     #[serde(default, skip_deserializing)]
     pub gh_gone: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AccountSource {
+    Kumiko,
+    Gh,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -34,7 +36,6 @@ pub struct GhAccount {
 pub struct GhState {
     pub active: Option<String>,
     pub accounts: Vec<GhAccount>,
-    /// gh 已登入、還沒沿用的
     pub gh_logins: Vec<String>,
 }
 
@@ -59,7 +60,7 @@ impl GhCli for RealGhCli {
         match gh.run(".", &args(&["auth", "status", "--json", "hosts"]), None) {
             Ok(out) => Ok(parse_status_json(&out)),
             Err(e) if e == GH_MISSING => Ok(vec![]),
-            Err(_) => match gh.run_combined(&args(&["auth", "status"])) {
+            Err(_) => match gh.run_ignoring_exit_code(&args(&["auth", "status"])) {
                 Ok(out) => Ok(parse_status_text(&out)),
                 Err(e) if e == GH_MISSING => Ok(vec![]),
                 Err(e) => Err(e),
@@ -107,14 +108,12 @@ fn read_store(dir: &Path) -> Result<Store, String> {
     }
 }
 
-/// 讀改寫要整段在鎖裡，否則同時兩個指令會蓋掉彼此的變更
-fn store_lock() -> std::sync::MutexGuard<'static, ()> {
+fn lock_whole_read_modify_write() -> std::sync::MutexGuard<'static, ()> {
     static L: Mutex<()> = Mutex::new(());
     L.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// 先寫暫存檔再改名，寫到一半當掉也不會留下壞掉的檔案
-fn write_store(dir: &Path, st: &Store) -> Result<(), String> {
+fn write_store_atomically(dir: &Path, st: &Store) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let accounts: Vec<_> = st
         .accounts
@@ -136,7 +135,7 @@ pub fn state(dir: &Path, s: &dyn Secrets, cli: &dyn GhCli) -> Result<GhState, St
     let st = read_store(dir)?;
     let mut accounts = st.accounts;
     for a in &mut accounts {
-        if a.source == "gh" {
+        if a.source == AccountSource::Gh {
             a.gh_gone = !matches!(cli.token(&a.login), Ok(Some(_)));
         } else if !matches!(s.get(&secret_key(&a.login)), Ok(Some(_))) {
             a.invalid = true;
@@ -151,23 +150,23 @@ pub fn state(dir: &Path, s: &dyn Secrets, cli: &dyn GhCli) -> Result<GhState, St
     Ok(GhState { active: st.active, accounts, gh_logins })
 }
 
-pub fn add_token(dir: &Path, s: &dyn Secrets, h: &dyn GhHttp, token: &str, source: &str) -> Result<GhAccount, String> {
+pub fn add_token(dir: &Path, s: &dyn Secrets, h: &dyn GhHttp, token: &str, source: AccountSource) -> Result<GhAccount, String> {
     let user = http::me(h, token)?;
-    let _g = store_lock();
+    let _g = lock_whole_read_modify_write();
     let mut st = read_store(dir)?;
     let existing = st.accounts.iter().position(|a| same(&a.login, &user.login));
-    if source == "gh"
+    if source == AccountSource::Gh
         && let Some(i) = existing
-        && st.accounts[i].source == "kumiko" {
+        && st.accounts[i].source == AccountSource::Kumiko {
         return Ok(st.accounts[i].clone());
     }
-    if source == "kumiko" {
+    if source == AccountSource::Kumiko {
         s.set(&secret_key(&user.login), token)?;
     }
     let account = GhAccount {
         login: user.login.clone(),
         avatar: user.avatar,
-        source: source.into(),
+        source,
         invalid: false,
         gh_gone: false,
     };
@@ -178,48 +177,46 @@ pub fn add_token(dir: &Path, s: &dyn Secrets, h: &dyn GhHttp, token: &str, sourc
     if st.active.is_none() {
         st.active = Some(user.login);
     }
-    write_store(dir, &st)?;
+    write_store_atomically(dir, &st)?;
     Ok(account)
 }
 
 pub fn adopt(dir: &Path, s: &dyn Secrets, h: &dyn GhHttp, cli: &dyn GhCli, login: &str) -> Result<GhAccount, String> {
     let token = cli.token(login)?.ok_or_else(|| unavailable(login))?;
-    add_token(dir, s, h, &token, "gh")
+    add_token(dir, s, h, &token, AccountSource::Gh)
 }
 
 pub fn use_account(dir: &Path, login: &str) -> Result<(), String> {
-    let _g = store_lock();
+    let _g = lock_whole_read_modify_write();
     let mut st = read_store(dir)?;
     let a = st.accounts.iter().find(|a| same(&a.login, login)).ok_or(tr!("找不到這個帳號", "Account not found"))?;
     st.active = Some(a.login.clone());
-    write_store(dir, &st)
+    write_store_atomically(dir, &st)
 }
 
 pub fn remove(dir: &Path, s: &dyn Secrets, login: &str) -> Result<(), String> {
-    let _g = store_lock();
+    let _g = lock_whole_read_modify_write();
     let mut st = read_store(dir)?;
     if let Some(a) = st.accounts.iter().find(|a| same(&a.login, login))
-        && a.source == "kumiko" {
+        && a.source == AccountSource::Kumiko {
         s.delete(&secret_key(&a.login))?;
     }
     st.accounts.retain(|a| !same(&a.login, login));
     if st.active.as_deref().is_some_and(|x| same(x, login)) {
         st.active = st.accounts.first().map(|a| a.login.clone());
     }
-    write_store(dir, &st)
+    write_store_atomically(dir, &st)
 }
 
 fn unavailable(login: &str) -> String {
     format!("GH_TOKEN_UNAVAILABLE:{login}")
 }
 
-/// Ok(None)＝沒有使用中的帳號；Err＝有帳號但拿不到權杖
-/// （gh 來源 `GH_TOKEN_UNAVAILABLE:<login>`；Kumiko 登入的鑰匙圈沒有權杖 `GH_AUTH_EXPIRED`）
 pub fn active_cred(dir: &Path, s: &dyn Secrets, cli: &dyn GhCli) -> Result<Option<Cred>, String> {
     let Ok(st) = read_store(dir) else { return Ok(None) };
     let Some(active) = st.active else { return Ok(None) };
     let Some(a) = st.accounts.iter().find(|a| same(&a.login, &active)) else { return Ok(None) };
-    let token = if a.source == "gh" {
+    let token = if a.source == AccountSource::Gh {
         cli.token(&a.login).ok().flatten().ok_or_else(|| unavailable(&a.login))?
     } else {
         s.get(&secret_key(&a.login))?.ok_or("GH_AUTH_EXPIRED")?
@@ -227,7 +224,6 @@ pub fn active_cred(dir: &Path, s: &dyn Secrets, cli: &dyn GhCli) -> Result<Optio
     Ok(Some(Cred { user: a.login.clone(), token }))
 }
 
-/// 目前使用中帳號的 login（不碰權杖）
 pub fn active_login(dir: &Path) -> Option<String> {
     let st = read_store(dir).ok()?;
     let active = st.active?;
@@ -235,12 +231,12 @@ pub fn active_login(dir: &Path) -> Option<String> {
 }
 
 fn set_invalid(dir: &Path, login: &str, invalid: bool) {
-    let _g = store_lock();
+    let _g = lock_whole_read_modify_write();
     let Ok(mut st) = read_store(dir) else { return };
     if let Some(a) = st.accounts.iter_mut().find(|a| same(&a.login, login))
         && a.invalid != invalid {
         a.invalid = invalid;
-        let _ = write_store(dir, &st);
+        let _ = write_store_atomically(dir, &st);
     }
 }
 
@@ -248,12 +244,10 @@ pub fn mark_invalid(dir: &Path, login: &str) {
     set_invalid(dir, login, true);
 }
 
-/// 驗證過的呼叫成功了：清掉「已失效」
 pub fn mark_valid(dir: &Path, login: &str) {
     set_invalid(dir, login, false);
 }
 
-/// 可替換鑰匙圈與 gh 的憑證來源（測試用）
 pub(crate) struct Creds<'a> {
     pub dir: &'a Path,
     pub s: &'a dyn Secrets,
@@ -281,8 +275,6 @@ impl CredSource for AppCreds {
         Creds { dir: &self.dir, s: &Keyring, cli: &RealGhCli }.ado(org)
     }
 }
-
-// ---------- 指令 ----------
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -354,7 +346,7 @@ pub async fn gh_login_wait<R: tauri::Runtime>(app: tauri::AppHandle<R>, flow: St
         if let Ok(mut f) = flows().lock() {
             f.remove(&flow);
         }
-        add_token(&dir, &Keyring, &http::Reqwest, &result?, "kumiko")
+        add_token(&dir, &Keyring, &http::Reqwest, &result?, AccountSource::Kumiko)
     })
     .await
 }

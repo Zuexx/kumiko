@@ -1,5 +1,3 @@
-//! GitHub 的 HTTP 層：`GhHttp` 介面（測試可替換）、狀態對應與 device flow 輪詢。
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
@@ -14,15 +12,12 @@ const TOKEN_URL: &str = "https://github.com/login/oauth/access_token";
 pub struct Res {
     pub status: u16,
     pub body: String,
-    /// `Link` 標頭裡 `rel="next"` 的網址
     pub next: Option<String>,
 }
 
 pub trait GhHttp: Send + Sync {
-    /// 連線失敗回 `GH_NET`
     fn get(&self, url: &str, token: &str) -> Result<Res, String>;
     fn post_form(&self, url: &str, form: &[(&str, &str)]) -> Result<Res, String>;
-    /// 帶權杖的 JSON 請求（GET／POST／PUT／DELETE）；有 body 時以 JSON 送出
     fn send(&self, _method: &str, _url: &str, _token: &str, _body: Option<&Value>) -> Result<Res, String> {
         Err("GH_NET".into())
     }
@@ -46,7 +41,6 @@ fn finish(res: reqwest::blocking::Response) -> Result<Res, String> {
         .get("link")
         .and_then(|v| v.to_str().ok())
         .and_then(parse_next);
-    // 錯誤不帶原始訊息，避免網址或標頭外洩
     let body = res.text().map_err(|_| "GH_NET".to_string())?;
     Ok(Res { status, body, next })
 }
@@ -90,7 +84,6 @@ impl GhHttp for Reqwest {
     }
 }
 
-/// 取 `Link` 標頭裡 `rel="next"` 的網址
 pub fn parse_next(link: &str) -> Option<String> {
     link.split(',').find_map(|part| {
         let (url, params) = part.split_once(';')?;
@@ -110,7 +103,6 @@ pub(crate) fn server_message(body: &str) -> Option<String> {
         .map(String::from)
 }
 
-/// GET 並把狀態對應成固定錯誤碼；成功回 (JSON, 下一頁網址)
 pub fn get_json(http: &dyn GhHttp, url: &str, token: &str) -> Result<(Value, Option<String>), String> {
     let res = http.get(url, token)?;
     if res.status == 401 {
@@ -123,12 +115,10 @@ pub fn get_json(http: &dyn GhHttp, url: &str, token: &str) -> Result<(Value, Opt
     Ok((v, res.next))
 }
 
-/// 把非 2xx 狀態對應成固定錯誤碼；2xx 回 None
 pub(crate) fn status_error(res: &Res) -> Option<String> {
     match res.status {
         200..=299 => None,
         401 => Some("GH_AUTH_EXPIRED".into()),
-        // 403 也可能是次數上限：照 GitHub 的說法顯示，不要誤導成沒權限
         403 if server_message(&res.body).is_some_and(|m| m.to_lowercase().contains("rate limit")) => server_message(&res.body),
         403 | 404 => Some("GH_NO_ACCESS".into()),
         409 => Some("GH_STALE".into()),
@@ -136,7 +126,6 @@ pub(crate) fn status_error(res: &Res) -> Option<String> {
     }
 }
 
-/// 帶權杖的 JSON 請求並對應狀態；成功回 (JSON, 下一頁網址)，空回應（204）為 `Null`
 pub fn call_json(
     http: &dyn GhHttp,
     method: &str,
@@ -155,7 +144,6 @@ pub fn call_json(
     Ok((v, res.next))
 }
 
-/// GraphQL 查詢；回 `data`。權限不足（FORBIDDEN／NOT_FOUND）回 `GH_NO_ACCESS`
 pub fn graphql(http: &dyn GhHttp, token: &str, query: &str, vars: Value) -> Result<Value, String> {
     let body = serde_json::json!({ "query": query, "variables": vars });
     let res = http.send("POST", &format!("{API}/graphql"), token, Some(&body))?;
@@ -185,7 +173,6 @@ pub fn me(http: &dyn GhHttp, token: &str) -> Result<User, String> {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceCode {
-    /// 不送前端
     #[serde(skip_serializing, alias = "device_code")]
     pub device_code: String,
     #[serde(alias = "user_code")]
@@ -240,21 +227,18 @@ pub fn poll_once(http: &dyn GhHttp, device_code: &str) -> Result<Poll, String> {
     }
 }
 
-/// 連不上或伺服器 5xx：可能只是一時的
-fn transient(e: &str) -> bool {
+fn may_be_temporary(e: &str) -> bool {
     e == "GH_NET" || [verbatim!("GitHub 回應 5"), "GitHub responded 5"].iter().any(|p| e.strip_prefix(p).is_some_and(|r| r.len() == 2))
 }
 
-/// 連續幾次一時的失敗之內仍繼續輪詢
-const MAX_TRANSIENT: u32 = 3;
+const MAX_TEMPORARY_FAILURES_IN_A_ROW: u32 = 3;
 
-/// 輪詢到取得權杖為止。`now` 回傳開始等待後經過的秒數
 pub fn wait_token(
     http: &dyn GhHttp,
     code: &DeviceCode,
     sleep: &dyn Fn(u64),
     cancelled: &dyn Fn() -> bool,
-    now: &dyn Fn() -> u64,
+    seconds_since_start: &dyn Fn() -> u64,
 ) -> Result<String, String> {
     let mut interval = code.interval;
     let mut failures = 0;
@@ -262,7 +246,7 @@ pub fn wait_token(
         if cancelled() {
             return Err("CANCELLED".into());
         }
-        if now() >= code.expires_in {
+        if seconds_since_start() >= code.expires_in {
             return Err("GH_DEVICE_EXPIRED".into());
         }
         sleep(interval);
@@ -270,7 +254,7 @@ pub fn wait_token(
             return Err("CANCELLED".into());
         }
         let poll = match poll_once(http, &code.device_code) {
-            Err(e) if transient(&e) && failures < MAX_TRANSIENT => {
+            Err(e) if may_be_temporary(&e) && failures < MAX_TEMPORARY_FAILURES_IN_A_ROW => {
                 failures += 1;
                 continue;
             }

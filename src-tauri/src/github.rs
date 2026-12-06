@@ -1,5 +1,3 @@
-//! GitHub 相關的純函式：判斷遠端網址、GraphQL 查詢與回應解析、gh 寫入指令的參數。
-
 use crate::ado_pr::{AdoPrInfo, PrThread};
 use serde::Serialize;
 use serde_json::Value;
@@ -12,13 +10,11 @@ pub struct RepoId {
 }
 
 impl RepoId {
-    /// gh -R 用的 HOST/OWNER/REPO
     pub fn slug(&self) -> String {
         format!("{}/{}/{}", self.host, self.owner, self.name)
     }
 }
 
-/// 從遠端網址取出 GitHub 儲存庫；不是 GitHub（主機名稱不含 github）回傳 None。
 pub fn parse_remote(url: &str) -> Option<RepoId> {
     let u = url.trim();
     let scheme = ["https://", "http://", "ssh://", "git://"].iter().find_map(|p| u.strip_prefix(p));
@@ -27,7 +23,6 @@ pub fn parse_remote(url: &str) -> Option<RepoId> {
         let host = hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h);
         (host.split(':').next()?, path)
     } else {
-        // scp 形式：git@github.com:owner/repo.git
         let (hostpart, path) = u.split_once(':')?;
         (hostpart.rsplit_once('@').map_or(hostpart, |(_, h)| h), path)
     };
@@ -55,7 +50,6 @@ pub fn s(v: &Value, k: &str) -> String {
     v[k].as_str().unwrap_or("").to_string()
 }
 
-/// 帳號被刪掉時 GitHub 回傳 null，顯示成 ghost
 pub fn person(v: &Value) -> Person {
     if v.is_null() {
         return Person { login: "ghost".into(), avatar: String::new() };
@@ -67,7 +61,6 @@ pub fn nodes(v: &Value) -> &[Value] {
     v["nodes"].as_array().map(|a| a.as_slice()).unwrap_or(&[])
 }
 
-/// 解析 gh api graphql 的輸出，有錯誤時回傳第一個錯誤訊息。
 pub fn data(raw: &str) -> Result<Value, String> {
     let v: Value = serde_json::from_str(raw).map_err(|e| trf!("看不懂 GitHub 的回應：{e}", "Can't read GitHub's response: {e}"))?;
     if let Some(msg) = v["errors"][0]["message"].as_str() {
@@ -99,10 +92,8 @@ pub struct GhRepo {
     pub owner: String,
     pub name: String,
     pub default_branch: String,
-    /// 儲存庫允許的合併方式：merge／squash／rebase
     pub merge_ways: Vec<String>,
     pub auto_merge: bool,
-    /// 目前登入的帳號
     pub viewer: String,
 }
 
@@ -131,7 +122,6 @@ pub fn list_query() -> String {
     format!("query($owner:String!,$name:String!){{repository(owner:$owner,name:$name){{pullRequests(states:OPEN,first:50,orderBy:{{field:UPDATED_AT,direction:DESC}}){{nodes{{number title url isDraft updatedAt author{{login avatarUrl}} headRefName baseRefName isCrossRepository reviewDecision mergeable mergeStateStatus autoMergeRequest{{enabledAt}} viewerDidAuthor reviewRequests(first:20){{nodes{{requestedReviewer{{... on User{{login}}}}}}}} commits(last:1){{nodes{{commit{{{ROLLUP}}}}}}}}}}}}}}}")
 }
 
-/// 一項檢查的結果：ok 通過、bad 失敗、run 執行中或等待、skip 略過（不算進總數）
 pub fn check_state(n: &Value) -> &'static str {
     if n["__typename"].as_str() == Some("StatusContext") {
         return match n["state"].as_str() {
@@ -150,7 +140,6 @@ pub fn check_state(n: &Value) -> &'static str {
     }
 }
 
-/// PR 最後一個提交的檢查清單；沒有檢查時是空的
 pub fn rollup<'a>(pr: &'a Value, field: &str) -> &'a [Value] {
     nodes(&pr[field]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"])
 }
@@ -166,20 +155,14 @@ pub struct PrSummary {
     pub author: Person,
     pub head: String,
     pub base: String,
-    /// 來自分叉：head 分支不在這個儲存庫
     pub cross_repo: bool,
-    /// APPROVED／CHANGES_REQUESTED／REVIEW_REQUIRED
     pub review_decision: Option<String>,
-    /// 被要求審查的帳號
     pub requested: Vec<String>,
-    /// MERGEABLE／CONFLICTING／UNKNOWN
     pub mergeable: String,
-    /// GitHub 的 mergeStateStatus：CLEAN／BLOCKED／BEHIND／DIRTY／UNSTABLE／HAS_HOOKS／DRAFT／UNKNOWN
     pub merge_state: String,
     pub auto_merge: bool,
     pub viewer_is_author: bool,
     pub checks: Vec<String>,
-    /// Azure DevOps 專屬資料；GitHub 為 None（序列化時省略）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ado: Option<AdoPrInfo>,
 }
@@ -222,7 +205,6 @@ pub struct PrComment {
     pub author: Person,
     pub body: String,
     pub at: String,
-    /// 行內留言的檔案與行號；一般留言為 None
     pub path: Option<String>,
     pub line: Option<u64>,
 }
@@ -230,7 +212,6 @@ pub struct PrComment {
 #[derive(Serialize, Debug)]
 pub struct PrReview {
     pub author: Person,
-    /// APPROVED／CHANGES_REQUESTED／COMMENTED／DISMISSED
     pub state: String,
     pub body: String,
     pub at: String,
@@ -252,7 +233,6 @@ pub struct PrCheck {
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
     pub url: Option<String>,
-    /// GitHub Actions 的工作流程執行編號，重跑失敗的檢查用
     pub run_id: Option<u64>,
 }
 
@@ -265,7 +245,6 @@ pub struct PrDetail {
     pub reviews: Vec<PrReview>,
     pub commits: Vec<PrCommit>,
     pub checks: Vec<PrCheck>,
-    /// Azure DevOps 的討論串；GitHub 為空
     pub threads: Vec<PrThread>,
 }
 
@@ -333,11 +312,9 @@ pub fn parse_detail(d: &Value) -> PrDetail {
 #[derive(Serialize, Debug)]
 pub struct PrFile {
     pub path: String,
-    /// added／modified／removed／renamed …
     pub status: String,
     pub additions: u64,
     pub deletions: u64,
-    /// 大檔或二進位檔 GitHub 不給 patch
     pub patch: Option<String>,
 }
 
@@ -358,8 +335,7 @@ pub fn parse_file(v: &Value) -> PrFile {
     }
 }
 
-/// --jq '.[]' 讓每個檔案一行 JSON，分頁也不用合併陣列
-pub fn parse_files(raw: &str) -> Result<Vec<PrFile>, String> {
+pub fn parse_files_one_json_per_line(raw: &str) -> Result<Vec<PrFile>, String> {
     raw.lines()
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
@@ -385,7 +361,6 @@ pub fn create_args(id: &RepoId, head: &str, base: &str, title: &str, draft: bool
     a
 }
 
-/// 故意不支援 --delete-branch：它會刪本機分支並切換，動到使用者的工作目錄
 pub fn merge_args(id: &RepoId, n: u64, way: &str, auto: bool) -> Result<Vec<String>, String> {
     let flag = match way {
         "merge" => "--merge",
@@ -441,7 +416,6 @@ pub fn rerun_args(id: &RepoId, run_id: u64) -> Vec<String> {
     vec!["run".into(), "rerun".into(), run_id.to_string(), "-R".into(), id.slug(), "--failed".into()]
 }
 
-/// gh pr create 最後一行印出新 PR 的網址
-pub fn pr_number_from_url(out: &str) -> Option<u64> {
+pub fn pr_number_from_last_url_line(out: &str) -> Option<u64> {
     out.lines().rev().find_map(|l| l.trim().rsplit_once("/pull/").and_then(|(_, n)| n.parse().ok()))
 }

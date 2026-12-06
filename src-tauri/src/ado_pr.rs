@@ -1,5 +1,3 @@
-//! Azure DevOps 的 PR 讀取：清單、詳情、討論串、原則評估與頭像。
-
 use crate::accounts::account_for;
 use crate::ado::{web_pr_url, AdoId};
 use crate::ado_http::{call, Http};
@@ -27,12 +25,52 @@ pub struct AdoVote {
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct AdoPolicy {
     pub name: String,
-    /// reviewers／build／other
-    pub kind: String,
-    /// ok／run／bad／na
-    pub state: String,
+    pub kind: PolicyKind,
+    pub state: PolicyState,
     pub blocking: bool,
     pub url: Option<String>,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PolicyKind {
+    Reviewers,
+    Build,
+    Other,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PolicyState {
+    Ok,
+    Run,
+    Bad,
+    Na,
+}
+
+impl PolicyState {
+    fn as_check_state(self) -> &'static str {
+        match self {
+            PolicyState::Ok => "ok",
+            PolicyState::Run => "run",
+            PolicyState::Bad => "bad",
+            PolicyState::Na => "skip",
+        }
+    }
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ThreadStatus {
+    Active,
+    Resolved,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum LineSide {
+    New,
+    Old,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -57,12 +95,10 @@ pub struct ThreadComment {
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct PrThread {
     pub id: u64,
-    /// active／resolved
-    pub status: String,
+    pub status: ThreadStatus,
     pub system: bool,
     pub path: Option<String>,
-    /// new／old
-    pub side: Option<String>,
+    pub side: Option<LineSide>,
     pub start: Option<u32>,
     pub end: Option<u32>,
     pub comments: Vec<ThreadComment>,
@@ -72,8 +108,7 @@ pub fn ado_person(v: &Value) -> Person {
     Person { login: s(v, "displayName"), avatar: format!("ado:{}", s(v, "imageUrl")) }
 }
 
-/// 來自分叉儲存庫的 PR（來源分支不在 origin）
-fn is_fork(pr: &Value) -> bool {
+fn is_from_fork(pr: &Value) -> bool {
     !pr["forkSource"].is_null()
 }
 
@@ -81,7 +116,6 @@ fn strip_ref(r: &str) -> String {
     r.strip_prefix("refs/heads/").unwrap_or(r).to_string()
 }
 
-/// 原則評估轉成 AdoPolicy；`org`／`project` 用來組建置結果網址
 pub fn parse_policies(v: &Value, id: &AdoId) -> Vec<AdoPolicy> {
     v["value"]
         .as_array()
@@ -91,15 +125,15 @@ pub fn parse_policies(v: &Value, id: &AdoId) -> Vec<AdoPolicy> {
         .map(|e| {
             let ty = &e["configuration"]["type"];
             let kind = match ty["id"].as_str() {
-                Some(REVIEWERS_TYPE) => "reviewers",
-                Some(BUILD_TYPE) => "build",
-                _ => "other",
+                Some(REVIEWERS_TYPE) => PolicyKind::Reviewers,
+                Some(BUILD_TYPE) => PolicyKind::Build,
+                _ => PolicyKind::Other,
             };
             let state = match e["status"].as_str() {
-                Some("approved") => "ok",
-                Some("running") | Some("queued") => "run",
-                Some("rejected") | Some("broken") => "bad",
-                _ => "na",
+                Some("approved") => PolicyState::Ok,
+                Some("running") | Some("queued") => PolicyState::Run,
+                Some("rejected") | Some("broken") => PolicyState::Bad,
+                _ => PolicyState::Na,
             };
             let url = e["context"]["buildId"].as_u64().map(|b| {
                 format!(
@@ -110,8 +144,8 @@ pub fn parse_policies(v: &Value, id: &AdoId) -> Vec<AdoPolicy> {
             });
             AdoPolicy {
                 name: s(ty, "displayName"),
-                kind: kind.into(),
-                state: state.into(),
+                kind,
+                state,
                 blocking: e["configuration"]["isBlocking"].as_bool().unwrap_or(false),
                 url,
             }
@@ -119,7 +153,6 @@ pub fn parse_policies(v: &Value, id: &AdoId) -> Vec<AdoPolicy> {
         .collect()
 }
 
-/// 「Require a merge strategy」設定換成 Kumiko 的合併方式名稱；沒有這條原則時四種全給
 pub fn merge_ways(v: &Value) -> Vec<String> {
     let all = ["merge", "squash", "rebase", "semilinear"];
     let Some(settings) = v["value"].as_array().and_then(|a| {
@@ -137,7 +170,7 @@ pub fn merge_ways(v: &Value) -> Vec<String> {
 }
 
 fn build_state(policies: &[AdoPolicy]) -> Vec<String> {
-    policies.iter().filter(|p| p.kind == "build" && p.state != "na").map(|p| p.state.clone()).collect()
+    policies.iter().filter(|p| p.kind == PolicyKind::Build && p.state != PolicyState::Na).map(|p| p.state.as_check_state().to_string()).collect()
 }
 
 pub fn parse_summary(pr: &Value, policies: &Value, id: &AdoId, viewer: &str) -> PrSummary {
@@ -164,7 +197,7 @@ pub fn parse_summary(pr: &Value, policies: &Value, id: &AdoId, viewer: &str) -> 
         author: ado_person(&pr["createdBy"]),
         head: strip_ref(&s(pr, "sourceRefName")),
         base: strip_ref(&s(pr, "targetRefName")),
-        cross_repo: is_fork(pr),
+        cross_repo: is_from_fork(pr),
         review_decision: None,
         requested: votes.iter().filter(|v| v.vote == 0).map(|v| v.id.clone()).collect(),
         mergeable: if conflicts { "CONFLICTING" } else { "MERGEABLE" }.into(),
@@ -207,23 +240,23 @@ pub fn parse_threads(v: &Value) -> Vec<PrThread> {
             let is_system = |c: &Value| c["commentType"].as_str() == Some("system");
             let system = is_system(t) || raw.first().is_some_and(|c| is_system(c));
             let status = match t["status"].as_str() {
-                Some("fixed") | Some("closed") | Some("wontFix") | Some("byDesign") => "resolved",
-                _ => "active",
+                Some("fixed") | Some("closed") | Some("wontFix") | Some("byDesign") => ThreadStatus::Resolved,
+                _ => ThreadStatus::Active,
             };
             let ctx = &t["threadContext"];
             let (side, start, end) = if !ctx["rightFileStart"].is_null() {
-                ("new", &ctx["rightFileStart"], &ctx["rightFileEnd"])
+                (LineSide::New, &ctx["rightFileStart"], &ctx["rightFileEnd"])
             } else {
-                ("old", &ctx["leftFileStart"], &ctx["leftFileEnd"])
+                (LineSide::Old, &ctx["leftFileStart"], &ctx["leftFileEnd"])
             };
             let line = |p: &Value| p["line"].as_u64().map(|n| n as u32);
             let located = line(start).is_some();
             PrThread {
                 id: t["id"].as_u64().unwrap_or(0),
-                status: status.into(),
+                status,
                 system,
                 path: ctx["filePath"].as_str().map(|p| p.strip_prefix('/').unwrap_or(p).to_string()),
-                side: located.then(|| side.to_string()),
+                side: located.then_some(side),
                 start: line(start),
                 end: line(end).or_else(|| line(start)),
                 comments: raw
@@ -244,7 +277,7 @@ fn policy_checks(pol: &[AdoPolicy]) -> Vec<PrCheck> {
     pol.iter()
         .map(|p| PrCheck {
             name: p.name.clone(),
-            state: if p.state == "na" { "skip".into() } else { p.state.clone() },
+            state: p.state.as_check_state().into(),
             started_at: None,
             completed_at: None,
             url: p.url.clone(),
@@ -287,8 +320,7 @@ fn policies_url(id: &AdoId, project_id: &str, number: u64) -> String {
     )
 }
 
-/// 沒有權限或沒設定原則（ADO_SCOPE／ADO_NOT_FOUND）視為沒有原則；其他錯誤照傳
-fn policies_or_empty(http: &dyn Http, url: &str) -> Result<Value, String> {
+fn policies_or_none_when_forbidden_or_unset(http: &dyn Http, url: &str) -> Result<Value, String> {
     match call(http, "GET", url, None) {
         Err(e) if e == "ADO_SCOPE" || e == "ADO_NOT_FOUND" => Ok(Value::Null),
         other => other,
@@ -305,12 +337,11 @@ pub fn list_with(http: &dyn Http, dir: &Path, id: &AdoId) -> Result<Vec<PrSummar
     let mut pols = vec![];
     for pr in prs.iter().take(LIST_LIMIT) {
         let url = policies_url(id, &s(&pr["repository"]["project"], "id"), pr["pullRequestId"].as_u64().unwrap_or(0));
-        pols.push(policies_or_empty(http, &url)?);
+        pols.push(policies_or_none_when_forbidden_or_unset(http, &url)?);
     }
     Ok(parse_list(&list, &pols, id, &viewer_of(dir, id)))
 }
 
-/// PR 最新一輪的編號；沒有任何一輪回 None
 fn latest_iteration(http: &dyn Http, id: &AdoId, number: u64) -> Result<Option<u64>, String> {
     let iters = call(http, "GET", &id.api(&format!("pullrequests/{number}/iterations")), None)?;
     Ok(iters["value"].as_array().map(|a| a.as_slice()).unwrap_or(&[]).iter().filter_map(|i| i["id"].as_u64()).max())
@@ -318,25 +349,21 @@ fn latest_iteration(http: &dyn Http, id: &AdoId, number: u64) -> Result<Option<u
 
 pub fn detail_with(http: &dyn Http, id: &AdoId, number: u64) -> Result<PrDetail, String> {
     let pr = call(http, "GET", &id.api(&format!("pullrequests/{number}")), None)?;
-    // 位置追蹤到最新一輪、對合併基點（第 0 輪），和本機算的差異一致
-    let threads_path = match latest_iteration(http, id, number)? {
+    let threads_positioned_like_the_local_diff_against_merge_base = match latest_iteration(http, id, number)? {
         Some(it) => format!("pullrequests/{number}/threads?$iteration={it}&$baseIteration=0"),
         None => format!("pullrequests/{number}/threads"),
     };
-    let threads = call(http, "GET", &id.api(&threads_path), None)?;
-    let pol = policies_or_empty(http, &policies_url(id, &s(&pr["repository"]["project"], "id"), number))?;
+    let threads = call(http, "GET", &id.api(&threads_positioned_like_the_local_diff_against_merge_base), None)?;
+    let pol = policies_or_none_when_forbidden_or_unset(http, &policies_url(id, &s(&pr["repository"]["project"], "id"), number))?;
     let commits = call(http, "GET", &id.api(&format!("pullrequests/{number}/commits")), None)?;
     Ok(parse_detail(&pr, &threads, &pol, &commits, id))
 }
 
-/// 頭像大小上限
 pub const AVATAR_MAX: usize = 1024 * 1024;
 
-/// 下載頭像並轉成 data URL；網址不是 Azure DevOps 就拒絕。
-/// 回應不是圖片（常是 203 登入頁）視為權杖失效。
 pub fn avatar_with(http: &dyn Http, url: &str) -> Result<String, String> {
     let u = crate::ado::avatar_url(url).ok_or(tr!("不是 Azure DevOps 的網址", "Not an Azure DevOps URL"))?;
-    let (ct, data) = http.bytes(u.as_str())?;
+    let (ct, data) = http.image_with_content_type(u.as_str())?;
     let ct = ct.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     if !ct.starts_with("image/") {
         return Err("ADO_AUTH".into());
@@ -359,9 +386,8 @@ fn has_commit(repo: &str, sha: &str) -> bool {
     git(repo, &["cat-file", "-e", &format!("{sha}^{{commit}}")]).is_ok()
 }
 
-/// `--raw -z` 與 `--numstat -z` 的結果合成檔案清單（兩者順序相同）
-fn parse_changes(raw: &str, numstat: &str, patches: &[Option<String>]) -> Vec<PrFile> {
-    let mut entries: Vec<(String, String)> = vec![]; // (status, path)
+fn zip_raw_and_numstat_in_same_order(raw: &str, numstat: &str, patches: &[Option<String>]) -> Vec<PrFile> {
+    let mut status_and_path: Vec<(String, String)> = vec![];
     let mut it = raw.split('\0').filter(|t| !t.is_empty());
     while let Some(head) = it.next() {
         let code = head.rsplit(' ').next().unwrap_or("");
@@ -375,7 +401,7 @@ fn parse_changes(raw: &str, numstat: &str, patches: &[Option<String>]) -> Vec<Pr
             Some('C') => "copied",
             _ => "modified",
         };
-        entries.push((status.into(), path.into()));
+        status_and_path.push((status.into(), path.into()));
     }
     let mut counts: Vec<(u64, u64)> = vec![];
     let mut it = numstat.split('\0').filter(|t| !t.is_empty());
@@ -389,7 +415,7 @@ fn parse_changes(raw: &str, numstat: &str, patches: &[Option<String>]) -> Vec<Pr
         }
         counts.push((add, del));
     }
-    entries
+    status_and_path
         .into_iter()
         .enumerate()
         .map(|(i, (status, path))| {
@@ -399,8 +425,7 @@ fn parse_changes(raw: &str, numstat: &str, patches: &[Option<String>]) -> Vec<Pr
         .collect()
 }
 
-/// 依 `diff --git` 切開，每個檔案只留 `@@` 起的內容（與 GitHub 的 patch 一樣）；沒有 hunk（二進位、純改名）為 None
-fn split_patches(diff: &str) -> Vec<Option<String>> {
+fn hunks_per_file_like_github_patch(diff: &str) -> Vec<Option<String>> {
     let mut out: Vec<Option<String>> = vec![];
     let mut cur: Option<Vec<&str>> = None;
     let flush = |c: Option<Vec<&str>>, out: &mut Vec<Option<String>>| {
@@ -421,8 +446,6 @@ fn split_patches(diff: &str) -> Vec<Option<String>> {
     out
 }
 
-/// 在本機用 git 算 PR 的檔案差異（ADO 沒有適合的 API）。
-/// 提交不在本機（來源分支已被更新或刪除）回 `ADO_SOURCE_GONE`。
 pub(crate) fn local_files(
     repo: &str,
     remote: &str,
@@ -439,12 +462,10 @@ pub(crate) fn local_files(
         return Err("ADO_SOURCE_GONE".into());
     }
     git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", target])?;
-    // 來源分支可能已被刪除：失敗就當作提交不在本機，交給後面的檢查判斷
-    let _ = git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", source]);
+    let _source_branch_may_be_deleted = git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", source]);
     if !has_commit(repo, source_sha) || !has_commit(repo, target_sha) {
-        // 盡力而為：PR 的合併預覽參考也許還留著來源提交
-        let spec = format!("+refs/pull/{number}/merge:refs/kumiko/pr/{number}");
-        let _ = git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &spec]);
+        let merge_preview_ref_may_still_hold_source = format!("+refs/pull/{number}/merge:refs/kumiko/pr/{number}");
+        let _ = git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &merge_preview_ref_may_still_hold_source]);
         if !has_commit(repo, source_sha) || !has_commit(repo, target_sha) {
             return Err("ADO_SOURCE_GONE".into());
         }
@@ -458,8 +479,8 @@ pub(crate) fn local_files(
     };
     let raw = diff(&["--raw", "-z"])?;
     let numstat = diff(&["--numstat", "-z"])?;
-    let patches = split_patches(&diff(&[])?);
-    Ok(parse_changes(&raw, &numstat, &patches))
+    let patches = hunks_per_file_like_github_patch(&diff(&[])?);
+    Ok(zip_raw_and_numstat_in_same_order(&raw, &numstat, &patches))
 }
 
 pub fn files_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number: u64) -> Result<Vec<PrFile>, String> {
@@ -474,8 +495,6 @@ pub fn files_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number:
         &s(&pr["lastMergeTargetCommit"], "commitId"),
     )
 }
-
-// ---------- 寫入 ----------
 
 pub fn unsupported() -> &'static str { tr!("Azure DevOps 不支援這個操作", "Azure DevOps doesn't support this action") }
 pub fn no_auto() -> &'static str { tr!("Azure DevOps 的自動完成還不支援", "Azure DevOps auto-complete isn't supported yet") }
@@ -532,7 +551,6 @@ fn merge_strategy(way: &str) -> Option<&'static str> {
     }
 }
 
-/// 合併。提交編號從剛取的 PR 拿；前端帶來的 `expect_head` 與之不同就回 `ADO_STALE`，不送出合併。
 pub fn merge_with(http: &dyn Http, id: &AdoId, number: u64, way: &str, auto: bool, expect_head: Option<&str>) -> Result<(), String> {
     if auto {
         return Err(no_auto().into());
@@ -575,7 +593,6 @@ pub fn create_with(
     res["pullRequestId"].as_u64().ok_or_else(|| tr!("建立了 PR，但看不懂伺服器的回應", "The PR was created, but the server response couldn't be read").to_string())
 }
 
-/// 逐行留言：找出最新一輪與該檔案的 changeTrackingId，再開一個帶位置的討論串
 #[allow(clippy::too_many_arguments)]
 pub fn line_comment_with(
     http: &dyn Http,
@@ -606,7 +623,6 @@ pub fn line_comment_with(
         .find(|c| {
             let item = c["item"]["path"].as_str();
             let orig = c["originalPath"].as_str();
-            // 舊側的行屬於原本的路徑
             if prefix == "left" { orig.or(item) == Some(full.as_str()) } else { item == Some(full.as_str()) }
         })
         .and_then(|c| c["changeTrackingId"].as_u64())
@@ -627,7 +643,6 @@ pub fn line_comment_with(
     call(http, "POST", &id.api(&format!("pullrequests/{number}/threads")), Some(&data)).map(|_| ())
 }
 
-/// 搜尋人員（只留使用者，排除群組）
 pub fn search_people_with(http: &dyn Http, id: &AdoId, query: &str) -> Result<Vec<PersonHit>, String> {
     let q = query.trim();
     if q.is_empty() {
@@ -639,8 +654,7 @@ pub fn search_people_with(http: &dyn Http, id: &AdoId, query: &str) -> Result<Ve
         id.org
     );
     let res = match call(http, "GET", &url, None) {
-        // 權杖沒勾 Identity：vssps 回 401／203／403，但權杖本身可用（開 PR 沒問題）
-        Err(e) if e == "ADO_AUTH" || e == "ADO_SCOPE" => return people_from_prs(http, id, query.trim()),
+        Err(e) if e == "ADO_AUTH" || e == "ADO_SCOPE" => return people_from_recent_prs_without_identity_scope(http, id, query.trim()),
         r => r?,
     };
     let prop = |e: &Value, k: &str| e["properties"][k]["$value"].as_str().unwrap_or("").to_string();
@@ -661,8 +675,7 @@ pub fn search_people_with(http: &dyn Http, id: &AdoId, query: &str) -> Result<Ve
         .collect())
 }
 
-/// 從這個儲存庫最近的 PR（作者與審查者）找人，只需要 Code 權限；都找不到時回 ADO_IDENTITY_SCOPE
-fn people_from_prs(http: &dyn Http, id: &AdoId, query: &str) -> Result<Vec<PersonHit>, String> {
+fn people_from_recent_prs_without_identity_scope(http: &dyn Http, id: &AdoId, query: &str) -> Result<Vec<PersonHit>, String> {
     let list = call(http, "GET", &id.api("pullrequests?searchCriteria.status=all&$top=200"), None)?;
     let q = query.to_lowercase();
     let mut hits: Vec<PersonHit> = vec![];
@@ -684,11 +697,9 @@ fn people_from_prs(http: &dyn Http, id: &AdoId, query: &str) -> Result<Vec<Perso
     Ok(hits)
 }
 
-/// 取出 PR 的來源分支並切換過去（沒有本機分支就建立追蹤分支，有就快轉到 PR 最新的提交）。
-/// 分叉來的 PR 不取出：origin 上同名的分支不是 PR 的程式。
 pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number: u64) -> Result<(), String> {
     let pr = call(http, "GET", &id.api(&format!("pullrequests/{number}")), None)?;
-    if is_fork(&pr) {
+    if is_from_fork(&pr) {
         return Err(tr!("這個 PR 來自分叉的儲存庫，還不能在本機取出，請在瀏覽器查看", "This PR comes from a fork and can't be checked out locally yet; view it in the browser").into());
     }
     let source = s(&pr, "sourceRefName");
@@ -701,7 +712,6 @@ pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, numb
     if git(repo, &["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")]).is_ok() {
         git(repo, &["checkout", "--quiet", branch, "--"])?;
         let ancestor = |a: &str, b: &str| git(repo, &["merge-base", "--is-ancestor", a, b]).is_ok();
-        // 本機已包含 PR 最新的提交（或領先）就不動
         if !ancestor(&tracking, "HEAD") {
             if !ancestor("HEAD", &tracking) {
                 return Err(trf!("已切到 {branch}，但本機分支有自己的提交，沒有更新到 PR 最新的提交", "Switched to {branch}, but the local branch has its own commits, so it wasn't updated to the PR's latest commit"));
@@ -714,7 +724,6 @@ pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, numb
     Ok(())
 }
 
-/// ADO 專用的範本位置優先，其餘照 GitHub 的順序
 pub fn find_template(root: &Path) -> Option<String> {
     if let Ok(rd) = std::fs::read_dir(root.join(".azuredevops")) {
         for e in rd.flatten() {

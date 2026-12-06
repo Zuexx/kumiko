@@ -1,12 +1,9 @@
-// PR 整合的測試：純函式直接測；要呼叫 gh 的用假的 gh 腳本，記下參數與 stdin，不連 GitHub。
-
 use super::*;
 use crate::commands::tests::{commit_file, init_repo, sh, Tmp};
 use crate::gh::{locate, Gh, GH_MISSING};
 #[cfg(unix)]
 use crate::gh::GH_AUTH;
 
-/// 假的 gh：把參數一行一個寫進 args.txt、stdin 寫進 stdin.txt，印出 stdout／stderr 後以 code 結束。
 #[cfg(unix)]
 pub(crate) fn fake_gh(t: &Tmp, stdout: &str, code: i32, stderr: &str) -> Gh {
     use std::os::unix::fs::PermissionsExt;
@@ -36,8 +33,6 @@ pub(crate) fn gh_stdin(t: &Tmp) -> String {
 fn id() -> RepoId {
     RepoId { host: "github.com".into(), owner: "Zuexx".into(), name: "kumiko".into() }
 }
-
-// ---------- 遠端網址 ----------
 
 #[test]
 fn parse_remote_https_and_ssh_forms() {
@@ -75,8 +70,6 @@ fn parse_remote_rejects_non_github() {
     }
 }
 
-// ---------- 找 gh 與執行 ----------
-
 #[test]
 fn locate_finds_gh_on_path() {
     let t = Tmp::new();
@@ -94,8 +87,8 @@ fn locate_falls_back_to_extra_dirs() {
     std::fs::create_dir_all(&dir).unwrap();
     let exe = if cfg!(windows) { "gh.exe" } else { "gh" };
     std::fs::write(format!("{dir}/{exe}"), "").unwrap();
-    // PATH 只有 /usr/bin 這類系統目錄（從 Dock 啟動時的情況）
-    assert_eq!(locate(Some(t.path("empty").into()), &[dir.as_str()]), Some(std::path::Path::new(&dir).join(exe)));
+    let path_like_an_app_launched_from_the_dock = Some(t.path("empty").into());
+    assert_eq!(locate(path_like_an_app_launched_from_the_dock, &[dir.as_str()]), Some(std::path::Path::new(&dir).join(exe)));
     assert_eq!(locate(None, &[t.path("nothing").as_str()]), None);
 }
 
@@ -123,8 +116,6 @@ fn run_other_failure_returns_stderr_and_passes_stdin() {
     assert_eq!(gh_stdin(&t), "內文");
 }
 
-// ---------- GraphQL ----------
-
 #[test]
 fn data_returns_graphql_error_message() {
     assert_eq!(data(r#"{"data":null,"errors":[{"message":"壞掉了"}]}"#).unwrap_err(), "壞掉了");
@@ -147,8 +138,6 @@ fn parse_repo_reads_merge_ways_and_viewer() {
     assert!(r.auto_merge);
     assert_eq!(r.viewer, "Zuexx");
 }
-
-// ---------- gh_repo ----------
 
 #[test]
 fn gh_repo_without_github_origin_is_not_github() {
@@ -190,14 +179,12 @@ fn origin_url_prefers_origin_then_first_remote() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     assert_eq!(origin_url(&r), None);
-    sh(&r, &["remote", "add", "upstream", "https://github.com/a/up.git"]);
+    sh(&r, &["remote", "add", "backup", "https://github.com/a/up.git"]);
     assert_eq!(origin_url(&r).as_deref(), Some("https://github.com/a/up.git"));
     sh(&r, &["remote", "add", "origin", "https://github.com/a/mine.git"]);
     assert_eq!(origin_url(&r).as_deref(), Some("https://github.com/a/mine.git"));
     assert_eq!(remote_name(&r).as_deref(), Some("origin"));
 }
-
-// ---------- PR 清單 ----------
 
 #[test]
 fn check_state_maps_check_runs_and_statuses() {
@@ -248,8 +235,6 @@ fn pr_list_queries_open_prs_of_origin() {
     assert!(a.contains(&"name=kumiko".to_string()));
 }
 
-// ---------- PR 詳情 ----------
-
 #[test]
 fn parse_detail_reads_comments_reviews_and_inline() {
     let d = parse_detail(&data(include_str!("../tests/fixtures/detail.json")).unwrap());
@@ -285,8 +270,6 @@ fn pr_detail_passes_number() {
     assert!(gh_args(&t).contains(&"number=42".to_string()));
 }
 
-// ---------- 檔案、範本、本機提交 ----------
-
 #[test]
 fn files_args_use_paginate_and_jq() {
     assert_eq!(files_args(&id(), 42), ["api", "--hostname", "github.com", "--paginate", "--jq", ".[]", "repos/Zuexx/kumiko/pulls/42/files?per_page=100"]);
@@ -295,12 +278,12 @@ fn files_args_use_paginate_and_jq() {
 #[test]
 fn parse_files_keeps_missing_patch() {
     let raw = "{\"filename\":\"src/a.ts\",\"status\":\"modified\",\"additions\":3,\"deletions\":1,\"patch\":\"@@ -1 +1 @@\\n-a\\n+b\"}\n{\"filename\":\"logo.png\",\"status\":\"added\",\"additions\":0,\"deletions\":0}\n";
-    let f = parse_files(raw).unwrap();
+    let f = parse_files_one_json_per_line(raw).unwrap();
     assert_eq!(f.len(), 2);
     assert_eq!((f[0].path.as_str(), f[0].additions, f[0].deletions), ("src/a.ts", 3, 1));
     assert_eq!(f[0].patch.as_deref(), Some("@@ -1 +1 @@\n-a\n+b"));
     assert_eq!(f[1].patch, None);
-    assert!(parse_files("").unwrap().is_empty());
+    assert!(parse_files_one_json_per_line("").unwrap().is_empty());
 }
 
 #[test]
@@ -338,7 +321,6 @@ fn commits_local_prefers_remote_base() {
     sh(&remote, &["init", "-q", "--bare", "-b", "main"]);
     sh(&r, &["remote", "add", "origin", &remote]);
     sh(&r, &["push", "-q", "-u", "origin", "main"]);
-    // 本機 main 往前走但沒推送；PR 的 base 是遠端的 main
     commit_file(&r, "local.txt", "x\n", "本機 main 的新提交");
     sh(&r, &["checkout", "-q", "-b", "feat"]);
     commit_file(&r, "f.txt", "f\n", "功能");
@@ -346,15 +328,16 @@ fn commits_local_prefers_remote_base() {
     assert_eq!(c.len(), 2, "以 origin/main 為基準，本機 main 的新提交也會進 PR");
 }
 
-// ---------- 寫入 ----------
-
 #[test]
-fn merge_args_by_way_and_auto() {
+fn merge_args_by_way_and_auto_never_delete_the_branch_since_gh_would_switch_the_worktree() {
     let base = ["pr", "merge", "42", "-R", "github.com/Zuexx/kumiko"];
     assert_eq!(merge_args(&id(), 42, "merge", false).unwrap(), [&base[..], &["--merge"]].concat());
     assert_eq!(merge_args(&id(), 42, "squash", true).unwrap(), [&base[..], &["--squash", "--auto"]].concat());
     assert_eq!(merge_args(&id(), 42, "rebase", false).unwrap(), [&base[..], &["--rebase"]].concat());
     assert!(merge_args(&id(), 42, "octopus", false).is_err());
+    for way in ["merge", "squash", "rebase"] {
+        assert!(!merge_args(&id(), 42, way, true).unwrap().iter().any(|a| a.contains("delete-branch")));
+    }
     assert!(!merge_args(&id(), 42, "merge", false).unwrap().iter().any(|a| a.contains("delete")), "不能讓 gh 刪本機分支");
     assert_eq!(disable_auto_args(&id(), 42), [&base[..], &["--disable-auto"]].concat());
 }
@@ -383,9 +366,9 @@ fn other_write_args() {
 
 #[test]
 fn pr_number_from_create_output() {
-    assert_eq!(pr_number_from_url("https://github.com/Zuexx/kumiko/pull/43\n"), Some(43));
-    assert_eq!(pr_number_from_url("Warning: 1 uncommitted change\nhttps://github.com/Zuexx/kumiko/pull/7"), Some(7));
-    assert_eq!(pr_number_from_url("沒有網址"), None);
+    assert_eq!(pr_number_from_last_url_line("https://github.com/Zuexx/kumiko/pull/43\n"), Some(43));
+    assert_eq!(pr_number_from_last_url_line("Warning: 1 uncommitted change\nhttps://github.com/Zuexx/kumiko/pull/7"), Some(7));
+    assert_eq!(pr_number_from_last_url_line("沒有網址"), None);
 }
 
 #[cfg(unix)]
@@ -396,7 +379,6 @@ fn pr_create_pushes_first_and_sends_body_via_stdin() {
     let bare = t.path("remote.git");
     std::fs::create_dir_all(&bare).unwrap();
     sh(&bare, &["init", "-q", "--bare", "-b", "main"]);
-    // 抓取網址是 GitHub（判斷儲存庫用），推送網址指向本機的 bare（測推送）
     sh(&r, &["remote", "add", "origin", "https://github.com/Zuexx/kumiko.git"]);
     sh(&r, &["remote", "set-url", "--push", "origin", &bare]);
     sh(&r, &["checkout", "-q", "-b", "feat/x"]);
@@ -410,16 +392,24 @@ fn pr_create_pushes_first_and_sends_body_via_stdin() {
 }
 
 #[test]
+fn push_head_refuses_option_like_branch_names_before_running_git() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    sh(&r, &["remote", "add", "origin", &t.path("nowhere.git")]);
+    let err = push_head(&r, "--upload-pack=touch pwned").unwrap_err();
+    assert!(err == "分支名稱不正確" || err == "Invalid branch name", "{err}");
+    assert!(push_head(&r, "main").unwrap_err().contains("nowhere"));
+}
+
+#[test]
 fn https_github_com_only() {
     for url in ["https://github.com/zuexx/kumiko.git", "https://github.com/zuexx/kumiko", "HTTPS://GitHub.com/zuexx/kumiko", "https://user:tok@github.com/zuexx/kumiko.git", "https://github.com:443/zuexx/kumiko", "HTTPS://GITHUB.COM:443/zuexx/kumiko"] {
         assert!(is_https_github(url), "{url}");
     }
-    for url in ["git@github.com:zuexx/kumiko.git", "ssh://git@github.com/zuexx/kumiko.git", "http://github.com/zuexx/kumiko", "https://github.corp.com/a/b", "https://dev.azure.com/o/p/_git/r", "https://github.com.evil.io/a/b", "https://github.com:8443/a/b", ""] {
+    for url in ["git@github.com:zuexx/kumiko.git", "ssh://git@github.com/zuexx/kumiko.git", "http://github.com/zuexx/kumiko", "https://github.corp.com/a/b", "https://dev.azure.com/o/p/_git/r", "https://github.com.evil.io/a/b", "https://notgithub.com/a/b", "https://github.com:8443/a/b", ""] {
         assert!(!is_https_github(url), "{url}");
     }
 }
-
-// ---------- 路線判斷：Kumiko 帳號優先，沒有才用 gh ----------
 
 mod route {
     use super::*;
@@ -433,9 +423,8 @@ mod route {
     #[cfg(unix)]
     const REPO_JSON: &str = include_str!("../tests/fixtures/repo.json");
 
-    /// 寫入帳號檔；accounts＝(login, source)，第一個是使用中
-    fn write_accounts(dir: &std::path::Path, active: &str, accounts: &[(&str, &str)]) {
-        let list: Vec<_> = accounts
+    fn write_accounts(dir: &std::path::Path, active: &str, login_and_source: &[(&str, &str)]) {
+        let list: Vec<_> = login_and_source
             .iter()
             .map(|(l, src)| serde_json::json!({ "login": l, "avatar": "", "source": src, "invalid": false }))
             .collect();
@@ -501,15 +490,19 @@ mod route {
     }
 
     #[test]
-    fn route_expired_is_error() {
+    fn route_is_expired_when_kumiko_account_has_no_keyring_token() {
         let t = Tmp::new();
         let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
-        // Kumiko 登入但鑰匙圈沒有權杖
         let dir = tmp("route-exp");
         write_accounts(&dir, "a", &[("a", "kumiko")]);
         let e = gh_route(&dir, &MemSecrets::default(), &FakeCli::default(), &r).err().unwrap();
         assert_eq!(e, "GH_AUTH_EXPIRED");
-        // gh 來源拿不到權杖
+    }
+
+    #[test]
+    fn route_is_unavailable_when_gh_account_gives_no_token() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
         let dir = tmp("route-gone");
         write_accounts(&dir, "g", &[("g", "gh")]);
         let e = gh_route(&dir, &MemSecrets::default(), &FakeCli::default(), &r).err().unwrap();
@@ -547,11 +540,11 @@ mod route {
         write_accounts(&dir, "a", &[("a", "kumiko")]);
         let s = secrets(&[("a", "tok-a")]);
         let invalid = || state(&dir, &s, &FakeCli::default()).unwrap().accounts[0].invalid;
-        assert_eq!(api_call::<()>(&dir, "a", Err("GH_AUTH_EXPIRED".into())), Err("GH_AUTH_EXPIRED".into()));
+        assert_eq!(api_call_marking_account_validity::<()>(&dir, "a", Err("GH_AUTH_EXPIRED".into())), Err("GH_AUTH_EXPIRED".into()));
         assert!(invalid());
-        assert_eq!(api_call::<()>(&dir, "a", Err("GH_NET".into())), Err("GH_NET".into()));
+        assert_eq!(api_call_marking_account_validity::<()>(&dir, "a", Err("GH_NET".into())), Err("GH_NET".into()));
         assert!(invalid(), "other errors do not clear invalid");
-        assert_eq!(api_call(&dir, "a", Ok(5)), Ok(5));
+        assert_eq!(api_call_marking_account_validity(&dir, "a", Ok(5)), Ok(5));
         assert!(!invalid());
     }
 
@@ -574,7 +567,7 @@ mod route {
     }
 
     #[test]
-    fn forge_no_account_no_gh() {
+    fn forge_on_github_com_without_account_or_gh_is_no_account_but_enterprise_stays_missing() {
         let t = Tmp::new();
         let gh = Gh { program: t.path("no-such-gh").into() };
         let dir = tmp("forge-noacc");
@@ -584,7 +577,6 @@ mod route {
         let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
         let out = forge_repo_with(&gh, &r, &dir, &MemSecrets::default(), &mk, &cli, &http).unwrap();
         assert!(matches!(out, ForgeResult::GhNoAccount));
-        // Enterprise 維持 Missing
         let t2 = Tmp::new();
         let r2 = repo_at(&t2, "git@github.mycorp.com:team/app.git");
         let out = forge_repo_with(&gh, &r2, &dir, &MemSecrets::default(), &mk, &cli, &http).unwrap();
@@ -623,11 +615,10 @@ mod route {
         assert!(matches!(out, ForgeResult::GhAuth { login } if login == "a"));
     }
 
-    /// 記下哪一支被呼叫
     #[derive(Default)]
-    struct Hits(std::sync::Mutex<Vec<&'static str>>);
+    struct WhichRouteRan(std::sync::Mutex<Vec<&'static str>>);
 
-    impl Hits {
+    impl WhichRouteRan {
         fn hit(&self, w: &'static str) {
             self.0.lock().unwrap().push(w);
         }
@@ -636,7 +627,7 @@ mod route {
         }
     }
 
-    fn run_route(dir: &std::path::Path, s: &MemSecrets, repo: &str, api_result: Result<u8, String>, hits: &Hits) -> Result<u8, String> {
+    fn run_route(dir: &std::path::Path, s: &MemSecrets, repo: &str, api_result: Result<u8, String>, hits: &WhichRouteRan) -> Result<u8, String> {
         let http = Seq::new(vec![]);
         route(
             dir,
@@ -668,14 +659,14 @@ mod route {
         write_accounts(&dir, "a", &[("a", "kumiko")]);
         let s = secrets(&[("a", "tok-a")]);
         let invalid = || state(&dir, &s, &FakeCli::default()).unwrap().accounts[0].invalid;
-        let hits = Hits::default();
+        let hits = WhichRouteRan::default();
         assert_eq!(run_route(&dir, &s, &r, Ok(2), &hits), Ok(2));
         assert_eq!(hits.list(), ["api"]);
-        let hits = Hits::default();
+        let hits = WhichRouteRan::default();
         assert_eq!(run_route(&dir, &s, &r, Err("GH_AUTH_EXPIRED".into()), &hits), Err("GH_AUTH_EXPIRED".into()));
         assert_eq!(hits.list(), ["api"]);
         assert!(invalid());
-        assert_eq!(run_route(&dir, &s, &r, Ok(2), &Hits::default()), Ok(2));
+        assert_eq!(run_route(&dir, &s, &r, Ok(2), &WhichRouteRan::default()), Ok(2));
         assert!(!invalid());
     }
 
@@ -683,7 +674,7 @@ mod route {
     fn route_picks_gh_without_account() {
         let t = Tmp::new();
         let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
-        let hits = Hits::default();
+        let hits = WhichRouteRan::default();
         assert_eq!(run_route(&tmp("route-fn-gh"), &MemSecrets::default(), &r, Ok(2), &hits), Ok(3));
         assert_eq!(hits.list(), ["gh"]);
     }
@@ -694,7 +685,7 @@ mod route {
         let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
         let dir = tmp("route-fn-exp");
         write_accounts(&dir, "a", &[("a", "kumiko")]);
-        let hits = Hits::default();
+        let hits = WhichRouteRan::default();
         assert_eq!(run_route(&dir, &MemSecrets::default(), &r, Ok(2), &hits), Err("GH_AUTH_EXPIRED".into()));
         assert!(hits.list().is_empty());
     }
@@ -706,7 +697,7 @@ mod route {
         let dir = tmp("route-fn-ado");
         write_accounts(&dir, "a", &[("a", "kumiko")]);
         let s = secrets(&[("a", "tok-a")]);
-        let hits = Hits::default();
+        let hits = WhichRouteRan::default();
         assert_eq!(run_route(&dir, &s, &r, Ok(2), &hits), Ok(1));
         assert_eq!(hits.list(), ["ado"]);
     }

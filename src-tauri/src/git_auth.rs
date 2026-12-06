@@ -1,7 +1,3 @@
-//! 讓 Kumiko 自己跑的網路 git 指令帶上 Kumiko 的帳號：
-//! 用 GIT_CONFIG_* 環境變數只對那一次指令加憑證協助程式，不動任何全域設定。
-//! 權杖只放在 KUMIKO_CRED_* 環境變數，不進設定值、參數或錯誤訊息。
-
 use std::sync::OnceLock;
 
 pub struct Cred {
@@ -10,7 +6,6 @@ pub struct Cred {
 }
 
 pub trait CredSource: Send + Sync {
-    /// None＝沒有 GitHub 帳號；Err＝有帳號但拿不到權杖（錯誤碼）
     fn github(&self) -> Option<Result<Cred, String>>;
     fn ado(&self, org: &str) -> Option<Cred>;
 }
@@ -30,8 +25,7 @@ enum Kind {
     Ado(String),
 }
 
-/// https 網址的 (主機, 路徑)：scheme 不分大小寫，主機轉小寫、去掉帳密與 :443
-fn https_host(url: &str) -> Option<(String, &str)> {
+fn https_host_and_path(url: &str) -> Option<(String, &str)> {
     let u = url.trim();
     let rest = u.get(..8).filter(|p| p.eq_ignore_ascii_case("https://")).map(|_| &u[8..])?;
     let (hostpart, path) = rest.split_once('/').unwrap_or((rest, ""));
@@ -40,15 +34,13 @@ fn https_host(url: &str) -> Option<(String, &str)> {
     Some((host, path))
 }
 
-/// https://github.com 的遠端（主機名稱完全相符）
 pub(crate) fn is_https_github(url: &str) -> bool {
-    https_host(url).is_some_and(|(h, _)| h == "github.com")
+    https_host_and_path(url).is_some_and(|(h, _)| h == "github.com")
 }
 
-/// (憑證目標, 種類, 是否要比對路徑)；不是支援的 https 遠端回 None
-fn target_of(url: &str) -> Option<(String, Kind, bool)> {
+fn credential_target_kind_and_use_http_path(url: &str) -> Option<(String, Kind, bool)> {
     let u = url.trim();
-    let (host, path) = https_host(u)?;
+    let (host, path) = https_host_and_path(u)?;
     if host == "github.com" {
         return Some(("https://github.com".into(), Kind::Github, false));
     }
@@ -74,7 +66,7 @@ pub fn env_for(urls: &[String], src: &dyn CredSource) -> Vec<(String, String)> {
         cfg.push((format!("GIT_CONFIG_VALUE_{i}"), v));
     };
     for url in urls {
-        let Some((target, kind, use_path)) = target_of(url) else { continue };
+        let Some((target, kind, use_path)) = credential_target_kind_and_use_http_path(url) else { continue };
         if seen.contains(&target) {
             continue;
         }
@@ -84,7 +76,6 @@ pub fn env_for(urls: &[String], src: &dyn CredSource) -> Vec<(String, String)> {
         };
         let Some(cred) = cred else { continue };
         seen.push(target.clone());
-        // 有帳號但拿不到權杖：只清掉原本的協助程式，git 直接失敗，不會改用別的身分
         let Ok(cred) = cred else {
             push(&mut cfg, format!("credential.{target}.helper"), String::new());
             continue;
@@ -121,7 +112,6 @@ pub fn env_for(urls: &[String], src: &dyn CredSource) -> Vec<(String, String)> {
     out
 }
 
-/// 會連網的指令：回傳所有遠端的 url 與 pushurl；其他指令回 None
 pub fn net_urls(repo: &str, args: &[&str]) -> Option<Vec<String>> {
     if !matches!(args.first().copied(), Some("fetch" | "pull" | "push" | "ls-remote")) {
         return None;

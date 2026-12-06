@@ -1,5 +1,3 @@
-//! Azure DevOps 帳號：清單存 app 資料目錄的 accounts.json（不含權杖），權杖存系統鑰匙圈。
-
 use crate::ado::{org_url, parse_connection};
 use crate::ado_http::{call, Http, Reqwest};
 use crate::commands::blocking;
@@ -13,15 +11,12 @@ const FILE: &str = "accounts.json";
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
-    /// 目前只有 "ado"
     pub service: String,
     pub org: String,
     pub id: String,
     pub name: String,
     pub email: String,
-    /// 權杖到期日 YYYY-MM-DD
     pub expires: Option<String>,
-    /// 鑰匙圈沒有權杖；只給前端看，不寫回檔案
     #[serde(default)]
     pub missing: bool,
 }
@@ -59,8 +54,6 @@ impl Secrets for Keyring {
     }
 }
 
-/// 使用者填的組織轉成組織名稱：接受 `org`、`org/`、`dev.azure.com/org/...`、
-/// `https://user@dev.azure.com/org/...`、`org.visualstudio.com`；小寫
 pub fn normalize_org(input: &str) -> Option<String> {
     let s = input.trim();
     let s = ["https://", "http://"].iter().find_map(|p| s.get(..p.len()).filter(|h| h.eq_ignore_ascii_case(p)).map(|_| &s[p.len()..])).unwrap_or(s);
@@ -78,8 +71,7 @@ pub fn normalize_org(input: &str) -> Option<String> {
     ok.then_some(org)
 }
 
-/// 比對用：舊版可能存成 `org/` 之類，一律轉過再比
-fn same_org(stored: &str, org: &str) -> bool {
+fn same_org_even_if_stored_unnormalized(stored: &str, org: &str) -> bool {
     normalize_org(stored).is_some_and(|o| o == org)
 }
 
@@ -102,7 +94,6 @@ fn write_file(dir: &Path, list: &[Account]) -> Result<(), String> {
     std::fs::write(dir.join(FILE), text).map_err(|e| e.to_string())
 }
 
-/// 讀帳號清單；鑰匙圈沒有權杖（或讀取被拒）的帳號標 `missing`
 pub fn list(dir: &Path, s: &dyn Secrets) -> Result<Vec<Account>, String> {
     let mut accounts = read_file(dir)?;
     for a in &mut accounts {
@@ -111,7 +102,6 @@ pub fn list(dir: &Path, s: &dyn Secrets) -> Result<Vec<Account>, String> {
     Ok(accounts)
 }
 
-/// 先用權杖呼叫 connectionData 驗證，成功才存權杖與帳號；同組織覆蓋
 pub fn connect(
     dir: &Path,
     s: &dyn Secrets,
@@ -126,11 +116,10 @@ pub fn connect(
     let mut accounts = read_file(dir)?;
     s.set(&secret_key(&org), token)?;
     let account = Account { service: "ado".into(), org: org.clone(), id, name, email, expires, missing: false };
-    // 同組織的舊帳號（包括舊版存成 `org/` 的）換掉，舊權杖也清掉
-    for old in accounts.iter().filter(|a| a.org != org && same_org(&a.org, &org)) {
+    for old in accounts.iter().filter(|a| a.org != org && same_org_even_if_stored_unnormalized(&a.org, &org)) {
         let _ = s.delete(&secret_key(&old.org));
     }
-    accounts.retain(|a| !same_org(&a.org, &org));
+    accounts.retain(|a| !same_org_even_if_stored_unnormalized(&a.org, &org));
     accounts.push(account.clone());
     write_file(dir, &accounts)?;
     Ok(account)
@@ -139,7 +128,7 @@ pub fn connect(
 pub fn remove(dir: &Path, s: &dyn Secrets, org: &str) -> Result<(), String> {
     let raw = org.trim().to_ascii_lowercase();
     let norm = normalize_org(org);
-    let hit = |a: &Account| a.org == raw || norm.as_deref().is_some_and(|n| same_org(&a.org, n));
+    let hit = |a: &Account| a.org == raw || norm.as_deref().is_some_and(|n| same_org_even_if_stored_unnormalized(&a.org, n));
     let mut accounts = read_file(dir)?;
     s.delete(&secret_key(&raw))?;
     for a in accounts.iter().filter(|a| hit(a)) {
@@ -149,9 +138,7 @@ pub fn remove(dir: &Path, s: &dyn Secrets, org: &str) -> Result<(), String> {
     write_file(dir, &accounts)
 }
 
-/// 取出組織的權杖；沒帳號或沒權杖都是 `ADO_NO_ACCOUNT`
 pub fn token_for(dir: &Path, s: &dyn Secrets, org: &str) -> Result<String, String> {
-    // 權杖用帳號實際存的名稱當鑰匙（舊版可能是 `org/`）
     let Some(account) = account_for(dir, org) else {
         return Err("ADO_NO_ACCOUNT".into());
     };
@@ -163,7 +150,7 @@ pub fn token_for(dir: &Path, s: &dyn Secrets, org: &str) -> Result<String, Strin
 
 pub fn account_for(dir: &Path, org: &str) -> Option<Account> {
     let org = normalize_org(org)?;
-    read_file(dir).ok()?.into_iter().find(|a| same_org(&a.org, &org))
+    read_file(dir).ok()?.into_iter().find(|a| same_org_even_if_stored_unnormalized(&a.org, &org))
 }
 
 pub(crate) fn data_dir<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {

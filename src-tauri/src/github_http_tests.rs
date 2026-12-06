@@ -1,12 +1,9 @@
-// GitHub HTTP 層與 device flow 輪詢測試（用假的 GhHttp）。
-
 use crate::github_http::*;
 use std::cell::RefCell;
 use std::sync::Mutex;
 
 const USER: &str = include_str!("../tests/fixtures/gh_user.json");
 
-/// 依網址子字串依序回傳預設回應，並記錄請求
 type Rule = (String, Result<Res, String>);
 type Logged = (String, Vec<(String, String)>);
 
@@ -26,9 +23,8 @@ impl FakeGh {
         self.log.lock().unwrap().push((url.to_string(), form));
         let mut rules = self.rules.lock().unwrap();
         let i = rules.iter().position(|(k, _)| url.contains(k.as_str())).expect("no rule");
-        // 同一網址有多筆時依序用掉，最後一筆重複使用
-        let same = rules.iter().filter(|(k, _)| url.contains(k.as_str())).count();
-        if same > 1 { rules.remove(i).1 } else { rules[i].1.clone() }
+        let more_replies_queued_for_url = rules.iter().filter(|(k, _)| url.contains(k.as_str())).count() > 1;
+        if more_replies_queued_for_url { rules.remove(i).1 } else { rules[i].1.clone() }
     }
 }
 
@@ -59,8 +55,7 @@ const PENDING: &str = r#"{"error":"authorization_pending"}"#;
 const SLOW: &str = r#"{"error":"slow_down","interval":10}"#;
 const TOKEN: &str = r#"{"access_token":"gho_x","token_type":"bearer","scope":"repo"}"#;
 
-/// 跑 wait_token，回傳 (結果, sleep 收到的秒數)
-fn run(
+fn wait_token_and_seconds_slept(
     http: &FakeGh,
     c: &DeviceCode,
     now: &dyn Fn() -> u64,
@@ -141,7 +136,7 @@ fn poll_sends_grant_type() {
 #[test]
 fn wait_pending_then_token() {
     let http = FakeGh::new(vec![("access_token", ok(PENDING)), ("access_token", ok(PENDING)), ("access_token", ok(TOKEN))]);
-    let (r, slept) = run(&http, &code(5, 900), &|| 0, &|| false);
+    let (r, slept) = wait_token_and_seconds_slept(&http, &code(5, 900), &|| 0, &|| false);
     assert_eq!(r.unwrap(), "gho_x");
     assert_eq!(slept, vec![5, 5, 5]);
 }
@@ -149,18 +144,17 @@ fn wait_pending_then_token() {
 #[test]
 fn wait_slow_down_lengthens() {
     let http = FakeGh::new(vec![("access_token", ok(SLOW)), ("access_token", ok(TOKEN))]);
-    let (r, slept) = run(&http, &code(5, 900), &|| 0, &|| false);
+    let (r, slept) = wait_token_and_seconds_slept(&http, &code(5, 900), &|| 0, &|| false);
     assert_eq!(r.unwrap(), "gho_x");
     assert_eq!(slept, vec![5, 10]);
 }
 
 #[test]
-fn wait_expired() {
+fn wait_expired_by_github_or_past_expires_in_without_polling() {
     let http = FakeGh::new(vec![("access_token", ok(r#"{"error":"expired_token"}"#))]);
-    assert_eq!(run(&http, &code(5, 900), &|| 0, &|| false).0.unwrap_err(), "GH_DEVICE_EXPIRED");
-    // 時間已超過 expires_in：不再輪詢
+    assert_eq!(wait_token_and_seconds_slept(&http, &code(5, 900), &|| 0, &|| false).0.unwrap_err(), "GH_DEVICE_EXPIRED");
     let http = FakeGh::new(vec![("access_token", ok(TOKEN))]);
-    let (r, _) = run(&http, &code(5, 900), &|| 901, &|| false);
+    let (r, _) = wait_token_and_seconds_slept(&http, &code(5, 900), &|| 901, &|| false);
     assert_eq!(r.unwrap_err(), "GH_DEVICE_EXPIRED");
     assert!(http.log.lock().unwrap().is_empty());
 }
@@ -168,15 +162,24 @@ fn wait_expired() {
 #[test]
 fn wait_denied() {
     let http = FakeGh::new(vec![("access_token", ok(r#"{"error":"access_denied"}"#))]);
-    assert_eq!(run(&http, &code(5, 900), &|| 0, &|| false).0.unwrap_err(), "GH_DEVICE_DENIED");
+    assert_eq!(wait_token_and_seconds_slept(&http, &code(5, 900), &|| 0, &|| false).0.unwrap_err(), "GH_DEVICE_DENIED");
 }
 
 #[test]
 fn wait_cancelled() {
     let http = FakeGh::new(vec![("access_token", ok(TOKEN))]);
-    let (r, _) = run(&http, &code(5, 900), &|| 0, &|| true);
+    let (r, _) = wait_token_and_seconds_slept(&http, &code(5, 900), &|| 0, &|| true);
     assert_eq!(r.unwrap_err(), "CANCELLED");
     assert!(http.log.lock().unwrap().is_empty());
+}
+
+#[test]
+fn network_errors_never_echo_the_url_or_token() {
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let url = format!("http://{closed}/x?secret=URL-SECRET");
+    assert_eq!(Reqwest.get(&url, "TOKEN-SECRET"), Err("GH_NET".into()));
+    assert_eq!(Reqwest.send("GET", &url, "TOKEN-SECRET", None), Err("GH_NET".into()));
+    assert_eq!(Reqwest.post_form(&url, &[("k", "TOKEN-SECRET")]), Err("GH_NET".into()));
 }
 
 #[test]
@@ -196,7 +199,7 @@ fn wait_tolerates_transient_failures() {
         ("access_token", Err("GH_NET".into())),
         ("access_token", ok(TOKEN)),
     ]);
-    let (r, slept) = run(&http, &code(5, 900), &|| 0, &|| false);
+    let (r, slept) = wait_token_and_seconds_slept(&http, &code(5, 900), &|| 0, &|| false);
     assert_eq!(r.unwrap(), "gho_x");
     assert_eq!(slept, vec![5; 6]);
 }
@@ -204,30 +207,27 @@ fn wait_tolerates_transient_failures() {
 #[test]
 fn wait_fails_after_four_transient_in_a_row() {
     let http = FakeGh::new(vec![("access_token", Err("GH_NET".into()))]);
-    let (r, slept) = run(&http, &code(5, 900), &|| 0, &|| false);
+    let (r, slept) = wait_token_and_seconds_slept(&http, &code(5, 900), &|| 0, &|| false);
     assert_eq!(r.unwrap_err(), "GH_NET");
     assert_eq!(slept.len(), 4);
 }
-
-// ---- call_json / graphql ----
 
 use serde_json::{json, Value};
 
 type Call = (String, String, Option<Value>);
 
-/// 記錄 send 收到的請求，固定回同一個回應
-struct Rec {
+struct SameReplyRecordingSends {
     calls: Mutex<Vec<Call>>,
     res: Result<Res, String>,
 }
 
-impl Rec {
+impl SameReplyRecordingSends {
     fn new(status: u16, body: &str) -> Self {
         Self { calls: Mutex::new(vec![]), res: Ok(Res { status, body: body.into(), next: None }) }
     }
 }
 
-impl GhHttp for Rec {
+impl GhHttp for SameReplyRecordingSends {
     fn get(&self, _: &str, _: &str) -> Result<Res, String> {
         Err("GH_NET".into())
     }
@@ -241,7 +241,7 @@ impl GhHttp for Rec {
 }
 
 fn call(status: u16, body: &str) -> Result<(Value, Option<String>), String> {
-    call_json(&Rec::new(status, body), "GET", "https://api.github.com/x", "t", None)
+    call_json(&SameReplyRecordingSends::new(status, body), "GET", "https://api.github.com/x", "t", None)
 }
 
 #[test]
@@ -258,7 +258,7 @@ fn call_json_maps_status() {
 
 #[test]
 fn call_json_passes_method_url_body() {
-    let rec = Rec::new(200, "{}");
+    let rec = SameReplyRecordingSends::new(200, "{}");
     let b = json!({"k": "v"});
     call_json(&rec, "PUT", "https://api.github.com/y", "t", Some(&b)).unwrap();
     assert_eq!(
@@ -269,13 +269,13 @@ fn call_json_passes_method_url_body() {
 
 #[test]
 fn call_json_net_error_passes_through() {
-    let rec = Rec { calls: Mutex::new(vec![]), res: Err("GH_NET".into()) };
+    let rec = SameReplyRecordingSends { calls: Mutex::new(vec![]), res: Err("GH_NET".into()) };
     assert_eq!(call_json(&rec, "GET", "u", "t", None).unwrap_err(), "GH_NET");
 }
 
 #[test]
 fn graphql_sends_query_and_vars() {
-    let rec = Rec::new(200, r#"{"data":{"x":1}}"#);
+    let rec = SameReplyRecordingSends::new(200, r#"{"data":{"x":1}}"#);
     let v = graphql(&rec, "t", "q", json!({"a":1})).unwrap();
     assert_eq!(v, json!({"x":1}));
     assert_eq!(
@@ -292,16 +292,16 @@ fn graphql_sends_query_and_vars() {
 fn graphql_forbidden_is_no_access() {
     for t in ["FORBIDDEN", "NOT_FOUND"] {
         let body = json!({"errors":[{"type":t,"message":"nope"}]}).to_string();
-        let rec = Rec::new(200, &body);
+        let rec = SameReplyRecordingSends::new(200, &body);
         assert_eq!(graphql(&rec, "t", "q", json!({})).unwrap_err(), "GH_NO_ACCESS");
     }
-    let rec = Rec::new(200, r#"{"errors":[{"message":"boom"}]}"#);
+    let rec = SameReplyRecordingSends::new(200, r#"{"errors":[{"message":"boom"}]}"#);
     assert_eq!(graphql(&rec, "t", "q", json!({})).unwrap_err(), "boom");
 }
 
 #[test]
 fn graphql_401_is_expired() {
-    let rec = Rec::new(401, r#"{"message":"Bad credentials"}"#);
+    let rec = SameReplyRecordingSends::new(401, r#"{"message":"Bad credentials"}"#);
     assert_eq!(graphql(&rec, "t", "q", json!({})).unwrap_err(), "GH_AUTH_EXPIRED");
 }
 
