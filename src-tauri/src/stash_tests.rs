@@ -1,12 +1,9 @@
-// 暫存區管理：在暫存目錄建真的儲存庫，用 git CLI 驗證。
-
 use super::*;
 use crate::commands::tests::{commit_file, init_repo, run, sh, write, Tmp};
 use crate::undo::{redo, undo};
 use std::path::Path;
 
-/// 依序存入三筆（最新的在 stash@{0}）：c、b、a
-fn three(r: &str) -> Vec<String> {
+fn stash_a_then_b_then_c(r: &str) -> Vec<String> {
     for m in ["a", "b", "c"] {
         write(r, "README.md", &format!("{m}\n"));
         sh(r, &["stash", "push", "-q", "-m", m]);
@@ -15,11 +12,11 @@ fn three(r: &str) -> Vec<String> {
 }
 
 fn shas(r: &str) -> Vec<String> {
-    entries(r).unwrap().into_iter().map(|e| e.0).collect()
+    entries_newest_first(r).unwrap().into_iter().map(|e| e.sha).collect()
 }
 
 fn subjects(r: &str) -> Vec<String> {
-    entries(r).unwrap().into_iter().map(|e| e.1).collect()
+    entries_newest_first(r).unwrap().into_iter().map(|e| e.reflog_subject).collect()
 }
 
 fn read(r: &str, f: &str) -> String {
@@ -28,8 +25,6 @@ fn read(r: &str, f: &str) -> String {
 
 fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(undo(r.into(), "local".into(), None)) }
 fn redo1(r: &str) -> Result<crate::undo::Step, String> { run(redo(r.into(), None)) }
-
-// ---------- 看內容 ----------
 
 #[test]
 fn files_lists_tracked_and_untracked() {
@@ -58,27 +53,39 @@ fn files_without_untracked() {
     assert_eq!(f.untracked_hash, None);
 }
 
-// ---------- 改寫清單（保持位置） ----------
-
 #[test]
 fn rewrite_keeps_order() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let before = three(&r);
-    let mut list = entries(&r).unwrap();
-    list[1].1 = "On main: 改過".into();
-    rewrite(&r, &list).unwrap();
+    let before = stash_a_then_b_then_c(&r);
+    let mut list = entries_newest_first(&r).unwrap();
+    list[1].reflog_subject = "On main: 改過".into();
+    rewrite_from_first_difference(&r, &list).unwrap();
     assert_eq!(shas(&r), before);
     assert_eq!(subjects(&r), vec!["On main: c", "On main: 改過", "On main: a"]);
 }
 
-// ---------- 套用與取出 ----------
+#[test]
+fn rewrite_leaves_entries_below_the_first_change_untouched() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    stash_a_then_b_then_c(&r);
+    let reflog_times = || sh(&r, &["log", "-g", "--date=unix", "--format=%gd", "refs/stash"]);
+    let before = reflog_times();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let mut list = entries_newest_first(&r).unwrap();
+    list[0].reflog_subject = "On main: 改過".into();
+    rewrite_from_first_difference(&r, &list).unwrap();
+    let after = reflog_times();
+    assert_ne!(before.lines().next(), after.lines().next());
+    assert_eq!(before.lines().skip(1).collect::<Vec<_>>(), after.lines().skip(1).collect::<Vec<_>>());
+}
 
 #[test]
 fn apply_keeps_entry_pop_removes_it() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = three(&r);
+    let s = stash_a_then_b_then_c(&r);
     let o = run(stash_apply(r.clone(), s[1].clone(), true)).unwrap();
     assert!(!o.conflict);
     assert_eq!(read(&r, "README.md"), "b\n");
@@ -103,13 +110,12 @@ fn apply_restores_untracked() {
 fn apply_unknown_sha_errors() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    three(&r);
+    stash_a_then_b_then_c(&r);
     let e = run(stash_apply(r.clone(), "0".repeat(40), true)).unwrap_err();
     assert!(e.contains("找不到"), "{e}");
 }
 
-/// 存入後 HEAD 又改了同一行 → 取出會衝突
-fn conflicting(r: &str) -> String {
+fn stash_then_commit_same_line(r: &str) -> String {
     write(r, "README.md", "stash\n");
     sh(r, &["stash", "push", "-q", "-m", "會衝突"]);
     commit_file(r, "README.md", "head\n", "改同一行");
@@ -120,7 +126,7 @@ fn conflicting(r: &str) -> String {
 fn pop_conflict_keeps_entry_and_reports() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = conflicting(&r);
+    let s = stash_then_commit_same_line(&r);
     let o = run(stash_apply(r.clone(), s.clone(), false)).unwrap();
     assert!(o.conflict);
     assert!(o.backup.is_some());
@@ -132,7 +138,7 @@ fn pop_conflict_keeps_entry_and_reports() {
 fn abandon_after_conflict_restores_worktree() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = conflicting(&r);
+    let s = stash_then_commit_same_line(&r);
     write(&r, "other.txt", "我自己的\n");
     let o = run(stash_apply(r.clone(), s.clone(), false)).unwrap();
     run(stash_abandon(r.clone(), o.backup.unwrap())).unwrap();
@@ -146,7 +152,7 @@ fn abandon_after_conflict_restores_worktree() {
 fn apply_undo_and_redo() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = three(&r);
+    let s = stash_a_then_b_then_c(&r);
     run(stash_apply(r.clone(), s[2].clone(), true)).unwrap();
     assert_eq!(read(&r, "README.md"), "a\n");
     undo1(&r).unwrap();
@@ -160,7 +166,7 @@ fn apply_undo_and_redo() {
 fn pop_undo_puts_entry_back_in_place() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = three(&r);
+    let s = stash_a_then_b_then_c(&r);
     run(stash_apply(r.clone(), s[1].clone(), false)).unwrap();
     undo1(&r).unwrap();
     assert_eq!(shas(&r), s, "放回原本的位置，不是最上面");
@@ -169,13 +175,11 @@ fn pop_undo_puts_entry_back_in_place() {
     assert_eq!(shas(&r), vec![s[0].clone(), s[2].clone()]);
 }
 
-// ---------- 刪除 ----------
-
 #[test]
 fn drop_removes_and_undo_restores_position() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = three(&r);
+    let s = stash_a_then_b_then_c(&r);
     run(stash_drop(r.clone(), s[1].clone())).unwrap();
     assert_eq!(shas(&r), vec![s[0].clone(), s[2].clone()]);
     undo1(&r).unwrap();
@@ -198,13 +202,11 @@ fn drop_last_entry_then_undo() {
     assert_eq!(shas(&r), s);
 }
 
-// ---------- 改訊息 ----------
-
 #[test]
 fn rename_keeps_branch_prefix_and_position() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = three(&r);
+    let s = stash_a_then_b_then_c(&r);
     run(stash_rename(r.clone(), s[1].clone(), "登入頁".into())).unwrap();
     assert_eq!(shas(&r), s);
     assert_eq!(subjects(&r)[1], "On main: 登入頁");
@@ -229,18 +231,16 @@ fn rename_wip_entry_gets_on_prefix() {
 fn rename_empty_errors() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = three(&r);
+    let s = stash_a_then_b_then_c(&r);
     assert!(run(stash_rename(r.clone(), s[0].clone(), "  ".into())).is_err());
 }
-
-// ---------- 建立分支 ----------
 
 #[test]
 fn branch_from_stash() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     let base = sh(&r, &["rev-parse", "HEAD"]).trim().to_string();
-    let s = conflicting(&r);
+    let s = stash_then_commit_same_line(&r);
     run(stash_branch(r.clone(), s.clone(), "試做".into())).unwrap();
     assert_eq!(sh(&r, &["branch", "--show-current"]).trim(), "試做");
     assert_eq!(sh(&r, &["rev-parse", "HEAD"]).trim(), base, "分支從存入時的提交開始");
@@ -252,7 +252,7 @@ fn branch_from_stash() {
 fn branch_name_taken_errors_without_changes() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = three(&r);
+    let s = stash_a_then_b_then_c(&r);
     sh(&r, &["branch", "taken"]);
     assert!(run(stash_branch(r.clone(), s[0].clone(), "taken".into())).is_err());
     assert_eq!(shas(&r), s);
@@ -263,8 +263,54 @@ fn branch_name_taken_errors_without_changes() {
 fn branch_from_stash_cannot_be_undone_automatically() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    let s = three(&r);
+    let s = stash_a_then_b_then_c(&r);
     run(stash_branch(r.clone(), s[0].clone(), "試做".into())).unwrap();
     let e = undo1(&r).unwrap_err();
     assert!(e.contains("無法自動復原"), "{e}");
+}
+
+fn drop_externally(r: &str, sha: &str) {
+    let i = index_of(r, sha).unwrap().unwrap();
+    sh(r, &["stash", "drop", "-q", &format!("stash@{{{i}}}")]);
+}
+
+#[test]
+fn undo_pop_is_blocked_once_the_stash_list_changed() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let s = stash_a_then_b_then_c(&r);
+    run(stash_apply(r.clone(), s[1].clone(), false)).unwrap();
+    drop_externally(&r, &s[0]);
+    assert!(undo1(&r).unwrap_err().contains("暫存區已經變了"));
+}
+
+#[test]
+fn redo_pop_is_blocked_once_that_entry_is_gone() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let s = stash_a_then_b_then_c(&r);
+    run(stash_apply(r.clone(), s[1].clone(), false)).unwrap();
+    undo1(&r).unwrap();
+    drop_externally(&r, &s[1]);
+    assert!(redo1(&r).unwrap_err().contains("暫存區已經變了"));
+}
+
+#[test]
+fn undo_apply_is_blocked_once_the_entry_is_gone() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let s = stash_a_then_b_then_c(&r);
+    run(stash_apply(r.clone(), s[1].clone(), true)).unwrap();
+    drop_externally(&r, &s[1]);
+    assert!(undo1(&r).unwrap_err().contains("暫存區已經變了"));
+}
+
+#[test]
+fn undo_drop_is_blocked_once_the_entry_is_back() {
+    let t = Tmp::new();
+    let r = init_repo(&t.path("r"));
+    let s = stash_a_then_b_then_c(&r);
+    run(stash_drop(r.clone(), s[1].clone())).unwrap();
+    sh(&r, &["stash", "store", "-q", "-m", "又放回來", &s[1]]);
+    assert!(undo1(&r).unwrap_err().contains("暫存區已經變了"));
 }

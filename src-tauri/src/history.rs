@@ -1,5 +1,3 @@
-// 查歷史：檔案歷史（跟著改名往回找）、逐行追溯、單一提交的完整資訊。
-
 use crate::commands::{avatar_url, blocking, commit_of_git, e2s, Commit};
 use crate::git::git;
 use git2::{Oid, Repository};
@@ -7,22 +5,15 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::path::Path;
 
-// ---------- 檔案歷史 ----------
-
-/// `git log -z --numstat` 的一筆，還沒補上提交內容。
 #[derive(Debug)]
 pub(crate) struct LogEntry {
     pub hash: String,
-    /// 這個提交裡的檔名（沒有 numstat 時是空字串）
     pub path: String,
     pub orig_path: Option<String>,
-    /// 二進位檔為 None
     pub adds: Option<u32>,
     pub dels: Option<u32>,
 }
 
-/// 解析 `git log --format=%x1e%H --numstat -z`：每筆以 0x1e 開頭，
-/// 雜湊後接 NUL 與換行，再來是「增\t刪\t路徑NUL」或改名時「增\t刪\tNUL舊NUL新NUL」。
 pub(crate) fn parse_log(out: &str) -> Vec<LogEntry> {
     out.split('\x1e')
         .filter(|rec| !rec.is_empty())
@@ -61,17 +52,16 @@ pub struct HistoryEntry {
 #[serde(rename_all = "camelCase")]
 pub struct FileHistory {
     pub entries: Vec<HistoryEntry>,
-    /// 超過上限，還有更舊的
     pub more: bool,
 }
 
-/// 改過 path 的提交，新到舊；rev 為 None 時從 HEAD 找。
 #[tauri::command]
 pub async fn file_history(repo: String, path: String, rev: Option<String>, limit: u32) -> Result<FileHistory, String> {
     blocking(move || {
         let start = rev.unwrap_or_else(|| "HEAD".into());
-        if git(&repo, &["rev-parse", "--verify", "-q", &format!("{start}^{{commit}}")]).is_err() {
-            return Ok(FileHistory { entries: vec![], more: false }); // 還沒有任何提交
+        let start_is_a_commit = git(&repo, &["rev-parse", "--verify", "-q", &format!("{start}^{{commit}}")]).is_ok();
+        if !start_is_a_commit {
+            return Ok(FileHistory { entries: vec![], more: false });
         }
         let max = format!("--max-count={}", limit + 1);
         let out = git(&repo, &["log", "--follow", "-M", "--format=%x1e%H", "--numstat", "-z", &max, &start, "--", &path])?;
@@ -102,8 +92,6 @@ pub async fn commit_info(repo: String, hash: String) -> Result<Commit, String> {
     .await
 }
 
-// ---------- 逐行追溯 ----------
-
 const NULL_SHA: &str = "0000000000000000000000000000000000000000";
 const BLAME_MAX_LINES: usize = 20_000;
 
@@ -116,10 +104,8 @@ pub struct BlameCommit {
     pub avatar: String,
     pub time: i64,
     pub summary: String,
-    /// 這個提交之前的版本（往回追溯用）；根提交沒有
     pub prev_hash: Option<String>,
     pub prev_path: Option<String>,
-    /// 還沒提交的行
     pub uncommitted: bool,
 }
 
@@ -127,8 +113,8 @@ pub struct BlameCommit {
 #[serde(rename_all = "camelCase")]
 pub struct BlameLine {
     pub text: String,
-    /// commits 的索引
-    pub c: usize,
+    #[serde(rename = "c")]
+    pub commit_index: usize,
 }
 
 #[derive(Serialize, Debug)]
@@ -152,8 +138,6 @@ fn blank_commit(hash: &str) -> BlameCommit {
     }
 }
 
-/// 解析 `git blame --porcelain`：每行先有「雜湊 原行 新行 [行數]」，
-/// 這個提交第一次出現時接著作者等資訊，最後是 tab 開頭的內容。
 pub(crate) fn parse_blame(out: &str) -> Blame {
     let mut lines = Vec::new();
     let mut commits: Vec<BlameCommit> = Vec::new();
@@ -162,7 +146,7 @@ pub(crate) fn parse_blame(out: &str) -> Blame {
     for l in out.split('\n') {
         if let Some(text) = l.strip_prefix('\t') {
             if let Some(c) = cur {
-                lines.push(BlameLine { text: text.trim_end_matches('\r').to_string(), c });
+                lines.push(BlameLine { text: text.trim_end_matches('\r').to_string(), commit_index: c });
             }
             continue;
         }
@@ -204,7 +188,6 @@ fn looks_binary(bytes: &[u8]) -> bool {
     bytes[..bytes.len().min(8000)].contains(&0)
 }
 
-/// 每一行最後是哪個提交改的；rev 為 None 時看工作目錄（含未提交的行）。
 #[tauri::command]
 pub async fn blame(repo: String, path: String, rev: Option<String>) -> Result<Blame, String> {
     blocking(move || {
@@ -224,12 +207,11 @@ pub async fn blame(repo: String, path: String, rev: Option<String>) -> Result<Bl
         if text.lines().count() > BLAME_MAX_LINES {
             return Err("BLAME_TOO_BIG".into());
         }
-        // HEAD 裡沒有這個檔案（新檔、剛暫存）時 git blame 會失敗：整份都算尚未提交
-        let tracked = rev.is_some() || git(&repo, &["cat-file", "-e", &format!("HEAD:{path}")]).is_ok();
-        if !tracked {
+        let in_head = rev.is_some() || git(&repo, &["cat-file", "-e", &format!("HEAD:{path}")]).is_ok();
+        if !in_head {
             let mut c = blank_commit(NULL_SHA);
             c.author = "Not Committed Yet".into();
-            let lines = text.lines().map(|t| BlameLine { text: t.trim_end_matches('\r').to_string(), c: 0 }).collect();
+            let lines = text.lines().map(|t| BlameLine { text: t.trim_end_matches('\r').to_string(), commit_index: 0 }).collect();
             return Ok(Blame { lines, commits: vec![c] });
         }
         let mut args = vec!["blame", "--porcelain"];

@@ -65,12 +65,6 @@
   "src-tauri/src/github.rs": {
     "count": 25
   },
-  "src-tauri/src/history_tests.rs": {
-    "count": 8
-  },
-  "src-tauri/src/history.rs": {
-    "count": 18
-  },
   "src-tauri/src/organize_tests.rs": {
     "count": 29
   },
@@ -88,17 +82,5 @@
   },
   "src-tauri/src/remote_repos.rs": {
     "count": 9
-  },
-  "src-tauri/src/stash_tests.rs": {
-    "count": 9
-  },
-  "src-tauri/src/stash.rs": {
-    "count": 18
-  },
-  "src-tauri/src/undo_tests.rs": {
-    "count": 18
-  },
-  "src-tauri/src/undo.rs": {
-    "count": 77
   }
 }
