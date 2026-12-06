@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import type { PrView } from "../pr";
 import { IcClose } from "./icons";
 import { tr } from "../i18n";
@@ -9,17 +10,12 @@ export function PrFrame({ view, active, onClose, list, children }: {
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!active || view === "A") return;
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if ((e.target as HTMLElement).closest?.("textarea, input, select")) return;
-      if (ref.current?.querySelector(".diffview")) return;
-      onClose();
-    };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [active, view, onClose]);
+  useWindowEvent("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if ((e.target as HTMLElement).closest?.("textarea, input, select")) return;
+    if (ref.current?.querySelector(".diffview")) return;
+    onClose();
+  }, { enabled: active && view !== "A" });
 
   const x = <button className="pr-x" title={tr("關閉")} onClick={onClose}><IcClose /></button>;
   if (view === "A") return <div className="prframe prframe-a" ref={ref}>{x}{children}</div>;

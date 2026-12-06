@@ -2,8 +2,9 @@ import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { sleep } from "../driver.ts";
 import { expect } from "../expect.ts";
+import { ghRepo, prDetailOf, prSummary } from "../fakes.ts";
 
-export default async ({ s, open, prefs, log }: Ctx) => {
+export default async ({ s, open, prefs, fake, log, mode }: Ctx) => {
   const r = Repo.basic("esc-layers");
   r.git("switch", "-q", "feature");
   r.write("src/app.ts", "export const a = 2;\n");
@@ -85,4 +86,25 @@ export default async ({ s, open, prefs, log }: Ctx) => {
     }
   }
   log("整理提交和差異、逐行追溯、檔案歷史疊在一起：B 先關檔案，A 先關整理對話框");
+
+  if (mode === "app") return;
+  await fake("forge_repo", ghRepo("esc-layers"));
+  await fake("pr_list", [prSummary(1, "疊層 PR")]);
+  await fake("pr_detail", prDetailOf("PR 說明"));
+  await prefs({ "kumiko.prView": "B" });
+  const pr = async () => ({ frame: !!(await s.find(".prframe-b")), menu: !!(await s.find(".menu")) });
+  for (const [round, settle] of [0, 1500, 0].entries()) {
+    await s.click(".prs .pr-it", "疊層 PR");
+    await s.wait(".prframe-b .pd .cb", "PR 說明");
+    await s.click(".prframe-b .btn-split button[title='合併方式']");
+    await s.wait(".menu");
+    if (settle) await sleep(settle);
+    await s.keys("Escape");
+    await sleep(300);
+    expect(await pr(), { frame: true, menu: false }, `第 ${round + 1} 次：合併方式選單開在 PR（B）上，第一次 Esc 只關選單`);
+    await s.keys("Escape");
+    await sleep(300);
+    expect(await pr(), { frame: false, menu: false }, `第 ${round + 1} 次：第二次 Esc 才關 PR`);
+  }
+  log("PR（B 版面）上開合併方式選單：第一次 Esc 只關選單，第二次才關 PR（真 app 跳過這段：要假資料）");
 };

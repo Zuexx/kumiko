@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useFlash } from "../hooks/useFlash";
+import { useLoad } from "../hooks/useLoad";
+import { useUnmount } from "../hooks/useUnmount";
 import { openExternal } from "../ipc/native";
 import { api, type Account, type GhAccount, type GhState, type LoginCode } from "../ipc/api";
 import { Dialog, type DialogSpec } from "./ui";
@@ -7,21 +10,24 @@ import { tr, trn } from "../i18n";
 
 type FormTarget = { org: string | null } | null;
 
+const ACCOUNTS = { list: "accounts" };
+
 export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh: () => void }) {
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [listErr, setListErr] = useState("");
+  const list = useLoad(ACCOUNTS, api.accountsList);
+  const accounts: Account[] = list.data ?? [];
+  const [removeErr, setRemoveErr] = useState<string | null>(null);
+  const listErr = list.err !== null ? adoErrText(list.err) : removeErr ?? "";
   const [form, setForm] = useState<FormTarget>(null);
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
 
-  const reload = () => api.accountsList().then((l) => { setAccounts(l); setListErr(""); }).catch((e) => setListErr(adoErrText(String(e))));
-  useEffect(() => { void reload(); }, []);
+  const reload = () => { setRemoveErr(null); list.reload(); };
 
   const remove = (org: string) => setDialog({
     kind: "confirm", danger: true, ok: tr("移除"),
     title: tr("移除組織 {org}？", { org }), text: tr("儲存在系統鑰匙圈的權杖也會一併刪除；之後要再用得重新連接。"),
     onOk: async () => {
-      try { await api.accountRemove(org); } catch (e) { setListErr(adoErrText(String(e))); return; }
-      void reload();
+      try { await api.accountRemove(org); } catch (e) { setRemoveErr(adoErrText(String(e))); return; }
+      reload();
     },
   });
 
@@ -47,7 +53,7 @@ export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh
             key={form.org ?? "new"}
             lockedOrg={form.org}
             onCancel={() => setForm(null)}
-            onDone={() => { setForm(null); void reload(); }}
+            onDone={() => { setForm(null); reload(); }}
           />
         )}
       </div>
@@ -66,9 +72,9 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
   const [starting, setStarting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useFlash(1500);
   const flow = useRef<string | null>(null);
-  useEffect(() => () => { if (flow.current) void api.ghLoginCancel(flow.current).catch(() => {}); }, []);
+  useUnmount(() => { if (flow.current) void api.ghLoginCancel(flow.current).catch(() => {}); });
 
   const accounts = gh?.accounts ?? [];
   const ghLogins = gh?.ghLogins ?? [];
@@ -112,7 +118,7 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
   });
   const copy = () => {
     if (!login) return;
-    navigator.clipboard?.writeText(login.code.userCode).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {});
+    navigator.clipboard?.writeText(login.code.userCode).then(flashCopied).catch(() => {});
   };
 
   const busy = login !== null || starting;

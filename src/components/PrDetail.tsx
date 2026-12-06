@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { useLoad } from "../hooks/useLoad";
 import { openExternal } from "../ipc/native";
-import { api, errText, type MergeWay, type PrDetail as Detail, type PrFile, type PrSummary, type PrThread, type ReviewKind } from "../ipc/api";
+import { api, type MergeWay, type PrDetail as Detail, type PrFile, type PrSummary, type PrThread, type ReviewKind } from "../ipc/api";
 import { adoErrText } from "../accounts";
 import { adoMergeState, VOTES } from "../ado";
 import { parseDiff, type DiffLine } from "../diff";
@@ -46,11 +47,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const num = prNum(n, !!ado);
   const allowed = ado ? ado.mergeWays : forge.kind === "ok" ? forge.repo.mergeWays : [];
   const [tab, setTab] = useState<Tab>("conv");
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const [files, setFiles] = useState<PrFile[] | null>(null);
   const [openFile, setOpenFile] = useState<PrFile | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [filesErr, setFilesErr] = useState<string | null>(null);
   const [ver, setVer] = useState(0);
   const [text, setText] = useState("");
   const [wayState, setWayState] = useState<MergeWay>(() => loadMergeWay(allowed));
@@ -60,47 +57,38 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const setWay = (w: MergeWay) => { setWayState(w); saveMergeWay(w); };
   const [compose, setCompose] = useState<{ path: string; row: number; side: Side; start: number; end: number } | null>(null);
   const [jumpTo, setJumpTo] = useState<number | null>(null);
-  const diffRef = useRef<HTMLDivElement>(null);
-  const say = (e: unknown) => adoErrText(errText(e));
+  const show = (f: PrFile | null) => {
+    if (f !== openFile) setCompose(null);
+    setOpenFile(f);
+    setJumpTo(null);
+  };
 
-  useEffect(() => { setTab("conv"); setDetail(null); setFiles(null); setFilesErr(null); setOpenFile(null); setText(""); setCompose(null); setJumpTo(null); }, [n]);
-  useEffect(() => setCompose(null), [openFile]);
-  useEffect(() => {
-    let live = true;
-    setErr(null);
-    api.prDetail(root, n).then((d) => live && setDetail(d)).catch((e) => live && setErr(say(e)));
-    return () => { live = false; };
-  }, [root, n, pr.updatedAt, ver]);
-  const filesKey = ado ? `ado:${ado.sourceCommit}` : `${tab}|${pr.updatedAt}|${ver}`;
-  useEffect(() => {
-    if (tab !== "files" && !ado) return;
-    let live = true;
-    setFilesErr(null);
-    api.prFiles(root, n).then((f) => {
-      if (!live) return;
-      setFiles(f);
-      if (ado) setOpenFile((o) => (o ? f.find((x) => x.path === o.path && x.patch !== o.patch) ?? o : o));
-    }).catch((e) => live && setFilesErr(say(e)));
-    return () => { live = false; };
-  }, [root, n, filesKey]);
+  const detailLoad = useLoad(`${root}\n${n}`, () => api.prDetail(root, n), { refresh: `${pr.updatedAt}\n${ver}` });
+  const detail: Detail | null = detailLoad.data;
+  const err = detailLoad.err !== null ? adoErrText(detailLoad.err) : null;
 
-  useEffect(() => {
-    if (jumpTo === null || !openFile) return;
-    let tries = 0, raf = 0;
-    const seek = () => {
-      const el = diffRef.current?.querySelector(`[data-th="${jumpTo}"]`);
-      if (el) { el.scrollIntoView({ block: "center" }); setJumpTo(null); return; }
-      if (++tries < 30) raf = requestAnimationFrame(seek); else setJumpTo(null);
-    };
-    raf = requestAnimationFrame(seek);
-    return () => cancelAnimationFrame(raf);
-  }, [jumpTo, openFile]);
+  const filesLoad = useLoad(ado || tab === "files" ? `${root}\n${n}` : null, () => api.prFiles(root, n),
+    { refresh: ado ? ado.sourceCommit : `${pr.updatedAt}\n${ver}` });
+  const [files, setFiles] = useState<PrFile[] | null>(null);
+  if (filesLoad.data && filesLoad.data !== files) {
+    setFiles(filesLoad.data);
+    const changed = ado && openFile ? filesLoad.data.find((x) => x.path === openFile.path && x.patch !== openFile.patch) : undefined;
+    if (changed) { setOpenFile(changed); setCompose(null); }
+  }
+  const filesErr = filesLoad.err !== null ? adoErrText(filesLoad.err) : null;
 
+  const reveal = (el: HTMLDivElement | null) => {
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    setJumpTo(null);
+  };
+
+  const isAdo = ado !== null;
   const parsed = useMemo(() => {
     const m = new Map<string, DiffLine[] | null>();
-    if (ado) for (const f of files ?? []) m.set(f.path, f.patch === null ? null : parseDiff(f.patch));
+    if (isAdo) for (const f of files ?? []) m.set(f.path, f.patch === null ? null : parseDiff(f.patch));
     return m;
-  }, [files, !!ado]);
+  }, [files, isAdo]);
   const linesOf = (path: string) => (!files ? null : parsed.has(path) ? parsed.get(path)! : undefined);
   const threads = useMemo(() => (detail?.threads ?? []).filter(shown), [detail]);
   const counts = useMemo(() => threadCounts(threads), [threads]);
@@ -147,7 +135,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const openPath = (path: string, thread?: number) => {
     const f = files?.find((x) => x.path === path);
     if (!f) return;
-    setTab("files"); setOpenFile(f);
+    setTab("files"); show(f);
     if (thread !== undefined) setJumpTo(thread);
   };
 
@@ -239,7 +227,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const fileRow = (f: PrFile) => {
     const c = counts.get(f.path);
     return (
-      <div key={f.path} className={`li click${openFile?.path === f.path ? " on" : ""}`} onClick={() => setOpenFile(f)}>
+      <div key={f.path} className={`li click${openFile?.path === f.path ? " on" : ""}`} onClick={() => show(f)}>
         <span className={`fst ${f.status}`}>●</span><span className="grow path">{f.path}</span>
         {c !== undefined && <span className="pr-tc" title={tr("{c} 個留言串", { c })}>{c}</span>}
         {!wide && <span className="sha"><span className="add">+{f.additions}</span> <span className="del">−{f.deletions}</span></span>}
@@ -250,7 +238,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     const { at } = placeThreads(lines, threads, f.path);
     const rows = new Map<number, ReactNode>();
     for (const [row, ts] of at) rows.set(row, <div className="lc-stack">{ts.map((t) => (
-      <div key={t.id} data-th={t.id}><LineThread thread={t} busy={busy} onReply={reply(t)} onToggle={toggle(t)} /></div>
+      <div key={t.id} data-th={t.id} ref={t.id === jumpTo ? reveal : undefined}><LineThread thread={t} busy={busy} onReply={reply(t)} onToggle={toggle(t)} /></div>
     ))}</div>);
     if (compose?.path === f.path) {
       const c = compose;
@@ -275,10 +263,10 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const adoDiff = (f: PrFile) => {
     const lines = parsed.get(f.path);
     return (
-      <div className="pr-diff" ref={diffRef}>
+      <div className="pr-diff">
         {f.patch === null || !lines
-          ? <div className="empty">{tr("檔案太大或是二進位檔，請在瀏覽器看。")}<button className="btn sm ghost" onClick={() => setOpenFile(null)}>{tr("返回")}</button></div>
-          : <DiffView active={active} path={f.path} label={num} onClose={() => setOpenFile(null)} load={loadOpen} inline={inlineFor(f, lines)} />}
+          ? <div className="empty">{tr("檔案太大或是二進位檔，請在瀏覽器看。")}<button className="btn sm ghost" onClick={() => show(null)}>{tr("返回")}</button></div>
+          : <DiffView active={active} path={f.path} label={num} onClose={() => show(null)} load={loadOpen} inline={inlineFor(f, lines)} />}
       </div>
     );
   };
@@ -360,15 +348,15 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     if (openFile) return (
       <div className="pr-diff">
         {openFile.patch === null
-          ? <div className="empty">{tr("檔案太大或是二進位檔，請在 GitHub 看。")}<button className="btn sm ghost" onClick={() => setOpenFile(null)}>{tr("返回")}</button></div>
-          : <DiffView active={active} path={openFile.path} label={`#${n}`} onClose={() => setOpenFile(null)}
+          ? <div className="empty">{tr("檔案太大或是二進位檔，請在 GitHub 看。")}<button className="btn sm ghost" onClick={() => show(null)}>{tr("返回")}</button></div>
+          : <DiffView active={active} path={openFile.path} label={`#${n}`} onClose={() => show(null)}
               load={() => Promise.resolve({ text: openFile.patch!, binary: false, truncated: false })} />}
       </div>
     );
     if (!files) return <div className="empty">{filesErr ?? tr("載入中…")}</div>;
     return (
       <div className="card list">{files.map((f) => (
-        <div key={f.path} className="li click" onClick={() => setOpenFile(f)}>
+        <div key={f.path} className="li click" onClick={() => show(f)}>
           <span className={`fst ${f.status}`}>●</span><span className="grow path">{f.path}</span>
           <span className="sha"><span className="add">+{f.additions}</span> <span className="del">−{f.deletions}</span></span>
         </div>
@@ -392,7 +380,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
           <Avatar p={pr.author} /><span>{tr("{login} 想把", { login: pr.author.login })}</span><span className="bref">{pr.head}</span><span>{tr("合併到")}</span><span className="bref">{pr.base}</span>
         </div>
         <div className="ptabs">{tabs.map(([k, label, c]) => (
-          <span key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setOpenFile(null); }}>{label}{c !== undefined && <small>{c}</small>}</span>
+          <span key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); show(null); }}>{label}{c !== undefined && <small>{c}</small>}</span>
         ))}</div>
       </div>
       <div className={`pd-body${tab === "files" && (openFile || (ado && wide)) ? " flush" : ""}`}>{body}</div>

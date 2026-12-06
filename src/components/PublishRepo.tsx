@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useDebouncedLoad } from "../hooks/useDebounced";
+import { useGhOwner } from "../hooks/useGhOwner";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import { api, type GhState } from "../ipc/api";
 import { baseName, ghName, newRepoErr, remoteUrlError, suggestName } from "../newRepo";
 import { tr } from "../i18n";
@@ -22,12 +25,10 @@ export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onCl
   const login = gh?.active ?? null;
   const local = baseName(root);
   const [mode, setMode] = useState<Mode>(login ? "github" : "url");
-  const [owners, setOwners] = useState<string[]>(login ? [login] : []);
-  const [owner, setOwner] = useState(login ?? "");
+  const { owners, owner, pick: pickOwner } = useGhOwner(login);
   const [priv, setPriv] = useState(true);
   const [ghNm, setGhNm] = useState<string | null>(null);
   const [desc, setDesc] = useState("");
-  const [free, setFree] = useState<boolean | null>(null);
   const [url, setUrl] = useState("");
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [err, setErr] = useState("");
@@ -37,30 +38,9 @@ export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onCl
   const github = mode === "github" && !!login;
   const busy = !!steps && steps.some((s) => s.state === "run");
   const close = () => { if (!busy) onClose(); };
-  const closeRef = useRef(close);
-  closeRef.current = close;
-
-  useEffect(() => {
-    if (!login) return;
-    let alive = true;
-    api.ghNewRepoOwners().then((o) => { if (alive) { setOwners(o.owners); setOwner(o.login); } }).catch(() => {});
-    return () => { alive = false; };
-  }, [login]);
-
-  useEffect(() => {
-    setFree(null);
-    if (!github || !owner || !remoteName) return;
-    let alive = true;
-    const t = setTimeout(() => { api.ghRepoNameFree(owner, remoteName).then((f) => alive && setFree(f)).catch(() => alive && setFree(true)); }, 400);
-    return () => { alive = false; clearTimeout(t); };
-  }, [github, owner, remoteName]);
-
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); closeRef.current(); } };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [active]);
+  const freeLoad = useDebouncedLoad(github && owner && remoteName ? `${owner}\n${remoteName}` : null, 400, () => api.ghRepoNameFree(owner, remoteName));
+  const free = freeLoad.err !== null ? true : freeLoad.data;
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { enabled: active });
 
   const ghErr = !github ? null : !remoteName ? tr("請輸入 GitHub 上的名稱") : free === false ? newRepoErr("NEW_REPO_TAKEN") : null;
   const urlErr = mode === "url" && url ? remoteUrlError(url) : null;
@@ -133,7 +113,7 @@ export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onCl
             <div className="row2">
               <div className="fld">
                 <label>{tr("擁有者")}</label>
-                <select value={owner} onChange={(e) => setOwner(e.target.value)}>
+                <select value={owner} onChange={(e) => pickOwner(e.target.value)}>
                   {owners.map((o) => <option key={o} value={o}>{o === login ? tr("{o}（個人）", { o }) : tr("{o}（組織）", { o })}</option>)}
                 </select>
               </div>

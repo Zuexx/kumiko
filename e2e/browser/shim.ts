@@ -14,6 +14,7 @@ export function installShim(cfg: ShimConfig): void {
   let nextCallback = 1;
   let nextEvent = 1;
   const opened: string[] = [];
+  const faked: { cmd: string; args: Args }[] = [];
 
   const transformCallback = (cb: Callback | undefined, once = false) => {
     const id = nextCallback++;
@@ -67,7 +68,13 @@ export function installShim(cfg: ShimConfig): void {
       return null;
     }
     const canned = fakes();
-    if (cmd in canned) return canned[cmd];
+    if (cmd in canned) {
+      faked.push({ cmd, args });
+      const v = canned[cmd] as { $reject?: unknown; $hold?: true } | null;
+      if (v !== null && typeof v === "object" && "$reject" in v) throw v.$reject;
+      if (v !== null && typeof v === "object" && "$hold" in v) return new Promise(() => {});
+      return v;
+    }
     const res = await fetch(`/invoke/${encodeURIComponent(cmd)}`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-bridge-token": cfg.token },
@@ -86,6 +93,7 @@ export function installShim(cfg: ShimConfig): void {
   };
 
   w.__e2eOpened = opened;
+  w.__e2eFaked = faked;
   w.__TAURI_INTERNALS__ = {
     invoke,
     transformCallback,

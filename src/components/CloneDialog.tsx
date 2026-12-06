@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useBackendEvent } from "../hooks/useBackendEvent";
+import { useUnmount } from "../hooks/useUnmount";
+import { useWindowEvent } from "../hooks/useWindowEvent";
 import { pickFolder } from "../ipc/native";
-import { onEvent } from "../ipc/events";
 import { api, type CloneProgress, type RemoteRepo } from "../ipc/api";
 import { errWithAccount } from "../accounts";
 import { tr } from "../i18n";
@@ -26,33 +28,24 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   const target = custom ?? dest;
   const busy = pct !== null;
 
-  useEffect(() => {
-    const un = onEvent("clone-progress", (p) => {
-      if (p.job !== job.current) return;
-      const n = overall(p);
-      if (n !== last.current) { last.current = n; setPct(n); }
-    });
-    return () => { un.then((f) => f()).catch(() => {}); };
-  }, []);
+  useBackendEvent("clone-progress", (p) => {
+    if (p.job !== job.current) return;
+    const n = overall(p);
+    if (n !== last.current) { last.current = n; setPct(n); }
+  });
 
-  useEffect(() => () => {
+  useUnmount(() => {
     const j = job.current;
     job.current = null;
     if (j) void api.cloneCancel(j).catch(() => {});
-  }, []);
+  });
 
   const close = () => onClose();
-  const closeRef = useRef(close);
-  closeRef.current = close;
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || box.current?.closest("[inert]")) return;
-      e.preventDefault(); closeRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useWindowEvent("keydown", (e) => {
+    if (e.key !== "Escape" || box.current?.closest("[inert]")) return;
+    e.preventDefault(); close();
+  });
 
   const pick = async () => {
     const dir = await pickFolder({ title: tr("選擇放在哪裡"), defaultPath: target });

@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { homeDir, pickFolder } from "../ipc/native";
-import { api, type DirInfo, type GhState } from "../ipc/api";
+import { useRef, useState, type ReactNode } from "react";
+import { pickFolder } from "../ipc/native";
+import { useDebouncedLoad } from "../hooks/useDebounced";
+import { useHomeDir } from "../hooks/useHomeDir";
+import { useGhOwner } from "../hooks/useGhOwner";
+import { useLoad } from "../hooks/useLoad";
+import { useWindowEvent } from "../hooks/useWindowEvent";
+import { api, type GhState } from "../ipc/api";
 import { defaultCloneRoot } from "../remoteRepos";
 import { refNameError } from "../refEdit";
 import { ghName, joinPath, localNameError, newRepoErr, planLines, suggestName, templateLabel, willCommit, type NewRepoView } from "../newRepo";
@@ -18,30 +23,28 @@ export interface NewRepoProps {
 type StepKey = "init" | "create" | "push";
 interface Step { key: StepKey; label: string; state: "wait" | "run" | "ok" | "err" }
 
+const TEMPLATES = { list: "gitignore" };
+
 export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoProps) {
   const [shown, setShown] = useState(false);
-  const [home, setHome] = useState("");
-  useEffect(() => { homeDir().then(setHome).catch(() => {}); }, []);
+  const home = useHomeDir();
   const windows = home.includes("\\");
   const defParent = cloneRoot || (home ? defaultCloneRoot(home, windows) : "");
 
   const [name, setName] = useState("");
   const [parent, setParent] = useState<string | null>(null);
   const [branch, setBranch] = useState("main");
-  const [templates, setTemplates] = useState<string[]>([]);
+  const templates = useLoad(TEMPLATES, api.gitignoreTemplates).data ?? [];
   const [gitignore, setGitignore] = useState<string | null>(null);
   const [readme, setReadme] = useState(true);
   const [commitExisting, setCommitExisting] = useState(true);
-  const [dir, setDir] = useState<DirInfo | null>(null);
 
   const login = gh?.active ?? null;
   const [ghOn, setGhOn] = useState(true);
-  const [owners, setOwners] = useState<string[]>([]);
-  const [owner, setOwner] = useState("");
+  const { owners, owner, pick: pickOwner, reset: resetOwner } = useGhOwner(login, shown);
   const [priv, setPriv] = useState(true);
   const [ghNm, setGhNm] = useState<string | null>(null);
   const [desc, setDesc] = useState("");
-  const [free, setFree] = useState<boolean | null>(null);
 
   const [step, setStep] = useState(0);
   const [steps, setSteps] = useState<Step[] | null>(null);
@@ -52,53 +55,19 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
   const path = name.trim() && base ? joinPath(base, name.trim(), windows) : "";
   const github = !!login && ghOn;
   const remoteName = ghNm ?? ghName(name);
+  const dir = useDebouncedLoad(shown && path ? path : null, 250, () => api.newRepoDir(path)).data;
+  const freeLoad = useDebouncedLoad(shown && github && owner && remoteName ? `${owner}\n${remoteName}` : null, 400, () => api.ghRepoNameFree(owner, remoteName));
+  const free = freeLoad.err !== null ? true : freeLoad.data;
 
   const start = () => {
-    setName(""); setParent(null); setBranch("main"); setGitignore(null); setReadme(true); setCommitExisting(true); setDir(null);
-    setGhOn(true); setPriv(true); setGhNm(null); setDesc(""); setFree(null);
+    setName(""); setParent(null); setBranch("main"); setGitignore(null); setReadme(true); setCommitExisting(true);
+    setGhOn(true); resetOwner(); setPriv(true); setGhNm(null); setDesc("");
     setStep(0); setSteps(null); setErr(""); made.current = null;
     setShown(true);
   };
   const busy = !!steps && steps.some((s) => s.state === "run");
   const close = () => { if (!busy) setShown(false); };
-  const closeRef = useRef(close);
-  closeRef.current = close;
-
-  useEffect(() => {
-    if (!shown || templates.length) return;
-    api.gitignoreTemplates().then(setTemplates).catch(() => {});
-  }, [shown, templates.length]);
-
-  useEffect(() => {
-    if (!shown || !login) return;
-    setOwners([login]); setOwner(login);
-    let alive = true;
-    api.ghNewRepoOwners().then((o) => { if (alive) { setOwners(o.owners); setOwner(o.login); } }).catch(() => {});
-    return () => { alive = false; };
-  }, [shown, login]);
-
-  useEffect(() => {
-    setDir(null);
-    if (!shown || !path) return;
-    let alive = true;
-    const t = setTimeout(() => { api.newRepoDir(path).then((d) => alive && setDir(d)).catch(() => {}); }, 250);
-    return () => { alive = false; clearTimeout(t); };
-  }, [shown, path]);
-
-  useEffect(() => {
-    setFree(null);
-    if (!shown || !github || !owner || !remoteName) return;
-    let alive = true;
-    const t = setTimeout(() => { api.ghRepoNameFree(owner, remoteName).then((f) => alive && setFree(f)).catch(() => alive && setFree(true)); }, 400);
-    return () => { alive = false; clearTimeout(t); };
-  }, [shown, github, owner, remoteName]);
-
-  useEffect(() => {
-    if (!shown) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); closeRef.current(); } };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [shown]);
+  useWindowEvent("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { enabled: shown });
 
   const nameErr = name ? localNameError(name) : null;
   const dirErr = dir?.isRepo ? newRepoErr("NEW_REPO_IS_REPO") : null;
@@ -200,7 +169,7 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
       <div className="row2">
         <div className="fld">
           <label>{tr("擁有者")}</label>
-          <select value={owner} onChange={(e) => setOwner(e.target.value)}>
+          <select value={owner} onChange={(e) => pickOwner(e.target.value)}>
             {owners.map((o) => <option key={o} value={o}>{o === login ? tr("{o}（個人）", { o }) : tr("{o}（組織）", { o })}</option>)}
           </select>
         </div>

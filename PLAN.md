@@ -55,7 +55,7 @@
 - 11/23 整理提交（互動式 rebase）：小樣 design/organize.html，user 選 A 中央對話框／B 提交圖就地／C 右側面板三種都留、預設 A（`kumiko.organizeView`）；只整理未推送、合併提交之後的；合併／改訊息／調順序／丟掉；autostash；衝突進衝突編輯器；合併訊息預設用最早那筆；規格 docs/specs/2026-11-23-organize-commits-design.md，user 已確認；接在語法上色之後
 - 11/24 整理提交：實作計畫 docs/plans/2026-11-24-organize-commits.md（用 git rebase -i＋Kumiko 準備的待辦與訊息，編輯器做法已在 macOS 實測），分支 feat/organize-commits
 - 11/24 整理提交完成：獨立審查 3 條發現都修了並補測試（套用時遇到狀態輪詢會壞、`#` 開頭的行被刪、hook 擋下訊息被說成衝突），已合回本機 main（8d0483c，未推送）。vitest 459、Rust 496 全過；e2e 沒在真 app 跑過、Windows 靠 CI
-- 12/06 Phase 3 程式清理（計畫在 Home 的 `docs/plans/2026-12-02-phase3-cleanup.md`）：PR ①～④a 已合併（瀏覽器 e2e、lint 規則、TS 註解清理、對話框與小元件的 effect）；#12（欄頭拖曳把手）已合併。PR ④b（分支 `feat/effects-views`，檢視元件的 effect 24／timer 1／exhaustive-deps 3 搬進 `src/hooks/`，新流程 history、diff、welcome）審查完、兩條發現已修，開了 PR 等 user 說「合」。接著 ④c（網路元件）。Windows 驗收清單貼在 PR #7 留言，等 user
+- 12/06 Phase 3 程式清理（計畫在 Home 的 `docs/plans/2026-12-02-phase3-cleanup.md`）：PR ①～④a 已合併（瀏覽器 e2e、lint 規則、TS 註解清理、對話框與小元件的 effect）；#12（欄頭拖曳把手）已合併。PR ④b（#13，檢視元件）已合併。PR ④c（分支 `feat/effects-network`，網路元件的 effect 28／timer 9／exhaustive-deps 5 歸 0，新流程 update、accounts、remote-repos、clone、new-repo、publish、pr-create、pr-list-detail，用 `ctx.fake`）審查修完（推送對話框、建立新儲存庫：選了組織後切換帳號，擁有者改用新帳號，抽成 `useGhOwner`），開 PR。接著 ④d（`App.tsx`）。Windows 驗收清單貼在 PR #7 留言，等 user
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段
@@ -98,6 +98,9 @@
 上線
 23. ~~★ 打包安裝檔、程式圖示（Windows 與 macOS）~~（10/30 完成，第一版 v0.1.0-beta.1）
 24. ~~改名 Kumiko~~（10/26 完成：文件、視窗標題、歡迎頁、productName／identifier（dev.zuexx.kumiko）、Cargo 與 package.json；舊的 `gitlane.*` 設定啟動時自動搬到 `kumiko.*`，見 src/storage.ts）
+
+已知問題（12/06 ④c 審查發現，舊程式也一樣）
+28. PR（B 版面）開著差異時，切走分頁再切回來，按一次 Esc 會連 PR 一起關掉（應該只關差異）。推論：切回分頁時 DiffView 的 keydown 監聽比 PrFrame 先掛，DiffView 先關差異，PrFrame 檢查時已找不到 `.diffview`。重現流程在 ④c worktree 的 `.decisions/audit-pr4c-flows/zz-audit-prtab.ts`（已複製到主 checkout 的 `.decisions/`）。
 
 ## 正式名稱
 **Kumiko（組子）**：10/26 user 選定。取自日本組子木工，細木條交織成格紋，對應提交圖一條條車道。遠端儲存庫 github.com/Zuexx/kumiko（私有）。開發代號原為 Gitlane，10/26 全面改名，本機目錄 `D:\Labs\agent-projects\kumiko`。
