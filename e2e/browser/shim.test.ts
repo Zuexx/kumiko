@@ -23,7 +23,7 @@ const CFG: ShimConfig = { token: "tok", fakesKey: "fakes", sep: "/", delimiter: 
 let fetchMock: ReturnType<typeof vi.fn>;
 let store: Map<string, string>;
 
-const g = globalThis as unknown as { __TAURI_INTERNALS__: Internals; __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener(e: string, id: number): void }; __e2eOpened: string[] };
+const g = globalThis as unknown as { __TAURI_INTERNALS__: Internals; __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener(e: string, id: number): void }; __e2eOpened: string[]; __e2eFaked: { cmd: string; args: unknown }[] };
 const tauri = () => g.__TAURI_INTERNALS__;
 
 function respond(status: number, body: unknown, type = "application/json") {
@@ -99,6 +99,26 @@ describe("browser shim", () => {
     store.set("fakes", JSON.stringify({ pr_list: [{ number: 7 }] }));
     await expect(tauri().invoke("pr_list", { repo: "/r" })).resolves.toEqual([{ number: 7 }]);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("records the arguments of faked commands in order", async () => {
+    store.set("fakes", JSON.stringify({ pr_list: [], pr_create: 9 }));
+    await tauri().invoke("pr_list", { repo: "/r" });
+    await tauri().invoke("pr_create", { repo: "/r", title: "t" });
+    expect(g.__e2eFaked).toEqual([{ cmd: "pr_list", args: { repo: "/r" } }, { cmd: "pr_create", args: { repo: "/r", title: "t" } }]);
+  });
+
+  it("rejects faked commands whose value is { $reject }", async () => {
+    store.set("fakes", JSON.stringify({ pr_detail: { $reject: "GH_AUTH" } }));
+    await expect(tauri().invoke("pr_detail", { repo: "/r", number: 1 })).rejects.toBe("GH_AUTH");
+  });
+
+  it("never settles faked commands whose value is { $hold }", async () => {
+    store.set("fakes", JSON.stringify({ clone_repo: { $hold: true } }));
+    const settled = vi.fn();
+    void tauri().invoke("clone_repo", { job: "j" }).then(settled, settled);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(settled).not.toHaveBeenCalled();
   });
 
   it("one-shot callbacks run once", () => {

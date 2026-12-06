@@ -1,0 +1,55 @@
+import { execFileSync } from "node:child_process";
+import { rmSync } from "node:fs";
+import type { Driver } from "./driver.ts";
+
+export const reject = (err: string) => ({ $reject: err });
+
+export const HOLD = { $hold: true } as const;
+
+export const fakedCalls = (s: Driver, cmd: string) =>
+  s.exec<Record<string, unknown>[]>(`return window.__e2eFaked.filter((c) => c.cmd === arguments[0]).map((c) => c.args ?? {});`, cmd);
+
+export const emit = (s: Driver, event: string, payload: unknown) =>
+  s.exec(`return window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: arguments[0], payload: arguments[1] });`, event, payload);
+
+export const ghRepo = (name: string) => ({
+  kind: "ok", repo: { host: "github.com", owner: "kumiko", name, defaultBranch: "main", mergeWays: ["merge", "squash"], autoMerge: false, viewer: "me" },
+});
+
+export const ghUser = (login: string, ghLogins: string[] = []) => ({
+  active: login, accounts: [{ login, avatar: "", source: "kumiko", invalid: false, ghGone: false }], ghLogins,
+});
+
+export const remoteRepo = (owner: string, name: string, cloneUrl: string, extra: Record<string, unknown> = {}) => ({
+  service: "github", key: `gh:${owner}/${name}`, owner, name, project: null, group: "mine", private: false, description: null,
+  language: null, pushedAt: "2026-12-01T00:00:00Z", cloneUrl, localPath: null, ...extra,
+});
+
+export const adoAccount = (org: string, name: string) => ({
+  service: "ado", org, id: org, name, email: `${name.toLowerCase()}@${org}.invalid`, expires: null, missing: false,
+});
+
+export const welcome = async (s: Driver, prefs: Record<string, string> = {}) => {
+  await s.exec(`localStorage.clear();
+    localStorage.setItem("kumiko.lang", "zh");
+    localStorage.setItem("kumiko.tabs", "[]");
+    for (const [k, v] of Object.entries(arguments[0])) localStorage.setItem(k, v);
+    location.reload();`, prefs);
+  await new Promise((r) => setTimeout(r, 500));
+  await s.wait(".welcome");
+};
+
+export const choose = (s: Driver, css: string, value: string) =>
+  s.exec(`const el = document.querySelector(arguments[0]);
+    el.value = arguments[1];
+    el.dispatchEvent(new Event("change", { bubbles: true }));`, css, value);
+
+export const bare = (dir: string) => {
+  rmSync(dir, { recursive: true, force: true });
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", dir]);
+  return dir;
+};
+
+export const adoRepo = (name: string) => ({
+  kind: "ado", repo: { org: "contoso", project: "Web", name, repoId: "r1", projectId: "p1", defaultBranch: "main", viewer: "me", viewerName: "Me", webUrl: "https://dev.azure.invalid/contoso/Web/_git/" + name, expires: null },
+});
