@@ -4,7 +4,7 @@
 
 | | `pnpm e2e:browser [流程…]` | `pnpm e2e [--no-build] [流程…]` |
 |---|---|---|
-| 平台 | Mac、Windows、CI | 只有 Windows（`tauri-driver` 要 WebDriver，macOS 的 WKWebView 沒有） |
+| 平台 | Mac、Windows、CI | 只有 Windows（`tauri-driver` 要 WebDriver，macOS 的 WKWebView 沒有）；CI 的 `e2e-app` job 每次都跑 |
 | 前端 | `vite build` 的正式 bundle，在 Chromium 裡跑 | 真的 Kumiko 視窗（WebView2） |
 | 後端 | `bridge`：用 Tauri mock runtime 跑真的 command，127.0.0.1 HTTP＋SSE | 真的 app |
 | 截圖 | `e2e/out-browser/<流程>/` | `e2e/out/<流程>/` |
