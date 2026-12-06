@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ACTION_STASH_MSG } from "./commitActions";
 import { AUTO_STASH_MSG, isMarkersErr } from "./ipc/api";
-import { GENERAL_TEMPLATE } from "./newRepo";
+import { COUNT_FILES_UP_TO, GENERAL_TEMPLATE } from "./newRepo";
 import { CHANGES_HEADING } from "./update";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const rustConst = (file: string, name: string) =>
-  new RegExp(`pub const ${name}: &str = "([^"]*)"`).exec(read(file))?.[1];
+  new RegExp(`pub const ${name}: &str = verbatim!\\("([^"]*)"\\)`).exec(read(file))?.[1];
 
 describe("和後端、發版流程共用的字串（改一邊另一邊要跟著改）", () => {
   it("自動存入的暫存訊息和後端寫進 git 的一字不差，前端靠它認出 Kumiko 存的暫存", () => {
@@ -23,7 +23,12 @@ describe("和後端、發版流程共用的字串（改一邊另一邊要跟著�
   });
 
   it("忽略清單範本的中文代號和後端的範本表一致，顯示時才翻", () => {
-    expect(read("src-tauri/src/new_repo.rs")).toContain(`("${GENERAL_TEMPLATE}", `);
+    expect(read("src-tauri/src/new_repo.rs")).toContain(`(verbatim!("${GENERAL_TEMPLATE}"), `);
+  });
+
+  it("資料夾檔案數數到的上限和後端一致，到上限時才顯示「N+」", () => {
+    const rust = /const COUNT_FILES_UP_TO: usize = ([\d_]+);/.exec(read("src-tauri/src/new_repo.rs"))?.[1];
+    expect(Number(rust?.replace(/_/g, ""))).toBe(COUNT_FILES_UP_TO);
   });
 
   it("更新說明的標題和 release.yml 寫進 Releases 的一致", () => {

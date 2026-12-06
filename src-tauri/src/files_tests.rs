@@ -1,5 +1,3 @@
-// 檔案右鍵：忽略清單的預覽、加入、復原／重做。
-
 use super::*;
 use crate::commands::tests::{commit_file, init_repo, run, sh, Tmp};
 use crate::undo::{redo, undo};
@@ -27,8 +25,7 @@ fn add(r: &str, pattern: &str, untrack: bool) -> Result<(), String> { run(ignore
 fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(undo(r.into(), "local".into(), None)) }
 fn redo1(r: &str) -> Result<crate::undo::Step, String> { run(redo(r.into(), None)) }
 
-/// logs/debug.log、logs/old/a.log 未追蹤；build.log 已追蹤
-fn logs(t: &Tmp) -> String {
+fn repo_with_untracked_and_tracked_logs(t: &Tmp) -> String {
     let r = init_repo(&t.path("r"));
     commit_file(&r, "build.log", "b\n", "加 build.log");
     write(&r, "logs/debug.log", "d\n");
@@ -40,7 +37,7 @@ fn logs(t: &Tmp) -> String {
 #[test]
 fn preview_lists_untracked_and_tracked_matches() {
     let t = Tmp::new();
-    let r = logs(&t);
+    let r = repo_with_untracked_and_tracked_logs(&t);
     let hits = preview(&r, &["/logs/debug.log".into(), "*.log".into(), "/logs/".into()]).unwrap();
     assert_eq!(hits[0].matched, vec!["logs/debug.log"]);
     assert!(hits[0].tracked.is_empty());
@@ -52,7 +49,7 @@ fn preview_lists_untracked_and_tracked_matches() {
 #[test]
 fn add_appends_line_and_hides_files() {
     let t = Tmp::new();
-    let r = logs(&t);
+    let r = repo_with_untracked_and_tracked_logs(&t);
     write(&r, ".gitignore", "node_modules/");
     add(&r, "/logs/", false).unwrap();
     assert_eq!(read(&r, ".gitignore"), "node_modules/\n/logs/\n");
@@ -63,7 +60,7 @@ fn add_appends_line_and_hides_files() {
 #[test]
 fn add_keeps_crlf_line_endings() {
     let t = Tmp::new();
-    let r = logs(&t);
+    let r = repo_with_untracked_and_tracked_logs(&t);
     write(&r, ".gitignore", "a\r\nb\r\n");
     add(&r, "*.log", false).unwrap();
     assert_eq!(read(&r, ".gitignore"), "a\r\nb\r\n*.log\r\n");
@@ -72,7 +69,7 @@ fn add_keeps_crlf_line_endings() {
 #[test]
 fn add_rejects_duplicate() {
     let t = Tmp::new();
-    let r = logs(&t);
+    let r = repo_with_untracked_and_tracked_logs(&t);
     write(&r, ".gitignore", "*.log\n");
     assert!(add(&r, "*.log", false).unwrap_err().contains("已經"));
 }
@@ -80,16 +77,16 @@ fn add_rejects_duplicate() {
 #[test]
 fn add_can_untrack_matching_files_but_keeps_them_on_disk() {
     let t = Tmp::new();
-    let r = logs(&t);
+    let r = repo_with_untracked_and_tracked_logs(&t);
     add(&r, "*.log", true).unwrap();
     assert!(!tracked(&r).contains(&"build.log".to_string()));
     assert!(exists(&r, "build.log"));
 }
 
 #[test]
-fn undo_restores_gitignore_and_tracking_and_keeps_files() {
+fn undo_and_redo_restore_gitignore_and_tracking_and_keep_files() {
     let t = Tmp::new();
-    let r = logs(&t);
+    let r = repo_with_untracked_and_tracked_logs(&t);
     add(&r, "*.log", true).unwrap();
     let step = undo1(&r).unwrap();
     assert_eq!(step.kind, "ignore");
@@ -97,7 +94,6 @@ fn undo_restores_gitignore_and_tracking_and_keeps_files() {
     assert!(tracked(&r).contains(&"build.log".to_string()));
     assert!(exists(&r, "logs/debug.log") && exists(&r, "build.log"));
 
-    // 重做：不會刪掉被忽略的檔案
     redo1(&r).unwrap();
     assert_eq!(read(&r, ".gitignore"), "*.log\n");
     assert!(!tracked(&r).contains(&"build.log".to_string()));
@@ -107,7 +103,7 @@ fn undo_restores_gitignore_and_tracking_and_keeps_files() {
 #[test]
 fn undo_blocked_when_gitignore_changed_afterwards() {
     let t = Tmp::new();
-    let r = logs(&t);
+    let r = repo_with_untracked_and_tracked_logs(&t);
     add(&r, "*.log", false).unwrap();
     write(&r, ".gitignore", "*.log\nother\n");
     assert!(undo1(&r).unwrap_err().contains(".gitignore"));
@@ -116,7 +112,7 @@ fn undo_blocked_when_gitignore_changed_afterwards() {
 #[test]
 fn open_missing_file_says_so() {
     let t = Tmp::new();
-    let r = logs(&t);
+    let r = repo_with_untracked_and_tracked_logs(&t);
     assert!(full_path(&r, "nope.txt").unwrap_err().contains("找不到"));
     assert!(full_path(&r, "../x").is_err());
     assert!(full_path(&r, "logs/debug.log").is_ok());

@@ -1,8 +1,6 @@
-//! 建立新儲存庫：本機 git init（可加 README、忽略清單、第一筆提交），可順便在 GitHub 建立並推上去。
-
 use crate::accounts::{self, Keyring};
 use crate::commands::blocking;
-use crate::gh_accounts::{active_cred, mark_invalid, mark_valid, RealGhCli};
+use crate::gh_accounts::{active_cred, RealGhCli};
 use crate::git::{git, run, run_env};
 use crate::git_auth::Cred;
 use crate::github_http::{get_json, server_message, status_error, GhHttp, Reqwest, API};
@@ -12,7 +10,6 @@ use std::path::{Path, PathBuf};
 
 pub fn first_commit() -> &'static str { tr!("第一筆提交", "First commit") }
 
-/// 忽略清單範本（名稱, 內容）；取自 github/gitignore 的常用部分
 pub const TEMPLATES: &[(&str, &str)] = &[
     ("Node", "node_modules/\ndist/\nbuild/\n.env\n.env.*\nnpm-debug.log*\nyarn-error.log*\npnpm-debug.log*\n.DS_Store\nThumbs.db\n"),
     ("Python", "__pycache__/\n*.py[cod]\n.venv/\nvenv/\nenv/\n.env\ndist/\nbuild/\n*.egg-info/\n.pytest_cache/\n.mypy_cache/\n.ipynb_checkpoints/\n.DS_Store\nThumbs.db\n"),
@@ -22,7 +19,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("VisualStudio", "bin/\nobj/\n.vs/\n*.user\n*.suo\n*.userprefs\n[Dd]ebug/\n[Rr]elease/\npackages/\nTestResults/\n.DS_Store\nThumbs.db\n"),
     ("Unity", "/[Ll]ibrary/\n/[Tt]emp/\n/[Oo]bj/\n/[Bb]uild/\n/[Bb]uilds/\n/[Ll]ogs/\n/[Uu]ser[Ss]ettings/\n/[Mm]emoryCaptures/\n*.csproj\n*.sln\n*.pidb\n*.userprefs\n.vs/\n.DS_Store\nThumbs.db\n"),
     ("Python+Node", "node_modules/\n__pycache__/\n*.py[cod]\n.venv/\nvenv/\n.env\ndist/\nbuild/\n.DS_Store\nThumbs.db\n"),
-    ("通用", ".DS_Store\nThumbs.db\ndesktop.ini\n*.log\n*.tmp\n.env\n"), // i18n-ok 範本代號，前端顯示時才翻
+    (verbatim!("通用"), ".DS_Store\nThumbs.db\ndesktop.ini\n*.log\n*.tmp\n.env\n"),
 ];
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -30,14 +27,15 @@ pub const TEMPLATES: &[(&str, &str)] = &[
 pub struct DirInfo {
     pub exists: bool,
     pub is_repo: bool,
-    /// 檔案數（不含 .git），數到 10000 為止
     pub files: usize,
 }
+
+const COUNT_FILES_UP_TO: usize = 10_000;
 
 fn count_files(dir: &Path, n: &mut usize) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
-        if *n >= 10_000 {
+        if *n >= COUNT_FILES_UP_TO {
             return;
         }
         let p = e.path();
@@ -65,14 +63,10 @@ pub fn dir_info(p: &Path) -> DirInfo {
 #[serde(rename_all = "camelCase")]
 pub struct InitOpts {
     pub path: String,
-    /// README 標題用
     pub name: String,
     pub branch: String,
-    /// TEMPLATES 的名稱；None＝不加
     pub gitignore: Option<String>,
-    /// 新資料夾才會加
     pub readme: bool,
-    /// 資料夾原本有檔案時：要不要把它們做成第一筆提交
     pub commit_existing: bool,
 }
 
@@ -87,7 +81,6 @@ fn tmp_cwd() -> String {
     std::env::temp_dir().to_string_lossy().into_owned()
 }
 
-/// 失敗時把這次做的事收回：新建的資料夾整個刪（連同新建的上層），原有資料夾只刪 .git 與這次寫的檔案
 struct Undo {
     dest: PathBuf,
     created: Vec<PathBuf>,
@@ -111,7 +104,6 @@ impl Drop for Undo {
     }
 }
 
-/// `env` 只給測試指定提交者；正式呼叫傳空的
 pub fn init_with(o: &InitOpts, env: &[(&str, &str)]) -> Result<InitResult, String> {
     let dest = PathBuf::from(&o.path);
     let info = dir_info(&dest);
@@ -174,7 +166,6 @@ pub fn init_with(o: &InitOpts, env: &[(&str, &str)]) -> Result<InitResult, Strin
     Ok(InitResult { path: repo, committed: commit })
 }
 
-/// 設 origin（已有就改網址），有提交就推送並設上游
 pub fn publish(repo: &str, url: &str, branch: &str) -> Result<(), String> {
     if git(repo, &["remote", "get-url", "origin"]).is_ok() {
         git(repo, &["remote", "set-url", "origin", url])?;
@@ -193,9 +184,6 @@ pub fn publish(repo: &str, url: &str, branch: &str) -> Result<(), String> {
     Ok(())
 }
 
-// ---------- GitHub ----------
-
-/// 可以建立儲存庫的擁有者：自己在前，再來是組織；組織查不到就只有自己
 pub fn owners(http: &dyn GhHttp, token: &str, me: &str) -> Vec<String> {
     let mut out = vec![me.to_string()];
     if let Ok((v, _)) = get_json(http, &format!("{API}/user/orgs?per_page=100"), token) {
@@ -213,7 +201,6 @@ pub fn name_free(http: &dyn GhHttp, token: &str, owner: &str, name: &str) -> Res
     }
 }
 
-/// 建立空的儲存庫，回 https 網址
 pub fn create(http: &dyn GhHttp, token: &str, me: &str, owner: &str, name: &str, private: bool, desc: &str) -> Result<String, String> {
     let url = if owner.eq_ignore_ascii_case(me) { format!("{API}/user/repos") } else { format!("{API}/orgs/{owner}/repos") };
     let mut body = json!({ "name": name, "private": private, "auto_init": false });
@@ -234,18 +221,9 @@ pub fn create(http: &dyn GhHttp, token: &str, me: &str, owner: &str, name: &str,
     v["clone_url"].as_str().map(String::from).ok_or_else(|| tr!("伺服器回應格式不正確", "Unexpected server response").into())
 }
 
-// ---------- 指令 ----------
-
-/// 用使用中的 GitHub 帳號執行；401 標成已失效，成功就清掉
 fn with_gh<T>(dir: &Path, f: impl FnOnce(&Cred) -> Result<T, String>) -> Result<T, String> {
     let cred = active_cred(dir, &Keyring, &RealGhCli)?.ok_or("GH_NO_ACCOUNT")?;
-    let r = f(&cred);
-    match &r {
-        Err(e) if e == "GH_AUTH_EXPIRED" => mark_invalid(dir, &cred.user),
-        Ok(_) => mark_valid(dir, &cred.user),
-        _ => {}
-    }
-    r
+    crate::pr::api_call(dir, &cred.user, f(&cred))
 }
 
 #[tauri::command]

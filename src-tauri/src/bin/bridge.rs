@@ -118,7 +118,7 @@ fn main() {
         .invoke_handler(kumiko_lib::invoke_handler())
         .build(ctx)
         .expect("mock app");
-    kumiko_lib::setup(app.handle()).expect("setup");
+    kumiko_lib::use_app_accounts_for_git(app.handle()).expect("setup");
     let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()
         .expect("mock webview");

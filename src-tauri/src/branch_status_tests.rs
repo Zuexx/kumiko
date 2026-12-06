@@ -1,5 +1,3 @@
-// 分支狀態（整理分支、刪除確認窗用）：在暫存目錄建真的儲存庫。
-
 use super::*;
 use crate::commands::tests::{init_repo, run, sh, Tmp};
 
@@ -37,7 +35,6 @@ fn with_upstream_merged_means_merged_into_upstream() {
     sh(&r, &["remote", "add", "origin", &t.path("remote.git")]);
     commit_on(&r, "topic", 1);
     sh(&r, &["push", "-q", "-u", "origin", "topic"]);
-    // 沒進 main，但已經推到上游 → 跟 git branch -d 一樣算已合併
     let l = run(branch_status(r.clone())).unwrap();
     assert!(find(&l, "topic").merged);
     sh(&r, &["checkout", "-q", "topic"]);

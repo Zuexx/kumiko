@@ -1,16 +1,12 @@
-//! 每個分支的合併狀態與最後提交時間（整理分支視窗、刪除確認窗用）
 use crate::commands::{blocking, e2s};
 use git2::{BranchType, Oid, Repository};
 use serde::Serialize;
 
 #[derive(Serialize, Clone, Debug)]
 pub struct BranchStatus {
-    /// 跟 Refs 裡的名稱一樣（遠端分支含遠端名稱，例如 origin/topic）
     pub name: String,
     pub kind: String,
-    /// 本機分支照 `git branch -d` 的規則：有上游就看有沒有進上游，沒有就看有沒有進目前分支；遠端分支看有沒有進目前分支
     pub merged: bool,
-    /// 比對對象沒有的提交數
     pub unique: u32,
     pub time: i64,
 }

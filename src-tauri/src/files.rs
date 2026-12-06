@@ -1,13 +1,9 @@
-//! 檔案右鍵：用預設程式開啟、在檔案總管中顯示、加入忽略清單（.gitignore）。
-//! 忽略規則由前端產生（只有這個檔／同副檔名／整個資料夾），這裡負責預覽符合的檔案與寫入。
-
 use crate::commands::blocking;
 use crate::git::git;
 use crate::undo::{track, Detail, Kind};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-/// 儲存庫裡的相對路徑 → 完整路徑；檔案不在磁碟上就報錯
 pub(crate) fn full_path(repo: &str, path: &str) -> Result<PathBuf, String> {
     if path.split(['/', '\\']).any(|p| p == "..") {
         return Err(tr!("路徑不合法", "Invalid path").into());
@@ -37,14 +33,10 @@ pub async fn reveal_file(repo: String, path: String) -> Result<(), String> {
     .await
 }
 
-// ---------- 忽略清單 ----------
-
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct IgnoreHit {
-    /// 符合規則的檔案（未追蹤＋已追蹤）
     pub matched: Vec<String>,
-    /// 其中已在版本控制裡的（只加規則不會讓它們消失）
     pub tracked: Vec<String>,
 }
 
@@ -73,7 +65,6 @@ fn gitignore(repo: &str) -> PathBuf { Path::new(repo).join(".gitignore") }
 
 pub(crate) fn read_gitignore(repo: &str) -> Option<String> { std::fs::read_to_string(gitignore(repo)).ok() }
 
-/// 寫回 .gitignore；None＝原本沒有這個檔
 pub(crate) fn write_gitignore(repo: &str, text: Option<&str>) -> Result<(), String> {
     match text {
         Some(t) => std::fs::write(gitignore(repo), t).map_err(|e| e.to_string()),
@@ -84,7 +75,6 @@ pub(crate) fn write_gitignore(repo: &str, text: Option<&str>) -> Result<(), Stri
     }
 }
 
-/// 在結尾加一行，沿用原本的換行符號
 fn appended(old: Option<&str>, pattern: &str) -> String {
     let old = old.unwrap_or("");
     let nl = if old.contains("\r\n") { "\r\n" } else { "\n" };
@@ -111,7 +101,6 @@ pub async fn ignore_preview(repo: String, patterns: Vec<String>) -> Result<Vec<I
     blocking(move || preview(&repo, &patterns)).await
 }
 
-/// 把規則加進根目錄的 .gitignore；untrack 時連同已追蹤的符合檔一起停止追蹤（檔案留在磁碟上）
 #[tauri::command]
 pub async fn ignore_add(repo: String, pattern: String, untrack: bool) -> Result<(), String> {
     blocking(move || {

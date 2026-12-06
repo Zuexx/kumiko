@@ -1,5 +1,3 @@
-// 建立新儲存庫：本機部分在暫存目錄跑真的 git；GitHub 部分用假的 HTTP。
-
 use super::*;
 use crate::commands::tests::{init_repo, sh, Tmp};
 use crate::github_http::Res;
@@ -29,8 +27,6 @@ fn exists(p: &str) -> bool {
     Path::new(p).exists()
 }
 
-// ---------- 資料夾狀態 ----------
-
 #[test]
 fn dir_info_missing_empty_files_repo() {
     let t = Tmp::new();
@@ -44,8 +40,6 @@ fn dir_info_missing_empty_files_repo() {
     let r = init_repo(&t.path("repo"));
     assert!(dir_info(Path::new(&r)).is_repo);
 }
-
-// ---------- 本機 ----------
 
 #[test]
 fn init_new_folder_with_readme_and_ignore() {
@@ -94,7 +88,7 @@ fn init_existing_folder_commits_existing_files() {
 }
 
 #[test]
-fn init_existing_folder_without_commit_leaves_changes() {
+fn init_existing_folder_without_commit_leaves_changes_and_adds_no_readme() {
     let t = Tmp::new();
     let p = t.path("photo");
     std::fs::create_dir_all(&p).unwrap();
@@ -104,7 +98,6 @@ fn init_existing_folder_without_commit_leaves_changes() {
     o.commit_existing = false;
     let r = init_with(&o, ID).unwrap();
     assert!(!r.committed);
-    // 已有檔案的資料夾不加 README
     assert!(!exists(&format!("{p}/README.md")));
     assert!(exists(&format!("{p}/.gitignore")));
     assert!(sh(&p, &["status", "--porcelain"]).contains("a.js"));
@@ -147,10 +140,46 @@ fn refuses_bad_branch_and_unknown_template() {
 fn no_identity_fails_before_touching_disk() {
     let t = Tmp::new();
     let p = t.path("who/am/i");
-    // 測試的全域設定是空的；用 HOME 指到空目錄避免讀到使用者自己的設定
     let r = init_with(&opts(&p), &[("GIT_AUTHOR_NAME", ""), ("GIT_AUTHOR_EMAIL", ""), ("EMAIL", ""), ("GIT_COMMITTER_EMAIL", "")]);
     assert_eq!(r.unwrap_err(), "NEW_REPO_NO_IDENTITY");
     assert!(!exists(&t.path("who")));
+}
+
+fn id_with_failing_commit(t: &Tmp) -> Vec<(&'static str, String)> {
+    let mut env: Vec<(&str, String)> = ID.iter().map(|(k, v)| (*k, v.to_string())).collect();
+    env.push(("GIT_INDEX_FILE", t.path("no/such/dir/index")));
+    env
+}
+
+#[test]
+fn failed_init_in_new_folder_removes_the_folders_it_created() {
+    let t = Tmp::new();
+    std::fs::create_dir_all(t.path("keep")).unwrap();
+    let p = t.path("keep/a/b/my-notes");
+    let env = id_with_failing_commit(&t);
+    let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    assert!(init_with(&opts(&p), &env).unwrap_err().starts_with("NEW_REPO_FAILED:"));
+    assert!(exists(&t.path("keep")));
+    assert!(!exists(&t.path("keep/a")));
+}
+
+#[test]
+fn failed_init_in_existing_folder_removes_only_dot_git_and_files_it_wrote() {
+    let t = Tmp::new();
+    let p = t.path("photo");
+    std::fs::create_dir_all(&p).unwrap();
+    std::fs::write(format!("{p}/a.js"), "x").unwrap();
+    std::fs::write(format!("{p}/README.md"), "mine\n").unwrap();
+    let mut o = opts(&p);
+    o.gitignore = Some("Node".into());
+    o.commit_existing = true;
+    let env = id_with_failing_commit(&t);
+    let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    assert!(init_with(&o, &env).unwrap_err().starts_with("NEW_REPO_FAILED:"));
+    assert!(!exists(&format!("{p}/.git")));
+    assert!(!exists(&format!("{p}/.gitignore")));
+    assert_eq!(std::fs::read_to_string(format!("{p}/a.js")).unwrap(), "x");
+    assert_eq!(std::fs::read_to_string(format!("{p}/README.md")).unwrap(), "mine\n");
 }
 
 #[test]
@@ -159,10 +188,8 @@ fn templates_are_listed() {
     assert!(names.contains(&"Node") && names.contains(&"Python") && names.contains(&"Rust"));
 }
 
-// ---------- 推上去 ----------
-
 #[test]
-fn publish_adds_origin_and_pushes() {
+fn publish_adds_origin_and_pushes_and_can_publish_again() {
     let t = Tmp::new();
     let bare = t.path("remote.git");
     std::fs::create_dir_all(&bare).unwrap();
@@ -174,7 +201,6 @@ fn publish_adds_origin_and_pushes() {
     assert_eq!(sh(&p, &["remote", "get-url", "origin"]).trim(), url);
     assert_eq!(sh(&p, &["rev-parse", "--abbrev-ref", "main@{u}"]).trim(), "origin/main");
     assert_eq!(sh(&bare, &["log", "--format=%s", "main"]).trim(), first_commit());
-    // 再推一次：origin 已存在也沒關係
     publish(&p, &url, "main").unwrap();
 }
 
@@ -198,8 +224,6 @@ fn publish_failure_keeps_origin() {
     assert!(publish(&p, &url, "main").is_err());
     assert_eq!(sh(&p, &["remote", "get-url", "origin"]).trim(), url);
 }
-
-// ---------- GitHub ----------
 
 struct Fake {
     res: Mutex<Vec<(&'static str, u16, &'static str)>>,

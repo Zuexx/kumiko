@@ -1,12 +1,9 @@
-// clone：用 file:// 網址對暫存目錄裡的儲存庫做真的 git clone。
-
 use crate::clone::*;
 use crate::commands::tests::{init_repo, Tmp};
 use std::path::Path;
 use std::sync::Mutex;
 
-/// 回傳可用 file:// clone 的來源儲存庫網址
-fn source(t: &Tmp) -> String {
+fn source_repo_url(t: &Tmp) -> String {
     let src = init_repo(&t.path("src"));
     format!("file://{src}")
 }
@@ -14,18 +11,29 @@ fn source(t: &Tmp) -> String {
 #[test]
 fn clone_local_bare() {
     let t = Tmp::new();
-    let url = source(&t);
+    let url = source_repo_url(&t);
     let dest = t.path("out/dest");
-    let seen = Mutex::new(Vec::new());
-    clone_with(&url, Path::new(&dest), &[], &|p, n| seen.lock().unwrap().push((p, n)), &|| false).unwrap();
+    clone_with(&url, Path::new(&dest), &[], &|_, _| {}, &|| false).unwrap();
     assert!(Path::new(&dest).join(".git").exists());
     assert!(Path::new(&dest).join("README.md").exists());
 }
 
 #[test]
+fn progress_lines_split_on_carriage_return_reach_100() {
+    let t = Tmp::new();
+    let url = source_repo_url(&t);
+    let dest = t.path("dest");
+    let seen = Mutex::new(Vec::new());
+    clone_with(&url, Path::new(&dest), &[], &|p, n| seen.lock().unwrap().push((p, n)), &|| false).unwrap();
+    let seen = seen.into_inner().unwrap();
+    assert!(seen.contains(&(Phase::Receiving, 100)), "{seen:?}");
+    assert!(seen.len() > 1, "{seen:?}");
+}
+
+#[test]
 fn exists_nonempty_blocks() {
     let t = Tmp::new();
-    let url = source(&t);
+    let url = source_repo_url(&t);
     let dest = t.path("dest");
     std::fs::create_dir_all(&dest).unwrap();
     std::fs::write(format!("{dest}/a.txt"), "x").unwrap();
@@ -37,7 +45,7 @@ fn exists_nonempty_blocks() {
 #[test]
 fn cancel_removes_created_dir() {
     let t = Tmp::new();
-    let url = source(&t);
+    let url = source_repo_url(&t);
     let dest = t.path("new/dest");
     let r = clone_with(&url, Path::new(&dest), &[], &|_, _| {}, &|| true);
     assert_eq!(r, Err("CANCELLED".into()));
@@ -47,7 +55,7 @@ fn cancel_removes_created_dir() {
 #[test]
 fn cancel_keeps_preexisting_empty_dir() {
     let t = Tmp::new();
-    let url = source(&t);
+    let url = source_repo_url(&t);
     let dest = t.path("dest");
     std::fs::create_dir_all(&dest).unwrap();
     let r = clone_with(&url, Path::new(&dest), &[], &|_, _| {}, &|| true);
@@ -89,14 +97,13 @@ fn https_only() {
 }
 
 #[test]
-fn cleanup_removes_created_parents() {
+fn cleanup_removes_created_parents_but_keeps_preexisting_ones() {
     let t = Tmp::new();
-    let url = source(&t);
+    let url = source_repo_url(&t);
     let dest = t.path("root/owner/dest");
     let r = clone_with(&url, Path::new(&dest), &[], &|_, _| {}, &|| true);
     assert_eq!(r, Err("CANCELLED".into()));
     assert!(!Path::new(&t.path("root")).exists());
-    // 事先存在的上層、或之後放了別的東西的上層都留著
     std::fs::create_dir_all(t.path("keep")).unwrap();
     let dest = t.path("keep/owner/dest");
     let r = clone_with(&format!("file://{}", t.path("nope")), Path::new(&dest), &[], &|_, _| {}, &|| false);

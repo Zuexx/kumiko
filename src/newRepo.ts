@@ -9,6 +9,7 @@ export const NEW_REPO_VIEWS: { id: NewRepoView; label: string }[] = [
 ];
 
 export const GENERAL_TEMPLATE = verbatim("通用");
+export const COUNT_FILES_UP_TO = 10_000;
 export const templateLabel = (t: string) => (t === GENERAL_TEMPLATE ? tr("通用") : t);
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };

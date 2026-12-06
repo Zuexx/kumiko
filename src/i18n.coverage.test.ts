@@ -55,17 +55,51 @@ describe("前端翻譯", () => {
   });
 });
 
+const blankKeepingLines = (s: string) => s.replace(/[^\n]/g, " ");
+
+function stripCfgTestItems(src: string): string {
+  const out: string[] = [];
+  let at = 0;
+  for (let start = src.indexOf("#[cfg(test)]"); start !== -1; start = src.indexOf("#[cfg(test)]", at)) {
+    let depth = 0, end = start + "#[cfg(test)]".length;
+    for (; end < src.length; end++) {
+      const c = src[end];
+      if (c === "{" || c === "[" || c === "(") depth++;
+      else if (c === "}" || c === "]" || c === ")") {
+        depth--;
+        if (depth === 0 && c === "}") break;
+      } else if (c === ";" && depth === 0) break;
+    }
+    out.push(src.slice(at, start), blankKeepingLines(src.slice(start, end + 1)));
+    at = end + 1;
+  }
+  out.push(src.slice(at));
+  return out.join("");
+}
+
+describe("stripCfgTestItems", () => {
+  it("只剝掉 #[cfg(test)] 後面那一個項目，後面的正式程式碼照樣檢查", () => {
+    const src = "#[cfg(test)]\nmod a_tests;\nfn b() { \"留下\" }\n#[cfg(test)]\nmod t {\n  fn x() { \"剝掉\" }\n}\nfn c() {}\n";
+    const out = stripCfgTestItems(src);
+    expect(out).toContain("留下");
+    expect(out).not.toContain("剝掉");
+    expect(out).not.toContain("a_tests");
+    expect(out).toContain("fn c()");
+    expect(out.split("\n")).toHaveLength(src.split("\n").length);
+  });
+});
+
 describe("後端翻譯", () => {
   const RS = files("src-tauri/src", /\.rs$/).filter((f) => !/_tests\.rs$/.test(f));
   it("沒有包起來的中文", () => {
     const bad: string[] = [];
     for (const f of RS) {
-      const raw = readFileSync(f, "utf8"), orig = raw.split("\n");
-      const src = stripComments(raw)
-        .replace(/#\[cfg\(test\)\][\s\S]*$/, "")
-        .replace(/trf?!\(\s*"(?:\\.|[^"\\])*"/g, "tr!(");
+      const raw = readFileSync(f, "utf8");
+      const src = stripCfgTestItems(stripComments(raw))
+        .replace(/trf?!\(\s*"(?:\\.|[^"\\])*"/g, "tr!(")
+        .replace(/verbatim!\(\s*"(?:\\.|[^"\\])*"\s*\)/g, "verbatim!()");
       src.split("\n").forEach((line, i) => {
-        if (!orig[i].includes("i18n-ok") && CJK.test(line)) bad.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
+        if (CJK.test(line)) bad.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
       });
     }
     expect(bad).toEqual([]);
