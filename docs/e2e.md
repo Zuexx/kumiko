@@ -4,11 +4,15 @@
 
 | | `pnpm e2e:browser [流程…]` | `pnpm e2e [--no-build] [流程…]` |
 |---|---|---|
-| 平台 | Mac、Windows、CI | 只有 Windows（`tauri-driver` 要 WebDriver，macOS 的 WKWebView 沒有） |
+| 平台 | Mac、Windows、CI | 只有 Windows（`tauri-driver` 要 WebDriver，macOS 的 WKWebView 沒有）；CI 的 `e2e-app` job 每次都跑 |
 | 前端 | `vite build` 的正式 bundle，在 Chromium 裡跑 | 真的 Kumiko 視窗（WebView2） |
 | 後端 | `bridge`：用 Tauri mock runtime 跑真的 command，127.0.0.1 HTTP＋SSE | 真的 app |
 | 截圖 | `e2e/out-browser/<流程>/` | `e2e/out/<流程>/` |
 | 算驗過的 | 前端行為、git 結果 | 再加上原生的部分 |
+
+## WebDriver 模式（Windows）
+- `run.ts` 編譯前從 `src-tauri/tauri.conf.json` 產生 `src-tauri/target/e2e/tauri.e2e.conf.json`（`e2e/tauri-config.ts`）：identifier 換成 e2e 的，每個視窗的 `additionalBrowserArgs` 加上 `--remote-debugging-port=0`。msedgedriver 用環境變數 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 傳這個參數，但 wry 一定會設 `AdditionalBrowserArguments`，環境變數就被蓋掉，WebView2 不開 DevTools 埠，開 session 會失敗：`DevToolsActivePort file doesn't exist`。
+- CI 的 `e2e-app` job 用 `msedgedriver-tool` 抓和 runner 上 WebView2 同版本的 msedgedriver；本機照做：在 `e2e/.bin/` 跑 `msedgedriver-tool`。
 
 ## 瀏覽器模式
 - `run-browser.ts`：`vite build` → `cargo build --features bridge --bin bridge` → 啟動 bridge → Playwright 開頁面並注入 `e2e/browser/shim.ts`。加 `--no-build` 跳過編譯。
@@ -31,7 +35,8 @@
 - 等狀態，不要等時間：操作完先等畫面上看得到的結果（例如側欄的分支消失、「已復原」的 toast、按鈕變成可以按），再用 git 檢查。瀏覽器模式比 WebDriver 快很多，靠時間差的流程會在這裡失敗。
 - 用 `s.exec` 直接呼叫 DOM 的 `.click()` 時，不會等按鈕可以按；按鈕在 `busy` 時是 `disabled`，點了沒反應。非得這樣點，先 `s.wait("… .btn:not(:disabled)", …)`。
 - 切到還沒開過的分頁後，先等那頁讀完（例如 `.page:not(.hidden) .rows .row`）再拖曳或量位置：讀完工具列才出現，整個版面往下移，拖曳會用到舊座標（`tabs` 在 Windows CI 踩過）。
-- WebDriver 的 `clear` 不會觸發 React 的 `onChange`；要取代輸入框裡的字，用快捷鍵全選後直接 `keys(...)`（見 `palette`）。
+- WebDriver 的 `clear` 不會觸發 React 的 `onChange`，所以 `wd.ts` 的 `type` 用 Ctrl+A 全選再打字（空字串就按 Backspace），`type(css, "")` 可以清空輸入框。
+- WebDriver 版的 `click` 和 Playwright 一樣，等元素不是 `disabled` 才點；`drag` 開始前就算好起點、終點的座標，拖到一半目標換位置也不會跟著跑。
 - `keys("Control", …)` 在瀏覽器模式是「主要修飾鍵」：Mac 上按 ⌘，Windows 上按 Ctrl。
 
 ## 流程

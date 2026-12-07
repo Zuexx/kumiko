@@ -111,7 +111,9 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
         results.push({ name, status: "skip", detail: e.message, shots: n });
         console.log(`  – 跳過：${e.message}`);
       } else {
-        const err = e instanceof Error ? e.message : String(e);
+        const toasts = await s.exec<string[] | undefined>(`return [...document.querySelectorAll(".toast")].map((t) => t.textContent);`).catch(() => undefined);
+        const said = toasts?.length ? `（畫面上的提示：${toasts.join("；")}）` : "";
+        const err = (e instanceof Error ? e.message : String(e)) + said;
         await shot("失敗").catch(() => {});
         results.push({ name, status: "fail", detail: err, shots: n });
         console.log(`  ✗ ${err}`);

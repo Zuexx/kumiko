@@ -7,6 +7,7 @@ import { useNewRepo, type NewRepoProps } from "./NewRepo";
 import { tr } from "../i18n";
 import { UpdatePill } from "./Update";
 import { useRepoSummaries } from "../hooks/useRepoSummaries";
+import { revealInScroller } from "../scroll";
 
 interface Props {
   recent: RecentRepo[];
@@ -42,7 +43,8 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
       e.preventDefault();
       const n = Math.max(0, Math.min(shown.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
       setCur(n);
-      listRef.current?.children[n]?.scrollIntoView({ block: "nearest" });
+      const row = listRef.current?.children[n];
+      if (row) revealInScroller(row);
     } else if (e.key === "Enter" && shown[cur]) {
       onOpen(shown[cur].root);
     }
@@ -90,7 +92,7 @@ export function Welcome({ recent, dragging, onOpen, onPick, onRemove, isOpen, ma
                 const missing = s && !s.exists;
                 return (
                   <div key={r.root} className={`r${i === cur ? " cur" : ""}${missing ? " missing" : ""}`}
-                    onMouseEnter={() => setCur(i)} onClick={() => !missing && onOpen(r.root)}>
+                    onMouseMove={() => i !== cur && setCur(i)} onClick={() => !missing && onOpen(r.root)}>
                     <div className="rmain">
                       <div className="l1">
                         <b>{r.name}</b>{isOpen(r.root) && <span className="rin">{tr("已在分頁中")}</span>}

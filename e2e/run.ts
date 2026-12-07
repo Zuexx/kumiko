@@ -1,10 +1,11 @@
 import { spawn, execSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { sleep } from "./driver.ts";
 import { finish, flowNames, runFlows } from "./harness.ts";
 import { ROOT } from "./repo.ts";
+import { e2eTauriConfig } from "./tauri-config.ts";
 import { Session } from "./wd.ts";
 
 const HERE = import.meta.dirname;
@@ -14,12 +15,18 @@ const APP = join(TARGET, "debug", process.platform === "win32" ? "kumiko.exe" : 
 const DRIVER = join(HERE, ".bin", process.platform === "win32" ? "msedgedriver.exe" : "msedgedriver");
 const OUT = join(HERE, "out");
 const PORT = 4444;
-const CONFIG = join(HERE, "tauri.e2e.conf.json");
+const CONFIG = join(TARGET, "tauri.e2e.conf.json");
 
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith("--"));
 
 if (!args.includes("--no-build")) {
+  const readJson = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+  mkdirSync(TARGET, { recursive: true });
+  writeFileSync(CONFIG, JSON.stringify(e2eTauriConfig(
+    readJson(join(PROJECT, "src-tauri", "tauri.conf.json")),
+    readJson(join(HERE, "tauri.e2e.conf.json")),
+  )));
   console.log("編譯測試版 Kumiko…");
   execSync(`pnpm tauri build --debug --no-bundle --config "${CONFIG}"`, {
     cwd: PROJECT, stdio: "inherit",
@@ -30,7 +37,7 @@ if (!existsSync(APP)) throw new Error(`找不到 ${APP}，先拿掉 --no-build �
 if (!existsSync(DRIVER)) throw new Error(`找不到 ${DRIVER}（Edge WebDriver，版本要和 WebView2 一樣）`);
 
 const tauriDriver = join(homedir(), ".cargo", "bin", process.platform === "win32" ? "tauri-driver.exe" : "tauri-driver");
-const driver = spawn(tauriDriver, ["--port", String(PORT), "--native-driver", DRIVER], { stdio: "ignore" });
+const driver = spawn(tauriDriver, ["--port", String(PORT), "--native-driver", DRIVER], { stdio: "inherit" });
 process.on("exit", () => driver.kill());
 await sleep(1000);
 
