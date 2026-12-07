@@ -1,8 +1,8 @@
 import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
+import { sleep } from "../driver.ts";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default async ({ s, shot, open, prefs, log }: Ctx) => {
   const r = Repo.basic("stash");

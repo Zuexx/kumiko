@@ -2,11 +2,9 @@ import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 
-const until = async (probe: () => boolean) => {
-  for (let i = 0; i < 100 && !probe(); i++) await new Promise((ok) => setTimeout(ok, 100));
-};
+const MAIN_ROW = `.rows .row:has(.pill[data-branch="main"])`;
 
-export default async ({ s, shot, open, log }: Ctx) => {
+export default async ({ s, shot, open, log, untilGit }: Ctx) => {
   const r = Repo.basic("undo-steps");
   await open(r.dir);
   r.commit("外面的一");
@@ -31,7 +29,7 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await s.wait(".undo-dlg");
   await s.keys("Enter");
   await s.gone(".undo-dlg");
-  await until(() => head() === "main 再一筆");
+  await untilGit(() => head() === "main 再一筆", { css: MAIN_ROW, text: "main 再一筆" }, "Enter 確定退回兩步");
   expect(head(), "main 再一筆", "Enter 確定退回兩步");
   log("Enter 確定，退回到兩步之前");
   await shot("退回後");

@@ -2,7 +2,7 @@ import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 
-export default async ({ s, shot, open, log }: Ctx) => {
+export default async ({ s, shot, open, log, untilGit }: Ctx) => {
   const r = Repo.basic("palette");
   r.write("notes.md", "草稿\n");
 
@@ -33,7 +33,7 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await shot("分支");
   await s.keys("Enter");
   await s.gone(".palette");
-  for (let i = 0; i < 50 && r.git("rev-parse", "--abbrev-ref", "HEAD") !== "feature"; i++) await new Promise((ok) => setTimeout(ok, 100));
+  await untilGit(() => r.git("rev-parse", "--abbrev-ref", "HEAD") === "feature", { css: ".side .it.head[data-branch='feature']" }, "@ 切換分支");
   expect(r.git("rev-parse", "--abbrev-ref", "HEAD"), "feature", "@ 切換分支");
   log("@feat Enter：切換到 feature");
 

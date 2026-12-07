@@ -6,11 +6,7 @@ const ROW = ".rows .row";
 const OK = ".aconfirm .macts button:last-child";
 const MAIN_ROW = `${ROW}:has(.pill[data-branch="main"])`;
 
-const until = async (probe: () => boolean) => {
-  for (let i = 0; i < 100 && !probe(); i++) await new Promise((ok) => setTimeout(ok, 100));
-};
-
-export default async ({ s, shot, open, prefs, log }: Ctx) => {
+export default async ({ s, shot, open, prefs, log, untilGit }: Ctx) => {
   const r = Repo.basic("actions");
   const subjects = () => r.git("log", "--format=%s", "main").split("\n");
   await open(r.dir);
@@ -29,13 +25,11 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.wait(".aconfirm.a");
   await s.keys("Enter");
   await s.gone(".aconfirm");
-  await until(() => subjects()[0] === "feature 一");
-  await s.wait(MAIN_ROW, "feature 一");
+  await untilGit(() => subjects()[0] === "feature 一", { css: MAIN_ROW, text: "feature 一" }, "Enter 確定後複製到 main");
   expect(subjects()[0], "feature 一", "Enter 確定後複製到 main");
   log("複製確認窗：Enter 確定，main 多一筆 feature 一");
   await s.click("button.tb", "復原");
-  await until(() => subjects()[0] === "main 再一筆");
-  await s.wait(MAIN_ROW, "main 再一筆");
+  await untilGit(() => subjects()[0] === "main 再一筆", { css: MAIN_ROW, text: "main 再一筆" }, "復原複製");
   expect(subjects()[0], "main 再一筆", "復原複製");
 
   await s.rightClick(ROW, "加入 app");
@@ -44,12 +38,10 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await shot("A 抵消確認窗");
   await s.click(OK, "新增抵消提交");
   await s.gone(".aconfirm");
-  await until(() => subjects()[0].startsWith("Revert"));
-  await s.wait(MAIN_ROW, "Revert");
+  await untilGit(() => subjects()[0].startsWith("Revert"), { css: MAIN_ROW, text: "Revert" }, "抵消提交");
   expect(subjects()[0], `Revert "加入 app"`, "抵消提交");
   await s.click("button.tb", "復原");
-  await until(() => subjects()[0] === "main 再一筆");
-  await s.wait(MAIN_ROW, "main 再一筆");
+  await untilGit(() => subjects()[0] === "main 再一筆", { css: MAIN_ROW, text: "main 再一筆" }, "復原抵消");
   expect(subjects()[0], "main 再一筆", "復原抵消");
   log("抵消：按鈕確定後多一筆 Revert，復原拿掉");
 
@@ -80,13 +72,11 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.wait(".aconfirm.a");
   await s.click(OK, "退回");
   await s.gone(".aconfirm");
-  await until(() => subjects()[0] === "第一筆");
-  await s.wait(MAIN_ROW, "第一筆");
+  await untilGit(() => subjects()[0] === "第一筆", { css: MAIN_ROW, text: "第一筆" }, "保留檔案退回");
   expect(subjects(), ["第一筆"], "保留檔案退回");
   expect(r.git("status", "--porcelain").split("\n").sort(), ["M  README.md", "A  src/app.ts"].sort(), "退回後內容在已暫存區");
   await s.click("button.tb", "復原");
-  await until(() => subjects()[0] === "main 再一筆");
-  await s.wait(MAIN_ROW, "main 再一筆");
+  await untilGit(() => subjects()[0] === "main 再一筆", { css: MAIN_ROW, text: "main 再一筆" }, "復原退回");
   expect(subjects()[0], "main 再一筆", "復原退回");
   log("保留檔案退回：提交拿掉、內容留在已暫存區，復原回來");
 

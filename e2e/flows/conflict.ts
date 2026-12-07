@@ -2,14 +2,12 @@ import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
 
-const until = async (probe: () => boolean) => {
-  for (let i = 0; i < 100 && !probe(); i++) await new Promise((ok) => setTimeout(ok, 100));
-};
+const MAIN_ROW = `.rows .row:has(.pill[data-branch="main"])`;
 
 const lines = (edit: Record<number, string>) =>
   Array.from({ length: 12 }, (_, i) => edit[i + 1] ?? `第 ${i + 1} 行`).join("\n") + "\n";
 
-export default async ({ s, shot, open, log }: Ctx) => {
+export default async ({ s, shot, open, log, untilGit }: Ctx) => {
   const r = Repo.init("conflict");
   r.commit("基底", { "README.md": lines({}), "src/app.ts": "export const a = 1;\n" });
   r.git("switch", "-q", "-c", "feature");
@@ -66,16 +64,16 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await s.click(".conflictview .ca-pane .ph button", "全部用這邊");
   await s.click(".conflictview .diffhead .btn.pri", "儲存並標記為已解決");
   await s.wait(".conflictview .path", "src/app.ts");
-  await until(() => !r.git("diff", "--name-only", "--diff-filter=U").includes("README.md"));
+  await untilGit(() => !r.git("diff", "--name-only", "--diff-filter=U").includes("README.md"), { css: ".detail .opbanner", text: "還有 1 個衝突" }, "README 標記為已解決");
   expect(r.git("show", ":README.md"), lines({ 2: "main 的第 2 行", 11: "main 的第 11 行" }).trimEnd(), "README 用目前這邊");
   log("儲存後自動跳到下一個衝突檔案");
 
   await s.click(".conflictview .diffhead .btn", "全用合併進來的");
   await s.gone(".conflictview");
-  await until(() => r.git("diff", "--name-only", "--diff-filter=U") === "");
+  await untilGit(() => r.git("diff", "--name-only", "--diff-filter=U") === "", { css: ".opbanner .btn.pri", text: "完成合併" }, "衝突都解決了");
   expect(r.git("show", ":src/app.ts"), "export const a = 2;", "app.ts 用合併進來的");
   await s.click(".opbanner .btn.pri", "完成合併");
-  await until(() => r.git("log", "-1", "--format=%P").split(" ").length === 2);
+  await untilGit(() => r.git("log", "-1", "--format=%P").split(" ").length === 2, { css: MAIN_ROW, text: "Merge" }, "完成合併");
   expect(r.git("log", "-1", "--format=%P").split(" ").length, 2, "完成合併");
   await shot("完成合併");
 };

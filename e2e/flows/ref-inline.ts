@@ -4,7 +4,7 @@ import { expect } from "../expect.ts";
 
 const ROW = ".rows .row";
 
-export default async ({ s, shot, open, prefs, log }: Ctx) => {
+export default async ({ s, shot, open, prefs, log, untilGit }: Ctx) => {
   const r = Repo.basic("ref-inline");
   await open(r.dir);
   await prefs({ "kumiko.refEditView": "B" });
@@ -37,7 +37,7 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.keys("v", "9");
   await s.keys("Enter");
   await s.gone(".re-pop");
-  for (let i = 0; i < 50 && !r.git("tag").includes("v9"); i++) await new Promise((ok) => setTimeout(ok, 100));
+  await untilGit(() => r.git("tag").split("\n").includes("v9"), { css: ".rows .row:has(.pill[title='v9'])", text: "加入 app" }, "標籤加在「加入 app」");
   expect(r.git("rev-parse", "v9^{commit}"), r.git("rev-parse", "main~1"), "標籤加在「加入 app」");
   log("打名稱按 Enter 建立標籤");
   await shot("建立標籤後");

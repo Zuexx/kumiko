@@ -8,6 +8,7 @@ import tauriInIpcDir from "./rules/tauri-in-ipc-dir.ts";
 import noAny from "./rules/no-any.ts";
 import noUnusedFind from "./rules/no-unused-find.ts";
 import noScrollIntoView from "./rules/no-scroll-into-view.ts";
+import e2eNoHandPoll from "./rules/e2e-no-hand-poll.ts";
 
 const plugin = {
   meta: { name: "niwa" },
@@ -20,6 +21,7 @@ const plugin = {
     "no-any": noAny,
     "no-unused-find": noUnusedFind,
     "no-scroll-into-view": noScrollIntoView,
+    "e2e-no-hand-poll": e2eNoHandPoll,
   },
 } satisfies TSESLint.FlatConfig.Plugin;
 

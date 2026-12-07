@@ -5,11 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-const until = async (probe: () => boolean) => {
-  for (let i = 0; i < 100 && !probe(); i++) await new Promise((ok) => setTimeout(ok, 100));
-};
-
-export default async ({ s, shot, open, log }: Ctx) => {
+export default async ({ s, shot, open, log, untilGit }: Ctx) => {
   const r = Repo.basic("push-rejected");
   const bare = join(ROOT, "push-rejected-remote.git");
   rmSync(bare, { recursive: true, force: true });
@@ -45,7 +41,7 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await s.click(".aconfirm .aack input");
   await s.click(".aconfirm .macts button.red", "強制推送");
   await s.gone(".aconfirm");
-  await until(() => remoteHead() === r.git("rev-parse", "main"));
+  await untilGit(() => remoteHead() === r.git("rev-parse", "main"), { css: ".toast", text: "強制推送到" }, "強制推送後遠端和本機一樣");
   expect(remoteHead(), r.git("rev-parse", "main"), "強制推送後遠端和本機一樣");
   log("勾確認後強制推送，遠端變成本機的");
   await shot("強制推送後");

@@ -27,7 +27,7 @@ export default async ({ s, shot, open, fake, log }: Ctx) => {
 
   await s.wait(".prs .pr-it", "沒有頭像");
   await s.wait(".prs .pr-it .who img.av");
-  for (let i = 0; i < 50 && (await avatars(s))[1]?.tag !== "SPAN"; i++) await new Promise((ok) => setTimeout(ok, 100));
+  await s.wait(".prs .pr-it .who span.av", "B");
   expect(await avatars(s), [
     { tag: "IMG", src: DOT, text: "" },
     { tag: "SPAN", src: null, text: "B" },
