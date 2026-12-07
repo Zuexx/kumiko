@@ -143,7 +143,7 @@ describe("runFlows", () => {
     expect(reloaded).toBe(true);
   });
 
-    it("fake() skips the flow in the real app", async () => {
+  it("fake() skips the flow in the real app", async () => {
     const { results } = await run("app", { faked: async ({ fake }) => { await fake("pr_list", []); throw new Error("unreachable"); } });
     expect(results[0]).toMatchObject({ status: "skip", detail: "需要假資料，只在瀏覽器模式跑" });
   });
