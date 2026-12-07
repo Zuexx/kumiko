@@ -7,6 +7,7 @@ import invokeInIpcDir from "./rules/invoke-in-ipc-dir.ts";
 import tauriInIpcDir from "./rules/tauri-in-ipc-dir.ts";
 import noAny from "./rules/no-any.ts";
 import noUnusedFind from "./rules/no-unused-find.ts";
+import noScrollIntoView from "./rules/no-scroll-into-view.ts";
 
 const plugin = {
   meta: { name: "niwa" },
@@ -18,6 +19,7 @@ const plugin = {
     "tauri-in-ipc-dir": tauriInIpcDir,
     "no-any": noAny,
     "no-unused-find": noUnusedFind,
+    "no-scroll-into-view": noScrollIntoView,
   },
 } satisfies TSESLint.FlatConfig.Plugin;
 
