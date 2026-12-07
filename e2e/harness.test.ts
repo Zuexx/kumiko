@@ -66,6 +66,27 @@ describe("runFlows", () => {
     expect(results[0].detail).toBe("復原退回：期望 a，實際 b（畫面上的提示：無法安全復原）");
   });
 
+  it("adds an open menu and lost window focus to a failure, so a vanished menu can be told apart from one that never opened", async () => {
+    const failWith = async (state: { menu: string | null; focus: boolean }) => {
+      const results = await runFlows({
+        mode: "app",
+        out: outDir(),
+        names: ["actions"],
+        start: async () => {
+          const d = new StubDriver();
+          d.exec = async <T,>(script: string) => (script.includes("hasFocus") ? state : undefined) as T;
+          return d;
+        },
+        load: async () => async () => { throw new Error("等不到可以按的 .menu *"); },
+        settle: 0,
+      });
+      return results[0].detail;
+    };
+    expect(await failWith({ menu: null, focus: true })).toBe("等不到可以按的 .menu *");
+    expect(await failWith({ menu: null, focus: false })).toBe("等不到可以按的 .menu *（視窗沒有焦點）");
+    expect(await failWith({ menu: "複製提交編號", focus: true })).toBe("等不到可以按的 .menu *（開著的選單：複製提交編號）");
+  });
+
   it("passes, fails and skips each flow on its own driver", async () => {
     const { results, drivers } = await run("browser", {
       good: async () => {},
