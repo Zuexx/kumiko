@@ -34,17 +34,44 @@ export function commandFor(cmd: string, platform: string): { file: string; shell
   return { file: cmd, shell: false };
 }
 
-export function pushArgs(tag: string): string[] {
-  return ["push", "--atomic", "origin", "main", tag];
+export type Stage = "branch" | "commit" | "pushed" | "pr" | "merged" | "tag";
+
+export function releaseBranch(tag: string): string {
+  return `release/${tag}`;
 }
 
-export function recoveryHint(stage: "files" | "commit" | "tag", tag: string): string {
+export function releaseCommands(tag: string) {
+  const branch = releaseBranch(tag);
+  return {
+    branch: ["switch", "-c", branch],
+    pushBranch: ["push", "-u", "origin", branch],
+    createPr: ["pr", "create", "--base", "main", "--head", branch, "--title", `版本 ${tag.slice(1)}`, "--body", `出版 ${tag}：CI 過了就合併，合併後在 main 打 tag ${tag}，推 tag 觸發打包。`],
+    watchChecks: ["pr", "checks", branch, "--watch", "--fail-fast"],
+    merge: (head: string) => ["pr", "merge", branch, "--merge", "--delete-branch", "--match-head-commit", head],
+    tag: (commit: string) => ["tag", tag, commit],
+    pushTag: ["push", "origin", tag],
+  };
+}
+
+function tagMergedMain(tag: string): string {
+  return `git switch main && git fetch origin main && git merge --ff-only origin/main && git tag ${tag} && git push origin ${tag}`;
+}
+
+export function recoveryHint(stage: Stage, tag: string): string {
+  const branch = releaseBranch(tag);
+  const dropLocal = `git switch main && git branch -D ${branch}`;
   switch (stage) {
-    case "files":
-      return "版號檔案已改、還沒提交。要還原：git checkout -- .";
+    case "branch":
+      return `已開分支 ${branch}，版號檔案可能改了、還沒提交。要還原：git checkout -- . && ${dropLocal}`;
     case "commit":
-      return "版本提交已建立、還沒打 tag。要退回：git reset --hard HEAD~1";
+      return `版本提交在本機分支 ${branch}、還沒推上去。修好網路或登入後重推：git push -u origin ${branch}\n要放棄這一版：${dropLocal}`;
+    case "pushed":
+      return `分支 ${branch} 已推上去、PR 還沒開。重開 PR：gh pr create --base main --head ${branch} --fill\n要放棄這一版：git push origin --delete ${branch} && ${dropLocal}`;
+    case "pr":
+      return `PR 已開，但 CI 沒過或合不進去。看檢查：gh pr checks ${branch}\n修好、合併後補 tag：${tagMergedMain(tag)}\n要放棄這一版：gh pr close ${branch} --delete-branch && ${dropLocal}`;
+    case "merged":
+      return `版本提交已合併進 main、還沒打 tag。補 tag：${tagMergedMain(tag)}`;
     case "tag":
-      return `提交與 tag 都在本機、還沒推送上去。修好網路或登入後重推：git push --atomic origin main ${tag}\n要放棄這一版：git tag -d ${tag} && git reset --hard HEAD~1`;
+      return `tag ${tag} 在本機、還沒推上去。修好網路或登入後重推：git push origin ${tag}`;
   }
 }
