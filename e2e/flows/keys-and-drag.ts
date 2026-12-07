@@ -17,7 +17,7 @@ const pointerOnFeature = (s: Ctx["s"], dx: number) =>
     fire("pointerup", el, x + dx);
     return dragging;`, FEATURE, dx);
 
-export default async ({ s, shot, open, log }: Ctx) => {
+export default async ({ s, shot, open, log, untilGit }: Ctx) => {
   const r = Repo.basic("keys-and-drag");
   const other = Repo.basic("keys-and-drag-other");
   await open(r.dir, other.dir);
@@ -52,7 +52,7 @@ export default async ({ s, shot, open, log }: Ctx) => {
   await shot("Enter 換行");
   await s.keys("Control", "Enter");
   await s.gone(".mconfirm");
-  for (let i = 0; i < 50 && r.git("log", "-1", "--format=%P").split(" ").length < 2; i++) await new Promise((ok) => setTimeout(ok, 100));
+  await untilGit(() => r.git("log", "-1", "--format=%P").split(" ").length === 2, { css: `.rows .row:has(.pill[data-branch="main"])`, text: "Merge" }, "Ctrl+Enter 送出合併");
   expect(r.git("log", "-1", "--format=%P").split(" ").length, 2, "Ctrl+Enter 送出合併");
   log("合併訊息：Enter 換行，Ctrl+Enter 送出");
   await shot("合併後");

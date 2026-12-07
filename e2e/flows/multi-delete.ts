@@ -4,7 +4,7 @@ import { expect } from "../expect.ts";
 
 const has = (r: Repo, b: string) => r.git("branch", "--list", b).trim() !== "";
 
-export default async ({ s, shot, open, log }: Ctx) => {
+export default async ({ s, shot, open, log, untilGit }: Ctx) => {
   const r = Repo.basic("multi-delete");
   r.git("branch", "old-a");
   r.git("branch", "old-b");
@@ -33,7 +33,8 @@ export default async ({ s, shot, open, log }: Ctx) => {
 
   await s.wait("button.tb:not(:disabled)", "復原");
   await s.keys("Control", "z");
-  for (let i = 0; i < 50 && !(has(r, "old-a") && has(r, "old-b")); i++) await new Promise((ok) => setTimeout(ok, 100));
+  await untilGit(() => has(r, "old-a") && has(r, "old-b"), { css: ".side .it[data-branch='old-b']" }, "一次復原就把兩個分支都放回來");
+  await s.wait(".side .it[data-branch='old-a']");
   expect(has(r, "old-a") && has(r, "old-b"), true, "一次復原就把兩個分支都放回來");
   log("復原：一步把兩個分支都重建");
   await shot("復原後");

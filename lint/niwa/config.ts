@@ -5,6 +5,7 @@ import niwa from "./plugin.ts";
 
 const TS_FILES = ["**/*.{ts,tsx,mts,cts}"];
 const SRC_FILES = ["src/**/*.{ts,tsx}"];
+const E2E_FLOW_FILES = ["e2e/flows/**/*.ts"];
 
 const config = [
   {
@@ -45,6 +46,12 @@ const config = [
     rules: {
       "niwa/invoke-in-ipc-dir": "error",
       "niwa/tauri-in-ipc-dir": "error",
+    },
+  },
+  {
+    files: E2E_FLOW_FILES,
+    rules: {
+      "niwa/e2e-no-hand-poll": "error",
     },
   },
 ];
