@@ -111,6 +111,7 @@ pnpm tauri dev
 | `pnpm test` | 前端單元測試（vitest） |
 | `pnpm test:rust` | 後端測試（在暫存目錄建真的儲存庫來測） |
 | `pnpm e2e [流程] [--no-build]` | 在真的 app 裡跑自動化流程（Windows，tauri-driver ＋ Edge WebDriver） |
+| `pnpm deny` | cargo-deny 檢查 Rust 套件的授權、禁用套件、來源（設定在 `src-tauri/deny.toml`；要先 `cargo install cargo-deny --locked`） |
 | `pnpm release` | 發布新版（見下方） |
 
 ### 架構
@@ -129,6 +130,10 @@ scripts/release.ts   發布腳本
 ```
 
 讀取（提交圖、差異、狀態）用 [git2](https://github.com/rust-lang/git2-rs) 直接讀，速度快；寫入（提交、合併、推送）交給系統的 `git`，行為跟命令列完全一樣，也沿用使用者自己的設定與認證。
+
+### 套件檢查
+
+CI 的 `deny` job 跑 `pnpm deny` 同樣的檢查，是 PR 的必要檢查。`webpki-roots`、`webpki-root-certs` 是 CDLA-Permissive-2.0（Mozilla 憑證清單的資料授權，寬鬆型），只對這兩個套件放行。`.github/workflows/audit.yml` 檢查漏洞（`cargo deny check advisories`、`pnpm audit`）：每週一排程、lock 檔改動時跑，不是必要檢查；排程、main、手動觸發的失敗會開 `dependency-audit` issue，已有開著的就在那個 issue 留言。
 
 ### 發布
 
