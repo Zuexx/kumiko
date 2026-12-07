@@ -139,4 +139,4 @@ git push origin main
 pnpm release
 ```
 
-`pnpm release` runs every test first. Then it bumps the version in `package.json` and `Cargo.toml`, commits, tags and pushes. Once the tag is pushed, GitHub Actions (`.github/workflows/release.yml`) builds the universal macOS `.dmg` and the Windows `-setup.exe` and attaches both to the same release.
+`pnpm release` runs every test first. Then it bumps the version in `package.json` and `Cargo.toml` on a `release/vX` branch, opens a pull request to main, waits for CI to pass and merges it, then tags the merged commit and pushes the tag (main is branch-protected, so nothing pushes to it directly). Once the tag is pushed, GitHub Actions (`.github/workflows/release.yml`) builds the universal macOS `.dmg` and the Windows `-setup.exe` and attaches both to the same release.

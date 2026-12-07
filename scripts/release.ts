@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { checkClean, commandFor, nextVersion, pushArgs, recoveryHint, type RepoState } from "./version.ts";
+import { checkClean, commandFor, nextVersion, recoveryHint, releaseBranch, releaseCommands, type RepoState, type Stage } from "./version.ts";
 
 function out(cmd: string, args: string[]): string {
   return execFileSync(cmd, args, { encoding: "utf8" }).trim();
@@ -9,6 +9,19 @@ function out(cmd: string, args: string[]): string {
 function run(cmd: string, args: string[]) {
   const { file, shell } = commandFor(cmd, process.platform);
   execFileSync(file, args, { stdio: "inherit", shell });
+}
+
+function sleep(ms: number) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function waitForChecks(branch: string) {
+  for (let i = 0; i < 60; i++) {
+    const count = out("gh", ["pr", "view", branch, "--json", "statusCheckRollup", "--jq", ".statusCheckRollup | length"]);
+    if (Number(count) > 0) return;
+    sleep(5000);
+  }
+  throw new Error("等了 5 分鐘，PR 還是沒有任何 CI 檢查。");
 }
 
 function stop(msg: string): never {
@@ -39,7 +52,12 @@ try {
   stop((e as Error).message);
 }
 const tag = `v${version}`;
-if (out("git", ["tag", "--list", tag]) !== "") stop(`tag ${tag} 已經存在，請指定別的版號。`);
+if (out("git", ["tag", "--list", tag]) !== "" || out("git", ["ls-remote", "--tags", "origin", `refs/tags/${tag}`]) !== "") {
+  stop(`tag ${tag} 已經存在，請指定別的版號。`);
+}
+const branch = releaseBranch(tag);
+if (out("git", ["ls-remote", "--heads", "origin", branch]) !== "") stop(`遠端已經有分支 ${branch}，先處理掉它。`);
+const cmd = releaseCommands(tag);
 
 console.log(`準備出版 ${tag}，先跑測試…`);
 try {
@@ -49,11 +67,12 @@ try {
   stop("測試沒有全過，沒有改任何檔案。");
 }
 
-let stage: "files" | "commit" | "tag" | null = null;
+let stage: Stage | null = null;
 try {
+  run("git", cmd.branch);
+  stage = "branch";
   pkg.version = version;
   writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
-  stage = "files";
   const cargoPath = "src-tauri/Cargo.toml";
   const cargo = readFileSync(cargoPath, "utf8");
   const updated = cargo.replace(/(\[package\][^[]*?\nversion\s*=\s*)"[^"]*"/, `$1"${version}"`);
@@ -63,9 +82,23 @@ try {
 
   run("git", ["commit", "-am", `版本 ${version}`]);
   stage = "commit";
-  run("git", ["tag", tag]);
+  const head = out("git", ["rev-parse", "HEAD"]);
+  run("git", cmd.pushBranch);
+  stage = "pushed";
+  run("gh", cmd.createPr);
+  stage = "pr";
+  console.log("等 CI 跑完（e2e 約 15 分鐘）…");
+  waitForChecks(branch);
+  run("gh", cmd.watchChecks);
+  run("gh", cmd.merge(head));
+  stage = "merged";
+  const merged = out("gh", ["pr", "view", branch, "--json", "mergeCommit", "--jq", ".mergeCommit.oid"]);
+  run("git", ["fetch", "origin", "main"]);
+  run("git", ["switch", "main"]);
+  run("git", ["merge", "--ff-only", "origin/main"]);
+  run("git", cmd.tag(merged));
   stage = "tag";
-  run("git", pushArgs(tag));
+  run("git", cmd.pushTag);
 } catch (e) {
   const hint = stage ? `\n${recoveryHint(stage, tag)}` : "";
   stop(`${(e as Error).message.split("\n")[0]}${hint}`);

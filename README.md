@@ -137,4 +137,4 @@ git push origin main
 pnpm release
 ```
 
-`pnpm release` 會先跑全部測試，再更新 `package.json` 與 `Cargo.toml` 的版本，最後提交、打標籤並推送。標籤推上去後，GitHub Actions（`.github/workflows/release.yml`）會打包 macOS 通用版 `.dmg` 與 Windows `-setup.exe`，附到同一個 Release 上。
+`pnpm release` 會先跑全部測試，再在 `release/vX` 分支更新 `package.json` 與 `Cargo.toml` 的版本並提交，開 PR 到 main、等 CI 全過後合併，最後在合併後的提交打標籤並推送標籤（main 有分支保護，不能直接推）。標籤推上去後，GitHub Actions（`.github/workflows/release.yml`）會打包 macOS 通用版 `.dmg` 與 Windows `-setup.exe`，附到同一個 Release 上。
