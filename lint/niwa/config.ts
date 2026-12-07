@@ -28,6 +28,7 @@ const config = [
     rules: {
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "error",
+      "niwa/no-scroll-into-view": "error",
     },
   },
   {
