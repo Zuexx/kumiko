@@ -62,6 +62,7 @@
 - 12/07 Phase 4（規格、計畫在 Home 的 `docs/specs/2026-12-07-phase4-e2e-harness-design.md`、`docs/plans/2026-12-07-phase4-e2e-harness.md`）定案：e2e 等 git 一律用 `ctx.untilGit(probe, { css, text }, why)`，`ui` 必填，要等「這次 git 變化之後才會出現」的畫面；Home lint `niwa/e2e-no-hand-poll` 擋 `e2e/flows/**` 手寫輪詢（`new Promise(setTimeout)`、條件呼叫 `.git(` 又有 `await` 的迴圈、迴圈裡 `await sleep` 等函式結果的，等畫面也算），單獨的 `sleep` 不擋；`wd.ts` 遇到 stale element 不自動重試；harness 之後以 Home 為準 sync 進來（PR ②）。PR ①：19 處等 git 換成 `untilGit`，`avatar` 改 `s.wait`，`stash` 改用 `driver.ts` 的 `sleep`。審查後（#29）：`untilGit` 的 probe 丟錯改報「檢查 git 時出錯」，失敗訊息接上 cause；`organize` 等按鈕數字改用 `poll`。（原本記的「`e2e/` 不在 `tsc` 範圍」不成立：`pnpm build` 一直有跑 `tsc -p e2e`，也開了 `erasableSyntaxOnly`，12/07 實測參數屬性會被擋。）
 - 12/07 Phase 4 PR ②：e2e harness 改以 Home 為準。共用的 `driver`、`wd`、`pw`、`browser/shim`、`harness`、`expect`、`run`、`run-browser`、`tauri-config` 和它們的測試，以及 `src-tauri/src/bin/bridge/server.rs`，都由 Home 的 `node lint/sync.ts` 複製進來（有 `@generated` 檔頭，**不要在這裡改**，改 Home 的 `e2e-harness/` 再 sync）。kumiko 自己的部分：`e2e/app.ts`（名稱、localStorage 鍵、`open`／`prefs`）、`bridge/main.rs`（識別碼、`NATIVE_ONLY`、事件、`.gitconfig`）、`fakes.ts`、`repo.ts`、`flows/`。`KUMIKO_CHROMIUM` 改名 `E2E_CHROMIUM`。
 - 啟動：在本目錄 `pnpm tauri dev`
+- 12/07 範本強化 ①（#33）：cargo-deny（`deny` 必要檢查、`pnpm deny`，webpki 兩個套件的 CDLA-Permissive-2.0 單一例外）和依賴漏洞排程（`audit.yml`）；順便修掉 main 上的漏洞（dompurify 3.5.1、libz-sys、url、cookie、serde_json、minimatch）
 
 ## 下一階段
 1. ~~欄寬可拖曳~~、~~刪除分支~~、~~歡迎頁美化~~（10/26 完成）
