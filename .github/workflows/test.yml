@@ -97,3 +97,12 @@ jobs:
           name: e2e-app-windows
           path: e2e/out
           if-no-files-found: ignore
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: src-tauri/Cargo.toml
+          command: check licenses bans sources
