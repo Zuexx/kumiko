@@ -1,0 +1,69 @@
+name: 依賴漏洞
+
+on:
+  schedule:
+    - cron: "0 1 * * 1"
+  push:
+    branches: [main]
+    paths: [src-tauri/Cargo.lock, pnpm-lock.yaml]
+  pull_request:
+    paths: [src-tauri/Cargo.lock, pnpm-lock.yaml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: src-tauri/Cargo.toml
+          command: check advisories
+
+  pnpm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm audit
+
+  report:
+    needs: [advisories, pnpm-audit]
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      ADVISORIES: ${{ needs.advisories.result }}
+      PNPM_AUDIT: ${{ needs.pnpm-audit.result }}
+    steps:
+      - name: 開或更新 issue
+        shell: bash
+        run: |
+          gh label create dependency-audit --color B60205 --description "依賴漏洞排程找到的問題" || true
+          report() {
+            local job="$1"
+            local title="依賴漏洞：$job"
+            local existing
+            existing=$(gh issue list --label dependency-audit --state open --search "\"$title\" in:title" --json number,title \
+              --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "又失敗了：$RUN_URL"
+            else
+              gh issue create --label dependency-audit --title "$title" --body "\`$job\` 失敗：$RUN_URL"
+            fi
+          }
+          [ "$ADVISORIES" = failure ] && report advisories
+          [ "$PNPM_AUDIT" = failure ] && report pnpm-audit
+          true
