@@ -113,7 +113,12 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
       } else {
         const toasts = await s.exec<string[] | undefined>(`return [...document.querySelectorAll(".toast")].map((t) => t.textContent);`).catch(() => undefined);
         const said = toasts?.length ? `（畫面上的提示：${toasts.join("；")}）` : "";
-        const err = (e instanceof Error ? e.message : String(e)) + said;
+        const ui = await s.exec<{ menu: string | null; focus: boolean } | undefined>(
+          `const m = document.querySelector(".menu"); return { menu: m ? m.textContent : null, focus: document.hasFocus() };`,
+        ).catch(() => undefined);
+        const menu = ui?.menu ? `（開著的選單：${ui.menu}）` : "";
+        const focus = ui && !ui.focus ? "（視窗沒有焦點）" : "";
+        const err = (e instanceof Error ? e.message : String(e)) + said + menu + focus;
         await shot("失敗").catch(() => {});
         results.push({ name, status: "fail", detail: err, shots: n });
         console.log(`  ✗ ${err}`);
