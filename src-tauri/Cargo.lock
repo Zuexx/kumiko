@@ -400,7 +400,7 @@ checksum = "dd5eb614ed4c27c5d706420e4320fbe3216ab31fa1c33cd8246ac36dae4479ba"
 dependencies = [
  "camino",
  "cargo-platform",
- "semver",
+ "semver 1.0.28 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -412,7 +412,7 @@ version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "82f4b26e751e711a5302649417f2da046dce6391b2ea30a4820f37462314f0b9"
 dependencies = [
- "semver",
+ "semver 1.0.28 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
  "toml 1.1.8+spec-1.1.0",
 ]
@@ -2054,7 +2054,7 @@ dependencies = [
  "md-5",
  "percent-encoding",
  "reqwest 0.12.28",
- "semver",
+ "semver 1.0.28 (git+https://github.com/dtolnay/semver)",
  "serde",
  "serde_json",
  "tauri",
@@ -3215,7 +3215,7 @@ version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92"
 dependencies = [
- "semver",
+ "semver 1.0.28 (registry+https://github.com/rust-lang/crates.io-index)",
 ]
 
 [[package]]
@@ -3456,6 +3456,11 @@ dependencies = [
  "serde",
  "serde_core",
 ]
+
+[[package]]
+name = "semver"
+version = "1.0.28"
+source = "git+https://github.com/dtolnay/semver#280ebcb6edac3aa4cdc545dbff8a26c5ac4861fe"
 
 [[package]]
 name = "serde"
@@ -4030,7 +4035,7 @@ dependencies = [
  "heck 0.5.0",
  "json-patch",
  "schemars 0.8.22",
- "semver",
+ "semver 1.0.28 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
  "serde_json",
  "static_vcruntime",
@@ -4054,7 +4059,7 @@ dependencies = [
  "png",
  "proc-macro2",
  "quote",
- "semver",
+ "semver 1.0.28 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
  "serde_json",
  "sha2",
@@ -4180,7 +4185,7 @@ dependencies = [
  "percent-encoding",
  "reqwest 0.13.5",
  "rustls",
- "semver",
+ "semver 1.0.28 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
  "serde_json",
  "tar",
@@ -4269,7 +4274,7 @@ dependencies = [
  "quote",
  "regex",
  "schemars 0.8.22",
- "semver",
+ "semver 1.0.28 (registry+https://github.com/rust-lang/crates.io-index)",
  "serde",
  "serde-untagged",
  "serde_json",
