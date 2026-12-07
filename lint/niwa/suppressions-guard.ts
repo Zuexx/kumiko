@@ -67,6 +67,16 @@ function refExists(root: string, ref: string): boolean {
   }
 }
 
+function isUnbornHead(root: string, ref: string): boolean {
+  if (ref !== "HEAD") return false;
+  try {
+    execFileSync("git", ["-C", root, "symbolic-ref", "--quiet", "HEAD"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function parse(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -80,7 +90,8 @@ export function defaultBase(env: NodeJS.ProcessEnv): string {
 }
 
 export function runGuard(root: string, base: string): GuardResult {
-  if (!refExists(root, base)) {
+  const unborn = !refExists(root, base) && isUnbornHead(root, base);
+  if (!unborn && !refExists(root, base)) {
     return {
       exitCode: 2,
       output: `suppressions-guard: 找不到 ${base}。CI 上要先 fetch PR 的 base branch（actions/checkout 設 fetch-depth: 0）。\n`,
@@ -88,7 +99,7 @@ export function runGuard(root: string, base: string): GuardResult {
   }
   const problems: string[] = [];
   for (const file of SUPPRESSION_FILES) {
-    const baseText = gitShow(root, base, file.path);
+    const baseText = unborn ? null : gitShow(root, base, file.path);
     const baseCounts = baseText === null ? new Map<string, number>() : file.flatten(parse(baseText));
     const absolute = path.join(root, file.path);
     const current = existsSync(absolute) ? file.flatten(parse(readFileSync(absolute, "utf8"))) : new Map<string, number>();
