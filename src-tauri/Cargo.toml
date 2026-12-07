@@ -50,7 +50,6 @@ keyring = { version = "3", features = ["apple-native", "windows-native"] }
 base64 = "0.22"
 semver = "1"
 getrandom = { version = "0.3", optional = true }
-gtp = "=0.1.2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
