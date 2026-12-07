@@ -16,7 +16,7 @@
 
 ## 瀏覽器模式
 - `run-browser.ts`：`vite build` → `cargo build --features bridge --bin bridge` → 啟動 bridge → Playwright 開頁面並注入 `e2e/browser/shim.ts`。加 `--no-build` 跳過編譯。
-- Chromium：預設用 `playwright-core` 對應的版本（`pnpm exec playwright-core install chromium-headless-shell`）。已裝的版本對不上時，用 `KUMIKO_CHROMIUM=<執行檔>` 指定。
+- Chromium：預設用 `playwright-core` 對應的版本（`pnpm exec playwright-core install chromium-headless-shell`）。已裝的版本對不上時，用 `E2E_CHROMIUM=<執行檔>` 指定。
 - bridge 的資料和平常用的分開：`--home` 指到暫存目錄（`HOME`、`USERPROFILE`、`XDG_*` 都換掉；先建好 `AppData\Roaming`、`AppData\Local`，Windows 的 known folder 找不到資料夾會失敗），設 `GIT_CONFIG_NOSYSTEM=1`，移除繼承來的 `GH_*`、`GITHUB_TOKEN`、`GIT_CONFIG*`、`GCM_*`、askpass、SSH agent 等變數，所以 git 不會問到系統或使用者的憑證協助程式（例如鑰匙圈）。identifier 是 `dev.zuexx.kumiko.bridge`。release build 編不進 bridge（`compile_error!`）。
 - bridge 自己處理 HTTP（`std::net`），一條連線一條執行緒，每個回應都帶 `Connection: close` 並關掉連線，只有 `/events` 保持開著。原本用 tiny_http 0.12：它的執行緒池在新連線湧入時，可能把連線丟進沒有執行緒會去拿的佇列，直到別的連線關掉才處理；Windows 執行緒喚醒比較慢，所以 Windows CI 偶爾開 repo 卡在「讀取中」。
 - 設 `KUMIKO_BRIDGE_TRACE=1` 時，bridge 在 stderr 記下每個 `/invoke`、`/emit`、`/events` 的開始（`->`）和結束（`<-` 加毫秒），超過 5 秒沒回應的每 5 秒列一次（`still waiting`）。CI 有開。
