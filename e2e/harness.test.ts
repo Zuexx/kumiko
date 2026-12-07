@@ -34,16 +34,17 @@ const outDir = () => {
 };
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
-async function run(mode: Mode, flows: Record<string, Flow>) {
+async function run(mode: Mode, flows: Record<string, Flow>, driver: () => StubDriver = () => new StubDriver()) {
   const drivers: StubDriver[] = [];
   const out = outDir();
   const results = await runFlows({
     mode,
     out,
     names: Object.keys(flows),
-    start: async () => { const d = new StubDriver(); drivers.push(d); return d; },
+    start: async () => { const d = driver(); drivers.push(d); return d; },
     load: async (name) => flows[name],
     settle: 0,
+    untilGitMs: 300,
   });
   return { results, drivers, out };
 }
@@ -128,6 +129,63 @@ describe("runFlows", () => {
   it("fake() skips the flow in the real app", async () => {
     const { results } = await run("app", { faked: async ({ fake }) => { await fake("pr_list", []); throw new Error("unreachable"); } });
     expect(results[0]).toMatchObject({ status: "skip", detail: "需要假資料，只在瀏覽器模式跑" });
+  });
+
+  it("untilGit fails with the git reason when git never changes, keeping the cause", async () => {
+    let error: unknown;
+    const { results } = await run("browser", {
+      stuck: async ({ untilGit }) => {
+        await untilGit(() => false, { css: ".row", text: "v9" }, "標籤 v9").catch((e: unknown) => { error = e; throw e; });
+      },
+    });
+    expect(results[0].detail).toBe("等不到 git：標籤 v9");
+    expect((error as Error).cause).toBeInstanceOf(Error);
+  });
+
+  it("untilGit fails with the screen it waited for when git changed but the screen did not", async () => {
+    let error: unknown;
+    const screenError = new Error("等不到 .row「v9」");
+    const { results } = await run(
+      "browser",
+      {
+        stale: async ({ untilGit }) => {
+          await untilGit(() => true, { css: ".row", text: "v9" }, "標籤 v9").catch((e: unknown) => { error = e; throw e; });
+        },
+      },
+      () => Object.assign(new StubDriver(), { wait: async (css: string) => { if (css === ".row") throw screenError; return {}; } }),
+    );
+    expect(results[0].detail).toBe("git 已經變了，畫面等不到 .row「v9」：標籤 v9");
+    expect((error as Error).cause).toBe(screenError);
+  });
+
+  it("untilGit waits for the screen after git changes, with the css and text it was given", async () => {
+    const steps: string[] = [];
+    let probes = 0;
+    let painted!: () => void;
+    const screen = new Promise<void>((ok) => { painted = ok; });
+    const { results } = await run(
+      "browser",
+      {
+        late: async ({ untilGit }) => {
+          const done = untilGit(() => ++probes >= 2, { css: ".row", text: "v9" }, "標籤 v9").then(() => steps.push("done"));
+          await new Promise((ok) => setTimeout(ok, 400));
+          steps.push("painted");
+          painted();
+          await done;
+        },
+      },
+      () => Object.assign(new StubDriver(), {
+        wait: async (css: string, text?: string) => {
+          if (css !== ".row") return {};
+          steps.push(`wait ${css} ${text}`);
+          await screen;
+          return {};
+        },
+      }),
+    );
+    expect(results[0].status).toBe("ok");
+    expect(probes).toBe(2);
+    expect(steps).toEqual(["wait .row v9", "painted", "done"]);
   });
 
   it("summary lists every flow and only fails on failures", () => {

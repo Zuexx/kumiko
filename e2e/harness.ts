@@ -1,9 +1,14 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { sleep, type Driver } from "./driver.ts";
+import { describe, poll, sleep, type Driver } from "./driver.ts";
 
 export type Mode = "app" | "browser";
+
+export interface Screen {
+  css: string;
+  text?: string;
+}
 
 export interface Ctx {
   s: Driver;
@@ -15,6 +20,7 @@ export interface Ctx {
   log(msg: string): void;
   skip(reason: string): never;
   fake(cmd: string, value: unknown): Promise<void>;
+  untilGit(probe: () => boolean, ui: Screen, why: string): Promise<void>;
 }
 
 export type Flow = (c: Ctx) => Promise<void>;
@@ -51,9 +57,10 @@ export interface RunOptions {
   start: () => Promise<Driver>;
   load?: (name: string) => Promise<Flow>;
   settle?: number;
+  untilGitMs?: number;
 }
 
-export async function runFlows({ mode, out, names, start, load = loadFlow, settle = 250 }: RunOptions): Promise<Outcome[]> {
+export async function runFlows({ mode, out, names, start, load = loadFlow, settle = 250, untilGitMs = 10_000 }: RunOptions): Promise<Outcome[]> {
   const results: Outcome[] = [];
   for (const name of names) {
     const dir = join(out, name);
@@ -99,6 +106,18 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
           const all = JSON.parse(sessionStorage.getItem(key) ?? "{}");
           all[cmd] = value;
           sessionStorage.setItem(key, JSON.stringify(all));`, FAKES_KEY, cmd, value);
+      },
+      untilGit: async (probe, ui, why) => {
+        try {
+          await poll(async () => probe(), untilGitMs, () => `git 在 ${untilGitMs}ms 內沒變`);
+        } catch (cause) {
+          throw new Error(`等不到 git：${why}`, { cause });
+        }
+        try {
+          await s.wait(ui.css, ui.text);
+        } catch (cause) {
+          throw new Error(`git 已經變了，畫面等不到 ${describe(ui.css, ui.text)}：${why}`, { cause });
+        }
       },
     };
     console.log(`▶ ${name}`);
