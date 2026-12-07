@@ -40,6 +40,21 @@ export const FLOW_DIR = join(import.meta.dirname, "flows");
 
 class Skipped extends Error {}
 
+class ProbeFailed {
+  readonly cause: unknown;
+  constructor(cause: unknown) { this.cause = cause; }
+}
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function withCauses(e: unknown): string {
+  let text = messageOf(e);
+  for (let c = e instanceof Error ? e.cause : undefined; c !== undefined; c = c instanceof Error ? c.cause : undefined) {
+    text += `（原因：${messageOf(c)}）`;
+  }
+  return text;
+}
+
 export function flowNames(only: string[]): string[] {
   return readdirSync(FLOW_DIR)
     .filter((f) => f.endsWith(".ts"))
@@ -109,9 +124,12 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
       },
       untilGit: async (probe, ui, why) => {
         try {
-          await poll(async () => probe(), untilGitMs, () => `git 在 ${untilGitMs}ms 內沒變`);
-        } catch (cause) {
-          throw new Error(`等不到 git：${why}`, { cause });
+          await poll(async () => {
+            try { return probe(); } catch (cause) { throw new ProbeFailed(cause); }
+          }, untilGitMs, () => `git 在 ${untilGitMs}ms 內沒變`);
+        } catch (e) {
+          if (e instanceof ProbeFailed) throw new Error(`檢查 git 時出錯：${why}`, { cause: e.cause });
+          throw new Error(`等不到 git：${why}`, { cause: e });
         }
         try {
           await s.wait(ui.css, ui.text);
@@ -137,7 +155,7 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
         ).catch(() => undefined);
         const menu = ui?.menu ? `（開著的選單：${ui.menu}）` : "";
         const focus = ui && !ui.focus ? "（視窗沒有焦點）" : "";
-        const err = (e instanceof Error ? e.message : String(e)) + said + menu + focus;
+        const err = withCauses(e) + said + menu + focus;
         await shot("失敗").catch(() => {});
         results.push({ name, status: "fail", detail: err, shots: n });
         console.log(`  ✗ ${err}`);

@@ -1,7 +1,7 @@
 import type { Ctx } from "../harness.ts";
 import { Repo } from "../repo.ts";
 import { expect } from "../expect.ts";
-import { sleep } from "../driver.ts";
+import { poll } from "../driver.ts";
 
 export default async ({ s, shot, open, prefs, log }: Ctx) => {
   const r = Repo.basic("organize");
@@ -49,7 +49,7 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await s.wait(".rows .row.sel", "feature 三");
   expect(await s.exec("return document.querySelector('.rows .row.sel .msg').textContent;"), "feature 三", "套用後選到新的 HEAD");
   await s.wait(".toast", "已整理");
-  for (let i = 0; i < 50 && (await badge()) !== "2"; i++) await sleep(100);
+  await poll(async () => (await badge()) === "2", 5000, () => "整理提交的數字一直沒變成 2");
   expect(await badge(), "2", "整理提交的數字跟著變成 2");
   log("套用後選到新的 HEAD，按鈕上的數字更新");
 

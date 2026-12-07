@@ -57,6 +57,13 @@ function callsGit(node: TSESTree.Node): boolean {
 
 const isAwait = (node: TSESTree.Node) => node.type === AST_NODE_TYPES.AwaitExpression;
 
+const isCall = (node: TSESTree.Node) => node.type === AST_NODE_TYPES.CallExpression;
+
+const TIMER_MODULES = new Set(["node:timers/promises", "timers/promises"]);
+
+const exits = (node: TSESTree.Node) =>
+  node.type === AST_NODE_TYPES.BreakStatement || node.type === AST_NODE_TYPES.ReturnStatement;
+
 export default createRule({
   name: "e2e-no-hand-poll",
   meta: {
@@ -64,17 +71,38 @@ export default createRule({
     schema: [],
     messages: {
       handPoll:
-        "輪詢 git 之後畫面不一定刷新完，接著操作可能打在已經被換掉的元素上（kumiko #27）。改用 `ctx.untilGit(probe, { css, text }, why)`，同時等 git 和畫面。只是要停一下，用 `driver.ts` 的 `sleep`；要等畫面，用 `s.wait(css, text)`。",
+        "e2e 流程裡不要手寫輪詢：輪詢 git 之後畫面不一定刷新完，接著操作可能打在已經被換掉的元素上（kumiko #27）。等 git 用 `ctx.untilGit(probe, { css, text }, why)`，同時等 git 和畫面；等畫面用 `s.wait(css, text)`；等別的用 `driver.ts` 的 `poll`。只是要停一下，用 `driver.ts` 的 `sleep`。",
     },
   },
   defaultOptions: [],
   create(context) {
     const keys = context.sourceCode.visitorKeys;
+    const timers = new Set<string>();
+    const isSleep = (node: TSESTree.Node) => {
+      if (node.type !== AST_NODE_TYPES.AwaitExpression || node.argument.type !== AST_NODE_TYPES.CallExpression) return false;
+      const callee = node.argument.callee;
+      if (callee.type === AST_NODE_TYPES.Identifier) return callee.name === "sleep" || timers.has(callee.name);
+      return callee.type === AST_NODE_TYPES.MemberExpression && propertyName(callee) === "sleep";
+    };
+    const callsBeforeExit = (node: TSESTree.Node) =>
+      node.type === AST_NODE_TYPES.IfStatement &&
+      some(node.test, keys, true, isCall) &&
+      [node.consequent, node.alternate].some((branch) => branch !== null && branch !== undefined && some(branch, keys, false, exits));
     const checkLoop = (loop: TSESTree.Node, test: TSESTree.Node | null, waits: TSESTree.Node[]) => {
-      if (!test || !some(test, keys, true, callsGit)) return;
-      if (waits.some((node) => some(node, keys, false, isAwait))) context.report({ node: loop, messageId: "handPoll" });
+      const gitTest = test !== null && some(test, keys, true, callsGit);
+      if (gitTest && waits.some((node) => some(node, keys, false, isAwait))) {
+        context.report({ node: loop, messageId: "handPoll" });
+        return;
+      }
+      if (!waits.some((node) => some(node, keys, false, isSleep))) return;
+      const stopsOnCall = (test !== null && some(test, keys, true, isCall)) || waits.some((node) => some(node, keys, false, callsBeforeExit));
+      if (stopsOnCall) context.report({ node: loop, messageId: "handPoll" });
     };
     return {
+      ImportDeclaration(node) {
+        if (!TIMER_MODULES.has(node.source.value)) return;
+        for (const spec of node.specifiers) timers.add(spec.local.name);
+      },
       NewExpression(node) {
         if (node.callee.type !== AST_NODE_TYPES.Identifier || node.callee.name !== "Promise") return;
         const [executor] = node.arguments;

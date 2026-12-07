@@ -138,8 +138,19 @@ describe("runFlows", () => {
         await untilGit(() => false, { css: ".row", text: "v9" }, "標籤 v9").catch((e: unknown) => { error = e; throw e; });
       },
     });
-    expect(results[0].detail).toBe("等不到 git：標籤 v9");
+    expect(results[0].detail).toBe("等不到 git：標籤 v9（原因：git 在 300ms 內沒變）");
     expect((error as Error).cause).toBeInstanceOf(Error);
+  });
+
+  it("untilGit reports a probe that throws as a git error right away, not as waiting too long", async () => {
+    let probes = 0;
+    const { results } = await run("browser", {
+      broken: async ({ untilGit }) => {
+        await untilGit(() => { probes++; throw new Error("fatal: ambiguous argument 'v9^{commit}'"); }, { css: ".row", text: "v9" }, "標籤 v9");
+      },
+    });
+    expect(results[0].detail).toBe("檢查 git 時出錯：標籤 v9（原因：fatal: ambiguous argument 'v9^{commit}'）");
+    expect(probes).toBe(1);
   });
 
   it("untilGit fails with the screen it waited for when git changed but the screen did not", async () => {
@@ -154,7 +165,7 @@ describe("runFlows", () => {
       },
       () => Object.assign(new StubDriver(), { wait: async (css: string) => { if (css === ".row") throw screenError; return {}; } }),
     );
-    expect(results[0].detail).toBe("git 已經變了，畫面等不到 .row「v9」：標籤 v9");
+    expect(results[0].detail).toBe("git 已經變了，畫面等不到 .row「v9」：標籤 v9（原因：等不到 .row「v9」）");
     expect((error as Error).cause).toBe(screenError);
   });
 
