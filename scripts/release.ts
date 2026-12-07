@@ -15,9 +15,9 @@ function sleep(ms: number) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-function waitForChecks(branch: string) {
+function waitForChecks(pr: string) {
   for (let i = 0; i < 60; i++) {
-    const count = out("gh", ["pr", "view", branch, "--json", "statusCheckRollup", "--jq", ".statusCheckRollup | length"]);
+    const count = out("gh", ["pr", "view", pr, "--json", "statusCheckRollup", "--jq", ".statusCheckRollup | length"]);
     if (Number(count) > 0) return;
     sleep(5000);
   }
@@ -85,14 +85,15 @@ try {
   const head = out("git", ["rev-parse", "HEAD"]);
   run("git", cmd.pushBranch);
   stage = "pushed";
-  run("gh", cmd.createPr);
+  const pr = out("gh", cmd.createPr).split("\n").pop() ?? "";
+  console.log(pr);
   stage = "pr";
   console.log("等 CI 跑完（e2e 約 15 分鐘）…");
-  waitForChecks(branch);
+  waitForChecks(pr);
   run("gh", cmd.watchChecks);
   run("gh", cmd.merge(head));
   stage = "merged";
-  const merged = out("gh", ["pr", "view", branch, "--json", "mergeCommit", "--jq", ".mergeCommit.oid"]);
+  const merged = out("gh", ["pr", "view", pr, "--json", "mergeCommit", "--jq", ".mergeCommit.oid"]);
   run("git", ["fetch", "origin", "main"]);
   run("git", ["switch", "main"]);
   run("git", ["merge", "--ff-only", "origin/main"]);
