@@ -137,7 +137,7 @@ CI 的 `deny` job 跑 `pnpm deny` 同樣的檢查，是 PR 的必要檢查。`we
 
 ### CSP
 
-`src-tauri/tauri.conf.json` 的 `app.security.csp` 只放行 app 自己的來源和 Tauri 的 IPC，沒有 `unsafe-inline`、`unsafe-eval`。外部網址只有 `img-src` 的頭像：`https://avatars.githubusercontent.com`（GitHub）、`https://www.gravatar.com`（用 email 找頭像）；Azure DevOps 的頭像由 Rust 端取回再轉成 `data:` URL，所以 `img-src` 放行 `data:`。`vite.config.ts` 的 `assetsInlineLimit: 0` 讓打包出的小檔案不變成 `data:`，`font-src` 不用放行它。
+`src-tauri/tauri.conf.json` 的 `app.security.csp` 只放行 app 自己的來源和 Tauri 的 IPC，沒有 `unsafe-inline`、`unsafe-eval`。外部網址只有 `img-src` 的頭像：`https://avatars.githubusercontent.com`（GitHub）、`https://github.com`（noreply email 沒有數字 id 時用 `github.com/<login>.png`，會轉址到前者）、`https://www.gravatar.com`（用 email 找頭像）；Azure DevOps 的頭像由 Rust 端取回再轉成 `data:` URL，所以 `img-src` 放行 `data:`。`vite.config.ts` 的 `assetsInlineLimit: 0` 讓打包出的小檔案不變成 `data:`，`font-src` 不用放行它。
 
 - 要加外部資源時，只把那個網域加進對應的指令，不要放寬成整個 `https:`。Rust 端（reqwest）發的請求不受 CSP 管。
 - PR 說明、留言的 Markdown 裡的外部圖片會被擋、不顯示（連結照樣能點）。
