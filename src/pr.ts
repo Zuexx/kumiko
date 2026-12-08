@@ -1,5 +1,5 @@
 import { adoErrText } from "./accounts";
-import type { CheckState, ForgeResult, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./ipc/api";
+import type { CheckState, ForgeResult, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./ipc/types";
 import { adoMergeState, adoReviewLabel } from "./ado";
 import { relTime } from "./themes";
 import { tr } from "./i18n";

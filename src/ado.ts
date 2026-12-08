@@ -1,4 +1,4 @@
-import type { AdoPolicy, PrSummary } from "./ipc/api";
+import type { AdoPolicy, PrSummary } from "./ipc/types";
 import type { MergeState } from "./pr";
 import { tr } from "./i18n";
 

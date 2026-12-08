@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLoad } from "../hooks/useLoad";
-import { api, type Person } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { Person } from "../ipc/types";
 import { hue, initials } from "../themes";
 
 const sized = (url: string, px: number) => url + (url.includes("?") ? "&" : "?") + "s=" + px;
@@ -9,7 +10,7 @@ const adoCache = new Map<string, Promise<string>>();
 function adoAvatar(url: string): Promise<string> {
   let p = adoCache.get(url);
   if (!p) {
-    p = api.adoAvatar(url);
+    p = commands.adoAvatar(url);
     adoCache.set(url, p);
     p.catch(() => adoCache.delete(url));
   }

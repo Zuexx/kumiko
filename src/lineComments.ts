@@ -1,4 +1,4 @@
-import type { PrThread } from "./ipc/api";
+import type { PrThread } from "./ipc/types";
 import type { DiffLine } from "./diff";
 import { tr } from "./i18n";
 

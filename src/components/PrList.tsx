@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { JSX } from "react";
-import type { PrSummary } from "../ipc/api";
+import type { PrSummary } from "../ipc/types";
 import { daysLeft, expiryState } from "../accounts";
 import { checkSummary, CK_ICON, forgeHint, prNum, reviewLabel } from "../pr";
 import type { PullRequests } from "../hooks/usePullRequests";
