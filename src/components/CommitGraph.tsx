@@ -1,5 +1,5 @@
 import { memo, useRef, useState, type ReactNode } from "react";
-import type { Commit, PrSummary, Stash } from "../ipc/api";
+import type { Commit, PrSummary, Stash } from "../ipc/types";
 import { stashLabel } from "../stash";
 import { checkSummary, CK_ICON, prNum } from "../pr";
 import { edgeLit, type RowLayout } from "../graph";

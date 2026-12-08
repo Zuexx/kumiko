@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { api, type Commit, type FileChange, type Status } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { Commit, FileChange, Status } from "../ipc/types";
 import { hue, initials } from "../themes";
 import { wipFiles, type WipFile } from "../wip";
 import { FileTree, type FileItem } from "./FileTree";
@@ -43,7 +44,7 @@ interface CommitProps {
 }
 
 export function CommitDetail({ repo, commit: c, treeMode, setTreeMode, selectedKey, onFile, onJump, onCopy, onFileMenu, extra }: CommitProps) {
-  const { data: files, err } = useLoad(`${repo}\n${c.hash}`, () => api.commitFiles(repo, c.hash));
+  const { data: files, err } = useLoad(`${repo}\n${c.hash}`, () => commands.commitFiles(repo, c.hash));
   const items: FileItem[] = useMemo(() => (files ?? []).map((f) => ({ key: f.path, path: f.path, status: f.status, origPath: f.origPath })), [files]);
 
   return (

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { api } from "../ipc/api";
+import { commands } from "../ipc/bindings";
 import { useLoad } from "../hooks/useLoad";
 import { useEscapeClosesTopLayer, useWindowEvent } from "../hooks/useWindowEvent";
 import { clampToViewport, usePlacement } from "../hooks/usePlacement";
@@ -8,7 +8,7 @@ import { tr } from "../i18n";
 
 function useIgnoreHits(repo: string, rules: IgnoreRule[]) {
   const patterns = rules.map((r) => r.pattern);
-  const { data: hits, err } = useLoad(`${repo}\n${patterns.join("\n")}`, () => api.ignorePreview(repo, patterns));
+  const { data: hits, err } = useLoad(`${repo}\n${patterns.join("\n")}`, () => commands.ignorePreview(repo, patterns));
   return { hits, err };
 }
 

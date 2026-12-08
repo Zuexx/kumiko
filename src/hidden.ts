@@ -1,4 +1,4 @@
-import type { Ref, Refs } from "./ipc/api";
+import type { Ref, Refs } from "./ipc/types";
 
 type KV = { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
 const ls = (): KV | undefined => { try { return globalThis.localStorage; } catch { return undefined; } };

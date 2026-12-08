@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Diff } from "../ipc/api";
+import type { Diff } from "../ipc/types";
 import { parseDiff, type DiffLine } from "../diff";
 import {
   DIFF_LAYOUT_EVENT, effectiveLayout, loadDiffIgnoreWs, loadDiffLayout, loadDiffWords, saveDiffIgnoreWs, saveDiffLayout, saveDiffWords,

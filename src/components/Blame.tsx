@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { api, type BlameCommit, type Commit } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { BlameCommit, Commit } from "../ipc/types";
 import { ageLevels, blameBlocks, type BlameView } from "../history";
 import { relTime } from "../themes";
 import { CommitAvatar } from "./Detail";
@@ -54,7 +55,7 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
   const popTimer = useTimeout();
   const repo = p?.repo;
 
-  const loaded = useLoad(repo && top ? top : null, () => api.blame(repo!, top.path, top.rev));
+  const loaded = useLoad(repo && top ? top : null, () => commands.blame(repo!, top.path, top.rev));
   const data = loaded.data;
   const err = loaded.err && (ERRS[loaded.err] ?? loaded.err);
 
@@ -64,7 +65,7 @@ export function useBlame(p: BlameProps | null): { center: ReactNode; detail: Rea
   const toks = useLineTokens(texts, useMemo(() => (top ? langOf(top.path) : null), [top]));
   const cur = data && data.lines.length ? data.commits[data.lines[pick ?? 0].c] : null;
   const curHash = cur && !cur.uncommitted ? cur.hash : null;
-  const info = useLoad(curHash ? repo : null, () => api.commitInfo(repo!, curHash!).catch(() => null), { refresh: curHash }).data;
+  const info = useLoad(curHash ? repo : null, () => commands.commitInfo(repo!, curHash!).catch(() => null), { refresh: curHash }).data;
 
   useWindowEvent("keydown", (e) => { if (e.key === "Escape") p?.onClose(); }, { enabled: !!p?.active });
 

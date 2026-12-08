@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { errText } from "../ipc/api";
+import { errText } from "../backendText";
 
 export interface Loaded<T> {
   data: T | null;
