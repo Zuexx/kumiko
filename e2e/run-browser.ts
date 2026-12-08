@@ -56,6 +56,7 @@ const results = await runFlows({
   mode: "browser",
   out: OUT,
   names: flowNames(only),
+  home,
   start: () => PwDriver.start(browser, url, { token: hello.token, fakesKey: app.fakesKey, sep, delimiter }),
 });
 await browser.close();

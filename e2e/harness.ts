@@ -15,6 +15,7 @@ export interface Screen {
 export interface BaseCtx {
   s: Driver;
   mode: Mode;
+  home: string | null;
   shot(name: string): Promise<void>;
   reset(): Promise<void>;
   log(msg: string): void;
@@ -90,9 +91,10 @@ export interface RunOptions {
   settle?: number;
   untilGitMs?: number;
   startupMs?: number;
+  home?: string;
 }
 
-export async function runFlows({ mode, out, names, start, load = loadFlow, settle = 250, untilGitMs = 10_000, startupMs = 60_000 }: RunOptions): Promise<Outcome[]> {
+export async function runFlows({ mode, out, names, start, load = loadFlow, settle = 250, untilGitMs = 10_000, startupMs = 60_000, home }: RunOptions): Promise<Outcome[]> {
   const results: Outcome[] = [];
   for (const name of names) {
     const dir = join(out, name);
@@ -112,6 +114,7 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
     const base: BaseCtx = {
       s,
       mode,
+      home: home ?? null,
       shot,
       reset: async () => {
         await s.exec(`localStorage.clear(); localStorage.setItem(arguments[0], "zh"); location.reload();`, app.storageLang);
