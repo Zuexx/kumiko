@@ -40,7 +40,7 @@ pub fn parse_remote(url: &str) -> Option<RepoId> {
     Some(RepoId { host, owner: owner.into(), name: name.into() })
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 pub struct Person {
     pub login: String,
     pub avatar: String,
@@ -85,7 +85,7 @@ pub fn graphql_args(id: &RepoId, query: &str, number: Option<u64>) -> Vec<String
 
 pub const REPO_Q: &str = "query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){defaultBranchRef{name} mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed autoMergeAllowed}}";
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GhRepo {
     pub host: String,
@@ -144,9 +144,10 @@ pub fn rollup<'a>(pr: &'a Value, field: &str) -> &'a [Value] {
     nodes(&pr[field]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"])
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PrSummary {
+    #[specta(type = specta_typescript::Number)]
     pub number: u64,
     pub title: String,
     pub url: String,
@@ -200,16 +201,17 @@ pub fn detail_query() -> String {
     format!("query($owner:String!,$name:String!,$number:Int!){{repository(owner:$owner,name:$name){{pullRequest(number:$number){{body createdAt comments(first:100){{nodes{{{who} body createdAt}}}} reviews(first:100){{nodes{{{who} state body submittedAt comments(first:100){{nodes{{{who} body createdAt path line originalLine}}}}}}}} commits(first:250){{nodes{{commit{{oid messageHeadline author{{name user{{login avatarUrl}}}}}}}}}} lastCommit:commits(last:1){{nodes{{commit{{{ROLLUP}}}}}}}}}}}}}")
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 pub struct PrComment {
     pub author: Person,
     pub body: String,
     pub at: String,
     pub path: Option<String>,
+    #[specta(type = Option<specta_typescript::Number>)]
     pub line: Option<u64>,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 pub struct PrReview {
     pub author: Person,
     pub state: String,
@@ -218,14 +220,14 @@ pub struct PrReview {
     pub comments: Vec<PrComment>,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 pub struct PrCommit {
     pub oid: String,
     pub headline: String,
     pub author: Person,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PrCheck {
     pub name: String,
@@ -233,10 +235,11 @@ pub struct PrCheck {
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
     pub url: Option<String>,
+    #[specta(type = Option<specta_typescript::Number>)]
     pub run_id: Option<u64>,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PrDetail {
     pub body: String,
@@ -309,11 +312,13 @@ pub fn parse_detail(d: &Value) -> PrDetail {
     }
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 pub struct PrFile {
     pub path: String,
     pub status: String,
+    #[specta(type = specta_typescript::Number)]
     pub additions: u64,
+    #[specta(type = specta_typescript::Number)]
     pub deletions: u64,
     pub patch: Option<String>,
 }
