@@ -48,6 +48,14 @@ export const FLOW_DIR = join(import.meta.dirname, "flows");
 
 class Skipped extends Error {}
 
+async function cspViolations(s: Driver): Promise<string[]> {
+  return (await s.cspViolations?.().catch(() => [])) ?? [];
+}
+
+const cspNote = (violations: string[]) => `CSP 擋下了 ${violations.length} 個載入：${violations.join("；")}`;
+
+class CspViolated extends Error {}
+
 class ProbeFailed {
   readonly cause: unknown;
   constructor(cause: unknown) { this.cause = cause; }
@@ -138,6 +146,8 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
     try {
       await s.wait("#root > *");
       await (await load(name))(ctx);
+      const violations = await cspViolations(s);
+      if (violations.length > 0) throw new CspViolated(cspNote(violations));
       results.push({ name, status: "ok", shots: n });
     } catch (e) {
       if (e instanceof Skipped) {
@@ -151,7 +161,9 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
         ).catch(() => undefined);
         const menu = ui?.menu ? `（開著的選單：${ui.menu}）` : "";
         const focus = ui && !ui.focus ? "（視窗沒有焦點）" : "";
-        const err = withCauses(e) + said + menu + focus;
+        const violations = e instanceof CspViolated ? [] : await cspViolations(s);
+        const blocked = violations.length > 0 ? `（${cspNote(violations)}）` : "";
+        const err = withCauses(e) + said + menu + focus + blocked;
         await shot("失敗").catch(() => {});
         results.push({ name, status: "fail", detail: err, shots: n });
         console.log(`  ✗ ${err}`);

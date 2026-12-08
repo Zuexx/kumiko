@@ -216,6 +216,29 @@ describe("runFlows", () => {
     expect(steps).toEqual(["wait .row v9", "painted", "done"]);
   });
 
+  it("fails a flow that passed when the page hit a CSP violation, listing what was blocked", async () => {
+    const blocked = () => Object.assign(new StubDriver(), {
+      cspViolations: async () => ["script-src-elem 擋下 inline（http://127.0.0.1/:1）", "img-src 擋下 https://example.com/x.png"],
+    });
+    const { results } = await run("browser", { strict: async () => {} }, blocked);
+    expect(results[0]).toMatchObject({
+      status: "fail",
+      detail: "CSP 擋下了 2 個載入：script-src-elem 擋下 inline（http://127.0.0.1/:1）；img-src 擋下 https://example.com/x.png",
+    });
+  });
+
+  it("passes a flow whose page had no CSP violations, and drivers without CSP reporting", async () => {
+    const clean = () => Object.assign(new StubDriver(), { cspViolations: async () => [] });
+    expect((await run("browser", { clean: async () => {} }, clean)).results[0].status).toBe("ok");
+    expect((await run("app", { app: async () => {} })).results[0].status).toBe("ok");
+  });
+
+  it("adds CSP violations to a failure, since a blocked load is often why the screen never appeared", async () => {
+    const blocked = () => Object.assign(new StubDriver(), { cspViolations: async () => ["connect-src 擋下 https://api.example.com"] });
+    const { results } = await run("browser", { broken: async () => { throw new Error("等不到 .rows"); } }, blocked);
+    expect(results[0].detail).toBe("等不到 .rows（CSP 擋下了 1 個載入：connect-src 擋下 https://api.example.com）");
+  });
+
   it("summary lists every flow and only fails on failures", () => {
     const text = summary([
       { name: "a", status: "ok", shots: 2 },

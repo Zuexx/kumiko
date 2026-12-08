@@ -9,23 +9,50 @@ const KEYS: Record<NamedKey, string> = {
   Backspace: "Backspace", Delete: "Delete", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight",
 };
 
+export const CSP_BINDING = "__e2eCspViolation";
+
+export interface CspViolation {
+  directive: string;
+  blocked: string;
+  source: string;
+}
+
+export function reportCspViolations(binding: string): void {
+  document.addEventListener("securitypolicyviolation", (e) => {
+    const report = (window as unknown as Record<string, (v: CspViolation) => void>)[binding];
+    report({ directive: e.effectiveDirective, blocked: e.blockedURI || "inline", source: e.sourceFile ? `${e.sourceFile}:${e.lineNumber}` : "" });
+  });
+}
+
+export const describeViolation = (v: CspViolation) => `${v.directive} 擋下 ${v.blocked}${v.source ? `（${v.source}）` : ""}`;
+
 const NAVIGATED = /Execution context was destroyed|navigation|Target page, context or browser has been closed/;
 
 export class PwDriver implements Driver {
   readonly context: BrowserContext;
   readonly page: Page;
-  constructor(context: BrowserContext, page: Page) {
+  readonly violations: CspViolation[];
+  constructor(context: BrowserContext, page: Page, violations: CspViolation[]) {
     this.context = context;
     this.page = page;
+    this.violations = violations;
     page.on("pageerror", (e) => console.log(`  [頁面錯誤] ${e.message}`));
   }
 
   static async start(browser: Browser, url: string, shim: ShimConfig): Promise<PwDriver> {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-TW", permissions: ["clipboard-read", "clipboard-write"] });
+    const violations: CspViolation[] = [];
+    await context.exposeBinding(CSP_BINDING, (_source, v: CspViolation) => { violations.push(v); });
+    await context.addInitScript(reportCspViolations, CSP_BINDING);
     await context.addInitScript(installShim, shim);
     const page = await context.newPage();
     await page.goto(url);
-    return new PwDriver(context, page);
+    return new PwDriver(context, page, violations);
+  }
+
+  async cspViolations(): Promise<string[]> {
+    await this.page.evaluate(() => new Promise((r) => setTimeout(r, 0))).catch(() => {});
+    return [...new Set(this.violations.map(describeViolation))];
   }
 
   async end() { await this.context.close().catch(() => {}); }

@@ -13,6 +13,7 @@ export interface Driver {
   text(css: string): Promise<string | null>;
   screenshot(): Promise<Buffer>;
   end(): Promise<void>;
+  cspViolations?(): Promise<string[]>;
 }
 
 export const NAMED_KEYS = [
