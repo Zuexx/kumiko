@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { homeDir, pickFolder } from "../ipc/native";
-import type { GhState } from "../ipc/api";
+import type { GhState } from "../ipc/types";
 import { THEMES, THEME_ORDER, type ThemeId } from "../themes";
 import { SYNTAX_SCHEMES, type SyntaxScheme } from "../syntaxScheme";
 import { highlightLines } from "../syntax";

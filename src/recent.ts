@@ -1,4 +1,4 @@
-import type { RepoInfo } from "./ipc/api";
+import type { RepoInfo } from "./ipc/types";
 
 export interface RecentRepo extends RepoInfo {
   openedAt: number;

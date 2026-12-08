@@ -5,7 +5,8 @@ import { useHomeDir } from "../hooks/useHomeDir";
 import { useGhOwner } from "../hooks/useGhOwner";
 import { useLoad } from "../hooks/useLoad";
 import { useWindowEvent } from "../hooks/useWindowEvent";
-import { api, type GhState } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { GhState } from "../ipc/types";
 import { defaultCloneRoot } from "../remoteRepos";
 import { refNameError } from "../refEdit";
 import { COUNT_FILES_UP_TO, ghName, joinPath, localNameError, newRepoErr, planLines, suggestName, templateLabel, willCommit, type NewRepoView } from "../newRepo";
@@ -34,7 +35,7 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
   const [name, setName] = useState("");
   const [parent, setParent] = useState<string | null>(null);
   const [branch, setBranch] = useState("main");
-  const templates = useLoad(TEMPLATES, api.gitignoreTemplates).data ?? [];
+  const templates = useLoad(TEMPLATES, commands.gitignoreTemplates).data ?? [];
   const [gitignore, setGitignore] = useState<string | null>(null);
   const [readme, setReadme] = useState(true);
   const [commitExisting, setCommitExisting] = useState(true);
@@ -55,8 +56,8 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
   const path = name.trim() && base ? joinPath(base, name.trim(), windows) : "";
   const github = !!login && ghOn;
   const remoteName = ghNm ?? ghName(name);
-  const dir = useDebouncedLoad(shown && path ? path : null, 250, () => api.newRepoDir(path)).data;
-  const freeLoad = useDebouncedLoad(shown && github && owner && remoteName ? `${owner}\n${remoteName}` : null, 400, () => api.ghRepoNameFree(owner, remoteName));
+  const dir = useDebouncedLoad(shown && path ? path : null, 250, () => commands.newRepoDir(path)).data;
+  const freeLoad = useDebouncedLoad(shown && github && owner && remoteName ? `${owner}\n${remoteName}` : null, 400, () => commands.ghRepoNameFree(owner, remoteName));
   const free = freeLoad.err !== null ? true : freeLoad.data;
 
   const start = () => {
@@ -94,12 +95,12 @@ export function useNewRepo({ view, gh, cloneRoot, onOpen, onSettings }: NewRepoP
       set(s.key, "run");
       try {
         if (s.key === "init") {
-          const r = await api.newRepoInit({ path, name: name.trim(), branch, gitignore, readme, commitExisting });
+          const r = await commands.newRepoInit({ path, name: name.trim(), branch, gitignore, readme, commitExisting });
           made.current = { path: r.path, url: null, committed: r.committed };
         } else if (s.key === "create") {
-          made.current!.url = await api.ghCreateRepo(owner, remoteName, priv, desc);
+          made.current!.url = await commands.ghCreateRepo(owner, remoteName, priv, desc);
         } else {
-          await api.newRepoPublish(made.current!.path, made.current!.url!, branch);
+          await commands.newRepoPublish(made.current!.path, made.current!.url!, branch);
         }
         set(s.key, "ok");
       } catch (e) {

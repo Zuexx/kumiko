@@ -1,4 +1,4 @@
-import type { Account, GhAccount, GhState, RemoteRepo } from "./ipc/api";
+import type { Account, GhAccount, GhState, RemoteRepo } from "./ipc/types";
 import { adoErrText, errWithAccount, GH_TOKEN_UNAVAILABLE } from "./accounts";
 import { tr } from "./i18n";
 

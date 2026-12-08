@@ -2,7 +2,7 @@ import { useWindowEvent } from "../hooks/useWindowEvent";
 import { useLoad } from "../hooks/useLoad";
 import { useFlash } from "../hooks/useFlash";
 import { appVersion, openExternal } from "../ipc/native";
-import { api } from "../ipc/api";
+import { commands } from "../ipc/bindings";
 import { ABOUT_URL, copyText, osLabel } from "../about";
 import { tr } from "../i18n";
 import { AboutUpdate } from "./Update";
@@ -12,7 +12,7 @@ export interface AboutInfo { version: string; os: string; arch: string }
 const NO_INFO: AboutInfo = { version: "", os: "", arch: "" };
 
 const loadAboutInfo = (): Promise<AboutInfo> =>
-  Promise.all([appVersion().catch(() => ""), api.platformInfo().catch(() => ({ os: "", arch: "" }))])
+  Promise.all([appVersion().catch(() => ""), commands.platformInfo().catch(() => ({ os: "", arch: "" }))])
     .then(([version, p]) => ({ version, ...p }));
 
 export function useAboutInfo(): AboutInfo {

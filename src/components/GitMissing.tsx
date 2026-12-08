@@ -1,13 +1,13 @@
 import { useLoad } from "../hooks/useLoad";
 import { openExternal } from "../ipc/native";
-import { api } from "../ipc/api";
+import { commands } from "../ipc/bindings";
 import { adoErrText } from "../accounts";
 import { tr } from "../i18n";
 
 export const GIT_DOWNLOAD_URL = "https://git-scm.com/downloads";
 
 export function GitMissing() {
-  const git = useLoad("git", api.gitCheck);
+  const git = useLoad("git", commands.gitCheck);
   if (git.data !== false) return null;
   return (
     <div className="gitmissing" role="alert">

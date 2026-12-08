@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useHomeDir } from "../hooks/useHomeDir";
 import { useLoad } from "../hooks/useLoad";
-import { api, type Account, type GhState, type RemoteList, type RemoteRepo } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { Account, GhState, RemoteList, RemoteRepo } from "../ipc/types";
 import { chipAccount, cloneTarget, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, pickService, type Service } from "../remoteRepos";
 import { hue, relTime } from "../themes";
 import { AccountChip } from "./AccountChip";
@@ -36,7 +37,7 @@ const saveSvc = (s: Service) => { try { localStorage.setItem(SVC_KEY, s); } catc
 type Load = { state: "loading" } | { state: "ok"; list: RemoteList } | { state: "err"; code: string };
 
 export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner, onOpen, onSettings, toast, rev }: Props) {
-  const accounts = useLoad(ACCOUNTS, api.accountsList, { refresh: rev });
+  const accounts = useLoad(ACCOUNTS, commands.accountsList, { refresh: rev });
   const ado = accounts.err !== null ? NO_ACCOUNTS : accounts.data;
   const home = useHomeDir();
   const windows = home.includes("\\");
@@ -53,7 +54,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   const [cloned, setCloned] = useState<Record<string, string>>({});
 
   const list = useLoad(svc && ado !== null ? `${key}\n${cloneRoot}` : null, async () => {
-    const got = await api.remoteRepos(svc!, candidates, cloneRoot);
+    const got = await commands.remoteRepos(svc!, candidates, cloneRoot);
     cache.set(key, got);
     return got;
   }, { refresh: `${rev}\n${retries}` });
