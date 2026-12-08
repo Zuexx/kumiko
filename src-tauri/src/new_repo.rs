@@ -22,11 +22,12 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     (verbatim!("通用"), ".DS_Store\nThumbs.db\ndesktop.ini\n*.log\n*.tmp\n.env\n"),
 ];
 
-#[derive(Serialize, Debug, PartialEq)]
+#[derive(Serialize, Debug, PartialEq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DirInfo {
     pub exists: bool,
     pub is_repo: bool,
+    #[specta(type = specta_typescript::Number)]
     pub files: usize,
 }
 
@@ -59,7 +60,7 @@ pub fn dir_info(p: &Path) -> DirInfo {
     DirInfo { exists: true, is_repo, files }
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InitOpts {
     pub path: String,
@@ -70,7 +71,7 @@ pub struct InitOpts {
     pub commit_existing: bool,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InitResult {
     pub path: String,
@@ -227,32 +228,37 @@ fn with_gh<T>(dir: &Path, f: impl FnOnce(&Cred) -> Result<T, String>) -> Result<
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn new_repo_dir(path: String) -> Result<DirInfo, String> {
     blocking(move || Ok(dir_info(Path::new(&path)))).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn gitignore_templates() -> Vec<String> {
     TEMPLATES.iter().map(|(n, _)| n.to_string()).collect()
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn new_repo_init(opts: InitOpts) -> Result<InitResult, String> {
     blocking(move || init_with(&opts, &[])).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn new_repo_publish(repo: String, url: String, branch: String) -> Result<(), String> {
     blocking(move || publish(&repo, &url, &branch)).await
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct Owners {
     pub login: String,
     pub owners: Vec<String>,
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_new_repo_owners<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<Owners, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || {
@@ -263,12 +269,14 @@ pub async fn gh_new_repo_owners<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> 
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_repo_name_free<R: tauri::Runtime>(app: tauri::AppHandle<R>, owner: String, name: String) -> Result<bool, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || with_gh(&dir, |c| name_free(&Reqwest, &c.token, &owner, &name))).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_create_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, owner: String, name: String, private: bool, description: String) -> Result<String, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || with_gh(&dir, |c| create(&Reqwest, &c.token, &c.user, &owner, &name, private, &description))).await
