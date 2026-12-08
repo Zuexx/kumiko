@@ -35,7 +35,7 @@ function ipcRules(generated: boolean) {
     },
     {
       files: [GENERATED_BINDINGS],
-      rules: { "niwa/no-comments": "off" },
+      rules: { "niwa/no-comments": "off", "niwa/no-any": "off" },
     },
   ] as const;
 }
