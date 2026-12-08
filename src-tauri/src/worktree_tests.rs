@@ -217,7 +217,7 @@ fn dir_state_reports_missing_empty_occupied() {
     assert_eq!(run(dir_state(format!("{d}/f.txt"))).unwrap(), DirState::Occupied);
 }
 
-fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(crate::undo::undo(r.into(), "local".into(), None)) }
+fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(crate::undo::undo(r.into(), crate::undo::UndoWay::Local, None)) }
 fn redo1(r: &str) -> Result<crate::undo::Step, String> { run(crate::undo::redo(r.into(), None)) }
 
 #[test]

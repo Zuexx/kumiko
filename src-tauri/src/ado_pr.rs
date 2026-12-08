@@ -66,12 +66,7 @@ pub enum ThreadStatus {
     Resolved,
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum LineSide {
-    New,
-    Old,
-}
+str_enum!(LineSide { New = "new", Old = "old" });
 
 #[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 #[serde(rename_all = "camelCase")]

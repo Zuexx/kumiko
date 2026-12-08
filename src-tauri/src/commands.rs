@@ -491,7 +491,7 @@ fn finish_diff(mut text: String) -> Diff {
 #[specta::specta]
 pub async fn diff(
     repo: String,
-    mode: String,
+    mode: DiffMode,
     path: String,
     orig_path: Option<String>,
     hash: Option<String>,
@@ -513,8 +513,8 @@ pub async fn diff(
             a.extend(paths.iter().cloned());
             a
         };
-        let args: Vec<String> = match mode.as_str() {
-            "untracked" => {
+        let args: Vec<String> = match mode {
+            DiffMode::Untracked => {
                 let full = Path::new(&repo).join(&path);
                 let bytes = std::fs::read(&full).map_err(|e| e.to_string())?;
                 if bytes.contains(&0) {
@@ -536,9 +536,9 @@ pub async fn diff(
                 }
                 return Ok(finish_diff(text));
             }
-            "staged" => with_paths(ws(vec!["diff".into(), "--cached".into(), "-M".into(), "--no-ext-diff".into()])),
-            "unstaged" => with_paths(ws(vec!["diff".into(), "--no-ext-diff".into()])),
-            "commit" => {
+            DiffMode::Staged => with_paths(ws(vec!["diff".into(), "--cached".into(), "-M".into(), "--no-ext-diff".into()])),
+            DiffMode::Unstaged => with_paths(ws(vec!["diff".into(), "--no-ext-diff".into()])),
+            DiffMode::Commit => {
                 let h = hash.ok_or(tr!("缺少提交編號", "Missing commit hash"))?;
                 let parent = format!("{h}^1");
                 if git(&repo, &["rev-parse", "--verify", "-q", &parent]).is_ok() {
@@ -547,7 +547,6 @@ pub async fn diff(
                     with_paths(ws(vec!["show".into(), "--format=".into(), "--no-ext-diff".into(), h]))
                 }
             }
-            _ => return Err(trf!("未知的差異模式：{mode}", "Unknown diff mode: {mode}")),
         };
         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
         Ok(finish_diff(git(&repo, &refs)?))
@@ -871,8 +870,8 @@ fn ref_name_error(repo: &str, kind: &str, name: &str) -> Option<String> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn check_ref_name(repo: String, kind: String, name: String) -> Result<Option<String>, String> {
-    blocking(move || Ok(ref_name_error(&repo, &kind, &name))).await
+pub async fn check_ref_name(repo: String, kind: RefNameKind, name: String) -> Result<Option<String>, String> {
+    blocking(move || Ok(ref_name_error(&repo, kind.as_str(), &name))).await
 }
 
 #[tauri::command]
@@ -1144,13 +1143,13 @@ pub async fn resolve_conflict(repo: String, path: String, content: String) -> Re
 
 #[tauri::command]
 #[specta::specta]
-pub async fn resolve_side(repo: String, path: String, side: String) -> Result<(), String> {
+pub async fn resolve_side(repo: String, path: String, side: ConflictSide) -> Result<(), String> {
     blocking(move || {
-        let stage = match side.as_str() {
-            "ours" => "2",
-            "theirs" => "3",
-            _ => return Err(trf!("不明的一邊：{side}", "Unknown side: {side}")),
+        let stage = match side {
+            ConflictSide::Ours => "2",
+            ConflictSide::Theirs => "3",
         };
+        let side = side.as_str();
         let stages = git(&repo, &["ls-files", "-u", "-z", "--", &path])?;
         if stages.split('\0').any(|e| e.split_whitespace().nth(2) == Some(stage)) {
             git(&repo, &["checkout", &format!("--{side}"), "--", &path])?;
@@ -1271,6 +1270,19 @@ pub struct MergePreview {
     need_switch: bool,
     dirty: bool,
 }
+
+#[derive(Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum DiffMode {
+    Commit,
+    Staged,
+    Unstaged,
+    Untracked,
+}
+
+str_enum!(RefNameKind { Branch = "branch", Tag = "tag" });
+
+str_enum!(ConflictSide { Ours = "ours", Theirs = "theirs" });
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]

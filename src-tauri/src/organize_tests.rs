@@ -390,7 +390,7 @@ fn undo_and_redo_organize() {
     write(&r, "README.md", "還沒提交\n");
     apply_now(&r, vec![g(&[&s[0], &s[1], &s[2]], Some("全部"))]).unwrap();
     let after = sh(&r, &["rev-parse", "HEAD"]);
-    run(undo::undo(r.clone(), "local".into(), None)).unwrap();
+    run(undo::undo(r.clone(), crate::undo::UndoWay::Local, None)).unwrap();
     assert_eq!(sh(&r, &["rev-parse", "HEAD"]).trim(), s[2]);
     assert_eq!(read(&r, "README.md").as_deref(), Some("還沒提交\n"));
     run(undo::redo(r.clone(), None)).unwrap();

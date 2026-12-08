@@ -94,14 +94,9 @@ pub enum CheckState {
     Skip,
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum MergeWay {
-    Merge,
-    Squash,
-    Rebase,
-    Semilinear,
-}
+str_enum!(MergeWay { Merge = "merge", Squash = "squash", Rebase = "rebase", Semilinear = "semilinear" });
+
+str_enum!(ReviewKind { Approve = "approve", RequestChanges = "request-changes", Comment = "comment" });
 
 #[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]

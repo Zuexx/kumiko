@@ -631,9 +631,9 @@ fn diff_unstaged_and_staged_show_their_own_changes() {
     write(&r, "README.md", "staged\n");
     sh(&r, &["add", "README.md"]);
     write(&r, "README.md", "worktree\n");
-    let st = run(diff(r.clone(), "staged".into(), "README.md".into(), None, None, None)).unwrap();
+    let st = run(diff(r.clone(), DiffMode::Staged, "README.md".into(), None, None, None)).unwrap();
     assert!(st.text.contains("+staged") && st.text.contains("-hello"), "{}", st.text);
-    let un = run(diff(r.clone(), "unstaged".into(), "README.md".into(), None, None, None)).unwrap();
+    let un = run(diff(r.clone(), DiffMode::Unstaged, "README.md".into(), None, None, None)).unwrap();
     assert!(un.text.contains("-staged") && un.text.contains("+worktree"), "{}", un.text);
 }
 
@@ -642,7 +642,7 @@ fn diff_staged_rename_includes_both_paths() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     sh(&r, &["mv", "README.md", "讀我.md"]);
-    let d = run(diff(r.clone(), "staged".into(), "讀我.md".into(), Some("README.md".into()), None, None)).unwrap();
+    let d = run(diff(r.clone(), DiffMode::Staged, "讀我.md".into(), Some("README.md".into()), None, None)).unwrap();
     assert!(d.text.contains("rename from README.md"), "{}", d.text);
 }
 
@@ -651,7 +651,7 @@ fn diff_untracked_is_synthesized_as_all_added_with_the_full_header_partial_stagi
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     write(&r, "新.txt", "一\n二\n");
-    let d = run(diff(r.clone(), "untracked".into(), "新.txt".into(), None, None, None)).unwrap();
+    let d = run(diff(r.clone(), DiffMode::Untracked, "新.txt".into(), None, None, None)).unwrap();
     assert_eq!(d.text, "diff --git a/新.txt b/新.txt\nnew file mode 100644\n--- /dev/null\n+++ b/新.txt\n@@ -0,0 +1,2 @@\n+一\n+二\n");
     assert!(!d.binary);
 }
@@ -661,7 +661,7 @@ fn diff_untracked_marks_missing_final_newline() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     write(&r, "n.txt", "a\nb");
-    let d = run(diff(r.clone(), "untracked".into(), "n.txt".into(), None, None, None)).unwrap();
+    let d = run(diff(r.clone(), DiffMode::Untracked, "n.txt".into(), None, None, None)).unwrap();
     assert!(d.text.ends_with("+a\n+b\n\\ No newline at end of file\n"), "{}", d.text);
 }
 
@@ -687,7 +687,7 @@ fn intent_to_add_shows_file_as_unstaged_addition() {
     run(intent_to_add(r.clone(), vec!["new.txt".into()])).unwrap();
     let e = run(status(r.clone())).unwrap().entries.into_iter().find(|e| e.path == "new.txt").unwrap();
     assert_eq!((e.index, e.worktree, e.untracked), ('.', 'A', false));
-    let d = run(diff(r.clone(), "unstaged".into(), "new.txt".into(), None, None, None)).unwrap();
+    let d = run(diff(r.clone(), DiffMode::Unstaged, "new.txt".into(), None, None, None)).unwrap();
     assert!(d.text.contains("+a"), "{}", d.text);
 }
 
@@ -696,7 +696,7 @@ fn diff_untracked_binary_is_flagged() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     std::fs::write(format!("{r}/b.bin"), [0u8, 1, 2, 3]).unwrap();
-    let d = run(diff(r.clone(), "untracked".into(), "b.bin".into(), None, None, None)).unwrap();
+    let d = run(diff(r.clone(), DiffMode::Untracked, "b.bin".into(), None, None, None)).unwrap();
     assert!(d.binary);
     assert!(d.text.is_empty());
 }
@@ -707,9 +707,9 @@ fn diff_commit_compares_with_first_parent_and_handles_root() {
     let r = init_repo(&t.path("r"));
     let root = head(&r);
     commit_file(&r, "README.md", "second\n", "第二");
-    let d = run(diff(r.clone(), "commit".into(), "README.md".into(), None, Some(head(&r)), None)).unwrap();
+    let d = run(diff(r.clone(), DiffMode::Commit, "README.md".into(), None, Some(head(&r)), None)).unwrap();
     assert!(d.text.contains("-hello") && d.text.contains("+second"), "{}", d.text);
-    let d0 = run(diff(r.clone(), "commit".into(), "README.md".into(), None, Some(root), None)).unwrap();
+    let d0 = run(diff(r.clone(), DiffMode::Commit, "README.md".into(), None, Some(root), None)).unwrap();
     assert!(d0.text.contains("+hello"), "{}", d0.text);
 }
 
@@ -720,7 +720,7 @@ fn diff_committed_binary_is_flagged() {
     std::fs::write(format!("{r}/b.bin"), [0u8, 1, 2, 3]).unwrap();
     sh(&r, &["add", "-A"]);
     sh(&r, &["commit", "-q", "-m", "二進位"]);
-    let d = run(diff(r.clone(), "commit".into(), "b.bin".into(), None, Some(head(&r)), None)).unwrap();
+    let d = run(diff(r.clone(), DiffMode::Commit, "b.bin".into(), None, Some(head(&r)), None)).unwrap();
     assert!(d.binary);
 }
 
@@ -728,8 +728,7 @@ fn diff_committed_binary_is_flagged() {
 fn diff_rejects_unknown_mode_and_missing_hash() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
-    assert!(run(diff(r.clone(), "nope".into(), "README.md".into(), None, None, None)).err().unwrap().contains("nope"));
-    assert_eq!(run(diff(r.clone(), "commit".into(), "README.md".into(), None, None, None)).err().unwrap(), "缺少提交編號");
+    assert_eq!(run(diff(r.clone(), DiffMode::Commit, "README.md".into(), None, None, None)).err().unwrap(), "缺少提交編號");
 }
 
 #[test]
@@ -1056,7 +1055,7 @@ fn conflict_file_reports_deleted_side_and_taking_it_removes_the_file() {
     assert!(git(&r, &["merge", "feat"]).is_err());
     let c = run(conflict_file(r.clone(), "f.txt".into())).unwrap();
     assert!(c.ours && !c.theirs);
-    run(resolve_side(r.clone(), "f.txt".into(), "theirs".into())).unwrap();
+    run(resolve_side(r.clone(), "f.txt".into(), ConflictSide::Theirs)).unwrap();
     assert!(conflicted(&r).is_empty());
     assert!(!Path::new(&r).join("f.txt").exists());
 }
@@ -1075,10 +1074,9 @@ fn resolve_conflict_writes_content_and_marks_resolved() {
 fn resolve_side_takes_whole_file_from_one_side() {
     let t = Tmp::new();
     let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
-    run(resolve_side(r.clone(), "f.txt".into(), "theirs".into())).unwrap();
+    run(resolve_side(r.clone(), "f.txt".into(), ConflictSide::Theirs)).unwrap();
     assert_eq!(read(&r, "f.txt"), "a\ntheirs\nz\n");
     assert!(conflicted(&r).is_empty());
-    assert!(run(resolve_side(r.clone(), "f.txt".into(), "x".into())).is_err());
 }
 
 #[test]
@@ -1095,7 +1093,7 @@ fn abort_operation_aborts_merge() {
 fn continue_operation_finishes_merge_with_default_message() {
     let t = Tmp::new();
     let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
-    run(resolve_side(r.clone(), "f.txt".into(), "ours".into())).unwrap();
+    run(resolve_side(r.clone(), "f.txt".into(), ConflictSide::Ours)).unwrap();
     run(continue_operation(r.clone())).unwrap();
     assert_eq!(sh(&r, &["rev-list", "--parents", "-n1", "HEAD"]).split_whitespace().count(), 3);
     assert!(sh(&r, &["log", "-1", "--format=%s"]).contains("feat"));
@@ -1121,7 +1119,7 @@ fn status_lists_resolved_files_during_merge() {
     let t = Tmp::new();
     let r = stopped_at_merge_conflict_on_f_txt(&t.path("r"));
     assert!(run(status(r.clone())).unwrap().resolved.is_empty());
-    run(resolve_side(r.clone(), "f.txt".into(), "ours".into())).unwrap();
+    run(resolve_side(r.clone(), "f.txt".into(), ConflictSide::Ours)).unwrap();
     assert_eq!(run(status(r.clone())).unwrap().resolved, vec!["f.txt"]);
 }
 
@@ -1151,7 +1149,7 @@ fn unresolve_restores_delete_conflict_and_file() {
     write(&r, "f.txt", "b\n");
     sh(&r, &["commit", "-q", "-am", "改"]);
     assert!(git(&r, &["merge", "feat"]).is_err());
-    run(resolve_side(r.clone(), "f.txt".into(), "theirs".into())).unwrap();
+    run(resolve_side(r.clone(), "f.txt".into(), ConflictSide::Theirs)).unwrap();
     run(unresolve(r.clone(), vec!["f.txt".into()])).unwrap();
     assert_eq!(conflicted(&r), vec!["f.txt"]);
     assert_eq!(read(&r, "f.txt"), "b\n");
@@ -1467,14 +1465,14 @@ fn check_ref_name_cases() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     sh(&r, &["tag", "v1"]);
-    let chk = |k: &str, n: &str| run(check_ref_name(r.clone(), k.into(), n.into())).unwrap();
-    assert_eq!(chk("tag", "  ").as_deref(), Some("請輸入名稱"));
-    assert_eq!(chk("tag", "a b").as_deref(), Some(bad_ref_name()));
-    assert_eq!(chk("branch", "a..b").as_deref(), Some(bad_ref_name()));
-    assert_eq!(chk("tag", "v1").as_deref(), Some("已經有叫 v1 的標籤"));
-    assert_eq!(chk("branch", "main").as_deref(), Some("已經有叫 main 的分支"));
-    assert_eq!(chk("tag", "v0.1.0-beta.2"), None);
-    assert_eq!(chk("branch", "feature/新功能"), None);
+    let chk = |k: RefNameKind, n: &str| run(check_ref_name(r.clone(), k, n.into())).unwrap();
+    assert_eq!(chk(RefNameKind::Tag, "  ").as_deref(), Some("請輸入名稱"));
+    assert_eq!(chk(RefNameKind::Tag, "a b").as_deref(), Some(bad_ref_name()));
+    assert_eq!(chk(RefNameKind::Branch, "a..b").as_deref(), Some(bad_ref_name()));
+    assert_eq!(chk(RefNameKind::Tag, "v1").as_deref(), Some("已經有叫 v1 的標籤"));
+    assert_eq!(chk(RefNameKind::Branch, "main").as_deref(), Some("已經有叫 main 的分支"));
+    assert_eq!(chk(RefNameKind::Tag, "v0.1.0-beta.2"), None);
+    assert_eq!(chk(RefNameKind::Branch, "feature/新功能"), None);
 }
 
 #[test]
@@ -1718,13 +1716,13 @@ fn diff_ignore_ws_hides_indent_only_changes() {
     let r = init_repo(&t.path("r"));
     commit_file(&r, "x.txt", "a\n  b\nc\n", "初版");
     commit_file(&r, "x.txt", "a\n    b\nC\n", "改縮排與內容");
-    let full = run(diff(r.clone(), "commit".into(), "x.txt".into(), None, Some(head(&r)), None)).unwrap();
+    let full = run(diff(r.clone(), DiffMode::Commit, "x.txt".into(), None, Some(head(&r)), None)).unwrap();
     assert!(full.text.contains("+    b"));
-    let ws = run(diff(r.clone(), "commit".into(), "x.txt".into(), None, Some(head(&r)), Some(true))).unwrap();
+    let ws = run(diff(r.clone(), DiffMode::Commit, "x.txt".into(), None, Some(head(&r)), Some(true))).unwrap();
     assert!(!ws.text.contains("+    b"));
     assert!(ws.text.contains("+C"));
     write(&r, "x.txt", "a\n\tb\nC\n");
-    let un = run(diff(r.clone(), "unstaged".into(), "x.txt".into(), None, None, Some(true))).unwrap();
+    let un = run(diff(r.clone(), DiffMode::Unstaged, "x.txt".into(), None, None, Some(true))).unwrap();
     assert!(un.text.is_empty());
 }
 

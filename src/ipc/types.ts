@@ -71,7 +71,6 @@ export type {
   DirState,
   MergeWay,
   RefKind,
+  DiffMode,
+  ReviewKind,
 } from "./bindings";
-
-export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
-export type ReviewKind = "approve" | "request-changes" | "comment";

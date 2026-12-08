@@ -1029,10 +1029,12 @@ pub async fn undo_check(repo: String) -> Result<UndoCheck, String> {
     crate::commands::blocking(move || check(&repo)).await
 }
 
+str_enum!(UndoWay { Local = "local", Revert = "revert" });
+
 #[tauri::command]
 #[specta::specta]
-pub async fn undo(repo: String, way: String, expect: Option<String>) -> Result<Step, String> {
-    crate::commands::blocking(move || undo_one(&repo, &way, expect.as_deref())).await
+pub async fn undo(repo: String, way: UndoWay, expect: Option<String>) -> Result<Step, String> {
+    crate::commands::blocking(move || undo_one(&repo, way.as_str(), expect.as_deref())).await
 }
 
 #[tauri::command]

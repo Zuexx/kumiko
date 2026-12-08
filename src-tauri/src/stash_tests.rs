@@ -23,7 +23,7 @@ fn read(r: &str, f: &str) -> String {
     std::fs::read_to_string(Path::new(r).join(f)).unwrap_or_default().replace("\r\n", "\n")
 }
 
-fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(undo(r.into(), "local".into(), None)) }
+fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(undo(r.into(), crate::undo::UndoWay::Local, None)) }
 fn redo1(r: &str) -> Result<crate::undo::Step, String> { run(redo(r.into(), None)) }
 
 #[test]
