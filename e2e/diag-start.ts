@@ -19,6 +19,9 @@ const count = (image: string) => {
 const driver = spawn(join(homedir(), ".cargo", "bin", "tauri-driver.exe"), ["--port", String(PORT), "--native-driver", DRIVER], { stdio: "inherit" });
 process.on("exit", () => driver.kill());
 await sleep(1000);
+let lagMax = 0;
+let lagAt = Date.now();
+setInterval(() => { const d = Date.now() - lagAt - 100; if (d > lagMax) lagMax = d; lagAt = Date.now(); }, 100).unref();
 
 interface Probe { ms: number; at: number; v?: { href: string; ready: string; kids: number; now: number; vis: string; focus: boolean }; err?: string }
 const slow: string[] = [];
@@ -44,7 +47,8 @@ for (let i = 0; i < N; i++) {
   }
   const total = Date.now() - t1;
   totals.push(total);
-  const line = `#${i} start=${started}ms root=${total}ms probes=${probes.length} ok=${ok} before(app=${before.app},wv=${before.wv})`;
+  const lag = lagMax; lagMax = 0;
+  const line = `${new Date().toISOString().slice(11, 23)} lag=${lag}ms #${i} start=${started}ms root=${total}ms probes=${probes.length} ok=${ok} before(app=${before.app},wv=${before.wv})`;
   console.log(line);
   if (!ok || total > 3000 || probes.some((p) => p.err)) {
     const detail = probes.map((p) => `  +${p.at}ms took ${p.ms}ms ${p.err ?? JSON.stringify(p.v)}`).join("\n");

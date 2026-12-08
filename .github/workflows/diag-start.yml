@@ -5,6 +5,10 @@ on:
 jobs:
   diag:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        defender: [on, off]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -33,11 +37,22 @@ jobs:
           Pop-Location
           if (-not (Test-Path e2e/.bin/msedgedriver.exe)) { throw "msedgedriver.exe 沒下載到 e2e/.bin" }
       - run: pnpm e2e smoke
-      - run: node e2e/diag-start.ts 150
+      - if: matrix.defender == 'off'
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true; Get-MpComputerStatus | Select RealTimeProtectionEnabled
+      - name: 診斷
+        shell: pwsh
+        env:
+          SAMPLES: ${{ runner.temp }}/samples.txt
+        run: |
+          $j = Start-Job -ScriptBlock { $env:SAMPLES = $using:env:SAMPLES; & pwsh -NoProfile -File e2e/diag-sampler.ps1 } 
+          node e2e/diag-start.ts 300
+          Stop-Job $j
+          Get-Content $env:SAMPLES
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: diag-start
+          name: diag-start-${{ matrix.defender }}
           path: e2e/out
           if-no-files-found: ignore
 
