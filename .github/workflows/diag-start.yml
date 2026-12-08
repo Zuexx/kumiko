@@ -1,0 +1,43 @@
+name: 診斷啟動
+on:
+  push:
+    branches: [diag/e2e-start]
+jobs:
+  diag:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-directories: src-tauri/target/e2e
+      - run: pnpm install --frozen-lockfile
+      - run: cargo install tauri-driver --locked
+      - run: cargo install --git https://github.com/chippers/msedgedriver-tool --locked
+      - name: msedgedriver 對上 WebView2 版本
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force e2e/.bin | Out-Null
+          Push-Location e2e/.bin
+          & "$env:USERPROFILE/.cargo/bin/msedgedriver-tool.exe"
+          Pop-Location
+          if (-not (Test-Path e2e/.bin/msedgedriver.exe)) { throw "msedgedriver.exe 沒下載到 e2e/.bin" }
+      - run: pnpm e2e smoke
+      - run: node e2e/diag-start.ts 150
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diag-start
+          path: e2e/out
+          if-no-files-found: ignore
+
