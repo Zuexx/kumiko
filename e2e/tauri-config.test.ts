@@ -24,4 +24,9 @@ describe("e2eTauriConfig", () => {
     expect(config.identifier).toBe("dev.example.app.e2e");
     expect(config.productName).toBe("App E2E");
   });
+
+  it("touches only app.windows, so tauri's merge-patch --config keeps the app's CSP in the e2e build", () => {
+    const base = { app: { windows: [{ title: "App" }], security: { csp: { "script-src": "'self'" } } } };
+    expect(Object.keys(e2eTauriConfig(base, e2eOnly).app)).toEqual(["windows"]);
+  });
 });

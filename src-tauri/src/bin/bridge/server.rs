@@ -3,14 +3,19 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::ipc::{CallbackFn, Invoke, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
+use tauri::utils::config::Csp;
 use tauri::{Emitter, Listener, WebviewWindow};
+
+#[cfg(test)]
+#[path = "server_tests.rs"]
+mod tests;
 
 pub type Handler = Box<dyn Fn(Invoke<MockRuntime>) -> bool + Send + Sync>;
 
@@ -59,6 +64,7 @@ struct Bridge {
     trace: Option<Trace>,
     native_only: &'static [&'static str],
     events: &'static [&'static str],
+    csp: Option<String>,
 }
 
 #[derive(Default)]
@@ -115,6 +121,7 @@ pub fn run(spec: App) {
     let trace = std::env::var_os(spec.trace_env).is_some().then(Trace::default);
     let mut ctx = (spec.context)();
     ctx.config_mut().identifier = spec.identifier.into();
+    let csp = bridge_csp(ctx.config().app.security.csp.as_ref());
     let app = mock_builder()
         .invoke_handler((spec.invoke_handler)())
         .build(ctx)
@@ -144,6 +151,7 @@ pub fn run(spec: App) {
         trace,
         native_only: spec.native_only,
         events: spec.events,
+        csp,
     });
     println!("{}", serde_json::json!({ "port": port, "token": bridge.token }));
     let _ = std::io::stdout().flush();
@@ -171,6 +179,41 @@ pub fn run(spec: App) {
             Err(Some(stream)) => Request::bad(stream),
             Err(None) => {}
         });
+    }
+}
+
+pub fn bridge_csp(csp: Option<&Csp>) -> Option<String> {
+    let mut directives: BTreeMap<String, Vec<String>> = match csp? {
+        Csp::Policy(policy) => policy
+            .split(';')
+            .filter_map(|d| {
+                let mut tokens = d.split_whitespace();
+                let name = tokens.next()?;
+                Some((name.to_string(), tokens.map(str::to_string).collect()))
+            })
+            .collect(),
+        Csp::DirectiveMap(map) => map.iter().map(|(k, v)| (k.clone(), v.clone().into())).collect(),
+    };
+    let fallback = directives.get("default-src").cloned();
+    if let Some(connect) = directives.get_mut("connect-src") {
+        add_self(connect);
+    } else if let Some(mut sources) = fallback {
+        add_self(&mut sources);
+        directives.insert("connect-src".into(), sources);
+    }
+    Some(
+        directives
+            .iter()
+            .map(|(name, sources)| std::iter::once(name.as_str()).chain(sources.iter().map(String::as_str)).collect::<Vec<_>>().join(" "))
+            .collect::<Vec<_>>()
+            .join("; "),
+    )
+}
+
+fn add_self(sources: &mut Vec<String>) {
+    const SELF: &str = "'self'";
+    if !sources.iter().any(|s| s == SELF) {
+        sources.insert(0, SELF.into());
     }
 }
 
@@ -270,30 +313,30 @@ impl Request {
     }
 
     fn bad(mut stream: TcpStream) {
-        let _ = write_response(&mut stream, 400, None, &[]);
+        let _ = write_response(&mut stream, 400, &[], &[]);
     }
 
     fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
     }
 
-    fn respond(mut self, code: u16, content_type: Option<&str>, body: &[u8]) {
-        let _ = write_response(&mut self.stream, code, content_type, body);
+    fn respond(mut self, code: u16, headers: &[(&str, &str)], body: &[u8]) {
+        let _ = write_response(&mut self.stream, code, headers, body);
     }
 
     fn status(self, code: u16) {
-        self.respond(code, None, &[]);
+        self.respond(code, &[], &[]);
     }
 
     fn json(self, code: u16, body: &[u8]) {
-        self.respond(code, Some("application/json; charset=utf-8"), body);
+        self.respond(code, &[("Content-Type", "application/json; charset=utf-8")], body);
     }
 }
 
-fn write_response(stream: &mut TcpStream, code: u16, content_type: Option<&str>, body: &[u8]) -> std::io::Result<()> {
+fn write_response(stream: &mut TcpStream, code: u16, headers: &[(&str, &str)], body: &[u8]) -> std::io::Result<()> {
     let mut head = format!("HTTP/1.1 {code} {}\r\nContent-Length: {}\r\nConnection: close\r\n", reason(code), body.len());
-    if let Some(t) = content_type {
-        head.push_str(&format!("Content-Type: {t}\r\n"));
+    for (name, value) in headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
     }
     head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
@@ -411,7 +454,7 @@ impl Bridge {
         );
         match res {
             Ok(InvokeResponseBody::Json(s)) => req.json(200, s.as_bytes()),
-            Ok(InvokeResponseBody::Raw(bytes)) => req.respond(200, Some("application/octet-stream"), &bytes),
+            Ok(InvokeResponseBody::Raw(bytes)) => req.respond(200, &[("Content-Type", "application/octet-stream")], &bytes),
             Err(v) => req.json(500, v.to_string().as_bytes()),
         }
     }
@@ -420,10 +463,15 @@ impl Bridge {
         let Some(file) = safe_join(&self.dist, &decode(path)) else {
             return req.status(404);
         };
-        match std::fs::read(&file) {
-            Ok(bytes) => req.respond(200, Some(content_type(&file)), &bytes),
-            Err(_) => req.status(404),
+        let Ok(bytes) = std::fs::read(&file) else {
+            return req.status(404);
+        };
+        let content_type = content_type(&file);
+        let mut headers = vec![("Content-Type", content_type)];
+        if let Some(csp) = self.csp.as_deref().filter(|_| content_type.starts_with("text/html")) {
+            headers.push(("Content-Security-Policy", csp));
         }
+        req.respond(200, &headers, &bytes);
     }
 }
 
