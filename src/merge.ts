@@ -1,4 +1,4 @@
-import type { MergePreview, Refs } from "./ipc/api";
+import type { MergePreview, Refs } from "./ipc/types";
 import { tr, trParts } from "./i18n";
 
 const B = (s: string) => ({ b: s });

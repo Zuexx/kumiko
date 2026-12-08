@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useWindowEvent } from "../hooks/useWindowEvent";
-import type { UndoStep } from "../ipc/api";
+import type { UndoStep } from "../ipc/types";
 import { stepEffect, stepTitle } from "../undo";
 import { tr, trn } from "../i18n";
 

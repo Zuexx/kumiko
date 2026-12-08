@@ -1,4 +1,5 @@
-import { AUTO_STASH_MSG, type ActionPreview, type CommitLine, type Stash } from "./ipc/api";
+import { AUTO_STASH_MSG } from "./backendText";
+import type { ActionPreview, CommitLine, Stash } from "./ipc/types";
 import type { Rich } from "./merge";
 import { tr, trParts, verbatim } from "./i18n";
 

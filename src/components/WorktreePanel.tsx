@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { api, errText, type DirState, type Worktree, type WorktreeAdd, type WorktreeChanges } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import { errText } from "../backendText";
+import type { DirState, Worktree, WorktreeAdd, WorktreeChanges } from "../ipc/types";
 import { useWindowEvent } from "../hooks/useWindowEvent";
 import { useLoad } from "../hooks/useLoad";
 import { addableBranches, defaultWorktreeDir, displayPath, normPath } from "../worktree";
@@ -42,7 +44,7 @@ export function AddWorktreeDialog({ list, local, remote, head, initial, onOk, on
     if (!branch || !path || busy) return;
     setBusy(true); setErr("");
     try {
-      const st: DirState = await api.dirState(path);
+      const st: DirState = await commands.dirState(path);
       if (st === "occupied") { setErr(tr("這個資料夾已經有東西了，請換一個。")); setBusy(false); return; }
       await onOk({ path, mode, branch, start: mode === "new" ? start.trim() || null : mode === "remote" ? rem : null }, open);
     } catch (e) {
@@ -94,7 +96,7 @@ export function AddWorktreeDialog({ list, local, remote, head, initial, onOk, on
 
 export function RemoveWorktreeDialog({ wt, onOk, onClose }: { wt: Worktree; onOk: (force: boolean) => Promise<void>; onClose: () => void }) {
   useEsc(onClose);
-  const changes = useLoad(wt.prunable ? null : wt.path, () => api.worktreeChanges(wt.path));
+  const changes = useLoad(wt.prunable ? null : wt.path, () => commands.worktreeChanges(wt.path));
   const ch = wt.prunable ? NO_CHANGES : changes.data;
   const [goErr, setGoErr] = useState("");
   const err = goErr || changes.err;

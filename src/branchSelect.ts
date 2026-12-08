@@ -1,4 +1,4 @@
-import type { BranchDeletion, BranchStatus, Ref } from "./ipc/api";
+import type { BranchDeletion, BranchStatus, Ref } from "./ipc/types";
 import { tr } from "./i18n";
 
 export const refKey = (r: Pick<Ref, "kind" | "name">) => `${r.kind}:${r.name}`;

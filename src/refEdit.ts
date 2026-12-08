@@ -1,4 +1,4 @@
-import type { Ref } from "./ipc/api";
+import type { Ref } from "./ipc/types";
 import { tr } from "./i18n";
 
 export type RefEditView = "A" | "B";

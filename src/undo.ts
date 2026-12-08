@@ -1,4 +1,4 @@
-import type { UndoStep } from "./ipc/api";
+import type { UndoStep } from "./ipc/types";
 import { stashLabel } from "./stash";
 import { tr, trParts } from "./i18n";
 

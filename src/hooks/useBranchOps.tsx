@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, errText, type Ref, type Refs, type Worktree, type WorktreeAdd } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import { errText } from "../backendText";
+import type { Ref, Refs, Worktree, WorktreeAdd } from "../ipc/types";
 import { clickSelect, emptySel, planDelete, pruneSelection, refKey, type DeletePlan, type Jobs, type Sel } from "../branchSelect";
 import { addableBranches, samePath, worktreeUsage } from "../worktree";
 import { refFull } from "../hidden";
@@ -28,7 +30,7 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
   const [removing, setRemoving] = useState<Worktree | null>(null);
 
   const loadWorktrees = useCallback(() => {
-    api.worktreeList(root).then(setWorktrees).catch(() => setWorktrees([]));
+    commands.worktreeList(root).then(setWorktrees).catch(() => setWorktrees([]));
   }, [root]);
   useEffect(() => { if (refs) loadWorktrees(); }, [refs, loadWorktrees]);
   useEffect(() => {
@@ -47,7 +49,7 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
   const startDelete = async (keys: string[]) => {
     if (!refs) return;
     try {
-      const status = await api.branchStatus(root);
+      const status = await commands.branchStatus(root);
       setTidy(false);
       setDel(planDelete(keys, refs.refs, status, ctx));
     } catch (e) { toast(errText(e), true); }
@@ -59,11 +61,11 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
       const failed: string[] = [];
       let ok = 0;
       if (jobs.local.length) {
-        const out = await api.deleteBranches(root, jobs.local);
+        const out = await commands.deleteBranches(root, jobs.local);
         for (const o of out) { if (o.error) failed.push(`${o.name}: ${o.error}`); else ok++; }
       }
       for (const r of jobs.remote) {
-        try { await api.deleteRemoteBranch(root, r.remote, r.branch); ok++; }
+        try { await commands.deleteRemoteBranch(root, r.remote, r.branch); ok++; }
         catch (e) { failed.push(`${r.remote}/${r.branch}: ${errText(e)}`); }
       }
       setSel(emptySel);
@@ -73,14 +75,14 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
   };
 
   const addWorktree = async (a: WorktreeAdd, open: boolean) => {
-    await api.worktreeAdd(root, a);
+    await commands.worktreeAdd(root, a);
     setAdding(null);
     toast(tr("已建立工作樹 {name}", { name: a.branch }));
     loadWorktrees();
     if (open) await onOpenPath(a.path);
   };
   const removeWorktree = async (w: Worktree, force: boolean) => {
-    await api.worktreeRemove(root, w.path, force);
+    await commands.worktreeRemove(root, w.path, force);
     setRemoving(null);
     onCloseRoot(w.path);
     toast(tr("已移除工作樹"));
@@ -102,7 +104,7 @@ export function useBranchOps({ root, refs, busy, run, toast, onOpenPath, onClose
       const here = samePath(w.path, root);
       return { x, y, items: [
         { label: tr("在新分頁開啟"), onClick: () => onOpenPath(w.path), disabled: here ? tr("這就是目前的分頁") : w.prunable ? tr("資料夾不見了") : undefined },
-        { label: tr("在檔案總管中顯示"), onClick: () => api.revealFile(w.path, ".git").catch((e) => toast(errText(e), true)), disabled: w.prunable ? tr("資料夾不見了") : undefined },
+        { label: tr("在檔案總管中顯示"), onClick: () => commands.revealFile(w.path, ".git").catch((e) => toast(errText(e), true)), disabled: w.prunable ? tr("資料夾不見了") : undefined },
         { sep: true },
         { label: tr("移除工作樹…"), onClick: () => setRemoving(w), danger: true, disabled: w.isMain ? tr("主工作樹不能移除") : here ? tr("先切到別的分頁再移除") : undefined },
       ] };

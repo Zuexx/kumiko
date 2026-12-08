@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useWindowEvent } from "../hooks/useWindowEvent";
-import type { ActionPreview } from "../ipc/api";
+import type { ActionPreview } from "../ipc/types";
 import { actionCopy, type ActionKind, type ResetMode } from "../commitActions";
 import type { MergeView } from "../merge";
 import { ActionDiagram } from "./ActionDiagram";

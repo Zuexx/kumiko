@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Commit, Ref, Refs } from "./ipc/api";
+import type { Commit, Ref, Refs } from "./ipc/types";
 import { baseTip, groupPills, searchCommits } from "./refs";
 
 const ref = (kind: Ref["kind"], name: string, hash: string, remote: string | null = null): Ref =>

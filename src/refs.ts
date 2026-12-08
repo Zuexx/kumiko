@@ -1,4 +1,4 @@
-import type { Commit, Refs } from "./ipc/api";
+import type { Commit, Refs } from "./ipc/types";
 import type { Pill } from "./components/CommitGraph";
 
 export function groupPills(refs: Refs | null): Map<string, Pill[]> {
