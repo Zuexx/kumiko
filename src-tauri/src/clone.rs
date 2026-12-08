@@ -1,6 +1,7 @@
 use crate::commands::blocking;
 use crate::git_auth;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use tauri_specta::Event;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -9,12 +10,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
-use tauri::Emitter;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
 pub enum Phase {
     Receiving,
     Resolving,
@@ -214,14 +215,8 @@ fn jobs() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
     JOBS.get_or_init(Default::default)
 }
 
-#[derive(Serialize, Clone)]
-struct ProgressEvent {
-    job: String,
-    phase: &'static str,
-    percent: u8,
-}
-
 #[tauri::command]
+#[specta::specta]
 pub async fn clone_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, job: String, url: String, dest: String) -> Result<String, String> {
     check_https(&url)?;
     let flag = Arc::new(AtomicBool::new(false));
@@ -233,8 +228,7 @@ pub async fn clone_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, job: String
             Path::new(&dest),
             &env,
             &|phase, percent| {
-                let phase = if phase == Phase::Receiving { "receiving" } else { "resolving" };
-                let _ = app.emit(crate::events::CLONE_PROGRESS, ProgressEvent { job: job.clone(), phase, percent });
+                let _ = crate::events::CloneProgress { job: job.clone(), phase, percent }.emit(&app);
             },
             &|| flag.load(Ordering::SeqCst),
         );
@@ -245,6 +239,7 @@ pub async fn clone_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, job: String
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn clone_cancel(job: String) {
     if let Some(f) = jobs().lock().unwrap_or_else(PoisonError::into_inner).get(&job) {
         f.store(true, Ordering::SeqCst);

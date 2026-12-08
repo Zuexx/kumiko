@@ -157,14 +157,15 @@ fn command_errors_come_back_as_500_with_the_original_message() {
 }
 
 fn registered_commands() -> Vec<String> {
-    let src = include_str!("../src/lib.rs");
-    let start = src.find("generate_handler![").unwrap();
+    let src = include_str!("../src/ipc.rs");
+    let open = "collect_commands![";
+    let start = src.find(open).unwrap();
     let end = start + src[start..].find(']').unwrap();
-    src[start + "generate_handler![".len()..end]
+    src[start + open.len()..end]
         .split(',')
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| s.rsplit("::").next().unwrap().to_string())
+        .map(|s| s.split("::<").next().unwrap().rsplit("::").next().unwrap().to_string())
         .collect()
 }
 

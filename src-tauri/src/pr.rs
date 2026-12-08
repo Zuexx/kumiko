@@ -6,6 +6,7 @@ use crate::commands::blocking;
 use crate::gh::{Gh, GH_AUTH, GH_MISSING};
 use crate::gh_accounts::{active_cred, active_login, mark_invalid, mark_valid, GhCli, RealGhCli};
 use crate::gh_pr;
+use crate::ipc::JsNumber;
 use crate::github_http::{self, GhHttp};
 use crate::git::git;
 use crate::github::*;
@@ -45,11 +46,12 @@ pub(crate) fn is_https_github(url: &str) -> bool {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn origin_is_github(repo: String) -> Result<bool, String> {
     blocking(move || Ok(origin_url(&repo).is_some_and(|u| is_https_github(&u)))).await
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AdoRepo {
     pub org: String,
@@ -64,7 +66,7 @@ pub struct AdoRepo {
     pub expires: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ForgeResult {
     Ok { repo: GhRepo },
@@ -183,6 +185,7 @@ fn real_http(t: String) -> Box<dyn Http> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn forge_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String) -> Result<ForgeResult, String> {
     let dir = data_dir(&app)?;
     blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http, &RealGhCli, &github_http::Reqwest)).await
@@ -199,6 +202,7 @@ pub(crate) fn pr_list_with(gh: &Gh, repo: &str) -> Result<Vec<PrSummary>, String
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn pr_list<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String) -> Result<Vec<PrSummary>, String> {
     let r = repo.clone();
     routed(
@@ -218,7 +222,9 @@ pub(crate) fn pr_detail_with(gh: &Gh, repo: &str, number: u64) -> Result<PrDetai
 }
 
 #[tauri::command]
-pub async fn pr_detail<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<PrDetail, String> {
+#[specta::specta]
+pub async fn pr_detail<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<PrDetail, String> {
+    let number = number.0;
     let r = repo.clone();
     routed(
         app,
@@ -231,6 +237,7 @@ pub async fn pr_detail<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn ado_avatar<R: tauri::Runtime>(app: tauri::AppHandle<R>, url: String) -> Result<String, String> {
     let dir = data_dir(&app)?;
     blocking(move || {
@@ -246,7 +253,9 @@ pub(crate) fn pr_files_with(gh: &Gh, repo: &str, number: u64) -> Result<Vec<PrFi
 }
 
 #[tauri::command]
-pub async fn pr_files<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<Vec<PrFile>, String> {
+#[specta::specta]
+pub async fn pr_files<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<Vec<PrFile>, String> {
+    let number = number.0;
     let (r1, r2) = (repo.clone(), repo.clone());
     routed(
         app,
@@ -274,6 +283,7 @@ pub(crate) fn find_template(root: &std::path::Path) -> Option<String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn pr_template(repo: String) -> Result<Option<String>, String> {
     blocking(move || {
         let root = std::path::Path::new(&repo);
@@ -282,7 +292,7 @@ pub async fn pr_template(repo: String) -> Result<Option<String>, String> {
     .await
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 pub struct LocalCommit {
     pub hash: String,
     pub subject: String,
@@ -303,6 +313,7 @@ pub(crate) fn commits_local(repo: &str, base: &str, head: &str) -> Result<Vec<Lo
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn pr_commits_local(repo: String, base: String, head: String) -> Result<Vec<LocalCommit>, String> {
     blocking(move || commits_local(&repo, &base, &head)).await
 }
@@ -320,6 +331,7 @@ pub(crate) fn pr_create_with(gh: &Gh, repo: &str, head: &str, base: &str, title:
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
+#[specta::specta]
 pub async fn pr_create<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     repo: String,
@@ -330,7 +342,7 @@ pub async fn pr_create<R: tauri::Runtime>(
     draft: bool,
     push: bool,
     reviewers: Option<Vec<String>>,
-) -> Result<u64, String> {
+) -> Result<JsNumber, String> {
     let (r1, r2, r3) = (repo.clone(), repo.clone(), repo.clone());
     let (h1, h2, h3) = (head.clone(), head.clone(), head);
     let (b1, b2, b3) = (base.clone(), base.clone(), base);
@@ -354,6 +366,7 @@ pub async fn pr_create<R: tauri::Runtime>(
         move || pr_create_with(&Gh::find(), &repo, &h3, &b3, &t3, &d3, draft, push),
     )
     .await
+    .map(JsNumber)
 }
 
 fn push_head(repo: &str, head: &str) -> Result<(), String> {
@@ -426,7 +439,9 @@ fn unsupported<T>(_: &Path, _: &AdoId, _: &Reqwest) -> Result<T, String> {
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn pr_merge<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, way: String, auto: bool, expect_head: Option<String>) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_merge<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, way: String, auto: bool, expect_head: Option<String>) -> Result<(), String> {
+    let number = number.0;
     let (w1, w2) = (way.clone(), way.clone());
     let e1 = expect_head.clone();
     let r = repo.clone();
@@ -441,7 +456,9 @@ pub async fn pr_merge<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String,
 }
 
 #[tauri::command]
-pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<(), String> {
+    let number = number.0;
     let r = repo.clone();
     routed(
         app,
@@ -454,7 +471,9 @@ pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: 
 }
 
 #[tauri::command]
-pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, kind: String, body: String) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, kind: String, body: String) -> Result<(), String> {
+    let number = number.0;
     let (k, b) = (kind.clone(), body.clone());
     let r = repo.clone();
     routed(
@@ -468,7 +487,9 @@ pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String
 }
 
 #[tauri::command]
-pub async fn pr_comment<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, body: String) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_comment<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, body: String) -> Result<(), String> {
+    let number = number.0;
     let (b1, b2) = (body.clone(), body.clone());
     let r = repo.clone();
     routed(
@@ -482,7 +503,9 @@ pub async fn pr_comment<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: Strin
 }
 
 #[tauri::command]
-pub async fn pr_ready<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_ready<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<(), String> {
+    let number = number.0;
     let r = repo.clone();
     routed(
         app,
@@ -495,7 +518,9 @@ pub async fn pr_ready<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String,
 }
 
 #[tauri::command]
-pub async fn pr_update_branch<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_update_branch<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<(), String> {
+    let number = number.0;
     let r = repo.clone();
     routed(
         app,
@@ -508,7 +533,9 @@ pub async fn pr_update_branch<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo:
 }
 
 #[tauri::command]
-pub async fn pr_checkout<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_checkout<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<(), String> {
+    let number = number.0;
     let (r1, r2, r3) = (repo.clone(), repo.clone(), repo.clone());
     routed(
         app,
@@ -527,36 +554,47 @@ pub async fn pr_checkout<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: Stri
 }
 
 #[tauri::command]
-pub async fn pr_vote<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, vote: i32) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_vote<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, vote: i32) -> Result<(), String> {
+    let number = number.0;
     ado_only(app, repo, move |dir, id, http| ado_pr::vote_with(http, dir, id, number, vote)).await
 }
 
 #[tauri::command]
-pub async fn pr_thread_reply<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, thread: u64, body: String) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_thread_reply<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, thread: JsNumber, body: String) -> Result<(), String> {
+    let number = number.0;
+    let thread = thread.0;
     ado_only(app, repo, move |_, id, http| ado_pr::thread_reply_with(http, id, number, thread, &body)).await
 }
 
 #[tauri::command]
-pub async fn pr_thread_status<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: u64, thread: u64, resolved: bool) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_thread_status<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, thread: JsNumber, resolved: bool) -> Result<(), String> {
+    let number = number.0;
+    let thread = thread.0;
     ado_only(app, repo, move |_, id, http| ado_pr::thread_status_with(http, id, number, thread, resolved)).await
 }
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
+#[specta::specta]
 pub async fn pr_line_comment<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     repo: String,
-    number: u64,
+    number: JsNumber,
     path: String,
     side: String,
     start: u32,
     end: u32,
     body: String,
 ) -> Result<(), String> {
+    let number = number.0;
     ado_only(app, repo, move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, &side, start, end, &body)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn pr_search_people<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, query: String) -> Result<Vec<ado_pr::PersonHit>, String> {
     ado_only(app, repo, move |_, id, http| ado_pr::search_people_with(http, id, &query)).await
 }
@@ -567,7 +605,9 @@ fn gh_run(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String
 }
 
 #[tauri::command]
-pub async fn pr_rerun_failed<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, run_ids: Vec<u64>) -> Result<(), String> {
+#[specta::specta]
+pub async fn pr_rerun_failed<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, run_ids: Vec<JsNumber>) -> Result<(), String> {
+    let run_ids: Vec<u64> = run_ids.into_iter().map(|n| n.0).collect();
     let ids = run_ids.clone();
     let r = repo.clone();
     routed(

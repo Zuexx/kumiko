@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
-use tauri::Emitter;
+use tauri_specta::Event;
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const REPO: &str = "Zuexx/kumiko";
@@ -54,19 +54,12 @@ pub fn rewrite_urls(mut manifest: Value, assets: &Value) -> Value {
     manifest
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateInfo {
     pub current: String,
     pub version: String,
     pub notes: Option<String>,
-}
-
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct Progress {
-    done: u64,
-    total: Option<u64>,
 }
 
 fn pending() -> &'static Mutex<Option<Update>> {
@@ -100,6 +93,7 @@ fn fetch_manifest(url: &str, token: &str) -> Result<Value, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn update_check<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<Option<UpdateInfo>, String> {
     let current = app.package_info().version.to_string();
     let a = app.clone();
@@ -135,6 +129,7 @@ pub async fn update_check<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
     let update = pending().lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or("UPDATE_NONE")?;
     let mut done = 0u64;
@@ -143,7 +138,7 @@ pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Resu
         .download_and_install(
             move |n, total| {
                 done += n as u64;
-                let _ = a.emit(crate::events::UPDATE_PROGRESS, Progress { done, total });
+                let _ = crate::events::UpdateProgress { done, total }.emit(&a);
             },
             || {},
         )
