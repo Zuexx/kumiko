@@ -440,17 +440,18 @@ fn unsupported<T>(_: &Path, _: &AdoId, _: &Reqwest) -> Result<T, String> {
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 #[specta::specta]
-pub async fn pr_merge<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, way: String, auto: bool, expect_head: Option<String>) -> Result<(), String> {
+pub async fn pr_merge<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, way: MergeWay, auto: bool, expect_head: Option<String>) -> Result<(), String> {
     let number = number.0;
-    let (w1, w2) = (way.clone(), way.clone());
+    let way = way.as_str();
+    let (w1, w2) = (way, way);
     let e1 = expect_head.clone();
     let r = repo.clone();
     routed(
         app,
         repo,
-        move |_, id, http| ado_pr::merge_with(http, id, number, &way, auto, expect_head.as_deref()),
-        move |http, token, id| gh_pr::merge_with(http, token, id, number, &w1, auto, e1.as_deref()),
-        move || gh_run(r, |id| merge_args(id, number, &w2, auto), None),
+        move |_, id, http| ado_pr::merge_with(http, id, number, way, auto, expect_head.as_deref()),
+        move |http, token, id| gh_pr::merge_with(http, token, id, number, w1, auto, e1.as_deref()),
+        move || gh_run(r, |id| merge_args(id, number, w2, auto), None),
     )
     .await
 }
@@ -472,16 +473,17 @@ pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: 
 
 #[tauri::command]
 #[specta::specta]
-pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, kind: String, body: String) -> Result<(), String> {
+pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, kind: ReviewKind, body: String) -> Result<(), String> {
     let number = number.0;
-    let (k, b) = (kind.clone(), body.clone());
+    let kind = kind.as_str();
+    let (k, b) = (kind, body.clone());
     let r = repo.clone();
     routed(
         app,
         repo,
         unsupported,
-        move |http, token, id| gh_pr::review_with(http, token, id, number, &k, &b),
-        move || gh_run(r, |id| review_args(id, number, &kind), Some(body)),
+        move |http, token, id| gh_pr::review_with(http, token, id, number, k, &b),
+        move || gh_run(r, |id| review_args(id, number, kind), Some(body)),
     )
     .await
 }
@@ -584,13 +586,14 @@ pub async fn pr_line_comment<R: tauri::Runtime>(
     repo: String,
     number: JsNumber,
     path: String,
-    side: String,
+    side: ado_pr::LineSide,
     start: u32,
     end: u32,
     body: String,
 ) -> Result<(), String> {
     let number = number.0;
-    ado_only(app, repo, move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, &side, start, end, &body)).await
+    let side = side.as_str();
+    ado_only(app, repo, move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, side, start, end, &body)).await
 }
 
 #[tauri::command]

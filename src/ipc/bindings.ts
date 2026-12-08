@@ -38,7 +38,7 @@ export const commands = {
 	openRepo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<RepoInfo>("open_repo", { path }, options),
 	undoHistory: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<Step_Serialize[]>("undo_history", { repo }, options),
 	undoCheck: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<UndoCheck_Serialize>("undo_check", { repo }, options),
-	undo: (repo: string, way: string, expect: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Step_Serialize>("undo", { repo, way, expect }, options),
+	undo: (repo: string, way: UndoWay, expect: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Step_Serialize>("undo", { repo, way, expect }, options),
 	redo: (repo: string, expect: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Step_Serialize>("redo", { repo, expect }, options),
 	forgeRepo: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<ForgeResult_Serialize>("forge_repo", { repo }, options),
 	originIsGithub: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("origin_is_github", { repo }, options),
@@ -49,9 +49,9 @@ export const commands = {
 	prTemplate: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pr_template", { repo }, options),
 	prCommitsLocal: (repo: string, base: string, head: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalCommit[]>("pr_commits_local", { repo, base, head }, options),
 	prCreate: (repo: string, head: string, base: string, title: string, body: string, draft: boolean, push: boolean, reviewers: string[] | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("pr_create", { repo, head, base, title, body, draft, push, reviewers }, options),
-	prMerge: (repo: string, number: number, way: string, auto: boolean, expectHead: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_merge", { repo, number, way, auto, expectHead }, options),
+	prMerge: (repo: string, number: number, way: MergeWay, auto: boolean, expectHead: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_merge", { repo, number, way, auto, expectHead }, options),
 	prDisableAuto: (repo: string, number: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_disable_auto", { repo, number }, options),
-	prReview: (repo: string, number: number, kind: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_review", { repo, number, kind, body }, options),
+	prReview: (repo: string, number: number, kind: ReviewKind, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_review", { repo, number, kind, body }, options),
 	prComment: (repo: string, number: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_comment", { repo, number, body }, options),
 	prReady: (repo: string, number: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_ready", { repo, number }, options),
 	prUpdateBranch: (repo: string, number: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_update_branch", { repo, number }, options),
@@ -60,14 +60,14 @@ export const commands = {
 	prVote: (repo: string, number: number, vote: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_vote", { repo, number, vote }, options),
 	prThreadReply: (repo: string, number: number, thread: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_thread_reply", { repo, number, thread, body }, options),
 	prThreadStatus: (repo: string, number: number, thread: number, resolved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_thread_status", { repo, number, thread, resolved }, options),
-	prLineComment: (repo: string, number: number, path: string, side: string, start: number, end: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_line_comment", { repo, number, path, side, start, end, body }, options),
+	prLineComment: (repo: string, number: number, path: string, side: LineSide, start: number, end: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_line_comment", { repo, number, path, side, start, end, body }, options),
 	prSearchPeople: (repo: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonHit[]>("pr_search_people", { repo, query }, options),
 	repoSummary: (root: string, options?: InvokeOptions) => __TAURI_INVOKE<RepoSummary_Serialize>("repo_summary", { root }, options),
 	log: (repo: string, limit: number, hidden: string[], options?: InvokeOptions) => __TAURI_INVOKE<Commit[]>("log", { repo, limit, hidden }, options),
 	refs: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<Refs_Serialize>("refs", { repo }, options),
 	status: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<Status_Serialize>("status", { repo }, options),
 	commitFiles: (repo: string, hash: string, options?: InvokeOptions) => __TAURI_INVOKE<FileChange_Serialize[]>("commit_files", { repo, hash }, options),
-	diff: (repo: string, mode: string, path: string, origPath: string | null, hash: string | null, ignoreWs: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<Diff>("diff", { repo, mode, path, origPath, hash, ignoreWs }, options),
+	diff: (repo: string, mode: DiffMode, path: string, origPath: string | null, hash: string | null, ignoreWs: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<Diff>("diff", { repo, mode, path, origPath, hash, ignoreWs }, options),
 	stage: (repo: string, paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("stage", { repo, paths }, options),
 	unstage: (repo: string, paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("unstage", { repo, paths }, options),
 	discard: (repo: string, tracked: string[], untracked: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("discard", { repo, tracked, untracked }, options),
@@ -89,7 +89,7 @@ export const commands = {
 	worktreeChanges: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<WorktreeChanges_Serialize>("worktree_changes", { path }, options),
 	dirState: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<DirState>("dir_state", { path }, options),
 	deleteRemoteBranch: (repo: string, remote: string, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_remote_branch", { repo, remote, branch }, options),
-	checkRefName: (repo: string, kind: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("check_ref_name", { repo, kind, name }, options),
+	checkRefName: (repo: string, kind: RefNameKind, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("check_ref_name", { repo, kind, name }, options),
 	remoteTags: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<string[] | null>("remote_tags", { repo }, options),
 	createTag: (repo: string, name: string, target: string, message: string | null, push: boolean, options?: InvokeOptions) => __TAURI_INVOKE<RemoteStep_Serialize | null>("create_tag", { repo, name, target, message, push }, options),
 	pushTag: (repo: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("push_tag", { repo, name }, options),
@@ -115,7 +115,7 @@ export const commands = {
 	ignoreAdd: (repo: string, pattern: string, untrack: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("ignore_add", { repo, pattern, untrack }, options),
 	conflictFile: (repo: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ConflictFile_Serialize>("conflict_file", { repo, path }, options),
 	resolveConflict: (repo: string, path: string, content: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_conflict", { repo, path, content }, options),
-	resolveSide: (repo: string, path: string, side: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_side", { repo, path, side }, options),
+	resolveSide: (repo: string, path: string, side: ConflictSide, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_side", { repo, path, side }, options),
 	unresolve: (repo: string, paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("unresolve", { repo, paths }, options),
 	abortOperation: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("abort_operation", { repo }, options),
 	continueOperation: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("continue_operation", { repo }, options),
@@ -378,6 +378,8 @@ export type ConflictFile_Serialize = {
 	theirs: boolean,
 };
 
+export type ConflictSide = "ours" | "theirs";
+
 export type Detail = Detail_Serialize | Detail_Deserialize;
 
 export type Detail_Deserialize = {
@@ -409,6 +411,8 @@ export type Diff = {
 	binary: boolean,
 	truncated: boolean,
 };
+
+export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
 
 export type DirInfo = {
 	exists: boolean,
@@ -839,6 +843,8 @@ export type Ref = Ref_Serialize | Ref_Deserialize;
 
 export type RefKind = "local" | "remote" | "tag";
 
+export type RefNameKind = "branch" | "tag";
+
 export type Ref_Deserialize = {
 	name: string,
 	kind: RefKind,
@@ -994,6 +1000,8 @@ export type RepoSummary_Serialize = {
 	lastTime: number | null,
 };
 
+export type ReviewKind = "approve" | "request-changes" | "comment";
+
 export type ShowAbout = null;
 
 export type Stash = Stash_Serialize | Stash_Deserialize;
@@ -1130,6 +1138,8 @@ export type UndoCheck_Serialize = {
 	canRevert: boolean,
 	step: Step_Serialize | null,
 };
+
+export type UndoWay = "local" | "revert";
 
 export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
 

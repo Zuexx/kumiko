@@ -22,7 +22,7 @@ fn tracked(r: &str) -> Vec<String> {
 }
 
 fn add(r: &str, pattern: &str, untrack: bool) -> Result<(), String> { run(ignore_add(r.into(), pattern.into(), untrack)) }
-fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(undo(r.into(), "local".into(), None)) }
+fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(undo(r.into(), crate::undo::UndoWay::Local, None)) }
 fn redo1(r: &str) -> Result<crate::undo::Step, String> { run(redo(r.into(), None)) }
 
 fn repo_with_untracked_and_tracked_logs(t: &Tmp) -> String {

@@ -1,5 +1,7 @@
 #[macro_use]
 mod i18n;
+#[macro_use]
+mod str_enum;
 mod accounts;
 mod branch_status;
 mod actions;

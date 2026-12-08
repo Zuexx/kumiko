@@ -434,7 +434,7 @@ fn history_keeps_latest_50() {
 
 use crate::commands::tests::with_remote;
 
-fn undo1(r: &str) -> Result<Step, String> { run(undo(r.into(), "local".into(), None)) }
+fn undo1(r: &str) -> Result<Step, String> { run(undo(r.into(), crate::undo::UndoWay::Local, None)) }
 fn redo1(r: &str) -> Result<Step, String> { run(redo(r.into(), None)) }
 
 #[test]
@@ -705,7 +705,7 @@ fn pushed_commit_detected_and_revertable() {
     let c = run(undo_check(r.clone())).unwrap();
     assert!(c.pushed && c.can_revert);
     let c2 = head(&r);
-    run(undo(r.clone(), "revert".into(), None)).unwrap();
+    run(undo(r.clone(), crate::undo::UndoWay::Revert, None)).unwrap();
     assert_ne!(head(&r), c2);
     assert!(!std::path::Path::new(&format!("{r}/a.txt")).exists());
     let h = history(&r).unwrap();
@@ -843,8 +843,8 @@ fn stale_expected_step_is_rejected() {
     run(commands::create_branch(r.clone(), "x".into(), None, false)).unwrap();
     run(commands::create_branch(r.clone(), "y".into(), None, false)).unwrap();
     let id = run(undo_check(r.clone())).unwrap().step.unwrap().id;
-    run(undo(r.clone(), "local".into(), Some(id.clone()))).unwrap();
-    assert!(run(undo(r.clone(), "local".into(), Some(id.clone()))).is_err());
+    run(undo(r.clone(), crate::undo::UndoWay::Local, Some(id.clone()))).unwrap();
+    assert!(run(undo(r.clone(), crate::undo::UndoWay::Local, Some(id.clone()))).is_err());
     assert!(capture(&r).unwrap().branches.contains_key("x"));
     assert!(run(redo(r.clone(), Some("k1".into()))).is_err());
     assert!(!capture(&r).unwrap().branches.contains_key("y"));
