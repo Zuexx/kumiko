@@ -4,6 +4,7 @@ import noComments from "./rules/no-comments.ts";
 import effectsInHooksDir from "./rules/effects-in-hooks-dir.ts";
 import timersInHooksDir from "./rules/timers-in-hooks-dir.ts";
 import invokeInIpcDir from "./rules/invoke-in-ipc-dir.ts";
+import invokeOnlyInGenerated from "./rules/invoke-only-in-generated.ts";
 import tauriInIpcDir from "./rules/tauri-in-ipc-dir.ts";
 import noAny from "./rules/no-any.ts";
 import noUnusedFind from "./rules/no-unused-find.ts";
@@ -17,6 +18,7 @@ const plugin = {
     "effects-in-hooks-dir": effectsInHooksDir,
     "timers-in-hooks-dir": timersInHooksDir,
     "invoke-in-ipc-dir": invokeInIpcDir,
+    "invoke-only-in-generated": invokeOnlyInGenerated,
     "tauri-in-ipc-dir": tauriInIpcDir,
     "no-any": noAny,
     "no-unused-find": noUnusedFind,
