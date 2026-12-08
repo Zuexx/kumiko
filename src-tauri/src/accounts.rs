@@ -8,7 +8,7 @@ use tauri::Manager;
 const SERVICE: &str = "dev.zuexx.kumiko";
 const FILE: &str = "accounts.json";
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
     pub service: String,
@@ -158,12 +158,14 @@ pub(crate) fn data_dir<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<P
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn accounts_list<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<Vec<Account>, String> {
     let dir = data_dir(&app)?;
     blocking(move || list(&dir, &Keyring)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn account_connect<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     org: String,
@@ -175,6 +177,7 @@ pub async fn account_connect<R: tauri::Runtime>(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn account_remove<R: tauri::Runtime>(app: tauri::AppHandle<R>, org: String) -> Result<(), String> {
     let dir = data_dir(&app)?;
     blocking(move || remove(&dir, &Keyring, &org)).await
