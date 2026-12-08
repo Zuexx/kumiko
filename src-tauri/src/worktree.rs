@@ -147,19 +147,26 @@ pub async fn worktree_changes(path: String) -> Result<WorktreeChanges, String> {
     .await
 }
 
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum DirState {
+    Missing,
+    Empty,
+    Occupied,
+}
+
 #[tauri::command]
 #[specta::specta]
-pub async fn dir_state(path: String) -> Result<String, String> {
+pub async fn dir_state(path: String) -> Result<DirState, String> {
     blocking(move || {
         let p = Path::new(&path);
         Ok(if !p.exists() {
-            "missing"
+            DirState::Missing
         } else if p.is_dir() && p.read_dir().map_err(|e| e.to_string())?.next().is_none() {
-            "empty"
+            DirState::Empty
         } else {
-            "occupied"
-        }
-        .to_string())
+            DirState::Occupied
+        })
     })
     .await
 }

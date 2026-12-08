@@ -21,7 +21,7 @@ fn merged_and_unmerged_without_upstream() {
     commit_on(&r, "wip", 2);
     let l = run(branch_status(r.clone())).unwrap();
     let done = find(&l, "done");
-    assert_eq!((done.merged, done.unique, done.kind.as_str()), (true, 0, "local"));
+    assert_eq!((done.merged, done.unique, done.kind), (true, 0, RefKind::Local));
     let wip = find(&l, "wip");
     assert_eq!((wip.merged, wip.unique), (false, 2));
     assert_eq!(wip.time, sh(&r, &["log", "-1", "--format=%ct", "wip"]).trim().parse::<i64>().unwrap());
@@ -57,7 +57,7 @@ fn remote_branch_merged_into_head() {
     sh(&r, &["push", "-q", "origin", "ahead"]);
     sh(&r, &["fetch", "-q", "origin"]);
     let l = run(branch_status(r.clone())).unwrap();
-    assert_eq!((find(&l, "origin/side").merged, find(&l, "origin/side").kind.as_str()), (true, "remote"));
+    assert_eq!((find(&l, "origin/side").merged, find(&l, "origin/side").kind), (true, RefKind::Remote));
     assert_eq!((find(&l, "origin/ahead").merged, find(&l, "origin/ahead").unique), (false, 1));
     assert!(l.iter().all(|b| b.name != "origin/HEAD"));
 }

@@ -2,7 +2,7 @@ use crate::accounts::account_for;
 use crate::ado::{web_pr_url, AdoId};
 use crate::ado_http::{call, Http};
 use crate::git::git;
-use crate::github::{s, Person, PrCheck, PrCommit, PrDetail, PrFile, PrSummary};
+use crate::github::{s, CheckState, MergeWay, Person, PrCheck, PrCommit, PrDetail, PrFile, PrSummary};
 use base64::Engine;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde::Serialize;
@@ -49,12 +49,12 @@ pub enum PolicyState {
 }
 
 impl PolicyState {
-    fn as_check_state(self) -> &'static str {
+    fn as_check_state(self) -> CheckState {
         match self {
-            PolicyState::Ok => "ok",
-            PolicyState::Run => "run",
-            PolicyState::Bad => "bad",
-            PolicyState::Na => "skip",
+            PolicyState::Ok => CheckState::Ok,
+            PolicyState::Run => CheckState::Run,
+            PolicyState::Bad => CheckState::Bad,
+            PolicyState::Na => CheckState::Skip,
         }
     }
 }
@@ -79,7 +79,7 @@ pub struct AdoPrInfo {
     pub votes: Vec<AdoVote>,
     pub my_vote: i32,
     pub policies: Vec<AdoPolicy>,
-    pub merge_ways: Vec<String>,
+    pub merge_ways: Vec<MergeWay>,
     pub conflicts: bool,
     pub source_commit: String,
 }
@@ -155,24 +155,24 @@ pub fn parse_policies(v: &Value, id: &AdoId) -> Vec<AdoPolicy> {
         .collect()
 }
 
-pub fn merge_ways(v: &Value) -> Vec<String> {
-    let all = ["merge", "squash", "rebase", "semilinear"];
+pub fn merge_ways(v: &Value) -> Vec<MergeWay> {
+    let all = [MergeWay::Merge, MergeWay::Squash, MergeWay::Rebase, MergeWay::Semilinear];
     let Some(settings) = v["value"].as_array().and_then(|a| {
         a.iter()
             .find(|e| e["configuration"]["type"]["id"].as_str() == Some(MERGE_STRATEGY_TYPE))
             .map(|e| &e["configuration"]["settings"])
     }) else {
-        return all.map(String::from).to_vec();
+        return all.to_vec();
     };
-    [("allowSquash", "squash"), ("allowNoFastForward", "merge"), ("allowRebase", "rebase"), ("allowRebaseMerge", "semilinear")]
+    [("allowSquash", MergeWay::Squash), ("allowNoFastForward", MergeWay::Merge), ("allowRebase", MergeWay::Rebase), ("allowRebaseMerge", MergeWay::Semilinear)]
         .iter()
         .filter(|(k, _)| settings[*k].as_bool().unwrap_or(false))
-        .map(|(_, w)| w.to_string())
+        .map(|(_, w)| *w)
         .collect()
 }
 
-fn build_state(policies: &[AdoPolicy]) -> Vec<String> {
-    policies.iter().filter(|p| p.kind == PolicyKind::Build && p.state != PolicyState::Na).map(|p| p.state.as_check_state().to_string()).collect()
+fn build_state(policies: &[AdoPolicy]) -> Vec<CheckState> {
+    policies.iter().filter(|p| p.kind == PolicyKind::Build && p.state != PolicyState::Na).map(|p| p.state.as_check_state()).collect()
 }
 
 pub fn parse_summary(pr: &Value, policies: &Value, id: &AdoId, viewer: &str) -> PrSummary {
@@ -279,7 +279,7 @@ fn policy_checks(pol: &[AdoPolicy]) -> Vec<PrCheck> {
     pol.iter()
         .map(|p| PrCheck {
             name: p.name.clone(),
-            state: p.state.as_check_state().into(),
+            state: p.state.as_check_state(),
             started_at: None,
             completed_at: None,
             url: p.url.clone(),

@@ -1,3 +1,4 @@
+use crate::github::{CheckState, MergeWay};
 use crate::ado::{org_url, parse_ado_remote, web_pr_url, AdoId};
 
 fn shop(org: &str) -> AdoId {
@@ -169,9 +170,9 @@ fn policy_without_result_is_a_skipped_check_and_left_out_of_list_build_state() {
     };
     let policies = serde_json::json!({ "value": [build("notApplicable", "CI old"), build("approved", "CI")] });
     let d = ado_pr::parse_detail(&json(PR_ONE), &Value::Null, &policies, &Value::Null, &kumiko());
-    let states: Vec<_> = d.checks.iter().map(|c| (c.name.as_str(), c.state.as_str())).collect();
-    assert_eq!(states, [("CI old", "skip"), ("CI", "ok")]);
-    assert_eq!(ado_pr::parse_summary(&json(PR_ONE), &policies, &kumiko(), "").checks, ["ok"]);
+    let states: Vec<_> = d.checks.iter().map(|c| (c.name.as_str(), c.state)).collect();
+    assert_eq!(states, [("CI old", CheckState::Skip), ("CI", CheckState::Ok)]);
+    assert_eq!(ado_pr::parse_summary(&json(PR_ONE), &policies, &kumiko(), "").checks, [CheckState::Ok]);
 }
 
 #[test]
@@ -191,8 +192,8 @@ fn parse_policies_build() {
     assert!(build.url.as_deref().unwrap().ends_with("/kumiko/_build/results?buildId=42"));
     assert_eq!((p[0].kind, p[0].state), (PolicyKind::Reviewers, PolicyState::Ok));
     assert_eq!((p[2].state, p[2].blocking), (PolicyState::Bad, false));
-    assert_eq!(ado_pr::merge_ways(&json(POLICIES_BUILD)), ["squash", "merge"]);
-    assert_eq!(ado_pr::merge_ways(&json(POLICIES)), ["merge", "squash", "rebase", "semilinear"]);
+    assert_eq!(ado_pr::merge_ways(&json(POLICIES_BUILD)), [MergeWay::Squash, MergeWay::Merge]);
+    assert_eq!(ado_pr::merge_ways(&json(POLICIES)), [MergeWay::Merge, MergeWay::Squash, MergeWay::Rebase, MergeWay::Semilinear]);
 }
 
 #[test]
@@ -211,7 +212,7 @@ fn detail_positions_threads_at_latest_iteration_against_merge_base_and_maps_poli
     assert!(d.comments.is_empty() && d.reviews.is_empty());
     assert_eq!(d.threads.len(), 7);
     assert_eq!(d.checks.len(), 4);
-    assert_eq!(d.checks[1].state, "run");
+    assert_eq!(d.checks[1].state, CheckState::Run);
     assert_eq!(d.checks[1].run_id, None);
     assert_eq!((d.commits[0].oid.as_str(), d.commits[0].headline.as_str()), ("abc", "標題"));
     assert_eq!(d.body, "這是測試用的 PR。");

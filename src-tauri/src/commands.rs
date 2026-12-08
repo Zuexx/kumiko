@@ -218,7 +218,7 @@ pub async fn commit_count(repo: String, hidden: Vec<String>) -> Result<Option<u3
 #[serde(rename_all = "camelCase")]
 pub struct Ref {
     name: String,
-    kind: String,
+    kind: RefKind,
     remote: Option<String>,
     hash: String,
     upstream: Option<String>,
@@ -271,7 +271,7 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
                         .and_then(|h| h.symbolic_target().ok().flatten().map(String::from))
                         .is_some_and(|t| t == format!("refs/remotes/{name}"))
                 });
-                list.push(Ref { name, kind: "remote".into(), remote, hash: target.to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head });
+                list.push(Ref { name, kind: RefKind::Remote, remote, hash: target.to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head });
                 continue;
             }
             let (mut upstream, mut ahead, mut behind, mut gone) = (None, 0, 0, false);
@@ -286,13 +286,13 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
                 }
                 Err(_) => gone = b.get().name().map(|n| r.branch_upstream_name(n).is_ok()).unwrap_or(false),
             }
-            list.push(Ref { name, kind: "local".into(), remote: None, hash: target.to_string(), upstream, ahead, behind, gone, remote_head: false });
+            list.push(Ref { name, kind: RefKind::Local, remote: None, hash: target.to_string(), upstream, ahead, behind, gone, remote_head: false });
         }
         for rf in r.references_glob("refs/tags/*").map_err(e2s)? {
             let rf = rf.map_err(e2s)?;
             let Some(name) = rf.shorthand().ok().map(String::from) else { continue };
             let Ok(c) = rf.peel_to_commit() else { continue };
-            list.push(Ref { name, kind: "tag".into(), remote: None, hash: c.id().to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head: false });
+            list.push(Ref { name, kind: RefKind::Tag, remote: None, hash: c.id().to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head: false });
         }
         let head = r.find_reference("HEAD").ok();
         let head_branch = head
@@ -969,7 +969,7 @@ pub struct RenameResult {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn rename_branch(repo: String, old: String, new: String, remote: bool) -> Result<RenameResult, String> {
+pub async fn rename_branch(repo: String, old: String, new_name: String, remote: bool) -> Result<RenameResult, String> {
     blocking(move || {
         let upstream_remote = if remote {
             let cfg = |k: &str| git(&repo, &["config", "--get", &format!("branch.{old}.{k}")]).ok().map(|s| s.trim().to_string());
@@ -980,17 +980,17 @@ pub async fn rename_branch(repo: String, old: String, new: String, remote: bool)
         } else {
             None
         };
-        if let Some(e) = ref_name_error(&repo, "branch", &new) {
+        if let Some(e) = ref_name_error(&repo, "branch", &new_name) {
             return Err(e);
         }
-        let detail = Detail { from: Some(old.clone()), to: Some(new.clone()), remote: upstream_remote.clone(), ..Default::default() };
+        let detail = Detail { from: Some(old.clone()), to: Some(new_name.clone()), remote: upstream_remote.clone(), ..Default::default() };
         track(&repo, Kind::RenameBranch, detail, false, || {
-            git(&repo, &["branch", "-m", &old, &new])?;
+            git(&repo, &["branch", "-m", &old, &new_name])?;
             Ok(())
         })?;
         let mut res = RenameResult { remote: upstream_remote.clone(), push_error: None, delete_error: None };
         if let Some(rm) = upstream_remote {
-            res.push_error = git(&repo, &["push", "-u", &rm, &format!("refs/heads/{new}:refs/heads/{new}")]).err();
+            res.push_error = git(&repo, &["push", "-u", &rm, &format!("refs/heads/{new_name}:refs/heads/{new_name}")]).err();
             if res.push_error.is_none() {
                 res.delete_error = git(&repo, &["push", &rm, "--delete", &format!("refs/heads/{old}")]).err();
             }
@@ -1270,6 +1270,14 @@ pub struct MergePreview {
     target_only: u32,
     need_switch: bool,
     dirty: bool,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RefKind {
+    Local,
+    Remote,
+    Tag,
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]

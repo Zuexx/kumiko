@@ -27,7 +27,7 @@ export const commands = {
 	newRepoPublish: (repo: string, url: string, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("new_repo_publish", { repo, url, branch }, options),
 	ghNewRepoOwners: (options?: InvokeOptions) => __TAURI_INVOKE<Owners>("gh_new_repo_owners", undefined, options),
 	ghRepoNameFree: (owner: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("gh_repo_name_free", { owner, name }, options),
-	ghCreateRepo: (owner: string, name: string, private: boolean, description: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("gh_create_repo", { owner, name, private, description }, options),
+	ghCreateRepo: (owner: string, name: string, isPrivate: boolean, description: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("gh_create_repo", { owner, name, isPrivate, description }, options),
 	ghAccounts: (options?: InvokeOptions) => __TAURI_INVOKE<GhState_Serialize>("gh_accounts", undefined, options),
 	ghLoginStart: (options?: InvokeOptions) => __TAURI_INVOKE<LoginCode>("gh_login_start", undefined, options),
 	ghLoginWait: (flow: string, options?: InvokeOptions) => __TAURI_INVOKE<GhAccount_Serialize>("gh_login_wait", { flow }, options),
@@ -87,14 +87,14 @@ export const commands = {
 	worktreeAdd: (repo: string, a: WorktreeAdd_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("worktree_add", { repo, a }, options),
 	worktreeRemove: (repo: string, path: string, force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("worktree_remove", { repo, path, force }, options),
 	worktreeChanges: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<WorktreeChanges_Serialize>("worktree_changes", { path }, options),
-	dirState: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("dir_state", { path }, options),
+	dirState: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<DirState>("dir_state", { path }, options),
 	deleteRemoteBranch: (repo: string, remote: string, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_remote_branch", { repo, remote, branch }, options),
 	checkRefName: (repo: string, kind: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("check_ref_name", { repo, kind, name }, options),
 	remoteTags: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<string[] | null>("remote_tags", { repo }, options),
 	createTag: (repo: string, name: string, target: string, message: string | null, push: boolean, options?: InvokeOptions) => __TAURI_INVOKE<RemoteStep_Serialize | null>("create_tag", { repo, name, target, message, push }, options),
 	pushTag: (repo: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("push_tag", { repo, name }, options),
 	deleteTag: (repo: string, name: string, remote: boolean, options?: InvokeOptions) => __TAURI_INVOKE<RemoteStep_Serialize | null>("delete_tag", { repo, name, remote }, options),
-	renameBranch: (repo: string, old: string, new: string, remote: boolean, options?: InvokeOptions) => __TAURI_INVOKE<RenameResult_Serialize>("rename_branch", { repo, old, new, remote }, options),
+	renameBranch: (repo: string, old: string, newName: string, remote: boolean, options?: InvokeOptions) => __TAURI_INVOKE<RenameResult_Serialize>("rename_branch", { repo, old, newName, remote }, options),
 	setUpstream: (repo: string, branch: string, upstream: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_upstream", { repo, branch, upstream }, options),
 	fetch: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("fetch", { repo }, options),
 	pull: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pull", { repo }, options),
@@ -220,7 +220,7 @@ export type AdoPrInfo_Deserialize = {
 	votes: AdoVote[],
 	myVote: number,
 	policies: AdoPolicy_Deserialize[],
-	mergeWays: string[],
+	mergeWays: MergeWay[],
 	conflicts: boolean,
 	sourceCommit: string,
 };
@@ -229,7 +229,7 @@ export type AdoPrInfo_Serialize = {
 	votes: AdoVote[],
 	myVote: number,
 	policies: AdoPolicy_Serialize[],
-	mergeWays: string[],
+	mergeWays: MergeWay[],
 	conflicts: boolean,
 	sourceCommit: string,
 };
@@ -331,11 +331,13 @@ export type BranchDeletion = {
 
 export type BranchStatus = {
 	name: string,
-	kind: string,
+	kind: RefKind,
 	merged: boolean,
 	unique: number,
 	time: number,
 };
+
+export type CheckState = "ok" | "bad" | "run" | "skip";
 
 export type CloneProgress = {
 	job: string,
@@ -414,6 +416,8 @@ export type DirInfo = {
 	files: number,
 };
 
+export type DirState = "missing" | "empty" | "occupied";
+
 export type FileChange = FileChange_Serialize | FileChange_Deserialize;
 
 export type FileChange_Deserialize = {
@@ -468,7 +472,7 @@ export type GhRepo = {
 	owner: string,
 	name: string,
 	defaultBranch: string,
-	mergeWays: string[],
+	mergeWays: MergeWay[],
 	autoMerge: boolean,
 	viewer: string,
 };
@@ -587,6 +591,8 @@ export type MergePreview = {
 	dirty: boolean,
 };
 
+export type MergeWay = "merge" | "squash" | "rebase" | "semilinear";
+
 export type OrgCommit = {
 	sha: string,
 	subject: string,
@@ -665,7 +671,7 @@ export type PrCheck = PrCheck_Serialize | PrCheck_Deserialize;
 
 export type PrCheck_Deserialize = {
 	name: string,
-	state: string,
+	state: CheckState,
 	startedAt?: string | null,
 	completedAt?: string | null,
 	url?: string | null,
@@ -674,7 +680,7 @@ export type PrCheck_Deserialize = {
 
 export type PrCheck_Serialize = {
 	name: string,
-	state: string,
+	state: CheckState,
 	startedAt: string | null,
 	completedAt: string | null,
 	url: string | null,
@@ -781,7 +787,7 @@ export type PrSummary_Deserialize = {
 	mergeState: string,
 	autoMerge: boolean,
 	viewerIsAuthor: boolean,
-	checks: string[],
+	checks: CheckState[],
 	ado?: AdoPrInfo_Deserialize | null,
 };
 
@@ -801,7 +807,7 @@ export type PrSummary_Serialize = {
 	mergeState: string,
 	autoMerge: boolean,
 	viewerIsAuthor: boolean,
-	checks: string[],
+	checks: CheckState[],
 	ado?: AdoPrInfo_Serialize,
 };
 
@@ -831,9 +837,11 @@ export type PrThread_Serialize = {
 
 export type Ref = Ref_Serialize | Ref_Deserialize;
 
+export type RefKind = "local" | "remote" | "tag";
+
 export type Ref_Deserialize = {
 	name: string,
-	kind: string,
+	kind: RefKind,
 	remote?: string | null,
 	hash: string,
 	upstream?: string | null,
@@ -845,7 +853,7 @@ export type Ref_Deserialize = {
 
 export type Ref_Serialize = {
 	name: string,
-	kind: string,
+	kind: RefKind,
 	remote: string | null,
 	hash: string,
 	upstream: string | null,

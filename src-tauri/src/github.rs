@@ -85,6 +85,24 @@ pub fn graphql_args(id: &RepoId, query: &str, number: Option<u64>) -> Vec<String
 
 pub const REPO_Q: &str = "query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){defaultBranchRef{name} mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed autoMergeAllowed}}";
 
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum CheckState {
+    Ok,
+    Bad,
+    Run,
+    Skip,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum MergeWay {
+    Merge,
+    Squash,
+    Rebase,
+    Semilinear,
+}
+
 #[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GhRepo {
@@ -92,7 +110,7 @@ pub struct GhRepo {
     pub owner: String,
     pub name: String,
     pub default_branch: String,
-    pub merge_ways: Vec<String>,
+    pub merge_ways: Vec<MergeWay>,
     pub auto_merge: bool,
     pub viewer: String,
 }
@@ -100,9 +118,9 @@ pub struct GhRepo {
 pub fn parse_repo(id: &RepoId, d: &Value) -> GhRepo {
     let r = &d["repository"];
     let mut ways = vec![];
-    for (k, w) in [("mergeCommitAllowed", "merge"), ("squashMergeAllowed", "squash"), ("rebaseMergeAllowed", "rebase")] {
+    for (k, w) in [("mergeCommitAllowed", MergeWay::Merge), ("squashMergeAllowed", MergeWay::Squash), ("rebaseMergeAllowed", MergeWay::Rebase)] {
         if r[k].as_bool().unwrap_or(false) {
-            ways.push(w.to_string());
+            ways.push(w);
         }
     }
     GhRepo {
@@ -122,21 +140,21 @@ pub fn list_query() -> String {
     format!("query($owner:String!,$name:String!){{repository(owner:$owner,name:$name){{pullRequests(states:OPEN,first:50,orderBy:{{field:UPDATED_AT,direction:DESC}}){{nodes{{number title url isDraft updatedAt author{{login avatarUrl}} headRefName baseRefName isCrossRepository reviewDecision mergeable mergeStateStatus autoMergeRequest{{enabledAt}} viewerDidAuthor reviewRequests(first:20){{nodes{{requestedReviewer{{... on User{{login}}}}}}}} commits(last:1){{nodes{{commit{{{ROLLUP}}}}}}}}}}}}}}}")
 }
 
-pub fn check_state(n: &Value) -> &'static str {
+pub fn check_state(n: &Value) -> CheckState {
     if n["__typename"].as_str() == Some("StatusContext") {
         return match n["state"].as_str() {
-            Some("SUCCESS") => "ok",
-            Some("PENDING") | Some("EXPECTED") => "run",
-            _ => "bad",
+            Some("SUCCESS") => CheckState::Ok,
+            Some("PENDING") | Some("EXPECTED") => CheckState::Run,
+            _ => CheckState::Bad,
         };
     }
     if n["status"].as_str() != Some("COMPLETED") {
-        return "run";
+        return CheckState::Run;
     }
     match n["conclusion"].as_str() {
-        Some("SUCCESS") => "ok",
-        Some("NEUTRAL") | Some("SKIPPED") => "skip",
-        _ => "bad",
+        Some("SUCCESS") => CheckState::Ok,
+        Some("NEUTRAL") | Some("SKIPPED") => CheckState::Skip,
+        _ => CheckState::Bad,
     }
 }
 
@@ -163,7 +181,7 @@ pub struct PrSummary {
     pub merge_state: String,
     pub auto_merge: bool,
     pub viewer_is_author: bool,
-    pub checks: Vec<String>,
+    pub checks: Vec<CheckState>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ado: Option<AdoPrInfo>,
 }
@@ -190,7 +208,7 @@ pub fn parse_list(d: &Value) -> Vec<PrSummary> {
             merge_state: s(p, "mergeStateStatus"),
             auto_merge: !p["autoMergeRequest"].is_null(),
             viewer_is_author: p["viewerDidAuthor"].as_bool().unwrap_or(false),
-            checks: rollup(p, "commits").iter().map(|n| check_state(n).to_string()).collect(),
+            checks: rollup(p, "commits").iter().map(check_state).collect(),
             ado: None,
         })
         .collect()
@@ -231,7 +249,7 @@ pub struct PrCommit {
 #[serde(rename_all = "camelCase")]
 pub struct PrCheck {
     pub name: String,
-    pub state: String,
+    pub state: CheckState,
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
     pub url: Option<String>,
@@ -300,7 +318,7 @@ pub fn parse_detail(d: &Value) -> PrDetail {
                 let status = n["__typename"].as_str() == Some("StatusContext");
                 PrCheck {
                     name: if status { s(n, "context") } else { s(n, "name") },
-                    state: check_state(n).to_string(),
+                    state: check_state(n),
                     started_at: if status { opt(n, "createdAt") } else { opt(n, "startedAt") },
                     completed_at: if status { None } else { opt(n, "completedAt") },
                     url: if status { opt(n, "targetUrl") } else { opt(n, "detailsUrl") },

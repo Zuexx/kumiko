@@ -277,9 +277,9 @@ pub async fn gh_repo_name_free<R: tauri::Runtime>(app: tauri::AppHandle<R>, owne
 
 #[tauri::command]
 #[specta::specta]
-pub async fn gh_create_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, owner: String, name: String, private: bool, description: String) -> Result<String, String> {
+pub async fn gh_create_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, owner: String, name: String, is_private: bool, description: String) -> Result<String, String> {
     let dir = accounts::data_dir(&app)?;
-    blocking(move || with_gh(&dir, |c| create(&Reqwest, &c.token, &c.user, &owner, &name, private, &description))).await
+    blocking(move || with_gh(&dir, |c| create(&Reqwest, &c.token, &c.user, &owner, &name, is_private, &description))).await
 }
 
 #[cfg(test)]
