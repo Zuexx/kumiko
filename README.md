@@ -123,6 +123,7 @@ src/                 前端：React 19 + TypeScript
   *.ts / *.test.ts   從元件抽出的純邏輯，各自有測試
 src-tauri/src/       後端：Rust
   commands.rs        後端指令（讀取走 git2，寫入走 git CLI）
+  logging.rs         log 設定和 panic hook（見「log」）
   *_tests.rs         後端測試
 e2e/                 端對端測試：run.ts 執行器，flows/ 每個功能一個流程
 design/              介面小樣（HTML）
@@ -143,6 +144,21 @@ CI 的 `deny` job 跑 `pnpm deny` 同樣的檢查，是 PR 的必要檢查。`we
 - PR 說明、留言的 Markdown 裡的外部圖片會被擋、不顯示（連結照樣能點）。
 - `pnpm e2e:browser` 的 bridge 把同一份 CSP 帶在 `index.html` 上，流程跑完頁面有任何違規就判失敗。Tauri 打包時會替 `index.html` 裡寫死的 inline `<script>`、`<style>` 算雜湊放行，所以這類錯只有 `e2e:browser` 擋得到。
 - 桌面版 `pnpm tauri dev` 直接載入 Vite 的開發伺服器，開發模式**沒有** CSP（Tauri 的 `devCsp` 只在手機版生效，不設）。
+
+### log
+
+`src-tauri/src/logging.rs` 用 tauri-plugin-log，在 `setup_with` 裡掛上：
+
+| 情境 | 等級 | 寫到哪裡 |
+|---|---|---|
+| 開發（`pnpm tauri dev`） | debug 以上 | 終端機 |
+| 正式版 | info 以上 | macOS `~/Library/Logs/dev.zuexx.kumiko/Kumiko.log`、Windows `%LOCALAPPDATA%\dev.zuexx.kumiko\logs\Kumiko.log` |
+| `e2e:browser` 的 bridge、測試 | debug 以上 | `<--home>/logs/`，不碰真的資料夾 |
+
+- 單一檔案最多 5 MB，滿了改名封存，最多留 2 個舊檔。
+- panic 時先把訊息和 backtrace 寫進 log，程式才結束（release 仍是 `panic = "abort"`）。
+- 前端沒接住的錯誤（`error`、`unhandledrejection`）由 `src/main.tsx` 經 `report_frontend_error` 寫進同一個 log，target 是 `frontend`。Promise 拒絕的值是一般物件（不是 `Error`）時只記類型，不記內容。
+- log 一律英文，不經過 `tr!`。**不要記權杖、網址（可能帶 `https://<權杖>@…`）或整個指令的參數**。`e2e/flows/log-no-token.ts` 把假權杖送進 Azure DevOps PAT 表單和 `clone_repo` 的網址，再確認 bridge 的 log 裡沒有它。
 
 ### 發布
 

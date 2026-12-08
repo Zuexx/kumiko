@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
-import type { Driver } from "./driver.ts";
+import { poll, type Driver } from "./driver.ts";
 
 export const reject = (err: string) => ({ $reject: err });
 
@@ -89,4 +89,17 @@ export const switchGhAccount = async (s: Driver, fake: (cmd: string, value: unkn
   await s.wait(".accts .acct .tag.ok");
   await s.click(".settings-back");
   await s.gone(".settings");
+};
+
+export const openAccounts = async (s: Driver) => {
+  await s.click(".welcome-settings .tb", "設定");
+  await s.click(".settings-nav a", "帳號");
+  let last = -1;
+  await poll(async () => {
+    const top = await s.exec<number>(`return document.querySelector(".settings-body").scrollTop;`);
+    const settled = top > 0 && top === last;
+    last = top;
+    return settled;
+  }, 5000, () => "設定頁應該捲到帳號段落並停住");
+  await s.wait(".accts .svc-hd b", "GitHub");
 };

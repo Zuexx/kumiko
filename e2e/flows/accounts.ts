@@ -1,22 +1,9 @@
 import type { Ctx } from "../harness.ts";
 import { expect } from "../expect.ts";
 import { poll } from "../driver.ts";
-import { adoAccount, fakedCalls, ghUser, HOLD, reject } from "../fakes.ts";
+import { adoAccount, fakedCalls, ghUser, HOLD, openAccounts, reject } from "../fakes.ts";
 
 const CODE = { flow: "flow-1", userCode: "ABCD-1234", verificationUri: "https://github.com/login/device", expiresIn: 900 };
-
-const openAccounts = async (s: Ctx["s"]) => {
-  await s.click(".welcome-settings .tb", "設定");
-  await s.click(".settings-nav a", "帳號");
-  let last = -1;
-  await poll(async () => {
-    const top = await s.exec<number>(`return document.querySelector(".settings-body").scrollTop;`);
-    const settled = top > 0 && top === last;
-    last = top;
-    return settled;
-  }, 5000, () => "設定頁應該捲到帳號段落並停住");
-  await s.wait(".accts .svc-hd b", "GitHub");
-};
 
 export default async ({ s, shot, reset, fake, log }: Ctx) => {
   await fake("gh_accounts", ghUser("octo", ["octo"]));

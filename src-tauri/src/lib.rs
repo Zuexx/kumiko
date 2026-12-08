@@ -18,6 +18,7 @@ mod git_auth;
 mod github;
 mod github_http;
 mod history;
+mod logging;
 mod new_repo;
 mod organize;
 mod pr;
@@ -26,6 +27,8 @@ mod files;
 mod stash;
 mod undo;
 mod worktree;
+
+pub use logging::LogPlacement;
 
 #[cfg(test)]
 mod accounts_tests;
@@ -45,6 +48,8 @@ mod git_auth_tests;
 mod git_tests;
 #[cfg(test)]
 mod github_http_tests;
+#[cfg(test)]
+mod logging_tests;
 #[cfg(test)]
 mod remote_repos_tests;
 
@@ -208,10 +213,18 @@ pub fn invoke_handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> 
         actions::push_rejection,
         actions::force_push,
         commands::merge,
+        logging::report_frontend_error,
     ]
 }
 
-pub fn use_app_accounts_for_git<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String> {
+pub fn setup_with<R: tauri::Runtime>(app: &tauri::AppHandle<R>, placement: LogPlacement) -> Result<(), String> {
+    app.plugin(logging::plugin(logging::log_policy(cfg!(debug_assertions), placement)))
+        .map_err(|e| e.to_string())?;
+    logging::install_panic_hook();
+    use_app_accounts_for_git(app)
+}
+
+fn use_app_accounts_for_git<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String> {
     let dir = accounts::data_dir(app)?;
     git_auth::set_source(Box::new(gh_accounts::AppCreds { dir }));
     Ok(())
@@ -236,7 +249,7 @@ pub fn run() {
     });
     builder
         .setup(|app| {
-            use_app_accounts_for_git(app.handle())?;
+            setup_with(app.handle(), LogPlacement::Standard)?;
             Ok(())
         })
         .invoke_handler(invoke_handler())
