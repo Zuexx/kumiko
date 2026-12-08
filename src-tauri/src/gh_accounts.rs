@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 const FILE: &str = "github-accounts.json";
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GhAccount {
     pub login: String,
@@ -24,14 +24,14 @@ pub struct GhAccount {
     pub gh_gone: bool,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum AccountSource {
     Kumiko,
     Gh,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GhState {
     pub active: Option<String>,
@@ -276,12 +276,13 @@ impl CredSource for AppCreds {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginCode {
     pub flow: String,
     pub user_code: String,
     pub verification_uri: String,
+    #[specta(type = specta_typescript::Number)]
     pub expires_in: u64,
 }
 
@@ -293,12 +294,14 @@ fn flows() -> &'static Flows {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_accounts<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<GhState, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || state(&dir, &Keyring, &RealGhCli)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_login_start() -> Result<LoginCode, String> {
     blocking(|| {
         let code = http::device_start(&http::Reqwest)?;
@@ -320,6 +323,7 @@ pub async fn gh_login_start() -> Result<LoginCode, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_login_wait<R: tauri::Runtime>(app: tauri::AppHandle<R>, flow: String) -> Result<GhAccount, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || {
@@ -352,6 +356,7 @@ pub async fn gh_login_wait<R: tauri::Runtime>(app: tauri::AppHandle<R>, flow: St
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn gh_login_cancel(flow: String) {
     if let Ok(mut f) = flows().lock()
         && let Some((_, c)) = f.remove(&flow) {
@@ -360,18 +365,21 @@ pub fn gh_login_cancel(flow: String) {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_adopt<R: tauri::Runtime>(app: tauri::AppHandle<R>, login: String) -> Result<GhAccount, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || adopt(&dir, &Keyring, &http::Reqwest, &RealGhCli, &login)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_account_use<R: tauri::Runtime>(app: tauri::AppHandle<R>, login: String) -> Result<(), String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || use_account(&dir, &login)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn gh_account_remove<R: tauri::Runtime>(app: tauri::AppHandle<R>, login: String) -> Result<(), String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || remove(&dir, &Keyring, &login)).await
