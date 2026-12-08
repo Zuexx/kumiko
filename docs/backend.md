@@ -4,7 +4,7 @@
 
 ## git 一律呼叫命令列（`git.rs`）
 - 所有 git 操作都交給使用者裝的 `git`（和 GitHub Desktop 一樣），hooks、憑證、設定的行為就和終端機一致。
-- 網路指令用 App 裡選的 GitHub／Azure DevOps 帳號：啟動時 `use_app_accounts_for_git` 設好憑證來源，`git::run_env_with` 依網址帶上對應帳號的環境變數（`git_auth.rs`）。
+- 網路指令用 App 裡選的 GitHub／Azure DevOps 帳號：啟動時 `setup_with` 呼叫 `use_app_accounts_for_git` 設好憑證來源，`git::run_env_with` 依網址帶上對應帳號的環境變數（`git_auth.rs`）。
 
 ## 後端訊息的語言（`i18n.rs`）
 - 前端開啟時呼叫 `set_locale`，預設中文。`tr!("中文", "English")` 回 `&'static str`；`trf!` 兩邊各自 `format!`（可以直接寫 `{變數}`），回 `String`。

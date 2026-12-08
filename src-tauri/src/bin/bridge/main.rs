@@ -21,7 +21,10 @@ fn main() {
         trace_env: "KUMIKO_BRIDGE_TRACE",
         context: kumiko_lib::context,
         invoke_handler: || Box::new(kumiko_lib::invoke_handler()),
-        setup: kumiko_lib::use_app_accounts_for_git,
+        setup: |app| {
+            let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+            kumiko_lib::setup_with(app, kumiko_lib::LogPlacement::Folder(std::path::PathBuf::from(home).join("logs")))
+        },
         prepare_home: |home| std::fs::write(home.join(".gitconfig"), "[user]\n\tuseConfigOnly = true\n"),
     });
 }

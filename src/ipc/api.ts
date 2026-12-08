@@ -201,6 +201,7 @@ export interface UpdateInfo { current: string; version: string; notes: string | 
 
 export const api = {
   gitCheck: () => invoke<boolean>("git_check"),
+  reportFrontendError: (report: string) => invoke<void>("report_frontend_error", { report }),
   platformInfo: () => invoke<{ os: string; arch: string }>("platform_info"),
   updateCheck: () => invoke<UpdateInfo | null>("update_check"),
   updateInstall: () => invoke<void>("update_install"),
