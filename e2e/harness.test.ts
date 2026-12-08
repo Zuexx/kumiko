@@ -11,7 +11,7 @@ class StubDriver implements Driver {
   scripts: { script: string; args: unknown[] }[] = [];
   ended = false;
   async find() { return {}; }
-  async wait() { return {}; }
+  wait: Driver["wait"] = async () => ({});
   async gone() {}
   async click() {}
   async type() {}
@@ -88,6 +88,41 @@ describe("runFlows", () => {
     expect(await failWith({ menu: null, focus: true })).toBe("等不到可以按的 .menu *");
     expect(await failWith({ menu: null, focus: false })).toBe("等不到可以按的 .menu *（視窗沒有焦點）");
     expect(await failWith({ menu: "複製提交編號", focus: true })).toBe("等不到可以按的 .menu *（開著的選單：複製提交編號）");
+  });
+
+  it("waits for the app to start with its own deadline, since a cold start on a busy CI machine is slower than any in-flow wait", async () => {
+    const waits: { css: string; ms?: number }[] = [];
+    await runFlows({
+      mode: "app",
+      out: outDir(),
+      names: ["started"],
+      start: async () => {
+        const d = new StubDriver();
+        d.wait = async (css, _text, ms) => { waits.push({ css, ms }); return {}; };
+        return d;
+      },
+      load: async () => async ({ s }) => { await s.wait(".rows"); },
+      settle: 0,
+      startupMs: 45_000,
+    });
+    expect(waits).toEqual([{ css: "#root > *", ms: 45_000 }, { css: ".rows", ms: undefined }]);
+  });
+
+  it("names a start that never finished as the app not starting, not as a missing element", async () => {
+    const results = await runFlows({
+      mode: "app",
+      out: outDir(),
+      names: ["slow"],
+      start: async () => {
+        const d = new StubDriver();
+        d.wait = async (css) => { throw new Error(`等不到 ${css}`); };
+        return d;
+      },
+      load: async () => async () => {},
+      settle: 0,
+      startupMs: 2000,
+    });
+    expect(results[0].detail).toBe("app 在 2 秒內沒有起來（原因：等不到 #root > *）");
   });
 
   it("passes, fails and skips each flow on its own driver", async () => {

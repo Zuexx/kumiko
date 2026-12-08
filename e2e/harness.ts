@@ -89,9 +89,10 @@ export interface RunOptions {
   load?: (name: string) => Promise<Flow>;
   settle?: number;
   untilGitMs?: number;
+  startupMs?: number;
 }
 
-export async function runFlows({ mode, out, names, start, load = loadFlow, settle = 250, untilGitMs = 10_000 }: RunOptions): Promise<Outcome[]> {
+export async function runFlows({ mode, out, names, start, load = loadFlow, settle = 250, untilGitMs = 10_000, startupMs = 60_000 }: RunOptions): Promise<Outcome[]> {
   const results: Outcome[] = [];
   for (const name of names) {
     const dir = join(out, name);
@@ -144,7 +145,9 @@ export async function runFlows({ mode, out, names, start, load = loadFlow, settl
     const ctx: Ctx = { ...base, ...app.extend(base, reload) };
     console.log(`▶ ${name}`);
     try {
-      await s.wait("#root > *");
+      await s.wait("#root > *", undefined, startupMs).catch((cause: unknown) => {
+        throw new Error(`app 在 ${startupMs / 1000} 秒內沒有起來`, { cause });
+      });
       await (await load(name))(ctx);
       const violations = await cspViolations(s);
       if (violations.length > 0) throw new CspViolated(cspNote(violations));
