@@ -52,6 +52,15 @@ async function run(mode: Mode, flows: Record<string, Flow>, driver: () => StubDr
 }
 
 describe("runFlows", () => {
+  it("hands flows the bridge's home folder, so a flow can read what the backend wrote there; without one it is null", async () => {
+    const seen: (string | null)[] = [];
+    const flow: Flow = async (c) => { seen.push(c.home); };
+    const common = { mode: "browser" as const, names: ["logs"], start: async () => new StubDriver(), load: async () => flow, settle: 0 };
+    await runFlows({ ...common, out: outDir(), home: "/tmp/bridge-home" });
+    await runFlows({ ...common, out: outDir() });
+    expect(seen).toEqual(["/tmp/bridge-home", null]);
+  });
+
   it("adds the app's visible toasts to a failure, so a failed step shows what the app said", async () => {
     const out = outDir();
     const results = await runFlows({
