@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { useBackendEvent } from "../hooks/useBackendEvent";
 import { usePeriodic } from "../hooks/usePeriodic";
 import { useWindowEvent } from "../hooks/useWindowEvent";
-import { api, type UpdateInfo } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { UpdateInfo } from "../ipc/types";
 import { CHECK_EVERY_MS, FIRST_CHECK_MS, errorText, notesList, progressText } from "../update";
 import { tr } from "../i18n";
 
@@ -34,7 +35,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     if (busy.current || cur.current.kind === "downloading") return;
     busy.current = true;
     if (manual) setState({ kind: "checking" });
-    api.updateCheck()
+    commands.updateCheck()
       .then((info) => setState(info ? { kind: "available", info } : { kind: "latest" }))
       .catch((e) => { if (manual) setState({ kind: "error", code: String(e) }); })
       .finally(() => { busy.current = false; });
@@ -45,10 +46,10 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     if (s.kind !== "available") return;
     setState({ kind: "downloading", info: s.info, done: 0, total: null });
     setDialog(true);
-    api.updateInstall().catch((e) => setState({ kind: "available", info: s.info, error: errorText(String(e)) }));
+    commands.updateInstall().catch((e) => setState({ kind: "available", info: s.info, error: errorText(String(e)) }));
   }, []);
 
-  useBackendEvent("update-progress", (payload) =>
+  useBackendEvent("updateProgress", (payload) =>
     setState((s) => (s.kind === "downloading" ? { ...s, done: payload.done, total: payload.total } : s)));
   usePeriodic(() => check(false), FIRST_CHECK_MS, CHECK_EVERY_MS);
 

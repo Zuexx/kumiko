@@ -1,10 +1,15 @@
 import { useEffect, useEffectEvent } from "react";
-import { onEvent, type Events } from "../ipc/events";
+import { events } from "../ipc/bindings";
 
-export function useBackendEvent<K extends keyof Events>(name: K, handler: (payload: Events[K]) => void) {
+type Events = typeof events;
+type Payload<K extends keyof Events> = Parameters<Parameters<Events[K]["listen"]>[0]>[0]["payload"];
+type Listen<K extends keyof Events> = (cb: (e: { payload: Payload<K> }) => void) => Promise<() => void>;
+
+export function useBackendEvent<K extends keyof Events>(name: K, handler: (payload: Payload<K>) => void) {
   const on = useEffectEvent(handler);
   useEffect(() => {
-    const un = onEvent(name, (p) => on(p));
+    const listen: Listen<K> = events[name].listen;
+    const un = listen((e) => on(e.payload));
     return () => { un.then((f) => f()).catch(() => {}); };
   }, [name]);
 }

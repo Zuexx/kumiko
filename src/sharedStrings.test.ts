@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ACTION_STASH_MSG } from "./commitActions";
-import { AUTO_STASH_MSG, isMarkersErr } from "./ipc/api";
+import { AUTO_STASH_MSG, isMarkersErr } from "./backendText";
 import { COUNT_FILES_UP_TO, GENERAL_TEMPLATE } from "./newRepo";
 import { BASE_NAMES } from "./refs";
 import { CHANGES_HEADING } from "./update";
@@ -50,7 +50,7 @@ describe("介面語言在其他模組載入前決定", () => {
 
   it("localeInit 只依賴 i18n 和後端語言設定，不會先載入在載入時呼叫 tr() 的模組", () => {
     const imports = [...read("src/localeInit.ts").matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]);
-    expect(imports.sort()).toEqual(["./i18n", "./ipc/locale"]);
+    expect(imports.sort()).toEqual(["./i18n", "./ipc/bindings"]);
   });
 
   it("舊名 Gitlane 的設定在 App 讀設定之前搬到新鍵名", () => {

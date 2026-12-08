@@ -7,7 +7,7 @@
 - 同一個中文在不同地方意思不同時，鍵後面加 `@@情境`（例如 `暫存@@stage`），中文顯示時去掉。
 - 寫在常數裡、等顯示時才翻的字用 `trk("…")` 標記，顯示時再 `tr(變數)`。變數是元素（`<b>`、`<kbd>`、分支標籤）時用 `trn`／`trParts` 整句一起翻，語序才不會錯。
 - 不能翻的中文（寫進 git 的暫存訊息、語言自己的名稱、要和後端或 `release.yml` 比對的字）包在 `verbatim("…")`。`i18n.coverage.test.ts` 會擋沒包起來的中文、沒有英文的鍵、用不到的英文。和後端共用的字串由 `sharedStrings.test.ts` 比對兩邊。
-- 有些模組在載入時就把字翻好放進常數，所以語言要在它們載入前決定：`main.tsx` 第一個 import `localeInit`，`localeInit` 只依賴 `i18n` 和 `ipc/locale`（`sharedStrings.test.ts` 守著）。也因為這樣，換語言要重新載入畫面。
+- 有些模組在載入時就把字翻好放進常數，所以語言要在它們載入前決定：`main.tsx` 第一個 import `localeInit`，`localeInit` 只依賴 `i18n` 和 `ipc/bindings`（`sharedStrings.test.ts` 守著）。也因為這樣，換語言要重新載入畫面。
 
 ## 提交圖（`graph.ts`）
 - 車道配置依日期排序逐列處理：每個欄位記著「往下預期遇到的提交」，遇到那個提交時畫節點，再把欄位交給它的第一個父提交，其餘父提交另開欄位。
@@ -37,5 +37,5 @@
 - 舊名 Gitlane 時期的 `gitlane.*` 在 `main.tsx` 讀設定之前搬到 `kumiko.*`。
 
 ## 後端呼叫（`src/ipc/`）
-- 前端只在 `src/ipc/` 呼叫後端（`invoke`、`@tauri-apps/*`），lint 會擋其他地方。
+- 前端呼叫後端只透過 tauri-specta 產生的 `src/ipc/bindings.ts`（`commands.x`、`events.x`），其他 `@tauri-apps/*` 只在 `src/ipc/` import；lint 擋手寫的 `invoke`（見 README「前後端型別」）。
 - 復原／重做帶上畫面以為的下一步（`expectedNextStepId`）；後端發現對不上（連按，或中間又有新操作）就不做。
