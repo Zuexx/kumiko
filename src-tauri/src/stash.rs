@@ -80,7 +80,7 @@ fn has_unmerged(repo: &str) -> Result<bool, String> {
     Ok(!git(repo, &["ls-files", "-u"])?.trim().is_empty())
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StashFiles {
     pub base: String,
@@ -90,6 +90,7 @@ pub struct StashFiles {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stash_files(repo: String, sha: String) -> Result<StashFiles, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(|e| e.to_string())?;
@@ -114,7 +115,7 @@ pub async fn stash_files(repo: String, sha: String) -> Result<StashFiles, String
     .await
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StashOutcome {
     pub conflict: bool,
@@ -122,6 +123,7 @@ pub struct StashOutcome {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stash_apply(repo: String, sha: String, keep: bool) -> Result<StashOutcome, String> {
     blocking(move || {
         let (i, subject) = locate(&repo, &sha)?;
@@ -147,6 +149,7 @@ pub async fn stash_apply(repo: String, sha: String, keep: bool) -> Result<StashO
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stash_abandon(repo: String, backup: Wip) -> Result<(), String> {
     blocking(move || {
         clear_conflicts_by_reading_index(&repo, &backup.index)?;
@@ -156,6 +159,7 @@ pub async fn stash_abandon(repo: String, backup: Wip) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stash_drop(repo: String, sha: String) -> Result<(), String> {
     blocking(move || {
         let (i, subject) = locate(&repo, &sha)?;
@@ -166,6 +170,7 @@ pub async fn stash_drop(repo: String, sha: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stash_rename(repo: String, sha: String, message: String) -> Result<(), String> {
     blocking(move || {
         let msg = message.trim();
@@ -179,6 +184,7 @@ pub async fn stash_rename(repo: String, sha: String, message: String) -> Result<
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stash_branch(repo: String, sha: String, branch: String) -> Result<(), String> {
     blocking(move || {
         let (i, subject) = locate(&repo, &sha)?;
