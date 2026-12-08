@@ -67,11 +67,11 @@ export type {
   LocalCommit,
   Account_Serialize as Account,
   UpdateInfo_Serialize as UpdateInfo,
+  CheckState,
+  DirState,
+  MergeWay,
+  RefKind,
 } from "./bindings";
 
-export type RefKind = "local" | "remote" | "tag";
-export type DirState = "missing" | "empty" | "occupied";
 export type DiffMode = "commit" | "staged" | "unstaged" | "untracked";
-export type CheckState = "ok" | "bad" | "run" | "skip";
-export type MergeWay = "merge" | "squash" | "rebase" | "semilinear";
 export type ReviewKind = "approve" | "request-changes" | "comment";
