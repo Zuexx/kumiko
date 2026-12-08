@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errText, type ForgeResult, type PrSummary } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import { errText } from "../backendText";
+import type { ForgeResult, PrSummary } from "../ipc/types";
 import { adoErrText } from "../accounts";
 
 const MIN_GAP = 60_000;
@@ -36,13 +38,13 @@ export function usePullRequests(root: string | null, active: boolean): PullReque
     let g = forgeRef.current;
     try {
       if (!connected(g)) {
-        g = await api.forgeRepo(root);
+        g = await commands.forgeRepo(root);
         if (mine !== seq.current) return;
         forgeRef.current = g;
         setForge(g);
       }
       if (!connected(g)) { setPrs([]); setError(null); return; }
-      const list = await api.prList(root);
+      const list = await commands.prList(root);
       if (mine !== seq.current) return;
       setPrs(list);
       setError(null);

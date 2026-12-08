@@ -1,4 +1,4 @@
-import type { Worktree } from "./ipc/api";
+import type { Worktree } from "./ipc/types";
 import { tr } from "./i18n";
 
 const isWinPath = (p: string) => /^[A-Za-z]:/.test(p) || p.includes("\\");

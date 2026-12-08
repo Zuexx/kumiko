@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { api, type GhState } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { GhState } from "../ipc/types";
 import { errWithAccount } from "../accounts";
 import { chipAccount } from "../remoteRepos";
 import { Avatar } from "./Avatar";
@@ -12,7 +13,7 @@ export function AccountChip({ gh, onChanged, toast }: { gh: GhState | null; onCh
   const chip = chipAccount(gh);
   if (!gh || !chip) return null;
   const switchAccount = async (login: string) => {
-    try { await api.ghAccountUse(login); } catch (e) { toast(errWithAccount(String(e), login), true); return; }
+    try { await commands.ghAccountUse(login); } catch (e) { toast(errWithAccount(String(e), login), true); return; }
     toast(tr("之後的推送、擷取用 {login}", { login }));
     await onChanged();
   };

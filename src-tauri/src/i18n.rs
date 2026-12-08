@@ -28,6 +28,7 @@ pub fn parse(locale: &str) -> bool {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn set_locale(locale: String) {
     EN.store(parse(&locale), Ordering::Relaxed);
 }

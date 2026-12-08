@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useWindowEvent } from "../hooks/useWindowEvent";
 import { usePlacement } from "../hooks/usePlacement";
-import type { MergePreview } from "../ipc/api";
+import type { MergePreview } from "../ipc/types";
 import { defaultMergeMsg, makesCommit, mergeCopy, mergeMessageArg, type MergeView, type Rich } from "../merge";
 import { MergeDiagram } from "./MergeDiagram";
 import { tr, trn } from "../i18n";

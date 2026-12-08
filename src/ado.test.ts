@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AdoPolicy, AdoVote, PrSummary } from "./ipc/api";
+import type { AdoPolicy, AdoVote, PrSummary } from "./ipc/types";
 import { adoMergeState, adoReviewLabel, VOTES } from "./ado";
 
 const person = (login: string) => ({ login, avatar: "" });

@@ -5,7 +5,7 @@ use serde::Serialize;
 
 pub const ACTION_STASH_MSG: &str = verbatim!("Kumiko：操作前自動存入");
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CommitLine {
     pub sha: String,
@@ -13,7 +13,7 @@ pub struct CommitLine {
     pub pushed: bool,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionPreview {
     pub branch: Option<String>,
@@ -28,7 +28,7 @@ pub struct ActionPreview {
     pub join: Vec<CommitLine>,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionOutcome {
     pub conflict: bool,
@@ -88,6 +88,7 @@ pub(crate) fn no_operation(repo: &str) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn action_preview(repo: String, sha: String) -> Result<ActionPreview, String> {
     blocking(move || {
         let sha = full_sha(&repo, &sha)?;
@@ -154,6 +155,7 @@ fn apply_commit(repo: &str, sha: &str, stash: bool, kind: Kind, args: Vec<String
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn cherry_pick(repo: String, sha: String, stash: bool) -> Result<ActionOutcome, String> {
     blocking(move || {
         no_operation(&repo)?;
@@ -171,6 +173,7 @@ pub async fn cherry_pick(repo: String, sha: String, stash: bool) -> Result<Actio
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn revert_commit(repo: String, sha: String, stash: bool) -> Result<ActionOutcome, String> {
     blocking(move || {
         no_operation(&repo)?;
@@ -185,6 +188,7 @@ pub async fn revert_commit(repo: String, sha: String, stash: bool) -> Result<Act
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn reset_to(repo: String, sha: String, hard: bool) -> Result<ActionOutcome, String> {
     blocking(move || {
         no_operation(&repo)?;
@@ -223,16 +227,17 @@ pub async fn reset_to(repo: String, sha: String, hard: bool) -> Result<ActionOut
     .await
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteLine {
     pub sha: String,
     pub subject: String,
     pub author: String,
+    #[specta(type = specta_typescript::Number)]
     pub when: i64,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Rejection {
     pub branch: String,
@@ -250,6 +255,7 @@ fn upstream_of(repo: &str) -> Option<(String, String, String)> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn push_rejection(repo: String) -> Result<Option<Rejection>, String> {
     blocking(move || {
         let Some((branch, remote, name)) = upstream_of(&repo) else { return Ok(None) };
@@ -277,6 +283,7 @@ pub async fn push_rejection(repo: String) -> Result<Option<Rejection>, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn force_push(repo: String, lease: String) -> Result<(), String> {
     blocking(move || {
         let (_, remote, name) = upstream_of(&repo).ok_or(tr!("這個分支沒有上游，不需要強制推送", "This branch has no upstream; no force push needed"))?;

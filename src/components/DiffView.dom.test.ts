@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { DiffView } from "./DiffView";
-import type { Diff } from "../ipc/api";
+import type { Diff } from "../ipc/types";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });

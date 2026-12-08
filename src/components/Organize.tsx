@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState, type MouseEvent } from "react";
-import { api, errText, type OrgRange, type OrgResult } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import { errText } from "../backendText";
+import type { OrgRange, OrgResult } from "../ipc/types";
 import { chip, init, move, moveTo, reset, reword, squash, summary, toGroups, toggleDrop, undo, unsquash, type OrgItem, type OrgState, type OrganizeView } from "../organize";
 import { isTypingTarget } from "../undo";
 import { tr } from "../i18n";
@@ -23,7 +25,7 @@ export interface OrganizeOpts {
 }
 
 export function useOrganize(o: OrganizeOpts) {
-  const count = useLoad(o.root, () => api.organizeCount(o.root!).catch(() => 0), { refresh: o.stamp }).data ?? 0;
+  const count = useLoad(o.root, () => commands.organizeCount(o.root!).catch(() => 0), { refresh: o.stamp }).data ?? 0;
   const [ses, setSes] = useState<Session | null>(null);
   const followHead = useFollowHead(o.headHash, o.onSelect);
 
@@ -31,7 +33,7 @@ export function useOrganize(o: OrganizeOpts) {
   const open = useCallback(async (focus?: string) => {
     if (!root) return;
     try {
-      const range = await api.organizeRange(root);
+      const range = await commands.organizeRange(root);
       if (range.blocked) return toast(range.blocked, true);
       const sel = new Set(focus && range.commits.some((c) => c.sha === focus) ? [focus] : []);
       setSes({ range, s: init(range.commits), sel, editing: null });
@@ -48,9 +50,9 @@ export function useOrganize(o: OrganizeOpts) {
     let res: OrgResult | null = null;
     const ok = await o.run("organize", async () => {
       try {
-        res = await api.organizeCommits(root, range.head, range.base, toGroups(s));
+        res = await commands.organizeCommits(root, range.head, range.base, toGroups(s));
       } catch (e) {
-        const fresh = await api.organizeRange(root).catch(() => null);
+        const fresh = await commands.organizeRange(root).catch(() => null);
         if (fresh && !fresh.blocked && fresh.head !== range.head) setSes({ range: fresh, s: init(fresh.commits), sel: new Set(), editing: null });
         throw e;
       }

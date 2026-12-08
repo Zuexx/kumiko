@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useLoad } from "../hooks/useLoad";
 import { openExternal } from "../ipc/native";
-import { api, type MergeWay, type PrDetail as Detail, type PrFile, type PrSummary, type PrThread, type ReviewKind } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { MergeWay, PrDetail as Detail, PrFile, PrSummary, PrThread, ReviewKind } from "../ipc/types";
 import { adoErrText } from "../accounts";
 import { adoMergeState, VOTES } from "../ado";
 import { parseDiff, type DiffLine } from "../diff";
@@ -64,11 +65,11 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     setJumpTo(null);
   };
 
-  const detailLoad = useLoad(`${root}\n${n}`, () => api.prDetail(root, n), { refresh: `${pr.updatedAt}\n${ver}` });
+  const detailLoad = useLoad(`${root}\n${n}`, () => commands.prDetail(root, n), { refresh: `${pr.updatedAt}\n${ver}` });
   const detail: Detail | null = detailLoad.data;
   const err = detailLoad.err !== null ? adoErrText(detailLoad.err) : null;
 
-  const filesLoad = useLoad(ado || tab === "files" ? `${root}\n${n}` : null, () => api.prFiles(root, n),
+  const filesLoad = useLoad(ado || tab === "files" ? `${root}\n${n}` : null, () => commands.prFiles(root, n),
     { refresh: ado ? ado.sourceCommit : `${pr.updatedAt}\n${ver}` });
   const [files, setFiles] = useState<PrFile[] | null>(null);
   if (filesLoad.data && filesLoad.data !== files) {
@@ -106,32 +107,32 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   };
   const onAction = (a: PrAction | "merge") => {
     if (a === "merge") {
-      const merge = ado ? () => api.prMerge(root, n, way, false, ado.sourceCommit) : () => api.prMerge(root, n, way, false);
+      const merge = ado ? () => commands.prMerge(root, n, way, false, ado.sourceCommit) : () => commands.prMerge(root, n, way, false, null);
       return act("pr-merge", merge, tr("已合併 {num}", { num })).then((ok) => ok && onMerged());
     }
-    if (a === "auto") return act("pr-auto", () => api.prMerge(root, n, way, true), tr("#{n} 會在檢查通過後自動合併", { n }));
-    if (a === "disableAuto") return act("pr-auto", () => api.prDisableAuto(root, n), tr("已取消自動合併"));
-    if (a === "ready") return act("pr-ready", () => api.prReady(root, n), tr("{num} 已標成可審查", { num }));
-    if (a === "update") return act("pr-update", () => api.prUpdateBranch(root, n), tr("已把 {base} 合進 {head}", { base: pr.base, head: pr.head }));
+    if (a === "auto") return act("pr-auto", () => commands.prMerge(root, n, way, true, null), tr("#{n} 會在檢查通過後自動合併", { n }));
+    if (a === "disableAuto") return act("pr-auto", () => commands.prDisableAuto(root, n), tr("已取消自動合併"));
+    if (a === "ready") return act("pr-ready", () => commands.prReady(root, n), tr("{num} 已標成可審查", { num }));
+    if (a === "update") return act("pr-update", () => commands.prUpdateBranch(root, n), tr("已把 {base} 合進 {head}", { base: pr.base, head: pr.head }));
     if (a === "resolve") return onResolve();
   };
   const send = (kind: ReviewKind | "plain") => {
     const body = text.trim();
-    const fn = kind === "plain" ? () => api.prComment(root, n, body) : () => api.prReview(root, n, kind, body);
+    const fn = kind === "plain" ? () => commands.prComment(root, n, body) : () => commands.prReview(root, n, kind, body);
     const ok = kind === "approve" ? tr("已核准") : kind === "request-changes" ? tr("已要求修改") : tr("已留言");
     act("pr-review", fn, ok).then((done) => done && setText(""));
   };
   const must = async (label: string, fn: () => Promise<unknown>, ok: string) => {
     if (!(await act(label, fn, ok))) throw new Error(label);
   };
-  const reply = (t: PrThread) => (body: string) => must("pr-thread", () => api.prThreadReply(root, n, t.id, body), tr("已回覆"));
+  const reply = (t: PrThread) => (body: string) => must("pr-thread", () => commands.prThreadReply(root, n, t.id, body), tr("已回覆"));
   const toggle = (t: PrThread) => () => {
     const res = t.status === "resolved";
-    act("pr-thread", () => api.prThreadStatus(root, n, t.id, !res), res ? tr("已改回進行中") : tr("已標為已解決"));
+    act("pr-thread", () => commands.prThreadStatus(root, n, t.id, !res), res ? tr("已改回進行中") : tr("已標為已解決"));
   };
   const vote = (v: number) => {
     if (ado && ado.myVote === v) return;
-    act("pr-vote", () => api.prVote(root, n, v), VOTE_DONE[v]);
+    act("pr-vote", () => commands.prVote(root, n, v), VOTE_DONE[v]);
   };
   const openPath = (path: string, thread?: number) => {
     const f = files?.find((x) => x.path === path);
@@ -246,7 +247,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
       const node = (
         <LineCompose label={c.side === "old" ? tr("舊版{line}", { line: lineLabel(c.start, c.end) }) : lineLabel(c.start, c.end)} busy={busy} onCancel={() => setCompose(null)}
           onSubmit={async (body) => {
-            await must("pr-line", () => api.prLineComment(root, n, f.path, c.side, c.start, c.end, body), tr("已留言"));
+            await must("pr-line", () => commands.prLineComment(root, n, f.path, c.side, c.start, c.end, body), tr("已留言"));
             setCompose(null);
           }} />
       );
@@ -343,7 +344,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
         ))}</div>
       )}
       {failed.length > 0 && <div><button className="btn sm" disabled={busy}
-        onClick={() => act("pr-rerun", () => api.prRerunFailed(root, failed), tr("已重新執行失敗的檢查"))}>{tr("重新執行失敗的檢查")}</button></div>}
+        onClick={() => act("pr-rerun", () => commands.prRerunFailed(root, failed), tr("已重新執行失敗的檢查"))}>{tr("重新執行失敗的檢查")}</button></div>}
     </>;
     if (ado) return adoFiles();
     if (openFile) return (

@@ -1,13 +1,14 @@
-use crate::commands::{blocking, e2s};
+use crate::commands::{blocking, e2s, RefKind};
 use git2::{BranchType, Oid, Repository};
 use serde::Serialize;
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, specta::Type)]
 pub struct BranchStatus {
     pub name: String,
-    pub kind: String,
+    pub kind: RefKind,
     pub merged: bool,
     pub unique: u32,
+    #[specta(type = specta_typescript::Number)]
     pub time: i64,
 }
 
@@ -21,6 +22,7 @@ fn count_unique(r: &Repository, tip: Oid, base: Option<Oid>) -> Result<u32, git2
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn branch_status(repo: String) -> Result<Vec<BranchStatus>, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
@@ -40,7 +42,7 @@ pub async fn branch_status(repo: String) -> Result<Vec<BranchStatus>, String> {
             };
             let merged = base.is_some_and(|x| x == c.id() || r.graph_descendant_of(x, c.id()).unwrap_or(false));
             let unique = if merged { 0 } else { count_unique(&r, c.id(), base).map_err(e2s)? };
-            out.push(BranchStatus { name, kind: if bt == BranchType::Local { "local" } else { "remote" }.into(), merged, unique, time: c.time().seconds() });
+            out.push(BranchStatus { name, kind: if bt == BranchType::Local { RefKind::Local } else { RefKind::Remote }, merged, unique, time: c.time().seconds() });
         }
         Ok(out)
     })

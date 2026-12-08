@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { api, type Commit, type HistoryEntry } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { Commit, HistoryEntry } from "../ipc/types";
 import { parseDiff } from "../diff";
 import { gapsBetween, historyNote, type HistoryView } from "../history";
 import { relTime } from "../themes";
@@ -58,13 +59,13 @@ function MiniDiff({ path, load }: { path: string; load: () => Promise<{ text: st
 export function useFileHistory(p: FileHistoryProps | null): { center: ReactNode; detail: ReactNode } | null {
   const repo = p?.repo, path = p?.path, rev = p?.rev;
   const key = repo && path ? `${repo}\n${rev ?? ""}\n${path}` : null;
-  const { data, err } = useLoad(key, () => api.fileHistory(repo!, path!, rev ?? null, LIMIT));
+  const { data, err } = useLoad(key, () => commands.fileHistory(repo!, path!, rev ?? null, LIMIT));
   const [sel, setSel] = useState(0);
   const [selFor, setSelFor] = useState(key);
   if (selFor !== key) { setSelFor(key); setSel(0); }
 
   const entry = data?.entries[sel];
-  const load = useCallback((ws: boolean) => api.diff(repo!, "commit", entry!.path, entry!.origPath, entry!.commit.hash, ws),
+  const load = useCallback((ws: boolean) => commands.diff(repo!, "commit", entry!.path, entry!.origPath, entry!.commit.hash, ws),
     [repo, entry]);
   const loadMini = useCallback(() => load(false), [load]);
   const gaps = useMemo(() => (data && p?.view === "B" ? gapsBetween(data.entries.map((e) => e.commit.hash), p.graph) : []),

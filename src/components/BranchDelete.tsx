@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import type { Ref } from "../ipc/api";
-import { api } from "../ipc/api";
+import type { Ref } from "../ipc/types";
+import { commands } from "../ipc/bindings";
 import { useWindowEvent } from "../hooks/useWindowEvent";
 import { useLoad } from "../hooks/useLoad";
 import { buildJobs, tidyRows, upstreamOffers, type DeletePlan, type Jobs, type PlanItem, type TidyFilter, type DeleteCtx } from "../branchSelect";
@@ -72,7 +72,7 @@ const FILTERS: { id: keyof TidyFilter; label: string }[] = [
 export function TidyDialog({ root, refs, ctx, onDelete, onClose }: {
   root: string; refs: Ref[]; ctx: DeleteCtx; onDelete: (keys: string[]) => void; onClose: () => void;
 }) {
-  const { data: status, err } = useLoad(root, () => api.branchStatus(root));
+  const { data: status, err } = useLoad(root, () => commands.branchStatus(root));
   const [f, setF] = useState<TidyFilter>({ merged: true, gone: false, stale: false, remote: false });
   const [picked, setPicked] = useState<Set<string>>(new Set());
   useWindowEvent("keydown", (e) => { if (e.key === "Escape") onClose(); });

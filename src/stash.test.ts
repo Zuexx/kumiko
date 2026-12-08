@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadStashView, saveStashView, stashLabel, withStashes } from "./stash";
-import type { Stash } from "./ipc/api";
+import type { Stash } from "./ipc/types";
 
 const kv = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));

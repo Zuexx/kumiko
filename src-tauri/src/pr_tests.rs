@@ -134,7 +134,7 @@ fn graphql_args_pass_owner_name_and_number() {
 fn parse_repo_reads_merge_ways_and_viewer() {
     let r = parse_repo(&id(), &data(include_str!("../tests/fixtures/repo.json")).unwrap());
     assert_eq!(r.default_branch, "main");
-    assert_eq!(r.merge_ways, ["merge", "squash"]);
+    assert_eq!(r.merge_ways, [MergeWay::Merge, MergeWay::Squash]);
     assert!(r.auto_merge);
     assert_eq!(r.viewer, "Zuexx");
 }
@@ -190,8 +190,8 @@ fn origin_url_prefers_origin_then_first_remote() {
 fn check_state_maps_check_runs_and_statuses() {
     let v: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/list.json")).unwrap();
     let ctx = rollup(&v["data"]["repository"]["pullRequests"]["nodes"][0], "commits");
-    let got: Vec<&str> = ctx.iter().map(check_state).collect();
-    assert_eq!(got, ["ok", "bad", "run", "skip", "run", "bad"]);
+    let got: Vec<CheckState> = ctx.iter().map(check_state).collect();
+    assert_eq!(got, [CheckState::Ok, CheckState::Bad, CheckState::Run, CheckState::Skip, CheckState::Run, CheckState::Bad]);
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn parse_list_reads_summary_fields() {
     assert_eq!(a.review_decision.as_deref(), Some("REVIEW_REQUIRED"));
     assert_eq!((a.mergeable.as_str(), a.merge_state.as_str()), ("MERGEABLE", "BLOCKED"));
     assert!(!a.cross_repo && !a.is_draft && !a.auto_merge && !a.viewer_is_author);
-    assert_eq!(a.checks, ["ok", "bad", "run", "skip", "run", "bad"]);
+    assert_eq!(a.checks, [CheckState::Ok, CheckState::Bad, CheckState::Run, CheckState::Skip, CheckState::Run, CheckState::Bad]);
     assert!(a.ado.is_none());
     assert!(!serde_json::to_value(a).unwrap().as_object().unwrap().contains_key("ado"));
     let d = parse_detail(&data(include_str!("../tests/fixtures/detail.json")).unwrap());
@@ -254,8 +254,8 @@ fn parse_detail_reads_commits_and_checks() {
     assert_eq!(d.commits[0].author.login, "Zuexx");
     assert_eq!(d.commits[1].author.login, "某人", "沒有 GitHub 帳號時用提交者姓名");
     assert_eq!(d.checks.len(), 3);
-    assert_eq!((d.checks[1].name.as_str(), d.checks[1].state.as_str(), d.checks[1].run_id), ("測試", "bad", Some(111)));
-    assert_eq!((d.checks[2].name.as_str(), d.checks[2].state.as_str(), d.checks[2].run_id), ("vercel", "run", None));
+    assert_eq!((d.checks[1].name.as_str(), d.checks[1].state, d.checks[1].run_id), ("測試", CheckState::Bad, Some(111)));
+    assert_eq!((d.checks[2].name.as_str(), d.checks[2].state, d.checks[2].run_id), ("vercel", CheckState::Run, None));
     assert_eq!(d.checks[0].url.as_deref(), Some("https://github.com/x/runs/1"));
 }
 

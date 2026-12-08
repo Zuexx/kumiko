@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useWindowEvent } from "../hooks/useWindowEvent";
-import type { Rejection } from "../ipc/api";
+import type { Rejection } from "../ipc/types";
 import type { MergeView } from "../merge";
 import { relTime } from "../themes";
 import { Frame } from "./ActionConfirm";

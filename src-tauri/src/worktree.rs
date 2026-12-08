@@ -5,7 +5,7 @@ use std::path::Path;
 
 const EXCLUDE_LINE: &str = "/.worktrees/";
 
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Debug, Clone, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Worktree {
     pub path: String,
@@ -16,7 +16,7 @@ pub struct Worktree {
     pub dirty: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, specta::Type)]
 pub struct WorktreeAdd {
     pub path: String,
     pub mode: String,
@@ -24,7 +24,7 @@ pub struct WorktreeAdd {
     pub start: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct WorktreeChanges {
     pub count: u32,
     pub files: Vec<String>,
@@ -68,6 +68,7 @@ pub fn branches_used_elsewhere(repo: &str) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn worktree_list(repo: String) -> Result<Vec<Worktree>, String> {
     blocking(move || {
         let mut list = parse(&git(&repo, &["worktree", "list", "--porcelain"])?);
@@ -94,6 +95,7 @@ fn ensure_excluded(repo: &str) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn worktree_add(repo: String, a: WorktreeAdd) -> Result<(), String> {
     blocking(move || {
         ensure_excluded(&repo)?;
@@ -117,6 +119,7 @@ pub async fn worktree_add(repo: String, a: WorktreeAdd) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn worktree_remove(repo: String, path: String, force: bool) -> Result<(), String> {
     blocking(move || {
         let mut args = vec!["worktree", "remove"];
@@ -130,6 +133,7 @@ pub async fn worktree_remove(repo: String, path: String, force: bool) -> Result<
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn worktree_changes(path: String) -> Result<WorktreeChanges, String> {
     blocking(move || {
         let text = git(&path, &["status", "--porcelain"])?;
@@ -143,18 +147,26 @@ pub async fn worktree_changes(path: String) -> Result<WorktreeChanges, String> {
     .await
 }
 
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum DirState {
+    Missing,
+    Empty,
+    Occupied,
+}
+
 #[tauri::command]
-pub async fn dir_state(path: String) -> Result<String, String> {
+#[specta::specta]
+pub async fn dir_state(path: String) -> Result<DirState, String> {
     blocking(move || {
         let p = Path::new(&path);
         Ok(if !p.exists() {
-            "missing"
+            DirState::Missing
         } else if p.is_dir() && p.read_dir().map_err(|e| e.to_string())?.next().is_none() {
-            "empty"
+            DirState::Empty
         } else {
-            "occupied"
-        }
-        .to_string())
+            DirState::Occupied
+        })
     })
     .await
 }

@@ -1,4 +1,4 @@
-import type { Status } from "./ipc/api";
+import type { Status } from "./ipc/types";
 import type { FileItem } from "./filetree";
 
 export type WipKind = "unstaged" | "staged" | "conflict";

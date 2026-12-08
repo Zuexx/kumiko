@@ -38,7 +38,7 @@ pub(crate) fn parse_log(out: &str) -> Vec<LogEntry> {
         .collect()
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryEntry {
     pub commit: Commit,
@@ -48,7 +48,7 @@ pub struct HistoryEntry {
     pub dels: Option<u32>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FileHistory {
     pub entries: Vec<HistoryEntry>,
@@ -56,6 +56,7 @@ pub struct FileHistory {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn file_history(repo: String, path: String, rev: Option<String>, limit: u32) -> Result<FileHistory, String> {
     blocking(move || {
         let start = rev.unwrap_or_else(|| "HEAD".into());
@@ -83,6 +84,7 @@ pub async fn file_history(repo: String, path: String, rev: Option<String>, limit
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn commit_info(repo: String, hash: String) -> Result<Commit, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
@@ -95,13 +97,14 @@ pub async fn commit_info(repo: String, hash: String) -> Result<Commit, String> {
 const NULL_SHA: &str = "0000000000000000000000000000000000000000";
 const BLAME_MAX_LINES: usize = 20_000;
 
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Debug, Clone, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BlameCommit {
     pub hash: String,
     pub author: String,
     pub email: String,
     pub avatar: String,
+    #[specta(type = specta_typescript::Number)]
     pub time: i64,
     pub summary: String,
     pub prev_hash: Option<String>,
@@ -109,15 +112,16 @@ pub struct BlameCommit {
     pub uncommitted: bool,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BlameLine {
     pub text: String,
     #[serde(rename = "c")]
+    #[specta(type = specta_typescript::Number)]
     pub commit_index: usize,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Blame {
     pub lines: Vec<BlameLine>,
@@ -189,6 +193,7 @@ fn looks_binary(bytes: &[u8]) -> bool {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn blame(repo: String, path: String, rev: Option<String>) -> Result<Blame, String> {
     blocking(move || {
         let bytes = match &rev {

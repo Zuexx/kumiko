@@ -1,5 +1,34 @@
-pub const CLONE_PROGRESS: &str = "clone-progress";
-pub const UPDATE_PROGRESS: &str = "update-progress";
-pub const SHOW_ABOUT: &str = "show-about";
+use serde::{Deserialize, Serialize};
 
-pub const ALL: &[&str] = &[CLONE_PROGRESS, UPDATE_PROGRESS, SHOW_ABOUT];
+use crate::clone::Phase;
+
+#[derive(Serialize, Deserialize, Clone, specta::Type, tauri_specta::Event)]
+pub struct CloneProgress {
+    pub job: String,
+    pub phase: Phase,
+    pub percent: u8,
+}
+
+#[derive(Serialize, Deserialize, Clone, specta::Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateProgress {
+    #[specta(type = specta_typescript::Number)]
+    pub done: u64,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub total: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, specta::Type, tauri_specta::Event)]
+pub struct ShowAbout;
+
+macro_rules! app_events {
+    ($($event:ident),* $(,)?) => {
+        pub const ALL: &[&str] = &[$(<$event as tauri_specta::Event>::NAME),*];
+
+        pub fn collect() -> tauri_specta::Events {
+            tauri_specta::collect_events![$($event),*]
+        }
+    };
+}
+
+app_events![CloneProgress, UpdateProgress, ShowAbout];

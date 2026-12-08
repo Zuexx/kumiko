@@ -109,7 +109,8 @@ pnpm tauri dev
 | `pnpm tauri dev` | 開發模式啟動（前端熱更新） |
 | `pnpm tauri build` | 在本機打包安裝檔 |
 | `pnpm test` | 前端單元測試（vitest） |
-| `pnpm test:rust` | 後端測試（在暫存目錄建真的儲存庫來測） |
+| `pnpm test:rust` | 後端測試（在暫存目錄建真的儲存庫來測），含 `bindings_are_fresh`：`src/ipc/bindings.ts` 和 Rust 對不上就失敗 |
+| `pnpm bindings` | 改了 Rust 指令或事件後重新產生 `src/ipc/bindings.ts`（見「前後端型別」） |
 | `pnpm e2e [流程] [--no-build]` | 在真的 app 裡跑自動化流程（Windows，tauri-driver ＋ Edge WebDriver） |
 | `pnpm deny` | cargo-deny 檢查 Rust 套件的授權、禁用套件、來源（設定在 `src-tauri/deny.toml`；要先 `cargo install cargo-deny --locked`） |
 | `pnpm release` | 發布新版（見下方） |
@@ -120,9 +121,14 @@ pnpm tauri dev
 src/                 前端：React 19 + TypeScript
   RepoView.tsx       單一儲存庫的畫面與狀態
   components/        提交圖、差異檢視、衝突編輯器、PR、指令面板…
+  ipc/bindings.ts    tauri-specta 產生的指令和事件（pnpm bindings 重新產生，不要手改）
+  ipc/types.ts       前端用的型別名稱（指向 bindings.ts 的型別）
+  ipc/               其他碰 Tauri API 的地方（@tauri-apps/* 只能在這裡 import）
   *.ts / *.test.ts   從元件抽出的純邏輯，各自有測試
 src-tauri/src/       後端：Rust
   commands.rs        後端指令（讀取走 git2，寫入走 git CLI）
+  events.rs          後端送給前端的事件
+  ipc.rs             tauri-specta：註冊指令和事件、bindings.ts 的產生設定
   logging.rs         log 設定和 panic hook（見「log」）
   *_tests.rs         後端測試
 e2e/                 端對端測試：run.ts 執行器，flows/ 每個功能一個流程
@@ -131,6 +137,18 @@ scripts/release.ts   發布腳本
 ```
 
 讀取（提交圖、差異、狀態）用 [git2](https://github.com/rust-lang/git2-rs) 直接讀，速度快；寫入（提交、合併、推送）交給系統的 `git`，行為跟命令列完全一樣，也沿用使用者自己的設定與認證。
+
+### 前後端型別
+
+前端呼叫的指令和收的事件，型別由 [tauri-specta](https://github.com/specta-rs/tauri-specta) 從 Rust 產生到 `src/ipc/bindings.ts`，不手寫 `invoke`。
+
+- 新增指令：函式加 `#[tauri::command]` 和 `#[specta::specta]`，放進 `src-tauri/src/ipc.rs` 的 `collect_commands!`（有 `R: Runtime` 參數的寫 `name::<$runtime>`），跑 `pnpm bindings`，前端用 `commands.<名稱>(...)`。參數和回傳的型別要 `derive(specta::Type)`；參數名不能是 TS 保留字（`new`、`private`…）。
+- 新增事件：`#[derive(Serialize, Deserialize, Clone, specta::Type, tauri_specta::Event)]` 的 struct，加進 `events.rs` 的 `app_events![...]`（同時註冊給 tauri-specta 和 e2e bridge），後端 `MyEvent { .. }.emit(&app)`，前端 `useBackendEvent("myEvent", ...)`。
+- 指令失敗時 promise 會 reject（`ErrorHandlingMode::Throw`），回傳型別就是成功的值，錯誤用 `errText` 轉成字串。
+- 前端只有固定幾個值的欄位（例如 `CheckState`、`MergeWay`、`RefKind`）在 Rust 寫成 enum，TS 才會是字面值聯集。
+- 同時有 `Option` 欄位的型別，specta 會分成 `X_Serialize`（後端送出）和 `X_Deserialize`（後端收到）；前端從 `src/ipc/types.ts` 用原本的名稱 import。
+- `u64`／`i64`／`usize` 預設不能跨 IPC（JS 的 number 放不下）：欄位數值不會超過 2^53 就加 `#[specta(type = specta_typescript::Number)]`；指令參數用 `ipc::JsNumber`。不能用 `f64`（會匯出成 `number | null`）。
+- `bindings.ts` 和 Rust 對不上時 `pnpm test:rust` 失敗，提示跑 `pnpm bindings`。lint 擋 `bindings.ts` 以外的 `invoke`（`niwa/invoke-only-in-generated`）。
 
 ### 套件檢查
 

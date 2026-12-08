@@ -29,6 +29,10 @@ path = "src/bin/bridge/main.rs"
 required-features = ["bridge"]
 
 [[test]]
+name = "bindings"
+path = "tests/bindings.rs"
+
+[[test]]
 name = "bridge"
 path = "tests/bridge.rs"
 required-features = ["bridge"]
@@ -49,6 +53,9 @@ serde_json = "1"
 tauri-plugin-dialog = "2"
 tauri-plugin-log = "2.10"
 log = "0.4"
+specta = "=2.0.0-rc.28"
+specta-typescript = "=0.0.15"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 md-5 = "0.10"
 git2 = { version = "0.21.0", default-features = false }
 percent-encoding = "2"

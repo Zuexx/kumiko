@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { pickFolder } from "./ipc/native";
-import { api, errText } from "./ipc/api";
+import { commands } from "./ipc/bindings";
+import { errText } from "./backendText";
 import { THEMES, loadTheme, saveTheme, type ThemeId } from "./themes";
 import { loadSyntax, saveSyntax, type SyntaxScheme } from "./syntaxScheme";
 import { DEFAULT_COLS, type GraphCols } from "./components/CommitGraph";
@@ -114,7 +115,7 @@ export default function App() {
 
   const openRepo = useCallback(async (path: string) => {
     try {
-      const info = await api.openRepo(path);
+      const info = await commands.openRepo(path);
       setTabs((s) => openRoot(s, info.root, newId()));
       setRecent((l) => addRecent(l, info, Date.now()));
       return true;
@@ -163,7 +164,7 @@ export default function App() {
   const [settingsSection, setSettingsSection] = useState<SectionId | undefined>();
   const [aboutOpen, setAboutOpen] = useState(false);
   const closeAbout = useCallback(() => setAboutOpen(false), []);
-  useBackendEvent("show-about", () => setAboutOpen(true));
+  useBackendEvent("showAbout", () => setAboutOpen(true));
   const openSettings = useCallback((section?: SectionId) => { setSettingsSection(section); setSettingsOpen(true); }, []);
   const [settingsRev, setSettingsRev] = useState(0);
   const closeSettings = useCallback(() => { setSettingsOpen(false); setSettingsRev((n) => n + 1); }, []);

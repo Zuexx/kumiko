@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Ref } from "./ipc/api";
+import type { Ref } from "./ipc/types";
 import {
   BAD_REF_NAME, cloudSlash, loadRefEditView, loadTagPush, refNameError, renamePlan, saveRefEditView, saveTagPush,
   suggestTags, upstreamChoices,

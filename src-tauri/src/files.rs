@@ -16,6 +16,7 @@ pub(crate) fn full_path(repo: &str, path: &str) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn open_file(repo: String, path: String) -> Result<(), String> {
     blocking(move || {
         let p = full_path(&repo, &path)?;
@@ -25,6 +26,7 @@ pub async fn open_file(repo: String, path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn reveal_file(repo: String, path: String) -> Result<(), String> {
     blocking(move || {
         let p = full_path(&repo, &path)?;
@@ -33,7 +35,7 @@ pub async fn reveal_file(repo: String, path: String) -> Result<(), String> {
     .await
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IgnoreHit {
     pub matched: Vec<String>,
@@ -97,11 +99,13 @@ pub(crate) fn retrack(repo: &str, files: &[String]) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn ignore_preview(repo: String, patterns: Vec<String>) -> Result<Vec<IgnoreHit>, String> {
     blocking(move || preview(&repo, &patterns)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn ignore_add(repo: String, pattern: String, untrack: bool) -> Result<(), String> {
     blocking(move || {
         let pattern = pattern.trim().to_string();

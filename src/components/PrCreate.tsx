@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { api, type LocalCommit, type PersonHit, type PrSummary, type Refs } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { LocalCommit, PersonHit, PrSummary, Refs } from "../ipc/types";
 import { useDebouncedLoad } from "../hooks/useDebounced";
 import { useLoad } from "../hooks/useLoad";
 import { adoErrText } from "../accounts";
@@ -34,11 +35,11 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
   const [title, setTitle] = useState("");
   const [titleTouched, setTitleTouched] = useState(false);
   const [bodyEdit, setBodyEdit] = useState<string | null>(null);
-  const template = useLoad(root, () => api.prTemplate(root)).data;
+  const template = useLoad(root, () => commands.prTemplate(root)).data;
   const body = bodyEdit ?? template ?? "";
   const [draft, setDraft] = useState(false);
   const range = head && base ? `${root}\n${base}\n${head}` : null;
-  const commitsLoad = useLoad(range, () => api.prCommitsLocal(root, base, head));
+  const commitsLoad = useLoad(range, () => commands.prCommitsLocal(root, base, head));
   const commits = commitsLoad.data;
   const err = commitsLoad.err;
   const [titledFrom, setTitledFrom] = useState<LocalCommit[] | null>(null);
@@ -49,7 +50,7 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
   const [reviewers, setReviewers] = useState<PersonHit[]>([]);
   const [q, setQ] = useState("");
   const query = q.trim();
-  const people = useDebouncedLoad(ado && query ? `${root}\n${query}` : null, 300, () => api.prSearchPeople(root, query));
+  const people = useDebouncedLoad(ado && query ? `${root}\n${query}` : null, 300, () => commands.prSearchPeople(root, query));
   const hits = people.data;
   const hitErr = people.err !== null ? adoErrText(people.err) : null;
   const pick = (h: PersonHit) => {
@@ -68,7 +69,7 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
 
   const create = () => {
     let n = 0;
-    run("pr-create", async () => { n = await api.prCreate(root, head, base, title.trim(), body, draft, push, reviewers.map((r) => r.id)); }, undefined)
+    run("pr-create", async () => { n = await commands.prCreate(root, head, base, title.trim(), body, draft, push, reviewers.map((r) => r.id)); }, undefined)
       .then((ok) => { if (ok && n) onCreated(n); });
   };
 

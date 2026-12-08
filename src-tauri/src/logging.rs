@@ -62,6 +62,7 @@ pub(crate) fn install_panic_hook() {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn report_frontend_error(report: String) {
     log::error!(target: "frontend", "{report}");
 }

@@ -209,12 +209,12 @@ fn open_repo_names_linked_worktree_with_main_name() {
 fn dir_state_reports_missing_empty_occupied() {
     let t = Tmp::new();
     let d = t.path("d");
-    assert_eq!(run(dir_state(d.clone())).unwrap(), "missing");
+    assert_eq!(run(dir_state(d.clone())).unwrap(), DirState::Missing);
     std::fs::create_dir_all(&d).unwrap();
-    assert_eq!(run(dir_state(d.clone())).unwrap(), "empty");
+    assert_eq!(run(dir_state(d.clone())).unwrap(), DirState::Empty);
     write(&d, "f.txt", "x");
-    assert_eq!(run(dir_state(d.clone())).unwrap(), "occupied");
-    assert_eq!(run(dir_state(format!("{d}/f.txt"))).unwrap(), "occupied");
+    assert_eq!(run(dir_state(d.clone())).unwrap(), DirState::Occupied);
+    assert_eq!(run(dir_state(format!("{d}/f.txt"))).unwrap(), DirState::Occupied);
 }
 
 fn undo1(r: &str) -> Result<crate::undo::Step, String> { run(crate::undo::undo(r.into(), "local".into(), None)) }

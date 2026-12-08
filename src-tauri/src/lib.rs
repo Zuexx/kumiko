@@ -18,6 +18,7 @@ mod git_auth;
 mod github;
 mod github_http;
 mod history;
+pub mod ipc;
 mod logging;
 mod new_repo;
 mod organize;
@@ -28,6 +29,7 @@ mod stash;
 mod undo;
 mod worktree;
 
+pub use ipc::SpectaRuntime;
 pub use logging::LogPlacement;
 
 #[cfg(test)]
@@ -91,136 +93,15 @@ pub mod bridge_direct {
     pub use crate::commands::{log, open_repo, status};
 }
 
-pub fn invoke_handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
-        i18n::set_locale,
-        app_update::update_check,
-        app_update::update_install,
-        commands::git_check,
-        history::file_history,
-        history::blame,
-        history::commit_info,
-        commands::platform_info,
-        accounts::accounts_list,
-        accounts::account_connect,
-        accounts::account_remove,
-        remote_repos::remote_repos,
-        clone::clone_repo,
-        clone::clone_cancel,
-        new_repo::new_repo_dir,
-        new_repo::gitignore_templates,
-        new_repo::new_repo_init,
-        new_repo::new_repo_publish,
-        new_repo::gh_new_repo_owners,
-        new_repo::gh_repo_name_free,
-        new_repo::gh_create_repo,
-        gh_accounts::gh_accounts,
-        gh_accounts::gh_login_start,
-        gh_accounts::gh_login_wait,
-        gh_accounts::gh_login_cancel,
-        gh_accounts::gh_adopt,
-        gh_accounts::gh_account_use,
-        gh_accounts::gh_account_remove,
-        commands::open_repo,
-        undo::undo_history,
-        undo::undo_check,
-        undo::undo,
-        undo::redo,
-        pr::forge_repo,
-        pr::origin_is_github,
-        pr::ado_avatar,
-        pr::pr_list,
-        pr::pr_detail,
-        pr::pr_files,
-        pr::pr_template,
-        pr::pr_commits_local,
-        pr::pr_create,
-        pr::pr_merge,
-        pr::pr_disable_auto,
-        pr::pr_review,
-        pr::pr_comment,
-        pr::pr_ready,
-        pr::pr_update_branch,
-        pr::pr_checkout,
-        pr::pr_rerun_failed,
-        pr::pr_vote,
-        pr::pr_thread_reply,
-        pr::pr_thread_status,
-        pr::pr_line_comment,
-        pr::pr_search_people,
-        commands::repo_summary,
-        commands::log,
-        commands::refs,
-        commands::status,
-        commands::commit_files,
-        commands::diff,
-        commands::stage,
-        commands::unstage,
-        commands::discard,
-        commands::apply_patch,
-        commands::intent_to_add,
-        commands::commit,
-        commands::checkout,
-        commands::checkout_remote,
-        commands::create_branch,
-        commands::delete_branch,
-        commands::delete_branches,
-        branch_status::branch_status,
-        organize::organize_range,
-        organize::organize_count,
-        organize::organize_commits,
-        worktree::worktree_list,
-        worktree::worktree_add,
-        worktree::worktree_remove,
-        worktree::worktree_changes,
-        worktree::dir_state,
-        commands::delete_remote_branch,
-        commands::check_ref_name,
-        commands::remote_tags,
-        commands::create_tag,
-        commands::push_tag,
-        commands::delete_tag,
-        commands::rename_branch,
-        commands::set_upstream,
-        commands::fetch,
-        commands::pull,
-        commands::push,
-        commands::stash_push,
-        commands::stash_pop,
-        stash::stash_files,
-        stash::stash_apply,
-        stash::stash_abandon,
-        stash::stash_drop,
-        stash::stash_rename,
-        stash::stash_branch,
-        commands::auto_fetch,
-        commands::commit_count,
-        files::open_file,
-        files::reveal_file,
-        files::ignore_preview,
-        files::ignore_add,
-        commands::conflict_file,
-        commands::resolve_conflict,
-        commands::resolve_side,
-        commands::unresolve,
-        commands::abort_operation,
-        commands::continue_operation,
-        commands::merge_preview,
-        actions::action_preview,
-        actions::reset_to,
-        actions::cherry_pick,
-        actions::revert_commit,
-        actions::push_rejection,
-        actions::force_push,
-        commands::merge,
-        logging::report_frontend_error,
-    ]
+pub fn invoke_handler<R: SpectaRuntime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    R::specta_builder().invoke_handler()
 }
 
-pub fn setup_with<R: tauri::Runtime>(app: &tauri::AppHandle<R>, placement: LogPlacement) -> Result<(), String> {
+pub fn setup_with<R: SpectaRuntime>(app: &tauri::AppHandle<R>, placement: LogPlacement) -> Result<(), String> {
     app.plugin(logging::plugin(logging::log_policy(cfg!(debug_assertions), placement)))
         .map_err(|e| e.to_string())?;
     logging::install_panic_hook();
+    R::specta_builder().mount_events(app);
     use_app_accounts_for_git(app)
 }
 
@@ -242,9 +123,9 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu_leaving_cmd_w_to_close_tab).on_menu_event(|app, e| {
-        use tauri::Emitter;
+        use tauri_specta::Event;
         if e.id() == "about" {
-            let _ = app.emit(events::SHOW_ABOUT, ());
+            let _ = events::ShowAbout.emit(app);
         }
     });
     builder

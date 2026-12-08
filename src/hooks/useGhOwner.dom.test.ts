@@ -7,9 +7,9 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 const owners: Record<string, string[]> = { octo: ["octo", "acme"], bob: ["bob"] };
 let active = "octo";
-vi.mock("../ipc/api", async (orig) => ({
-  ...(await orig<typeof import("../ipc/api")>()),
-  api: { ghNewRepoOwners: () => Promise.resolve({ login: active, owners: owners[active] }) },
+vi.mock("../ipc/bindings", async (orig) => ({
+  ...(await orig<typeof import("../ipc/bindings")>()),
+  commands: { ghNewRepoOwners: () => Promise.resolve({ login: active, owners: owners[active] }) },
 }));
 
 let root: Root | null = null;

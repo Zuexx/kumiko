@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ConflictFile } from "../ipc/api";
+import type { ConflictFile } from "../ipc/types";
 import { useLoad } from "../hooks/useLoad";
 import { useWindowEvent } from "../hooks/useWindowEvent";
 import {

@@ -76,7 +76,7 @@ export default async ({ s, shot, fake, log }: Ctx) => {
   await s.click(`${DLG} .btn.pri`, "再試一次");
   await s.wait(".rows .row", "第一筆提交");
   expect(execFileSync("git", ["-C", remote, "log", "--format=%s", "main"], { encoding: "utf8" }).trim(), "第一筆提交", "推送到遠端");
-  expect((await fakedCalls(s, "gh_create_repo")).at(-1), { owner: "bob", name: "proj", private: true, description: "" }, "在 GitHub 建立的參數");
+  expect((await fakedCalls(s, "gh_create_repo")).at(-1), { owner: "bob", name: "proj", isPrivate: true, description: "" }, "在 GitHub 建立的參數");
   await shot("建立並開啟");
   log("建立並推送：本機建立、GitHub 建立（假資料）、推到遠端，開啟新的儲存庫");
 

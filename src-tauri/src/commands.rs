@@ -17,14 +17,14 @@ pub(crate) async fn blocking<T: Send + 'static>(
         .map_err(|e| e.to_string())?
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoInfo {
     pub(crate) root: String,
     pub(crate) name: String,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PlatformInfo {
     pub os: &'static str,
@@ -32,16 +32,19 @@ pub struct PlatformInfo {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn platform_info() -> PlatformInfo {
     PlatformInfo { os: std::env::consts::OS, arch: std::env::consts::ARCH }
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn git_check() -> bool {
     tauri::async_runtime::spawn_blocking(|| crate::git::check_with(&crate::git::git_program())).await.unwrap_or(true)
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn open_repo(path: String) -> Result<RepoInfo, String> {
     blocking(move || {
         let root = git(&path, &["rev-parse", "--show-toplevel"])
@@ -70,17 +73,19 @@ fn same_path(a: &str, b: &str) -> bool {
     c(a) == c(b)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoSummary {
     exists: bool,
     branch: Option<String>,
     changes: u32,
     last_subject: Option<String>,
+    #[specta(type = Option<specta_typescript::Number>)]
     last_time: Option<i64>,
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn repo_summary(root: String) -> Result<RepoSummary, String> {
     blocking(move || {
         let Ok(r) = Repository::discover(&root) else {
@@ -114,7 +119,7 @@ pub async fn repo_summary(root: String) -> Result<RepoSummary, String> {
     .await
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Commit {
     pub(crate) hash: String,
@@ -122,6 +127,7 @@ pub struct Commit {
     pub(crate) author: String,
     pub(crate) email: String,
     pub(crate) avatar: String,
+    #[specta(type = specta_typescript::Number)]
     pub(crate) time: i64,
     pub(crate) subject: String,
     pub(crate) body: String,
@@ -162,6 +168,7 @@ pub(crate) fn commit_of_git(c: &git2::Commit) -> Commit {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn log(repo: String, limit: u32, hidden: Vec<String>) -> Result<Vec<Commit>, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
@@ -197,6 +204,7 @@ fn all_commits<'r>(r: &'r Repository, hidden: &[String]) -> Result<git2::Revwalk
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn commit_count(repo: String, hidden: Vec<String>) -> Result<Option<u32>, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
@@ -206,11 +214,11 @@ pub async fn commit_count(repo: String, hidden: Vec<String>) -> Result<Option<u3
     .await
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Ref {
     name: String,
-    kind: String,
+    kind: RefKind,
     remote: Option<String>,
     hash: String,
     upstream: Option<String>,
@@ -220,17 +228,18 @@ pub struct Ref {
     remote_head: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Stash {
     pub(crate) name: String,
     pub(crate) hash: String,
     pub(crate) message: String,
+    #[specta(type = specta_typescript::Number)]
     pub(crate) time: i64,
     pub(crate) base: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Refs {
     head_branch: Option<String>,
@@ -241,6 +250,7 @@ pub struct Refs {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn refs(repo: String) -> Result<Refs, String> {
     blocking(move || {
         let mut r = Repository::open(&repo).map_err(e2s)?;
@@ -261,7 +271,7 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
                         .and_then(|h| h.symbolic_target().ok().flatten().map(String::from))
                         .is_some_and(|t| t == format!("refs/remotes/{name}"))
                 });
-                list.push(Ref { name, kind: "remote".into(), remote, hash: target.to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head });
+                list.push(Ref { name, kind: RefKind::Remote, remote, hash: target.to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head });
                 continue;
             }
             let (mut upstream, mut ahead, mut behind, mut gone) = (None, 0, 0, false);
@@ -276,13 +286,13 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
                 }
                 Err(_) => gone = b.get().name().map(|n| r.branch_upstream_name(n).is_ok()).unwrap_or(false),
             }
-            list.push(Ref { name, kind: "local".into(), remote: None, hash: target.to_string(), upstream, ahead, behind, gone, remote_head: false });
+            list.push(Ref { name, kind: RefKind::Local, remote: None, hash: target.to_string(), upstream, ahead, behind, gone, remote_head: false });
         }
         for rf in r.references_glob("refs/tags/*").map_err(e2s)? {
             let rf = rf.map_err(e2s)?;
             let Some(name) = rf.shorthand().ok().map(String::from) else { continue };
             let Ok(c) = rf.peel_to_commit() else { continue };
-            list.push(Ref { name, kind: "tag".into(), remote: None, hash: c.id().to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head: false });
+            list.push(Ref { name, kind: RefKind::Tag, remote: None, hash: c.id().to_string(), upstream: None, ahead: 0, behind: 0, gone: false, remote_head: false });
         }
         let head = r.find_reference("HEAD").ok();
         let head_branch = head
@@ -311,7 +321,7 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
     .await
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusEntry {
     path: String,
@@ -322,7 +332,7 @@ pub struct StatusEntry {
     conflicted: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     entries: Vec<StatusEntry>,
@@ -351,6 +361,7 @@ pub(crate) fn operation_of(repo: &str) -> Result<Option<&'static str>, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn status(repo: String) -> Result<Status, String> {
     blocking(move || {
         let out = git(
@@ -410,7 +421,7 @@ pub async fn status(repo: String) -> Result<Status, String> {
     .await
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FileChange {
     pub(crate) status: char,
@@ -441,6 +452,7 @@ pub(crate) fn tree_changes(r: &Repository, old: Option<&git2::Tree>, new: &git2:
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn commit_files(repo: String, hash: String) -> Result<Vec<FileChange>, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
@@ -452,7 +464,7 @@ pub async fn commit_files(repo: String, hash: String) -> Result<Vec<FileChange>,
     .await
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Diff {
     text: String,
@@ -476,6 +488,7 @@ fn finish_diff(mut text: String) -> Diff {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn diff(
     repo: String,
     mode: String,
@@ -550,6 +563,7 @@ fn with_paths<'a>(base: &[&'a str], paths: &'a [String]) -> Vec<&'a str> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stage(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         if paths.is_empty() {
@@ -576,6 +590,7 @@ pub async fn stage(repo: String, paths: Vec<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn unstage(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         let has_head = git(&repo, &["rev-parse", "--verify", "-q", "HEAD"]).is_ok();
@@ -603,6 +618,7 @@ pub async fn unstage(repo: String, paths: Vec<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>) -> Result<(), String> {
     blocking(move || {
         let files = tracked.iter().chain(&untracked).cloned().collect();
@@ -620,6 +636,7 @@ pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>)
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn intent_to_add(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         git(&repo, &with_paths(&["add", "-N"], &paths))?;
@@ -629,6 +646,7 @@ pub async fn intent_to_add(repo: String, paths: Vec<String>) -> Result<(), Strin
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn apply_patch(repo: String, patch: String, cached: bool, reverse: bool) -> Result<(), String> {
     blocking(move || {
         let mut args = vec!["apply", "--recount", "--whitespace=nowarn"];
@@ -659,6 +677,7 @@ pub fn markers_err() -> &'static str {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn commit(repo: String, message: String, amend: bool, allow_markers: bool) -> Result<(), String> {
     blocking(move || {
         if !allow_markers {
@@ -698,6 +717,7 @@ pub async fn commit(repo: String, message: String, amend: bool, allow_markers: b
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn checkout(repo: String, branch: String) -> Result<(), String> {
     blocking(move || {
         let detail = Detail { from: current_branch(&repo), to: Some(branch.clone()), ..Default::default() };
@@ -710,6 +730,7 @@ pub async fn checkout(repo: String, branch: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn checkout_remote(repo: String, remote_branch: String) -> Result<(), String> {
     blocking(move || {
         let short = remote_branch.split_once('/').map_or(remote_branch.as_str(), |(_, b)| b).to_string();
@@ -728,6 +749,7 @@ pub async fn checkout_remote(repo: String, remote_branch: String) -> Result<(), 
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn create_branch(repo: String, name: String, start: Option<String>, checkout: bool) -> Result<(), String> {
     blocking(move || {
         let mut args = if checkout { vec!["checkout", "-b", &name] } else { vec!["branch", &name] };
@@ -744,6 +766,7 @@ pub async fn create_branch(repo: String, name: String, start: Option<String>, ch
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn delete_branch(repo: String, name: String, force: bool) -> Result<(), String> {
     blocking(move || {
         let flag = if force { "-D" } else { "-d" };
@@ -755,19 +778,20 @@ pub async fn delete_branch(repo: String, name: String, force: bool) -> Result<()
     .await
 }
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, specta::Type)]
 pub struct BranchDeletion {
     pub name: String,
     pub force: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 pub struct BranchDeleteOutcome {
     pub name: String,
     pub error: Option<String>,
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn delete_branches(repo: String, items: Vec<BranchDeletion>) -> Result<Vec<BranchDeleteOutcome>, String> {
     blocking(move || {
         track_with(
@@ -791,6 +815,7 @@ pub async fn delete_branches(repo: String, items: Vec<BranchDeletion>) -> Result
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn delete_remote_branch(repo: String, remote: String, branch: String) -> Result<(), String> {
     blocking(move || {
         let sha = git(&repo, &["rev-parse", &format!("refs/remotes/{remote}/{branch}")]).ok().map(|s| s.trim().to_string());
@@ -845,11 +870,13 @@ fn ref_name_error(repo: &str, kind: &str, name: &str) -> Option<String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn check_ref_name(repo: String, kind: String, name: String) -> Result<Option<String>, String> {
     blocking(move || Ok(ref_name_error(&repo, &kind, &name))).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn remote_tags(repo: String) -> Result<Option<Vec<String>>, String> {
     blocking(move || {
         let Some(remote) = pick_remote(&repo, None) else { return Ok(Some(vec![])) };
@@ -867,7 +894,7 @@ pub async fn remote_tags(repo: String) -> Result<Option<Vec<String>>, String> {
     .await
 }
 
-#[derive(Serialize, Debug, PartialEq, Eq)]
+#[derive(Serialize, Debug, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteStep {
     remote: String,
@@ -882,6 +909,7 @@ fn remote_step(repo: &str, remote: String, args: &[&str]) -> RemoteStep {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn create_tag(
     repo: String,
     name: String,
@@ -907,6 +935,7 @@ pub async fn create_tag(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn push_tag(repo: String, name: String) -> Result<String, String> {
     blocking(move || {
         let remote = pick_remote(&repo, None).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
@@ -917,6 +946,7 @@ pub async fn push_tag(repo: String, name: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn delete_tag(repo: String, name: String, remote: bool) -> Result<Option<RemoteStep>, String> {
     blocking(move || {
         git(&repo, &["tag", "-d", &name])?;
@@ -929,7 +959,7 @@ pub async fn delete_tag(repo: String, name: String, remote: bool) -> Result<Opti
     .await
 }
 
-#[derive(Serialize, Debug, PartialEq, Eq)]
+#[derive(Serialize, Debug, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RenameResult {
     remote: Option<String>,
@@ -938,7 +968,8 @@ pub struct RenameResult {
 }
 
 #[tauri::command]
-pub async fn rename_branch(repo: String, old: String, new: String, remote: bool) -> Result<RenameResult, String> {
+#[specta::specta]
+pub async fn rename_branch(repo: String, old: String, new_name: String, remote: bool) -> Result<RenameResult, String> {
     blocking(move || {
         let upstream_remote = if remote {
             let cfg = |k: &str| git(&repo, &["config", "--get", &format!("branch.{old}.{k}")]).ok().map(|s| s.trim().to_string());
@@ -949,17 +980,17 @@ pub async fn rename_branch(repo: String, old: String, new: String, remote: bool)
         } else {
             None
         };
-        if let Some(e) = ref_name_error(&repo, "branch", &new) {
+        if let Some(e) = ref_name_error(&repo, "branch", &new_name) {
             return Err(e);
         }
-        let detail = Detail { from: Some(old.clone()), to: Some(new.clone()), remote: upstream_remote.clone(), ..Default::default() };
+        let detail = Detail { from: Some(old.clone()), to: Some(new_name.clone()), remote: upstream_remote.clone(), ..Default::default() };
         track(&repo, Kind::RenameBranch, detail, false, || {
-            git(&repo, &["branch", "-m", &old, &new])?;
+            git(&repo, &["branch", "-m", &old, &new_name])?;
             Ok(())
         })?;
         let mut res = RenameResult { remote: upstream_remote.clone(), push_error: None, delete_error: None };
         if let Some(rm) = upstream_remote {
-            res.push_error = git(&repo, &["push", "-u", &rm, &format!("refs/heads/{new}:refs/heads/{new}")]).err();
+            res.push_error = git(&repo, &["push", "-u", &rm, &format!("refs/heads/{new_name}:refs/heads/{new_name}")]).err();
             if res.push_error.is_none() {
                 res.delete_error = git(&repo, &["push", &rm, "--delete", &format!("refs/heads/{old}")]).err();
             }
@@ -970,6 +1001,7 @@ pub async fn rename_branch(repo: String, old: String, new: String, remote: bool)
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn set_upstream(repo: String, branch: String, upstream: Option<String>) -> Result<(), String> {
     blocking(move || {
         match upstream {
@@ -982,6 +1014,7 @@ pub async fn set_upstream(repo: String, branch: String, upstream: Option<String>
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn fetch(repo: String) -> Result<(), String> {
     blocking(move || {
         git(&repo, &["fetch", "--all", "--prune"])?;
@@ -991,6 +1024,7 @@ pub async fn fetch(repo: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn auto_fetch(repo: String) -> Result<(), String> {
     blocking(move || {
         let never_prompt_for_credentials = [("GCM_INTERACTIVE", "never"), ("SSH_ASKPASS_REQUIRE", "never"), ("GIT_ASKPASS", "")];
@@ -1001,6 +1035,7 @@ pub async fn auto_fetch(repo: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn pull(repo: String) -> Result<(), String> {
     blocking(move || {
         track(&repo, Kind::Pull, Detail { branch: current_branch(&repo), ..Default::default() }, false, || {
@@ -1012,6 +1047,7 @@ pub async fn pull(repo: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn push(repo: String) -> Result<String, String> {
     blocking(move || {
         let branch = git(&repo, &["symbolic-ref", "-q", "--short", "HEAD"])
@@ -1034,6 +1070,7 @@ pub async fn push(repo: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stash_push(repo: String, message: Option<String>) -> Result<(), String> {
     blocking(move || {
         let mut args = vec!["stash", "push", "--include-untracked"];
@@ -1049,6 +1086,7 @@ pub async fn stash_push(repo: String, message: Option<String>) -> Result<(), Str
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String> {
     blocking(move || {
         let mut args = vec!["stash", "pop"];
@@ -1064,7 +1102,7 @@ pub async fn stash_pop(repo: String, name: Option<String>) -> Result<(), String>
     .await
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ConflictFile {
     text: Option<String>,
@@ -1074,6 +1112,7 @@ pub struct ConflictFile {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn conflict_file(repo: String, path: String) -> Result<ConflictFile, String> {
     blocking(move || {
         let stages = git(&repo, &["ls-files", "-u", "-z", "--", &path])?;
@@ -1093,6 +1132,7 @@ pub async fn conflict_file(repo: String, path: String) -> Result<ConflictFile, S
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn resolve_conflict(repo: String, path: String, content: String) -> Result<(), String> {
     blocking(move || {
         std::fs::write(Path::new(&repo).join(&path), content).map_err(|e| e.to_string())?;
@@ -1103,6 +1143,7 @@ pub async fn resolve_conflict(repo: String, path: String, content: String) -> Re
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn resolve_side(repo: String, path: String, side: String) -> Result<(), String> {
     blocking(move || {
         let stage = match side.as_str() {
@@ -1143,6 +1184,7 @@ fn resolve_undo(repo: &str) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
     blocking(move || {
         let known = resolve_undo(&repo)?;
@@ -1166,6 +1208,7 @@ pub async fn unresolve(repo: String, paths: Vec<String>) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn abort_operation(repo: String) -> Result<(), String> {
     blocking(move || {
         let op = operation_of(&repo)?.ok_or(tr!("目前沒有進行中的合併或 rebase", "No merge or rebase in progress"))?;
@@ -1186,6 +1229,7 @@ pub async fn abort_operation(repo: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn continue_operation(repo: String) -> Result<(), String> {
     blocking(move || {
         let op = operation_of(&repo)?.ok_or(tr!("目前沒有進行中的合併或 rebase", "No merge or rebase in progress"))?;
@@ -1218,7 +1262,7 @@ pub async fn continue_operation(repo: String) -> Result<(), String> {
 
 pub const AUTO_STASH_MSG: &str = verbatim!("Kumiko：拖放合併前自動存入");
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct MergePreview {
     kind: MergeKind,
@@ -1228,7 +1272,15 @@ pub struct MergePreview {
     dirty: bool,
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RefKind {
+    Local,
+    Remote,
+    Tag,
+}
+
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum MergeKind {
     Merge,
@@ -1266,6 +1318,7 @@ pub(crate) fn tracked_dirty(repo: &str) -> Result<bool, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn merge_preview(repo: String, source: String, target: String) -> Result<MergePreview, String> {
     blocking(move || {
         let r = Repository::open(&repo).map_err(e2s)?;
@@ -1284,7 +1337,7 @@ pub async fn merge_preview(repo: String, source: String, target: String) -> Resu
     .await
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeOutcome {
     conflict: bool,
@@ -1293,6 +1346,7 @@ pub struct MergeOutcome {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn merge(repo: String, source: String, target: String, no_ff: bool, stash: bool, message: Option<String>) -> Result<MergeOutcome, String> {
     blocking(move || {
         let detail = Detail { source: Some(source.clone()), branch: Some(target.clone()), ..Default::default() };

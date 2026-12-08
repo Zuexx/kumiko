@@ -13,7 +13,7 @@ pub enum Head {
     Detached(String),
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, specta::Type)]
 pub struct Wip {
     pub work: String,
     pub index: String,
@@ -77,7 +77,7 @@ impl Kind {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Detail {
     pub branch: Option<String>,
@@ -88,6 +88,7 @@ pub struct Detail {
     pub remote: Option<String>,
     pub sha: Option<String>,
     pub files: Vec<String>,
+    #[specta(type = Option<specta_typescript::Number>)]
     pub index: Option<usize>,
 }
 
@@ -590,11 +591,12 @@ fn trim(j: &mut Journal) {
     }
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
     pub id: String,
     pub kind: String,
+    #[specta(type = specta_typescript::Number)]
     pub time: i64,
     pub external: bool,
     pub undone: bool,
@@ -709,6 +711,7 @@ pub fn history(repo: &str) -> Result<Vec<Step>, String> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn undo_history(repo: String) -> Result<Vec<Step>, String> {
     crate::commands::blocking(move || history(&repo)).await
 }
@@ -944,7 +947,7 @@ fn made_merge_commit(repo: &str, src: &Source) -> bool {
     parents.len() > 1 && parents[0] == old
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UndoCheck { pub blocked: Option<String>, pub pushed: bool, pub can_revert: bool, pub step: Option<Step> }
 
@@ -1021,16 +1024,19 @@ pub fn redo_one(repo: &str, expected_step_id: Option<&str>) -> Result<Step, Stri
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn undo_check(repo: String) -> Result<UndoCheck, String> {
     crate::commands::blocking(move || check(&repo)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn undo(repo: String, way: String, expect: Option<String>) -> Result<Step, String> {
     crate::commands::blocking(move || undo_one(&repo, &way, expect.as_deref())).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn redo(repo: String, expect: Option<String>) -> Result<Step, String> {
     crate::commands::blocking(move || redo_one(&repo, expect.as_deref())).await
 }

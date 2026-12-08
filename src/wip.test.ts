@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Status, StatusEntry } from "./ipc/api";
+import type { Status, StatusEntry } from "./ipc/types";
 import { lostOnAbort, wipFiles } from "./wip";
 
 const e = (path: string, index: string, worktree: string, extra: Partial<StatusEntry> = {}): StatusEntry =>
   ({ path, origPath: null, index, worktree, untracked: false, conflicted: false, ...extra });
-const st = (...entries: StatusEntry[]): Status => ({ entries, ahead: 0, behind: 0, upstream: null, operation: null, resolved: [] });
+const st = (...entries: StatusEntry[]): Status => ({ entries, ahead: 0, behind: 0, upstream: null, operation: null, resolved: [], organize: null });
 
 describe("wipFiles", () => {
   it("同一個檔案暫存一部分又改了工作目錄時，兩邊都出現", () => {

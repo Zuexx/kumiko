@@ -1,6 +1,8 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useAnchoredCard, type CardPlace } from "../hooks/useAnchoredCard";
-import { api, errText, type PrSummary, type Ref, type Refs } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import { errText } from "../backendText";
+import type { PrSummary, Ref, Refs } from "../ipc/types";
 import { adoErrText } from "../accounts";
 import {
   loadTagPush, refNameError, renamePlan, saveTagPush, suggestTags, upstreamChoices, type RefEditView,
@@ -89,7 +91,7 @@ export function useRefEdit(c: Ctx) {
     const n = name.trim(), wantPush = push && !!remoteName;
     saveTagPush(push);
     void go(async () => {
-      const step = await api.createTag(c.repo, n, req.target, message.trim() || null, wantPush);
+      const step = await commands.createTag(c.repo, n, req.target, message.trim() || null, wantPush);
       if (!step) return { text: tr("已建立標籤 {n}", { n }) };
       if (step.error) return { text: tr("已建立 {n}，但推送到 {remote} 失敗：{v}", { n, remote: step.remote, v: msg(step.error) }), err: true };
       return { text: tr("已建立 {n} 並推送到 {remote}", { n, remote: step.remote }) };
@@ -119,7 +121,7 @@ export function useRefEdit(c: Ctx) {
     if (req?.kind !== "rename" || !plan || renameErr || busy) return;
     const old = req.ref.name, n = name.trim(), alsoRemote = plan.ask && !plan.disabled && remote;
     void go(async () => {
-      const r = await api.renameBranch(c.repo, old, n, alsoRemote);
+      const r = await commands.renameBranch(c.repo, old, n, alsoRemote);
       if (r.remote && r.pushError) return { text: tr("本機已改成 {n}；推送新名稱到 {remote} 失敗：{v}", { n, remote: r.remote, v: msg(r.pushError) }), err: true };
       if (r.remote && r.deleteError) return { text: tr("已改名並推送 {n}，但刪除 {remote} 上的 {old} 失敗：{v}", { n, remote: r.remote, old, v: msg(r.deleteError) }), err: true };
       return { text: r.remote ? tr("已把 {old} 改名成 {name}（{remote} 也一起改了）", { old, name: n, remote: r.remote }) : tr("已把 {old} 改名成 {name}", { old, name: n }) };
@@ -145,7 +147,7 @@ export function useRefEdit(c: Ctx) {
   const setUp = (b: Ref, up: string | null) => {
     if (busy) return;
     void go(async () => {
-      await api.setUpstream(c.repo, b.name, up);
+      await commands.setUpstream(c.repo, b.name, up);
       return { text: up ? tr("{name} 現在追蹤 {up}", { name: b.name, up }) : tr("{name} 已不追蹤遠端分支", { name: b.name }) };
     }, false);
   };
@@ -193,7 +195,7 @@ export function useRefEdit(c: Ctx) {
     if (req?.kind !== "deleteTag" || busy) return;
     const t = req.ref, also = remote && !!remoteName && (c.remoteTags === null || c.remoteTags.has(t.name));
     void go(async () => {
-      const step = await api.deleteTag(c.repo, t.name, also);
+      const step = await commands.deleteTag(c.repo, t.name, also);
       const was = tr("（原本指向 {v}）", { v: short(t.hash) });
       if (step?.error) return { text: tr("本機已刪除 {name}{was}，{remote} 刪除失敗：{v}", { name: t.name, was, remote: step.remote, v: msg(step.error) }), err: true };
       return { text: tr("已刪除標籤 {name}{was}", { name: t.name, was }) + (step ? tr("，也已從 {remote} 刪除", { remote: step.remote }) : "") };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MergePreview, Refs } from "./ipc/api";
+import type { MergePreview, Refs } from "./ipc/types";
 import { canDrop, defaultMergeMsg, loadMergeView, makesCommit, mergeCopy, mergeMessageArg, saveMergeView, type Rich } from "./merge";
 
 const ref = (name: string, kind: "local" | "remote" | "tag") =>

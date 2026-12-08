@@ -1,4 +1,5 @@
-import { AUTO_STASH_MSG, type Stash } from "./ipc/api";
+import { AUTO_STASH_MSG } from "./backendText";
+import type { Stash } from "./ipc/types";
 import { ACTION_STASH_MSG } from "./commitActions";
 import { tr } from "./i18n";
 

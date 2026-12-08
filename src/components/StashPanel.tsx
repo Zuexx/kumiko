@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useLoad } from "../hooks/useLoad";
-import { api, type Stash, type StashFiles } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { Stash, StashFiles } from "../ipc/types";
 import { stashLabel } from "../stash";
 import { relTime } from "../themes";
 import { FileTree, type FileItem } from "./FileTree";
@@ -17,7 +18,7 @@ export interface StashActs {
 }
 
 export function useStashFiles(repo: string, sha: string | null) {
-  const { data: files, err } = useLoad(sha && `${repo}\n${sha}`, () => api.stashFiles(repo, sha!));
+  const { data: files, err } = useLoad(sha && `${repo}\n${sha}`, () => commands.stashFiles(repo, sha!));
   return { files, err };
 }
 

@@ -10,7 +10,7 @@ const LOCKED_SHOWN: usize = 3;
 const FILES_SHOWN: usize = 3;
 const BASE_NAMES: [&str; 5] = ["main", "master", "development", "develop", "trunk"];
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct OrgCommit {
     pub sha: String,
@@ -20,7 +20,7 @@ pub struct OrgCommit {
     pub more_files: u32,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Locked {
     pub sha: String,
@@ -28,7 +28,7 @@ pub struct Locked {
     pub reason: LockReason,
 }
 
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum LockReason {
     Pushed,
@@ -36,7 +36,7 @@ pub enum LockReason {
     Merge,
 }
 
-#[derive(Serialize, Clone, Debug, Default)]
+#[derive(Serialize, Clone, Debug, Default, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct OrgRange {
     pub branch: String,
@@ -50,7 +50,7 @@ pub struct OrgRange {
     pub blocked: Option<String>,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Deserialize, Clone, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
     pub shas: Vec<String>,
@@ -58,7 +58,7 @@ pub struct Group {
     pub drop: bool,
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct OrgResult {
     pub before: u32,
@@ -503,16 +503,19 @@ pub fn continue_rebase(repo: &str) -> Option<Result<OrgResult, String>> {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn organize_range(repo: String) -> Result<OrgRange, String> {
     blocking(move || range_of(&repo)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn organize_count(repo: String) -> Result<u32, String> {
     blocking(move || count(&repo)).await
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn organize_commits(repo: String, head: String, base: Option<String>, groups: Vec<Group>) -> Result<OrgResult, String> {
     blocking(move || apply(&repo, &head, base.as_deref(), &groups)).await
 }

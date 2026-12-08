@@ -3,7 +3,8 @@ import { useBackendEvent } from "../hooks/useBackendEvent";
 import { useUnmount } from "../hooks/useUnmount";
 import { useWindowEvent } from "../hooks/useWindowEvent";
 import { pickFolder } from "../ipc/native";
-import { api, type CloneProgress, type RemoteRepo } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { CloneProgress, RemoteRepo } from "../ipc/types";
 import { errWithAccount } from "../accounts";
 import { tr } from "../i18n";
 
@@ -28,7 +29,7 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   const target = custom ?? dest;
   const busy = pct !== null;
 
-  useBackendEvent("clone-progress", (p) => {
+  useBackendEvent("cloneProgress", (p) => {
     if (p.job !== job.current) return;
     const n = overall(p);
     if (n !== last.current) { last.current = n; setPct(n); }
@@ -37,7 +38,7 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   useUnmount(() => {
     const j = job.current;
     job.current = null;
-    if (j) void api.cloneCancel(j).catch(() => {});
+    if (j) void commands.cloneCancel(j).catch(() => {});
   });
 
   const close = () => onClose();
@@ -57,7 +58,7 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
     job.current = id; last.current = 0;
     setErr(""); setPct(0);
     try {
-      const d = await api.cloneRepo(id, repo.cloneUrl, target);
+      const d = await commands.cloneRepo(id, repo.cloneUrl, target);
       if (job.current !== id) return;
       job.current = null;
       setPct(100); setDone(true);
@@ -70,7 +71,7 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
       if (code !== "CANCELLED") setErr(code === "CLONE_EXISTS" ? tr("這個位置已經有東西，請選別的位置") : errWithAccount(code, login));
     }
   };
-  const stop = () => { if (job.current) void api.cloneCancel(job.current).catch(() => {}); };
+  const stop = () => { if (job.current) void commands.cloneCancel(job.current).catch(() => {}); };
 
   const cut = target.length - repo.name.length;
   const who = repo.service === "ado" ? tr("用 {owner} 的權杖下載", { owner: repo.owner }) : login ? tr("用 {login} 下載", { login }) : "";

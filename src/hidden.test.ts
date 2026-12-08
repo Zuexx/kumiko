@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Ref, Refs } from "./ipc/api";
+import type { Ref, Refs } from "./ipc/types";
 import { isHidden, loadHidden, refFull, saveHidden, toggleHidden, visibleRefs } from "./hidden";
 
 const ref = (o: Partial<Ref>): Ref =>

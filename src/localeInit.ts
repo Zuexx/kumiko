@@ -1,7 +1,7 @@
 import { loadLang, resolveLocale, setLocale } from "./i18n";
-import { setBackendLocale } from "./ipc/locale";
+import { commands } from "./ipc/bindings";
 
 const locale = resolveLocale(loadLang(), globalThis.navigator?.language);
 setLocale(locale);
 document.documentElement.lang = locale === "en" ? "en" : "zh-Hant";
-setBackendLocale(locale).catch(() => {});
+commands.setLocale(locale).catch(() => {});

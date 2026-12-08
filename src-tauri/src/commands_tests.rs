@@ -480,15 +480,15 @@ fn refs_reports_upstream_ahead_behind_tags_and_head() {
     assert_eq!(x.head_branch.as_deref(), Some("main"));
     assert_eq!(x.head_hash.as_deref(), Some(head(&r).as_str()));
     assert_eq!(x.remotes, vec!["origin"]);
-    let main = x.refs.iter().find(|f| f.kind == "local" && f.name == "main").unwrap();
+    let main = x.refs.iter().find(|f| f.kind == RefKind::Local && f.name == "main").unwrap();
     assert_eq!(main.upstream.as_deref(), Some("origin/main"));
     assert_eq!((main.ahead, main.behind, main.gone), (1, 1, false));
-    let rm: Vec<_> = x.refs.iter().filter(|f| f.kind == "remote").collect();
+    let rm: Vec<_> = x.refs.iter().filter(|f| f.kind == RefKind::Remote).collect();
     assert_eq!(rm.len(), 1, "origin/HEAD 要略過");
     assert_eq!((rm[0].name.as_str(), rm[0].remote.as_deref()), ("origin/main", Some("origin")));
-    let v11 = x.refs.iter().find(|f| f.kind == "tag" && f.name == "v1.1").unwrap();
+    let v11 = x.refs.iter().find(|f| f.kind == RefKind::Tag && f.name == "v1.1").unwrap();
     assert_eq!(v11.hash, head(&r), "附註標籤要解到提交");
-    let v10 = x.refs.iter().find(|f| f.kind == "tag" && f.name == "v1.0").unwrap();
+    let v10 = x.refs.iter().find(|f| f.kind == RefKind::Tag && f.name == "v1.0").unwrap();
     assert_eq!(v10.hash, sh(&r, &["rev-parse", "HEAD~1"]).trim());
 }
 
@@ -1707,7 +1707,7 @@ fn refs_marks_remote_head() {
     let (r, _remote) = pushed_feat(&t);
     sh(&r, &["remote", "set-head", "origin", "main"]);
     let refs = run(refs(r.clone())).unwrap();
-    let rh = |n: &str| refs.refs.iter().find(|x| x.kind == "remote" && x.name == n).unwrap().remote_head;
+    let rh = |n: &str| refs.refs.iter().find(|x| x.kind == RefKind::Remote && x.name == n).unwrap().remote_head;
     assert!(rh("origin/main"));
     assert!(!rh("origin/feat"));
 }
@@ -1758,7 +1758,7 @@ fn refs_skips_tags_that_point_at_non_commits() {
     let tree = sh(&r, &["rev-parse", "HEAD^{tree}"]).trim().to_string();
     sh(&r, &["tag", "tree-tag", &tree]);
     sh(&r, &["tag", "v1"]);
-    let tags: Vec<String> = run(refs(r.clone())).unwrap().refs.into_iter().filter(|f| f.kind == "tag").map(|f| f.name).collect();
+    let tags: Vec<String> = run(refs(r.clone())).unwrap().refs.into_iter().filter(|f| f.kind == RefKind::Tag).map(|f| f.name).collect();
     assert_eq!(tags, ["v1"]);
 }
 

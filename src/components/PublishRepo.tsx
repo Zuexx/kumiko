@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { useDebouncedLoad } from "../hooks/useDebounced";
 import { useGhOwner } from "../hooks/useGhOwner";
 import { useWindowEvent } from "../hooks/useWindowEvent";
-import { api, type GhState } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { GhState } from "../ipc/types";
 import { baseName, ghName, newRepoErr, remoteUrlError, suggestName } from "../newRepo";
 import { tr } from "../i18n";
 
@@ -38,7 +39,7 @@ export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onCl
   const github = mode === "github" && !!login;
   const busy = !!steps && steps.some((s) => s.state === "run");
   const close = () => { if (!busy) onClose(); };
-  const freeLoad = useDebouncedLoad(github && owner && remoteName ? `${owner}\n${remoteName}` : null, 400, () => api.ghRepoNameFree(owner, remoteName));
+  const freeLoad = useDebouncedLoad(github && owner && remoteName ? `${owner}\n${remoteName}` : null, 400, () => commands.ghRepoNameFree(owner, remoteName));
   const free = freeLoad.err !== null ? true : freeLoad.data;
   useWindowEvent("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { enabled: active });
 
@@ -53,8 +54,8 @@ export function PublishRepo({ root, branch, hasCommits, gh, active, onDone, onCl
       if (s.state === "ok") continue;
       set(s.key, "run");
       try {
-        if (s.key === "create") made.current = await api.ghCreateRepo(owner, remoteName, priv, desc);
-        else await api.newRepoPublish(root, made.current!, branch);
+        if (s.key === "create") made.current = await commands.ghCreateRepo(owner, remoteName, priv, desc);
+        else await commands.newRepoPublish(root, made.current!, branch);
         set(s.key, "ok");
       } catch (e) {
         set(s.key, "err");

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { UndoStep } from "../ipc/api";
+import type { UndoStep } from "../ipc/types";
 import { relTime } from "../themes";
 import { backRange, stepEffect, stepSource, stepTitle } from "../undo";
 import { tr } from "../i18n";

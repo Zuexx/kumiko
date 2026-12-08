@@ -3,7 +3,8 @@ import { useFlash } from "../hooks/useFlash";
 import { useLoad } from "../hooks/useLoad";
 import { useUnmount } from "../hooks/useUnmount";
 import { openExternal } from "../ipc/native";
-import { api, type Account, type GhAccount, type GhState, type LoginCode } from "../ipc/api";
+import { commands } from "../ipc/bindings";
+import type { Account, GhAccount, GhState, LoginCode } from "../ipc/types";
 import { Dialog, type DialogSpec } from "./ui";
 import { adoErrText, expiryState, tokenPageUrl } from "../accounts";
 import { tr, trn } from "../i18n";
@@ -13,7 +14,7 @@ type FormTarget = { org: string | null } | null;
 const ACCOUNTS = { list: "accounts" };
 
 export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh: () => void }) {
-  const list = useLoad(ACCOUNTS, api.accountsList);
+  const list = useLoad(ACCOUNTS, commands.accountsList);
   const accounts: Account[] = list.data ?? [];
   const [removeErr, setRemoveErr] = useState<string | null>(null);
   const listErr = list.err !== null ? adoErrText(list.err) : removeErr ?? "";
@@ -26,7 +27,7 @@ export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh
     kind: "confirm", danger: true, ok: tr("移除"),
     title: tr("移除組織 {org}？", { org }), text: tr("儲存在系統鑰匙圈的權杖也會一併刪除；之後要再用得重新連接。"),
     onOk: async () => {
-      try { await api.accountRemove(org); } catch (e) { setRemoveErr(adoErrText(String(e))); return; }
+      try { await commands.accountRemove(org); } catch (e) { setRemoveErr(adoErrText(String(e))); return; }
       reload();
     },
   });
@@ -74,7 +75,7 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
   const [err, setErr] = useState("");
   const [copied, flashCopied] = useFlash(1500);
   const flow = useRef<string | null>(null);
-  useUnmount(() => { if (flow.current) void api.ghLoginCancel(flow.current).catch(() => {}); });
+  useUnmount(() => { if (flow.current) void commands.ghLoginCancel(flow.current).catch(() => {}); });
 
   const accounts = gh?.accounts ?? [];
   const ghLogins = gh?.ghLogins ?? [];
@@ -82,13 +83,13 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
   const start = async () => {
     setErr(""); setAdding(false); setStarting(true);
     let code: LoginCode;
-    try { code = await api.ghLoginStart(); } catch (e) { setErr(adoErrText(String(e))); setStarting(false); return; }
+    try { code = await commands.ghLoginStart(); } catch (e) { setErr(adoErrText(String(e))); setStarting(false); return; }
     setStarting(false);
     flow.current = code.flow;
     setLogin({ code, expired: false });
     void openExternal(code.verificationUri).catch(() => {});
     try {
-      await api.ghLoginWait(code.flow);
+      await commands.ghLoginWait(code.flow);
       if (flow.current !== code.flow) return;
       flow.current = null; setLogin(null); reloadGh();
     } catch (e) {
@@ -102,19 +103,19 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
   const cancel = () => {
     const f = flow.current;
     flow.current = null; setLogin(null);
-    if (f) void api.ghLoginCancel(f).catch(() => {});
+    if (f) void commands.ghLoginCancel(f).catch(() => {});
   };
   const run = async (f: () => Promise<unknown>) => {
     setErr("");
     try { await f(); } catch (e) { setErr(adoErrText(String(e))); }
     reloadGh();
   };
-  const adopt = (l: string) => { setAdding(false); void run(() => api.ghAdopt(l)); };
+  const adopt = (l: string) => { setAdding(false); void run(() => commands.ghAdopt(l)); };
   const remove = (a: GhAccount) => setDialog({
     kind: "confirm", danger: true, ok: tr("登出"),
     title: tr("登出 {login}？", { login: a.login }),
     text: a.source === "gh" ? tr("只會從 Kumiko 移除；gh 本身的登入不受影響。") : tr("儲存在系統鑰匙圈的權杖也會一併刪除；之後要再用得重新登入。"),
-    onOk: () => run(() => api.ghAccountRemove(a.login)),
+    onOk: () => run(() => commands.ghAccountRemove(a.login)),
   });
   const copy = () => {
     if (!login) return;
@@ -158,7 +159,7 @@ function GithubCard({ gh, reloadGh, setDialog }: { gh: GhState | null; reloadGh:
               : a.invalid ? <span className="tag bad">{tr("已失效")}</span>
               : gh?.active === a.login && <span className="tag ok">{tr("使用中")}</span>}
             {a.invalid && !a.ghGone && <button className="btn" disabled={busy} onClick={() => a.source === "gh" ? adopt(a.login) : void start()}>{tr("重新登入")}</button>}
-            {gh?.active !== a.login && !a.invalid && !a.ghGone && <button className="btn ghost" onClick={() => void run(() => api.ghAccountUse(a.login))}>{tr("切換成這個")}</button>}
+            {gh?.active !== a.login && !a.invalid && !a.ghGone && <button className="btn ghost" onClick={() => void run(() => commands.ghAccountUse(a.login))}>{tr("切換成這個")}</button>}
             <button className="btn ghost danger" onClick={() => remove(a)}>{tr("登出")}</button>
           </div>
         </div>
@@ -224,7 +225,7 @@ function TokenForm({ lockedOrg, onCancel, onDone }: { lockedOrg: string | null; 
   const submit = async () => {
     setBusy(true); setErr("");
     try {
-      await api.accountConnect(orgName, token.trim(), expires || null);
+      await commands.accountConnect(orgName, token.trim(), expires || null);
       setToken("");
       onDone();
     } catch (e) {

@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteRepo {
     pub service: RemoteService,
@@ -27,14 +27,14 @@ pub struct RemoteRepo {
     pub local_path: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum RemoteService {
     Github,
     Ado,
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum RepoGroup {
     Mine,
@@ -43,13 +43,13 @@ pub enum RepoGroup {
     Ado,
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 pub struct OrgError {
     pub org: String,
     pub code: String,
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteList {
     pub repos: Vec<RemoteRepo>,
@@ -229,6 +229,7 @@ pub(crate) fn list_github_active(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn remote_repos<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     service: RemoteService,

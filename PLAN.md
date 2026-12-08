@@ -63,6 +63,7 @@
 - 12/07 Phase 4 PR ②：e2e harness 改以 Home 為準。共用的 `driver`、`wd`、`pw`、`browser/shim`、`harness`、`expect`、`run`、`run-browser`、`tauri-config` 和它們的測試，以及 `src-tauri/src/bin/bridge/server.rs`，都由 Home 的 `node lint/sync.ts` 複製進來（有 `@generated` 檔頭，**不要在這裡改**，改 Home 的 `e2e-harness/` 再 sync）。kumiko 自己的部分：`e2e/app.ts`（名稱、localStorage 鍵、`open`／`prefs`）、`bridge/main.rs`（識別碼、`NATIVE_ONLY`、事件、`.gitconfig`）、`fakes.ts`、`repo.ts`、`flows/`。`KUMIKO_CHROMIUM` 改名 `E2E_CHROMIUM`。
 - 12/07 範本強化 ①（#33）：cargo-deny（`deny` 必要檢查、`pnpm deny`，webpki 兩個套件的 CDLA-Permissive-2.0 單一例外）和依賴漏洞排程（`audit.yml`）；順便修掉 main 上的漏洞（dompurify 3.5.1、libz-sys、url、cookie、serde_json、minimatch）
 - 12/08 範本強化 ③：tauri-plugin-log（開發 debug 到終端機、正式版 info 到系統 log 資料夾，5 MB、留 2 個舊檔；bridge 寫 `<home>/logs`），panic 先寫 log，前端沒接住的錯誤經 `report_frontend_error` 寫進同一個 log；e2e `log-no-token` 守住假權杖（ADO PAT、帶權杖的 clone 網址）不進 log
+- 12/08 範本強化 ④（#40）：tauri-specta，121 個指令和 3 個事件的前端型別由 Rust 產生到 `src/ipc/bindings.ts`（`pnpm bindings`，`bindings_are_fresh` 擋過期），刪手寫的 `api.ts`；固定值的欄位改 Rust enum（`RefKind`、`DirState`、`CheckState`、`MergeWay`），u64 欄位以 `number` 匯出、參數用 `ipc::JsNumber`
 - 啟動：在本目錄 `pnpm tauri dev`
 
 ## 下一階段

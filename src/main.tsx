@@ -24,11 +24,11 @@ import "./styles/ignore.css";
 import "./styles/organize.css";
 import App from "./App";
 import { migrateKeys } from "./storage";
-import { api } from "./ipc/api";
+import { commands } from "./ipc/bindings";
 import { describeUncaught, type Uncaught } from "./uncaught";
 
 const report = (event: Uncaught) => {
-  api.reportFrontendError(describeUncaught(event)).catch(() => {});
+  commands.reportFrontendError(describeUncaught(event)).catch(() => {});
 };
 window.addEventListener("error", report);
 window.addEventListener("unhandledrejection", report);
