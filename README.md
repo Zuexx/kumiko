@@ -6,7 +6,7 @@
 
 提交圖、逐行暫存、衝突編輯、拖放合併、PR 審查，一個視窗就能做完。
 
-![版本](https://img.shields.io/badge/版本-0.1.0--beta.2-6f42c1)
+![版本](https://img.shields.io/github/v/release/Zuexx/kumiko?include_prereleases&label=版本&color=6f42c1)
 ![平台](https://img.shields.io/badge/平台-macOS%20%7C%20Windows-444)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db)
 ![React](https://img.shields.io/badge/React-19-61dafb)
@@ -33,7 +33,7 @@
 - **檔案右鍵**：開啟檔案、在檔案總管中顯示、複製路徑、看檔案歷史、加入忽略清單、捨棄改動。
 
 ### 分支與合併
-- **拖放合併**：把分支拖到另一條上，選合併、變基或快轉。
+- **拖放合併**：把分支拖到另一條上合併；能快轉就直接快轉，也可以勾選「仍產生一筆合併提交」。重定基底還沒做。
 - **衝突編輯器**：左右兩邊加結果三欄，一塊一塊選要哪一邊，也可以直接手改。
 - **分支與標籤**：建立、改名、刪除、推送；提交右鍵可以挑揀（cherry-pick）、還原、重設。
 - **復原上一步**：合併、重設、刪分支等動作都能按一下復原。
