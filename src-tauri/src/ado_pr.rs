@@ -14,7 +14,7 @@ const BUILD_TYPE: &str = "0609b952-1397-4640-95ec-e00a01b2c241";
 const MERGE_STRATEGY_TYPE: &str = "fa4e907d-c16b-4a4c-9dfa-4916e5d171ab";
 const LIST_LIMIT: usize = 50;
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 pub struct AdoVote {
     pub person: Person,
     pub id: String,
@@ -22,7 +22,7 @@ pub struct AdoVote {
     pub required: bool,
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 pub struct AdoPolicy {
     pub name: String,
     pub kind: PolicyKind,
@@ -31,7 +31,7 @@ pub struct AdoPolicy {
     pub url: Option<String>,
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum PolicyKind {
     Reviewers,
@@ -39,7 +39,7 @@ pub enum PolicyKind {
     Other,
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum PolicyState {
     Ok,
@@ -59,21 +59,21 @@ impl PolicyState {
     }
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ThreadStatus {
     Active,
     Resolved,
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum LineSide {
     New,
     Old,
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AdoPrInfo {
     pub votes: Vec<AdoVote>,
@@ -84,16 +84,18 @@ pub struct AdoPrInfo {
     pub source_commit: String,
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 pub struct ThreadComment {
+    #[specta(type = specta_typescript::Number)]
     pub id: u64,
     pub author: Person,
     pub body: String,
     pub at: String,
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 pub struct PrThread {
+    #[specta(type = specta_typescript::Number)]
     pub id: u64,
     pub status: ThreadStatus,
     pub system: bool,
@@ -499,7 +501,7 @@ pub fn files_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, number:
 pub fn unsupported() -> &'static str { tr!("Azure DevOps 不支援這個操作", "Azure DevOps doesn't support this action") }
 pub fn no_auto() -> &'static str { tr!("Azure DevOps 的自動完成還不支援", "Azure DevOps auto-complete isn't supported yet") }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 pub struct PersonHit {
     pub id: String,
     pub name: String,
