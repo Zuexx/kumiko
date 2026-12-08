@@ -19,7 +19,7 @@ export default async ({ s, shot, open, fake, log }: Ctx) => {
   await fake("forge_repo", { kind: "ok", repo: { host: "github.com", owner: "kumiko", name: "avatar", defaultBranch: "main", mergeWays: ["merge"], autoMerge: false, viewer: "me" } });
   await fake("pr_list", [
     pr(1, "Azure 頭像", "ado-user", "ado:https://dev.azure.invalid/avatar/1"),
-    pr(2, "壞掉的頭像", "broken", "http://127.0.0.1:9/avatar.png"),
+    pr(2, "壞掉的頭像", "broken", "/no-such-avatar.png"),
     pr(3, "沒有頭像", "plain", ""),
   ]);
   await fake("ado_avatar", DOT);

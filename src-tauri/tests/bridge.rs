@@ -456,3 +456,35 @@ fn git_ignores_the_machines_system_config() {
     assert!(trace.contains("fetch"), "{trace}");
     assert!(!trace.contains("credential"), "{trace}");
 }
+
+fn directives(policy: &str) -> std::collections::BTreeMap<String, Vec<String>> {
+    policy
+        .split(';')
+        .filter_map(|d| {
+            let mut tokens = d.split_whitespace();
+            Some((tokens.next()?.to_string(), tokens.map(str::to_string).collect()))
+        })
+        .collect()
+}
+
+#[test]
+fn html_carries_the_app_csp_so_browser_e2e_hits_the_same_blocks_as_the_app() {
+    let b = Bridge::start();
+    let c = Bridge::client();
+    let page = c.get(format!("{}/", b.base)).send().unwrap();
+    let sent = directives(page.headers()["content-security-policy"].to_str().unwrap());
+    let csp = kumiko_lib::context::<tauri::test::MockRuntime>().config().app.security.csp.clone().expect("tauri.conf.json sets a csp");
+    let configured: std::collections::HashMap<String, tauri::utils::config::CspDirectiveSources> = csp.into();
+    let configured: std::collections::BTreeMap<String, Vec<String>> = configured.into_iter().map(|(k, v)| (k, v.into())).collect();
+    assert_eq!(sent.keys().collect::<Vec<_>>(), configured.keys().collect::<Vec<_>>());
+    for (name, sources) in &configured {
+        let mut want = sources.clone();
+        if name == "connect-src" && !want.iter().any(|s| s == "'self'") {
+            want.insert(0, "'self'".into());
+        }
+        assert_eq!(sent[name], want, "{name}");
+    }
+    assert!(sent["connect-src"].iter().any(|s| s == "'self'"), "bridge /invoke and /events need connect-src 'self'");
+    let script = c.get(format!("{}/assets/app.js", b.base)).send().unwrap();
+    assert!(script.headers().get("content-security-policy").is_none());
+}
