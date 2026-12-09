@@ -83,3 +83,9 @@ fn rewrite_decodes_encoded_names() {
     let out = rewrite_urls(manifest, &assets);
     assert_eq!(out["platforms"]["darwin-x86_64"]["url"], "https://api.github.com/repos/Zuexx/kumiko/releases/assets/12");
 }
+
+#[test]
+fn update_download_has_a_tls_provider_even_though_we_skip_the_updaters_check() {
+    install_tls_provider_that_restore_update_skips();
+    assert!(rustls::crypto::CryptoProvider::get_default().is_some());
+}
