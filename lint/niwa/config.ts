@@ -43,7 +43,7 @@ function ipcRules(generated: boolean) {
 export function niwaConfig(repoRoot: string) {
   return [
   {
-    ignores: ["**/node_modules/**", "**/dist/**", "**/target/**", "src-tauri/gen/**", ".claude/**"],
+    ignores: ["**/node_modules/**", "**/dist/**", "**/target/**", "src-tauri/gen/**", ".claude/**", "**/.astro/**"],
   },
   {
     linterOptions: { noInlineConfig: true },
