@@ -30,7 +30,9 @@ export type CommentLint = {
 
 type Suppressions = Record<string, { count: number }>;
 
-const SKIPPED_DIRS = new Set(["target", "gen", "node_modules"]);
+const SKIPPED_DIRS = new Set(["target", "gen", "node_modules", "dist", "design"]);
+const isSkippedDir = (name: string) => SKIPPED_DIRS.has(name) || name.startsWith(".");
+export const REPO_ROOT = ".";
 const FLAGS = new Set(["--suppress-all", "--prune-suppressions", "--pass-on-unpruned-suppressions"]);
 
 export const GENERATED_HEADER = /^(\/\/|\/\*)\s*@generated\b[^\n]*$/;
@@ -49,9 +51,9 @@ function scannedFiles(root: string, lint: CommentLint): string[] {
   const found: string[] = [];
   const walk = (relative: string) => {
     for (const entry of readdirSync(path.join(root, relative), { withFileTypes: true })) {
-      const child = `${relative}/${entry.name}`;
+      const child = relative === REPO_ROOT ? entry.name : `${relative}/${entry.name}`;
       if (entry.isDirectory()) {
-        if (!SKIPPED_DIRS.has(entry.name)) walk(child);
+        if (!isSkippedDir(entry.name)) walk(child);
       } else if (entry.isFile() && entry.name.endsWith(lint.extension)) {
         found.push(child);
       }
