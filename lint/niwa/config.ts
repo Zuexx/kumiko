@@ -6,7 +6,7 @@ import path from "node:path";
 import niwa from "./plugin.ts";
 import { GENERATED_BINDINGS } from "./rules/invoke-only-in-generated.ts";
 
-const TS_FILES = ["**/*.{ts,tsx,mts,cts}"];
+const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 const SRC_FILES = ["src/**/*.{ts,tsx}"];
 const E2E_FLOW_FILES = ["e2e/flows/**/*.ts"];
 
@@ -43,13 +43,13 @@ function ipcRules(generated: boolean) {
 export function niwaConfig(repoRoot: string) {
   return [
   {
-    ignores: ["**/node_modules/**", "**/dist/**", "**/target/**", "src-tauri/gen/**", ".claude/**", "**/.astro/**"],
+    ignores: ["**/node_modules/**", "**/dist/**", "**/target/**", "src-tauri/gen/**", ".claude/**", "**/.astro/**", "design/**"],
   },
   {
     linterOptions: { noInlineConfig: true },
   },
   {
-    files: TS_FILES,
+    files: SCRIPT_FILES,
     languageOptions: { parser: tseslint.parser },
     plugins: { niwa, "react-hooks": reactHooks },
     rules: {
