@@ -62,6 +62,10 @@ pub struct UpdateInfo {
     pub notes: Option<String>,
 }
 
+pub fn install_tls_provider_that_restore_update_skips() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 fn pending() -> &'static Mutex<Option<Update>> {
     static P: Mutex<Option<Update>> = Mutex::new(None);
     &P
@@ -132,6 +136,7 @@ pub async fn update_check<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result
 #[specta::specta]
 pub async fn update_install<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
     let update = pending().lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or("UPDATE_NONE")?;
+    install_tls_provider_that_restore_update_skips();
     let mut done = 0u64;
     let a = app.clone();
     update
