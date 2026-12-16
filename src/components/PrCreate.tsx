@@ -4,7 +4,8 @@ import type { LocalCommit, PersonHit, PrSummary, Refs } from "../ipc/types";
 import { useDebouncedLoad } from "../hooks/useDebounced";
 import { useLoad } from "../hooks/useLoad";
 import { adoErrText } from "../accounts";
-import { defaultTitle, needsPush, prNum } from "../pr";
+import { defaultTitle, needsPush } from "../pr";
+import { caps, connectedProvider, prNum } from "../prCaps";
 import type { Connected } from "../hooks/usePullRequests";
 import { tr } from "../i18n";
 
@@ -22,7 +23,8 @@ interface Props {
 
 export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, onCreated, onCancel }: Props) {
   const repo = forge.repo;
-  const ado = forge.kind === "ado";
+  const provider = connectedProvider(forge);
+  const cap = caps[provider];
   const locals = refs.refs.filter((r) => r.kind === "local").map((r) => r.name).sort();
   const remote = refs.remotes.includes("origin") ? "origin" : refs.remotes[0];
   const bases = useMemo(() => {
@@ -50,7 +52,7 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
   const [reviewers, setReviewers] = useState<PersonHit[]>([]);
   const [q, setQ] = useState("");
   const query = q.trim();
-  const people = useDebouncedLoad(ado && query ? `${root}\n${query}` : null, 300, () => commands.prSearchPeople(root, query));
+  const people = useDebouncedLoad(cap.reviewerSearch && query ? `${root}\n${query}` : null, 300, () => commands.prSearchPeople(root, query));
   const hits = people.data;
   const hitErr = people.err !== null ? adoErrText(people.err) : null;
   const pick = (h: PersonHit) => {
@@ -63,7 +65,7 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
   const dup = existing(head);
   const problem = !head ? tr("選一個來源分支")
     : head === base ? tr("來源和目標是同一個分支")
-    : dup ? tr("這個分支已經有 {v}", { v: prNum(dup.number, ado) })
+    : dup ? tr("這個分支已經有 {v}", { v: prNum(dup.number, provider) })
     : commits && commits.length === 0 ? tr("{head} 沒有 {base} 以外的新提交", { head, base })
     : !title.trim() ? tr("填寫標題") : null;
 
@@ -83,12 +85,12 @@ export function PrCreate({ root, forge, refs, initialHead, existing, busy, run, 
             <span className="arrow">{tr("→ 合併到 →")}</span>
             <select value={base} onChange={(e) => setBase(e.target.value)}>{bases.map((b) => <option key={b}>{b}</option>)}</select>
           </div>
-          {push && head && <div className="note">{tr("分支還沒推送到 {host}（或有新提交沒推送），建立時會先推送到 {remote}/{head}。", { host: ado ? "Azure DevOps" : "GitHub", remote, head })}</div>}
+          {push && head && <div className="note">{tr("分支還沒推送到 {host}（或有新提交沒推送），建立時會先推送到 {remote}/{head}。", { host: cap.name, remote, head })}</div>}
           <label><div className="lbl">{tr("標題")}</div>
             <input type="text" value={title} spellCheck={false} onChange={(e) => { setTitle(e.target.value); setTitleTouched(true); }} /></label>
           <label><div className="lbl">{tr("說明")}</div>
             <textarea value={body} spellCheck={false} onChange={(e) => setBodyEdit(e.target.value)} placeholder={tr("說明這個 PR 改了什麼（可用 Markdown）")} /></label>
-          {ado && (
+          {cap.reviewerSearch && (
             <div className="pc-rvw">
               <div className="lbl">{tr("審查者")}</div>
               {reviewers.length > 0 && <div className="pc-chips">{reviewers.map((r) => (

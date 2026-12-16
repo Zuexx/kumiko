@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GhRepo, PrDetail, PrSummary, Ref } from "./ipc/types";
 import {
   checkoutToast, checkSummary, defaultTitle, duration, failedRunIds, forgeHint, loadMergeWay, loadPrView, MERGE_WAYS, mergeState, needsPush,
-  prByBranch, prNum, reviewLabel, saveMergeWay, savePrView, timeline,
+  prByBranch, reviewLabel, saveMergeWay, savePrView, timeline,
 } from "./pr";
 
 const kv = (init: Record<string, string> = {}) => {
@@ -117,8 +117,8 @@ describe("timeline", () => {
   });
   it("Azure DevOps 的討論串依第一則留言時間排入；system 串是事件", () => {
     const tc = (at: string) => ({ id: 1, author: p, body: "b", at });
-    const th = (id: number, system: boolean, at: string) => ({ id, status: "active" as const, system, path: null, side: null, start: null, end: null, comments: [tc(at)] });
-    const items = timeline({ ...d, threads: [th(1, false, "2026-10-27T02:30:00Z"), th(2, true, "2026-10-27T05:00:00Z")] });
+    const th = (id: string, system: boolean, at: string) => ({ id, status: "active" as const, system, path: null, side: null, start: null, end: null, comments: [tc(at)] });
+    const items = timeline({ ...d, threads: [th("1", false, "2026-10-27T02:30:00Z"), th("2", true, "2026-10-27T05:00:00Z")] });
     expect(items.map((x) => x.kind)).toEqual(["inline", "thread", "comment", "review", "event"]);
   });
 });
@@ -149,13 +149,6 @@ describe("duration 與 failedRunIds", () => {
       { name: "c", state: "ok", startedAt: null, completedAt: null, url: null, runId: 2 },
       { name: "d", state: "bad", startedAt: null, completedAt: null, url: null, runId: null },
     ])).toEqual([1]);
-  });
-});
-
-describe("prNum", () => {
-  it("GitHub 用 #，Azure DevOps 用 !", () => {
-    expect(prNum(42, false)).toBe("#42");
-    expect(prNum(482, true)).toBe("!482");
   });
 });
 

@@ -109,7 +109,7 @@ export default async ({ s, shot, open, prefs, fake, log }: Ctx) => {
   expect(await s.find(".prframe-a"), null, "PR 回到清單也不會自己打開");
   log("開著的 PR 從清單消失：詳細頁關掉，之後回到清單也不會再打開");
 
-  const thread = { id: 7, status: "active", system: false, path: "src/a.ts", side: "new", start: 90, end: 90, comments: [{ id: 1, author: me, body: "這行要改", at: AT }] };
+  const thread = { id: "7", status: "active", system: false, path: "src/a.ts", side: "new", start: 90, end: 90, comments: [{ id: 1, author: me, body: "這行要改", at: AT }] };
   const ado = { votes: [], myVote: 0, policies: [], mergeWays: ["merge"], conflicts: false, sourceCommit: "abc" };
   await fake("forge_repo", adoRepo("pr-detail"));
   await fake("pr_list", [pr(5, "ADO PR", { ado })]);

@@ -1,0 +1,102 @@
+{
+  "id": 7,
+  "iid": 1,
+  "project_id": 4,
+  "title": "改問候",
+  "description": "## 內容\n- 改第二行\n- 加 hello.txt",
+  "state": "opened",
+  "created_at": "2026-12-16T11:27:17.403Z",
+  "updated_at": "2026-12-16T11:27:25.081Z",
+  "merged_by": null,
+  "merge_user": null,
+  "merged_at": null,
+  "closed_by": null,
+  "closed_at": null,
+  "target_branch": "main",
+  "source_branch": "feature/greet",
+  "user_notes_count": 7,
+  "upvotes": 0,
+  "downvotes": 0,
+  "author": {
+    "id": 2,
+    "username": "alice",
+    "public_email": null,
+    "name": "Alice Chen",
+    "state": "active",
+    "locked": false,
+    "avatar_url": "https://www.gravatar.com/avatar/69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad?s=80&d=identicon",
+    "web_url": "http://localhost:8929/alice",
+    "bot": false
+  },
+  "assignees": [],
+  "assignee": null,
+  "reviewers": [
+    {
+      "id": 3,
+      "username": "bob",
+      "public_email": null,
+      "name": "Bob Lin",
+      "state": "active",
+      "locked": false,
+      "avatar_url": "https://www.gravatar.com/avatar/25a2a844fdd9d5ab5129dc7a3d44b9539f7ce78441fe54425ad5cee3a67cd217?s=80&d=identicon",
+      "web_url": "http://localhost:8929/bob"
+    }
+  ],
+  "source_project_id": 4,
+  "target_project_id": 4,
+  "labels": [],
+  "draft": false,
+  "imported": false,
+  "imported_from": "none",
+  "work_in_progress": false,
+  "milestone": null,
+  "merge_when_pipeline_succeeds": false,
+  "merge_status": "can_be_merged",
+  "detailed_merge_status": "discussions_not_resolved",
+  "merge_after": null,
+  "sha": "3fa62d895b213e71a7caaa57aadcf8a500572f6f",
+  "merge_commit_sha": null,
+  "squash_commit_sha": null,
+  "discussion_locked": null,
+  "should_remove_source_branch": null,
+  "force_remove_source_branch": true,
+  "prepared_at": "2026-12-16T11:27:25.030Z",
+  "reference": "!1",
+  "references": {
+    "short": "!1",
+    "relative": "!1",
+    "full": "acme/platform/web!1"
+  },
+  "web_url": "http://localhost:8929/acme/platform/web/-/merge_requests/1",
+  "time_stats": {
+    "time_estimate": 0,
+    "total_time_spent": 0,
+    "human_time_estimate": null,
+    "human_total_time_spent": null
+  },
+  "squash": false,
+  "squash_on_merge": false,
+  "task_completion_status": {
+    "count": 0,
+    "completed_count": 0
+  },
+  "has_conflicts": false,
+  "blocking_discussions_resolved": false,
+  "subscribed": true,
+  "changes_count": "2",
+  "latest_build_started_at": null,
+  "latest_build_finished_at": null,
+  "first_deployed_to_production_at": null,
+  "pipeline": null,
+  "head_pipeline": null,
+  "diff_refs": {
+    "base_sha": "be27e053e15c005b637379d2d871a99cd655c716",
+    "head_sha": "3fa62d895b213e71a7caaa57aadcf8a500572f6f",
+    "start_sha": "fd980e37df795266998c45350348d6c49af87d22"
+  },
+  "merge_error": null,
+  "first_contribution": true,
+  "user": {
+    "can_merge": true
+  }
+}

@@ -627,28 +627,67 @@ mod route {
         }
     }
 
+    fn fake_ado_http(org: &str) -> Result<Box<dyn crate::ado_http::Http>, String> {
+        assert_eq!(org, "contoso");
+        Ok(Box::new(crate::accounts_tests::FakeHttp::new(&[])))
+    }
+
+    fn route_with<T>(dir: &std::path::Path, s: &MemSecrets, repo: &str, calls: ForgeCalls<'_, T>) -> Result<T, String> {
+        route(dir, s, &FakeCli::default(), &Seq::new(vec![]), &fake_ado_http, repo, calls)
+    }
+
     fn run_route(dir: &std::path::Path, s: &MemSecrets, repo: &str, api_result: Result<u8, String>, hits: &WhichRouteRan) -> Result<u8, String> {
-        let http = Seq::new(vec![]);
-        route(
+        route_with(
             dir,
             s,
-            &FakeCli::default(),
-            &http,
             repo,
-            |_| {
-                hits.hit("ado");
-                Ok(1)
-            },
-            |_, token, id| {
-                assert_eq!((token, id.owner.as_str(), id.name.as_str()), ("tok-a", "Zuexx", "kumiko"));
-                hits.hit("api");
-                api_result
-            },
-            || {
-                hits.hit("gh");
-                Ok(3)
-            },
+            ForgeCalls::new()
+                .ado(|_, id, _| {
+                    assert_eq!((id.org.as_str(), id.repo.as_str()), ("contoso", "web"));
+                    hits.hit("ado");
+                    Ok(1)
+                })
+                .api(|_, token, id| {
+                    assert_eq!((token, id.owner.as_str(), id.name.as_str()), ("tok-a", "Zuexx", "kumiko"));
+                    hits.hit("api");
+                    api_result
+                })
+                .gh(|| {
+                    hits.hit("gh");
+                    Ok(3)
+                }),
         )
+    }
+
+    #[test]
+    fn forge_calls_left_out_are_unsupported_on_ado() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://dev.azure.com/contoso/Shop%20Web/_git/web");
+        let dir = tmp("route-ado-unsupported");
+        let hits = WhichRouteRan::default();
+        let calls = ForgeCalls::<u8>::new().api(|_, _, _| { hits.hit("api"); Ok(2) }).gh(|| { hits.hit("gh"); Ok(3) });
+        assert_eq!(route_with(&dir, &MemSecrets::default(), &r, calls), Err(ado_pr::unsupported().to_string()));
+        assert!(hits.list().is_empty());
+    }
+
+    #[test]
+    fn forge_calls_with_only_ado_refuse_github_without_reading_github_accounts() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
+        let dir = tmp("route-gh-unsupported");
+        write_accounts(&dir, "a", &[("a", "kumiko")]);
+        let hits = WhichRouteRan::default();
+        let calls = ForgeCalls::<u8>::new().ado(|_, _, _| { hits.hit("ado"); Ok(1) });
+        assert_eq!(route_with(&dir, &MemSecrets::default(), &r, calls), Err(not_ado().to_string()));
+        assert!(hits.list().is_empty());
+    }
+
+    #[test]
+    fn forge_calls_without_cli_refuse_when_route_picks_gh() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
+        let calls = ForgeCalls::<u8>::new().api(|_, _, _| Ok(2));
+        assert!(route_with(&tmp("route-no-cli"), &MemSecrets::default(), &r, calls).is_err());
     }
 
     #[test]

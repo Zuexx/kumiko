@@ -1,7 +1,8 @@
 import { memo, useRef, useState, type ReactNode } from "react";
 import type { Commit, PrSummary, Stash } from "../ipc/types";
 import { stashLabel } from "../stash";
-import { checkSummary, CK_ICON, prNum } from "../pr";
+import { checkSummary, CK_ICON } from "../pr";
+import { prNum, prProvider } from "../prCaps";
 import { edgeLit, type RowLayout } from "../graph";
 import { alpha, hue, initials, relTime, type GraphTheme } from "../themes";
 import { IcHead, IcLocal, IcRemote, IcTag } from "./icons";
@@ -177,9 +178,9 @@ export const CommitGraph = memo(function CommitGraph(props: Props) {
             if (!pr) return null;
             const st = checkSummary(pr.checks).state;
             return (
-              <span className={`prbadge ${st}`} title={`${prNum(pr.number, !!pr.ado)} ${pr.title}`}
+              <span className={`prbadge ${st}`} title={`${prNum(pr.number, prProvider(pr))} ${pr.title}`}
                 onMouseDown={(e) => e.stopPropagation()} onClick={() => props.onPr?.(pr.number)}>
-                {prNum(pr.number, !!pr.ado)}{st !== "none" && <i>{CK_ICON[st]}</i>}
+                {prNum(pr.number, prProvider(pr))}{st !== "none" && <i>{CK_ICON[st]}</i>}
               </span>
             );
           })()}

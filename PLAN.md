@@ -66,6 +66,8 @@
 - 12/08 範本強化 ④（#40）：tauri-specta，121 個指令和 3 個事件的前端型別由 Rust 產生到 `src/ipc/bindings.ts`（`pnpm bindings`，`bindings_are_fresh` 擋過期），刪手寫的 `api.ts`；固定值的欄位改 Rust enum（`RefKind`、`DirState`、`CheckState`、`MergeWay`），u64 欄位以 `number` 匯出、參數用 `ipc::JsNumber`
 - 12/08 ④ 遷移前手寫型別比對（`c5294aa:src/ipc/api.ts` 對 `bindings.ts`，用 tsc 逐型別、逐指令比）：找到 0 個實際 bug。120 個指令名稱、參數鍵全同（只有改名的 `new`→`newName`、`private`→`isPrivate`）；49 個指令手寫 `void`、Rust 回 `null`（無害）；`PrSummary.reviewDecision` 手寫成三值聯集、Rust 是 `Option<String>` 原樣轉送 GitHub 的值，GitHub 這個 enum 剛好就這三個值，前端用 `===` 比對，沒對上就不顯示標籤；輸入型別（`WorktreeAdd`、`InitOpts`、`BranchDeletion`）手寫的都能被 Rust 接受。結論：④ 的價值在之後改 Rust 時擋住不一致，不是修了既有錯誤
 - 啟動：在本目錄 `pnpm tauri dev`
+- 12/16 GitLab：user 決定做（公司自架 GitLab 19.6 CE，只能內網／VPN；user 的 Mac 連不到公司，最後在公司 Windows 筆電驗收）。Bitbucket 永遠不做。規格、計畫、本機 GitLab CE 19.6.4（colima＋Docker）測試環境與 fixture 在 feat/gitlab；分四個 PR 做
+- 12/16 GitLab PR ①（抽象整理，行為不變）：帳號 `AccountService` enum、`pr_thread.rs`（`PrThread.id` 改字串）、`ForgeCalls`、前端 `src/prCaps.ts`；`forge(dir, repo)` 延到 ②（① 沒有地方用到 dir）
 
 ## 下一階段
 1. ~~欄寬可拖曳~~、~~刪除分支~~、~~歡迎頁美化~~（10/26 完成）
@@ -103,7 +105,7 @@
 
 設定與帳號（10/29 user 提出）
 25. ~~獨立的設定頁面~~（10/29 完成）
-26. Git 帳號整合：~~GitHub~~（10/29 完成帳號；10/30 PR 改用 Kumiko 帳號直接呼叫 API，gh 只當沒有帳號時的備用）、~~Azure DevOps~~（10/29 完成）、Bitbucket、GitLab（10/31 user 決定不做）
+26. Git 帳號整合：~~GitHub~~（10/29 完成帳號；10/30 PR 改用 Kumiko 帳號直接呼叫 API，gh 只當沒有帳號時的備用）、~~Azure DevOps~~（10/29 完成）、GitLab（12/16 user 改成要做：公司自架 19.6 CE；規格 docs/specs/2026-12-16-gitlab-design.md、計畫 docs/plans/2026-12-16-gitlab.md）、~~Bitbucket~~（12/16 user 決定永遠不做）
 
 上線
 23. ~~★ 打包安裝檔、程式圖示（Windows 與 macOS）~~（10/30 完成，第一版 v0.1.0-beta.1）

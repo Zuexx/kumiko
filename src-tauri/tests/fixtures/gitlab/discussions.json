@@ -1,0 +1,418 @@
+[
+  {
+    "id": "78672ec06d43f04b86662c49cc14e4e46d469a8a",
+    "individual_note": true,
+    "resolvable": false,
+    "notes": [
+      {
+        "id": 12,
+        "type": null,
+        "body": "requested review from @bob",
+        "author": {
+          "id": 2,
+          "username": "alice",
+          "public_email": null,
+          "name": "Alice Chen",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad?s=80&d=identicon",
+          "web_url": "http://localhost:8929/alice"
+        },
+        "created_at": "2026-12-16T11:27:17.484Z",
+        "updated_at": "2026-12-16T11:27:17.486Z",
+        "system": true,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "resolvable": false,
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      }
+    ]
+  },
+  {
+    "id": "81379bb0699e21a9cedb9e41673c7b330f822e50",
+    "individual_note": true,
+    "resolvable": false,
+    "notes": [
+      {
+        "id": 13,
+        "type": null,
+        "body": "一般留言：請幫忙看",
+        "author": {
+          "id": 2,
+          "username": "alice",
+          "public_email": null,
+          "name": "Alice Chen",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad?s=80&d=identicon",
+          "web_url": "http://localhost:8929/alice"
+        },
+        "created_at": "2026-12-16T11:27:21.540Z",
+        "updated_at": "2026-12-16T11:27:21.540Z",
+        "system": false,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "resolvable": false,
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      }
+    ]
+  },
+  {
+    "id": "64d88775c525d277d75dda740b683bd844fa1399",
+    "individual_note": false,
+    "resolvable": true,
+    "resolved": false,
+    "notes": [
+      {
+        "id": 14,
+        "type": "DiffNote",
+        "body": "新增的這行要大寫嗎？",
+        "author": {
+          "id": 3,
+          "username": "bob",
+          "public_email": null,
+          "name": "Bob Lin",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/25a2a844fdd9d5ab5129dc7a3d44b9539f7ce78441fe54425ad5cee3a67cd217?s=80&d=identicon",
+          "web_url": "http://localhost:8929/bob"
+        },
+        "created_at": "2026-12-16T11:27:21.987Z",
+        "updated_at": "2026-12-16T11:27:21.987Z",
+        "system": false,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "commit_id": null,
+        "position": {
+          "base_sha": "be27e053e15c005b637379d2d871a99cd655c716",
+          "start_sha": "fd980e37df795266998c45350348d6c49af87d22",
+          "head_sha": "3fa62d895b213e71a7caaa57aadcf8a500572f6f",
+          "old_path": "app.txt",
+          "new_path": "app.txt",
+          "position_type": "text",
+          "old_line": null,
+          "new_line": 6,
+          "line_range": null
+        },
+        "resolvable": true,
+        "resolved": false,
+        "resolved_by": null,
+        "resolved_at": null,
+        "suggestions": [],
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      },
+      {
+        "id": 18,
+        "type": "DiffNote",
+        "body": "不用，維持原樣",
+        "author": {
+          "id": 2,
+          "username": "alice",
+          "public_email": null,
+          "name": "Alice Chen",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad?s=80&d=identicon",
+          "web_url": "http://localhost:8929/alice"
+        },
+        "created_at": "2026-12-16T11:27:24.232Z",
+        "updated_at": "2026-12-16T11:27:24.232Z",
+        "system": false,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "commit_id": null,
+        "position": {
+          "base_sha": "be27e053e15c005b637379d2d871a99cd655c716",
+          "start_sha": "fd980e37df795266998c45350348d6c49af87d22",
+          "head_sha": "3fa62d895b213e71a7caaa57aadcf8a500572f6f",
+          "old_path": "app.txt",
+          "new_path": "app.txt",
+          "position_type": "text",
+          "old_line": null,
+          "new_line": 6,
+          "line_range": null
+        },
+        "resolvable": true,
+        "resolved": false,
+        "resolved_by": null,
+        "resolved_at": null,
+        "suggestions": [],
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      }
+    ]
+  },
+  {
+    "id": "58b095791f75122abff54ad654ae55c685a04490",
+    "individual_note": false,
+    "resolvable": true,
+    "resolved": false,
+    "notes": [
+      {
+        "id": 15,
+        "type": "DiffNote",
+        "body": "刪掉的這行是故意的？",
+        "author": {
+          "id": 3,
+          "username": "bob",
+          "public_email": null,
+          "name": "Bob Lin",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/25a2a844fdd9d5ab5129dc7a3d44b9539f7ce78441fe54425ad5cee3a67cd217?s=80&d=identicon",
+          "web_url": "http://localhost:8929/bob"
+        },
+        "created_at": "2026-12-16T11:27:22.535Z",
+        "updated_at": "2026-12-16T11:27:22.535Z",
+        "system": false,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "commit_id": null,
+        "position": {
+          "base_sha": "be27e053e15c005b637379d2d871a99cd655c716",
+          "start_sha": "fd980e37df795266998c45350348d6c49af87d22",
+          "head_sha": "3fa62d895b213e71a7caaa57aadcf8a500572f6f",
+          "old_path": "app.txt",
+          "new_path": "app.txt",
+          "position_type": "text",
+          "old_line": 8,
+          "new_line": null,
+          "line_range": null
+        },
+        "resolvable": true,
+        "resolved": false,
+        "resolved_by": null,
+        "resolved_at": null,
+        "suggestions": [],
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      }
+    ]
+  },
+  {
+    "id": "657e008d8997153cdc0e97d81b83e90b650c73b4",
+    "individual_note": false,
+    "resolvable": true,
+    "resolved": false,
+    "notes": [
+      {
+        "id": 16,
+        "type": "DiffNote",
+        "body": "前後文的行也能留言",
+        "author": {
+          "id": 3,
+          "username": "bob",
+          "public_email": null,
+          "name": "Bob Lin",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/25a2a844fdd9d5ab5129dc7a3d44b9539f7ce78441fe54425ad5cee3a67cd217?s=80&d=identicon",
+          "web_url": "http://localhost:8929/bob"
+        },
+        "created_at": "2026-12-16T11:27:23.050Z",
+        "updated_at": "2026-12-16T11:27:23.050Z",
+        "system": false,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "commit_id": null,
+        "position": {
+          "base_sha": "be27e053e15c005b637379d2d871a99cd655c716",
+          "start_sha": "fd980e37df795266998c45350348d6c49af87d22",
+          "head_sha": "3fa62d895b213e71a7caaa57aadcf8a500572f6f",
+          "old_path": "app.txt",
+          "new_path": "app.txt",
+          "position_type": "text",
+          "old_line": 7,
+          "new_line": 7,
+          "line_range": null
+        },
+        "resolvable": true,
+        "resolved": false,
+        "resolved_by": null,
+        "resolved_at": null,
+        "suggestions": [],
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      }
+    ]
+  },
+  {
+    "id": "92461d6270eec58e51d7eb5135a9a455fd8b4a1c",
+    "individual_note": false,
+    "resolvable": true,
+    "resolved": false,
+    "notes": [
+      {
+        "id": 17,
+        "type": "DiffNote",
+        "body": "多行留言",
+        "author": {
+          "id": 3,
+          "username": "bob",
+          "public_email": null,
+          "name": "Bob Lin",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/25a2a844fdd9d5ab5129dc7a3d44b9539f7ce78441fe54425ad5cee3a67cd217?s=80&d=identicon",
+          "web_url": "http://localhost:8929/bob"
+        },
+        "created_at": "2026-12-16T11:27:23.808Z",
+        "updated_at": "2026-12-16T11:27:23.808Z",
+        "system": false,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "commit_id": null,
+        "position": {
+          "base_sha": "be27e053e15c005b637379d2d871a99cd655c716",
+          "start_sha": "fd980e37df795266998c45350348d6c49af87d22",
+          "head_sha": "3fa62d895b213e71a7caaa57aadcf8a500572f6f",
+          "old_path": "hello.txt",
+          "new_path": "hello.txt",
+          "position_type": "text",
+          "old_line": null,
+          "new_line": 2,
+          "line_range": {
+            "start": {
+              "line_code": "",
+              "type": "new",
+              "new_line": 1
+            },
+            "end": {
+              "line_code": "",
+              "type": "new",
+              "new_line": 2
+            }
+          }
+        },
+        "resolvable": true,
+        "resolved": false,
+        "resolved_by": null,
+        "resolved_at": null,
+        "suggestions": [],
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      }
+    ]
+  },
+  {
+    "id": "2ec60cf96766d0cef20d9508ebcd51a77710fa2f",
+    "individual_note": false,
+    "resolvable": true,
+    "resolved": true,
+    "notes": [
+      {
+        "id": 19,
+        "type": "DiscussionNote",
+        "body": "這串會被標成已解決",
+        "author": {
+          "id": 3,
+          "username": "bob",
+          "public_email": null,
+          "name": "Bob Lin",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/25a2a844fdd9d5ab5129dc7a3d44b9539f7ce78441fe54425ad5cee3a67cd217?s=80&d=identicon",
+          "web_url": "http://localhost:8929/bob"
+        },
+        "created_at": "2026-12-16T11:27:24.727Z",
+        "updated_at": "2026-12-16T11:27:25.113Z",
+        "system": false,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "resolvable": true,
+        "resolved": true,
+        "resolved_by": {
+          "id": 2,
+          "username": "alice",
+          "public_email": null,
+          "name": "Alice Chen",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad?s=80&d=identicon",
+          "web_url": "http://localhost:8929/alice"
+        },
+        "resolved_at": "2026-12-16T11:27:25.113Z",
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      }
+    ]
+  },
+  {
+    "id": "a6e0835a6018a9db839e079244bb185850dcd7b2",
+    "individual_note": true,
+    "resolvable": false,
+    "notes": [
+      {
+        "id": 20,
+        "type": null,
+        "body": "approved this merge request",
+        "author": {
+          "id": 3,
+          "username": "bob",
+          "public_email": null,
+          "name": "Bob Lin",
+          "state": "active",
+          "locked": false,
+          "avatar_url": "https://www.gravatar.com/avatar/25a2a844fdd9d5ab5129dc7a3d44b9539f7ce78441fe54425ad5cee3a67cd217?s=80&d=identicon",
+          "web_url": "http://localhost:8929/bob"
+        },
+        "created_at": "2026-12-16T11:27:32.182Z",
+        "updated_at": "2026-12-16T11:27:32.190Z",
+        "system": true,
+        "noteable_id": 7,
+        "noteable_type": "MergeRequest",
+        "project_id": 4,
+        "resolvable": false,
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 1,
+        "commands_changes": {}
+      }
+    ]
+  }
+]

@@ -58,8 +58,8 @@ export const commands = {
 	prCheckout: (repo: string, number: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_checkout", { repo, number }, options),
 	prRerunFailed: (repo: string, runIds: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_rerun_failed", { repo, runIds }, options),
 	prVote: (repo: string, number: number, vote: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_vote", { repo, number, vote }, options),
-	prThreadReply: (repo: string, number: number, thread: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_thread_reply", { repo, number, thread, body }, options),
-	prThreadStatus: (repo: string, number: number, thread: number, resolved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_thread_status", { repo, number, thread, resolved }, options),
+	prThreadReply: (repo: string, number: number, thread: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_thread_reply", { repo, number, thread, body }, options),
+	prThreadStatus: (repo: string, number: number, thread: string, resolved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_thread_status", { repo, number, thread, resolved }, options),
 	prLineComment: (repo: string, number: number, path: string, side: LineSide, start: number, end: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_line_comment", { repo, number, path, side, start, end, body }, options),
 	prSearchPeople: (repo: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonHit[]>("pr_search_people", { repo, query }, options),
 	repoSummary: (root: string, options?: InvokeOptions) => __TAURI_INVOKE<RepoSummary_Serialize>("repo_summary", { root }, options),
@@ -140,10 +140,12 @@ export const events = {
 /* Types */
 export type Account = Account_Serialize | Account_Deserialize;
 
+export type AccountService = "ado" | "gitlab";
+
 export type AccountSource = "kumiko" | "gh";
 
 export type Account_Deserialize = {
-	service: string,
+	service: AccountService,
 	org: string,
 	id: string,
 	name: string,
@@ -153,7 +155,7 @@ export type Account_Deserialize = {
 };
 
 export type Account_Serialize = {
-	service: string,
+	service: AccountService,
 	org: string,
 	id: string,
 	name: string,
@@ -818,7 +820,7 @@ export type PrSummary_Serialize = {
 export type PrThread = PrThread_Serialize | PrThread_Deserialize;
 
 export type PrThread_Deserialize = {
-	id: number,
+	id: string,
 	status: ThreadStatus,
 	system: boolean,
 	path?: string | null,
@@ -829,7 +831,7 @@ export type PrThread_Deserialize = {
 };
 
 export type PrThread_Serialize = {
-	id: number,
+	id: string,
 	status: ThreadStatus,
 	system: boolean,
 	path: string | null,

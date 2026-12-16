@@ -62,7 +62,8 @@ fn ado_org_and_web_urls() {
 use crate::accounts;
 use crate::accounts_tests::{tmp, FakeHttp, MemSecrets, SentRequest};
 use crate::ado_http::Http;
-use crate::ado_pr::{self, LineSide, PolicyKind, PolicyState, ThreadStatus};
+use crate::ado_pr::{self, PolicyKind, PolicyState};
+use crate::pr_thread::{LineSide, ThreadStatus};
 use crate::commands::tests::{init_repo, sh, Tmp};
 use crate::gh::Gh;
 use crate::gh_accounts_tests::FakeCli;
@@ -124,7 +125,7 @@ fn list_reads_fixture_with_one_policy_request_per_pr() {
 #[test]
 fn parse_threads_fixture() {
     let th = ado_pr::parse_threads(&json(THREADS));
-    let by = |id: u64| th.iter().find(|t| t.id == id).unwrap();
+    let by = |id: u64| th.iter().find(|t| t.id == id.to_string()).unwrap();
     assert!(by(5).system && by(6).system);
     assert!(!by(1).system);
     assert_eq!(by(4).status, ThreadStatus::Resolved);
@@ -560,21 +561,31 @@ fn comment_thread_status_and_reply() {
     assert_eq!(b["comments"][0]["commentType"], 1);
     assert_eq!(b["status"], "active");
 
-    ado_pr::thread_reply_with(&http, &kumiko(), 7, 9, "回覆").unwrap();
+    ado_pr::thread_reply_with(&http, &kumiko(), 7, "9", "回覆").unwrap();
     let (m, u, b) = last_method_url_body(&http);
     assert_eq!(m, "POST");
     assert!(u.contains("/threads/9/comments"), "{u}");
     assert_eq!(b, serde_json::json!({"content":"回覆","parentCommentId":1,"commentType":1}));
 
-    ado_pr::thread_status_with(&http, &kumiko(), 7, 9, true).unwrap();
+    ado_pr::thread_status_with(&http, &kumiko(), 7, "9", true).unwrap();
     let (m, u, b) = last_method_url_body(&http);
     assert_eq!((m.as_str(), b["status"].as_str()), ("PATCH", Some("fixed")));
     assert!(u.contains("/threads/9?"), "{u}");
-    ado_pr::thread_status_with(&http, &kumiko(), 7, 9, false).unwrap();
+    ado_pr::thread_status_with(&http, &kumiko(), 7, "9", false).unwrap();
     assert_eq!(last_method_url_body(&http).2["status"], "active");
 
     ado_pr::ready_with(&http, &kumiko(), 7).unwrap();
     assert_eq!(last_method_url_body(&http).2, serde_json::json!({"isDraft": false}));
+}
+
+#[test]
+fn thread_id_that_is_not_an_ado_number_is_refused_before_any_request() {
+    let http = FakeHttp::new(&[("threads", 200, "{}")]);
+    for bad in ["", "abc", "9/../10", "-1", "+9", "4c1f0a2b9e"] {
+        assert!(ado_pr::thread_reply_with(&http, &kumiko(), 7, bad, "x").is_err(), "{bad}");
+        assert!(ado_pr::thread_status_with(&http, &kumiko(), 7, bad, true).is_err(), "{bad}");
+    }
+    assert!(http.calls.lock().unwrap().is_empty());
 }
 
 #[test]
@@ -709,4 +720,12 @@ fn checkout_refuses_fork_pr() {
     let err = ado_pr::checkout_with(&http, &b, "origin", &id, 7).unwrap_err();
     assert!(err.contains("分叉"), "{err}");
     assert_eq!(crate::git::git(&b, &["rev-parse", "HEAD"]).unwrap(), before);
+}
+
+#[test]
+fn ado_thread_id_reaches_the_frontend_as_a_string() {
+    let th = ado_pr::parse_threads(&json(THREADS));
+    let v = serde_json::to_value(&th[0]).unwrap();
+    assert!(v["id"].is_string(), "{v}");
+    assert!(v["comments"][0]["id"].is_number(), "{v}");
 }

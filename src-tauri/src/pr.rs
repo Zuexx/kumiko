@@ -208,9 +208,10 @@ pub async fn pr_list<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String) 
     routed(
         app,
         repo,
-        |dir, id, http| ado_pr::list_with(http, dir, id),
-        |http, token, id| gh_pr::list_with(http, token, id),
-        move || pr_list_with(&Gh::find(), &r),
+        ForgeCalls::new()
+            .ado(|dir, id, http| ado_pr::list_with(http, dir, id))
+            .api(|http, token, id| gh_pr::list_with(http, token, id))
+            .gh(move || pr_list_with(&Gh::find(), &r)),
     )
     .await
 }
@@ -229,9 +230,10 @@ pub async fn pr_detail<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String
     routed(
         app,
         repo,
-        move |_, id, http| ado_pr::detail_with(http, id, number),
-        move |http, token, id| gh_pr::detail_with(http, token, id, number),
-        move || pr_detail_with(&Gh::find(), &r, number),
+        ForgeCalls::new()
+            .ado(move |_, id, http| ado_pr::detail_with(http, id, number))
+            .api(move |http, token, id| gh_pr::detail_with(http, token, id, number))
+            .gh(move || pr_detail_with(&Gh::find(), &r, number)),
     )
     .await
 }
@@ -260,12 +262,13 @@ pub async fn pr_files<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String,
     routed(
         app,
         repo,
-        move |_, id, http| {
-            let remote = remote_name(&r1).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
-            ado_pr::files_with(http, &r1, &remote, id, number)
-        },
-        move |http, token, id| gh_pr::files_with(http, token, id, number),
-        move || pr_files_with(&Gh::find(), &r2, number),
+        ForgeCalls::new()
+            .ado(move |_, id, http| {
+                let remote = remote_name(&r1).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
+                ado_pr::files_with(http, &r1, &remote, id, number)
+            })
+            .api(move |http, token, id| gh_pr::files_with(http, token, id, number))
+            .gh(move || pr_files_with(&Gh::find(), &r2, number)),
     )
     .await
 }
@@ -351,19 +354,20 @@ pub async fn pr_create<R: tauri::Runtime>(
     routed(
         app,
         r1,
-        move |_, id, http| {
-            if push {
-                push_head(&r2, &h1)?;
-            }
-            ado_pr::create_with(http, id, &h1, &b1, &t1, &d1, draft, &reviewers.unwrap_or_default())
-        },
-        move |http, token, id| {
-            if push {
-                push_head(&r3, &h2)?;
-            }
-            gh_pr::create_with(http, token, id, &h2, &b2, &t2, &d2, draft)
-        },
-        move || pr_create_with(&Gh::find(), &repo, &h3, &b3, &t3, &d3, draft, push),
+        ForgeCalls::new()
+            .ado(move |_, id, http| {
+                if push {
+                    push_head(&r2, &h1)?;
+                }
+                ado_pr::create_with(http, id, &h1, &b1, &t1, &d1, draft, &reviewers.unwrap_or_default())
+            })
+            .api(move |http, token, id| {
+                if push {
+                    push_head(&r3, &h2)?;
+                }
+                gh_pr::create_with(http, token, id, &h2, &b2, &t2, &d2, draft)
+            })
+            .gh(move || pr_create_with(&Gh::find(), &repo, &h3, &b3, &t3, &d3, draft, push)),
     )
     .await
     .map(JsNumber)
@@ -377,64 +381,72 @@ fn push_head(repo: &str, head: &str) -> Result<(), String> {
     git(repo, &["push", "-u", &remote, "--", head]).map(|_| ())
 }
 
-#[allow(clippy::too_many_arguments)]
+type AdoCall<'a, T> = Box<dyn FnOnce(&Path, &AdoId, &dyn Http) -> Result<T, String> + Send + 'a>;
+type ApiCall<'a, T> = Box<dyn FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String> + Send + 'a>;
+type GhCall<'a, T> = Box<dyn FnOnce() -> Result<T, String> + Send + 'a>;
+
+pub(crate) struct ForgeCalls<'a, T> {
+    ado: Option<AdoCall<'a, T>>,
+    api: Option<ApiCall<'a, T>>,
+    gh: Option<GhCall<'a, T>>,
+}
+
+impl<'a, T> ForgeCalls<'a, T> {
+    pub(crate) fn new() -> Self {
+        Self { ado: None, api: None, gh: None }
+    }
+    pub(crate) fn ado(mut self, f: impl FnOnce(&Path, &AdoId, &dyn Http) -> Result<T, String> + Send + 'a) -> Self {
+        self.ado = Some(Box::new(f));
+        self
+    }
+    pub(crate) fn api(mut self, f: impl FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String> + Send + 'a) -> Self {
+        self.api = Some(Box::new(f));
+        self
+    }
+    pub(crate) fn gh(mut self, f: impl FnOnce() -> Result<T, String> + Send + 'a) -> Self {
+        self.gh = Some(Box::new(f));
+        self
+    }
+}
+
+pub(crate) fn not_ado() -> &'static str {
+    tr!("這個儲存庫不是 Azure DevOps", "This repository isn't on Azure DevOps")
+}
+
+pub(crate) type MakeAdoHttp<'a> = &'a dyn Fn(&str) -> Result<Box<dyn Http>, String>;
+
 pub(crate) fn route<T>(
     dir: &Path,
     s: &dyn Secrets,
     cli: &dyn GhCli,
     http: &dyn GhHttp,
+    ado_http: MakeAdoHttp,
     repo: &str,
-    ado: impl FnOnce(&AdoId) -> Result<T, String>,
-    api: impl FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String>,
-    gh: impl FnOnce() -> Result<T, String>,
+    calls: ForgeCalls<'_, T>,
 ) -> Result<T, String> {
     if let Forge::Ado(id) = forge(repo) {
-        return ado(&id);
+        let ado = calls.ado.ok_or_else(|| ado_pr::unsupported().to_string())?;
+        return ado(dir, &id, &*ado_http(&id.org)?);
+    }
+    if calls.api.is_none() && calls.gh.is_none() {
+        return Err(not_ado().into());
     }
     match gh_route(dir, s, cli, repo)? {
-        GhRoute::Api { token, login, id } => api_call_marking_account_validity(dir, &login, api(http, &token, &id)),
-        GhRoute::Cli => gh(),
+        GhRoute::Api { token, login, id } => {
+            let api = calls.api.ok_or_else(|| not_ado().to_string())?;
+            api_call_marking_account_validity(dir, &login, api(http, &token, &id))
+        }
+        GhRoute::Cli => calls.gh.ok_or_else(|| not_ado().to_string())?(),
     }
 }
 
-async fn routed<T: Send + 'static, R: tauri::Runtime>(
-    app: tauri::AppHandle<R>,
-    repo: String,
-    ado: impl FnOnce(&Path, &AdoId, &Reqwest) -> Result<T, String> + Send + 'static,
-    api: impl FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String> + Send + 'static,
-    gh: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
+async fn routed<T: Send + 'static, R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, calls: ForgeCalls<'static, T>) -> Result<T, String> {
     let dir = data_dir(&app)?;
     blocking(move || {
-        route(
-            &dir,
-            &Keyring,
-            &RealGhCli,
-            &github_http::Reqwest,
-            &repo,
-            |id| ado(&dir, id, &ado_http(&dir, &id.org)?),
-            api,
-            gh,
-        )
+        let ado = |org: &str| ado_http(&dir, org).map(|h| Box::new(h) as Box<dyn Http>);
+        route(&dir, &Keyring, &RealGhCli, &github_http::Reqwest, &ado, &repo, calls)
     })
     .await
-}
-
-async fn ado_only<T: Send + 'static, R: tauri::Runtime>(
-    app: tauri::AppHandle<R>,
-    repo: String,
-    ado: impl FnOnce(&Path, &AdoId, &Reqwest) -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    let dir = data_dir(&app)?;
-    blocking(move || match forge(&repo) {
-        Forge::Ado(id) => ado(&dir, &id, &ado_http(&dir, &id.org)?),
-        _ => Err(tr!("這個儲存庫不是 Azure DevOps", "This repository isn't on Azure DevOps").into()),
-    })
-    .await
-}
-
-fn unsupported<T>(_: &Path, _: &AdoId, _: &Reqwest) -> Result<T, String> {
-    Err(ado_pr::unsupported().into())
 }
 
 #[tauri::command]
@@ -449,9 +461,10 @@ pub async fn pr_merge<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String,
     routed(
         app,
         repo,
-        move |_, id, http| ado_pr::merge_with(http, id, number, way, auto, expect_head.as_deref()),
-        move |http, token, id| gh_pr::merge_with(http, token, id, number, w1, auto, e1.as_deref()),
-        move || gh_run(r, |id| merge_args(id, number, w2, auto), None),
+        ForgeCalls::new()
+            .ado(move |_, id, http| ado_pr::merge_with(http, id, number, way, auto, expect_head.as_deref()))
+            .api(move |http, token, id| gh_pr::merge_with(http, token, id, number, w1, auto, e1.as_deref()))
+            .gh(move || gh_run(r, |id| merge_args(id, number, w2, auto), None)),
     )
     .await
 }
@@ -464,9 +477,9 @@ pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: 
     routed(
         app,
         repo,
-        unsupported,
-        move |http, token, id| gh_pr::disable_auto_with(http, token, id, number),
-        move || gh_run(r, |id| Ok(disable_auto_args(id, number)), None),
+        ForgeCalls::new()
+            .api(move |http, token, id| gh_pr::disable_auto_with(http, token, id, number))
+            .gh(move || gh_run(r, |id| Ok(disable_auto_args(id, number)), None)),
     )
     .await
 }
@@ -481,9 +494,9 @@ pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String
     routed(
         app,
         repo,
-        unsupported,
-        move |http, token, id| gh_pr::review_with(http, token, id, number, k, &b),
-        move || gh_run(r, |id| review_args(id, number, kind), Some(body)),
+        ForgeCalls::new()
+            .api(move |http, token, id| gh_pr::review_with(http, token, id, number, k, &b))
+            .gh(move || gh_run(r, |id| review_args(id, number, kind), Some(body))),
     )
     .await
 }
@@ -497,9 +510,10 @@ pub async fn pr_comment<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: Strin
     routed(
         app,
         repo,
-        move |_, id, http| ado_pr::comment_with(http, id, number, &b1),
-        move |http, token, id| gh_pr::comment_with(http, token, id, number, &b2),
-        move || gh_run(r, |id| Ok(comment_args(id, number)), Some(body)),
+        ForgeCalls::new()
+            .ado(move |_, id, http| ado_pr::comment_with(http, id, number, &b1))
+            .api(move |http, token, id| gh_pr::comment_with(http, token, id, number, &b2))
+            .gh(move || gh_run(r, |id| Ok(comment_args(id, number)), Some(body))),
     )
     .await
 }
@@ -512,9 +526,10 @@ pub async fn pr_ready<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String,
     routed(
         app,
         repo,
-        move |_, id, http| ado_pr::ready_with(http, id, number),
-        move |http, token, id| gh_pr::ready_with(http, token, id, number),
-        move || gh_run(r, |id| Ok(ready_args(id, number)), None),
+        ForgeCalls::new()
+            .ado(move |_, id, http| ado_pr::ready_with(http, id, number))
+            .api(move |http, token, id| gh_pr::ready_with(http, token, id, number))
+            .gh(move || gh_run(r, |id| Ok(ready_args(id, number)), None)),
     )
     .await
 }
@@ -527,9 +542,9 @@ pub async fn pr_update_branch<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo:
     routed(
         app,
         repo,
-        unsupported,
-        move |http, token, id| gh_pr::update_branch_with(http, token, id, number),
-        move || gh_run(r, |id| Ok(update_branch_args(id, number)), None),
+        ForgeCalls::new()
+            .api(move |http, token, id| gh_pr::update_branch_with(http, token, id, number))
+            .gh(move || gh_run(r, |id| Ok(update_branch_args(id, number)), None)),
     )
     .await
 }
@@ -542,15 +557,16 @@ pub async fn pr_checkout<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: Stri
     routed(
         app,
         repo,
-        move |_, id, http| {
-            let remote = remote_name(&r1).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
-            ado_pr::checkout_with(http, &r1, &remote, id, number)
-        },
-        move |http, token, id| {
-            let remote = remote_name(&r2).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
-            gh_pr::checkout_with(http, token, &r2, &remote, id, number)
-        },
-        move || gh_run(r3, |id| Ok(checkout_args(id, number)), None),
+        ForgeCalls::new()
+            .ado(move |_, id, http| {
+                let remote = remote_name(&r1).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
+                ado_pr::checkout_with(http, &r1, &remote, id, number)
+            })
+            .api(move |http, token, id| {
+                let remote = remote_name(&r2).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
+                gh_pr::checkout_with(http, token, &r2, &remote, id, number)
+            })
+            .gh(move || gh_run(r3, |id| Ok(checkout_args(id, number)), None)),
     )
     .await
 }
@@ -559,23 +575,21 @@ pub async fn pr_checkout<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: Stri
 #[specta::specta]
 pub async fn pr_vote<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, vote: i32) -> Result<(), String> {
     let number = number.0;
-    ado_only(app, repo, move |dir, id, http| ado_pr::vote_with(http, dir, id, number, vote)).await
+    routed(app, repo, ForgeCalls::new().ado(move |dir, id, http| ado_pr::vote_with(http, dir, id, number, vote))).await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn pr_thread_reply<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, thread: JsNumber, body: String) -> Result<(), String> {
+pub async fn pr_thread_reply<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, thread: String, body: String) -> Result<(), String> {
     let number = number.0;
-    let thread = thread.0;
-    ado_only(app, repo, move |_, id, http| ado_pr::thread_reply_with(http, id, number, thread, &body)).await
+    routed(app, repo, ForgeCalls::new().ado(move |_, id, http| ado_pr::thread_reply_with(http, id, number, &thread, &body))).await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn pr_thread_status<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, thread: JsNumber, resolved: bool) -> Result<(), String> {
+pub async fn pr_thread_status<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, thread: String, resolved: bool) -> Result<(), String> {
     let number = number.0;
-    let thread = thread.0;
-    ado_only(app, repo, move |_, id, http| ado_pr::thread_status_with(http, id, number, thread, resolved)).await
+    routed(app, repo, ForgeCalls::new().ado(move |_, id, http| ado_pr::thread_status_with(http, id, number, &thread, resolved))).await
 }
 
 #[tauri::command]
@@ -586,20 +600,20 @@ pub async fn pr_line_comment<R: tauri::Runtime>(
     repo: String,
     number: JsNumber,
     path: String,
-    side: ado_pr::LineSide,
+    side: crate::pr_thread::LineSide,
     start: u32,
     end: u32,
     body: String,
 ) -> Result<(), String> {
     let number = number.0;
     let side = side.as_str();
-    ado_only(app, repo, move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, side, start, end, &body)).await
+    routed(app, repo, ForgeCalls::new().ado(move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, side, start, end, &body))).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn pr_search_people<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, query: String) -> Result<Vec<ado_pr::PersonHit>, String> {
-    ado_only(app, repo, move |_, id, http| ado_pr::search_people_with(http, id, &query)).await
+    routed(app, repo, ForgeCalls::new().ado(move |_, id, http| ado_pr::search_people_with(http, id, &query))).await
 }
 
 fn gh_run(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String>, stdin: Option<String>) -> Result<(), String> {
@@ -616,16 +630,14 @@ pub async fn pr_rerun_failed<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: 
     routed(
         app,
         repo,
-        unsupported,
-        move |http, token, id| gh_pr::rerun_with(http, token, id, &ids),
-        move || {
+        ForgeCalls::new().api(move |http, token, id| gh_pr::rerun_with(http, token, id, &ids)).gh(move || {
             let id = repo_id(&r)?;
             let gh = Gh::find();
             for run in gh_pr::each_run_once(&run_ids) {
                 gh.run(&r, &rerun_args(&id, run), None)?;
             }
             Ok(())
-        },
+        }),
     )
     .await
 }
