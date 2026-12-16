@@ -68,7 +68,7 @@
 - 啟動：在本目錄 `pnpm tauri dev`
 - 12/16 GitLab：user 決定做（公司自架 GitLab 19.6 CE，只能內網／VPN；user 的 Mac 連不到公司，最後在公司 Windows 筆電驗收）。Bitbucket 永遠不做。規格、計畫、本機 GitLab CE 19.6.4（colima＋Docker）測試環境與 fixture 在 feat/gitlab；分四個 PR 做
 - 12/16 GitLab PR ①（抽象整理，行為不變）：帳號 `AccountService` enum、`pr_thread.rs`（`PrThread.id` 改字串）、`ForgeCalls`、前端 `src/prCaps.ts`；`forge(dir, repo)` 延到 ②（① 沒有地方用到 dir）
-- 12/16 GitLab PR ②（feat/gitlab-2-accounts，等獨立審查）：`forge(dir, repo)` 讀帳號的主機與其他主機名稱（ADO → GitLab → GitHub）；`gitlab.rs` 網址判斷、`gitlab_http.rs`（`PRIVATE-TOKEN`、`GL_*` 錯誤代碼、分頁只跟同一台主機）；帳號 `gitlab_connect`／`gitlab_set_aliases`、`account_remove` 帶 service；git 認證只給和帳號主機完全相同的 origin（含連接埠、scheme），SSH 不帶，連不上加 VPN 提示；clone 清單 GitLab 分組（略過 `-deletion_scheduled-N`）；`http://localhost`／`127.0.0.1` 可以 clone（只為本機測試 GitLab）。本機 GitLab 實測寫成 `#[ignore]` 測試 `gitlab_local_tests.rs`（`cargo test --lib gitlab_local -- --ignored`，要先起 colima 與容器）
+- 12/16 GitLab PR ②（#49 已合）：`forge(dir, repo)` 讀帳號的主機與其他主機名稱（ADO → GitLab → GitHub）；`gitlab.rs` 網址判斷、`gitlab_http.rs`（`PRIVATE-TOKEN`、`GL_*` 錯誤代碼、分頁只跟同一台主機）；帳號 `gitlab_connect`／`gitlab_set_aliases`、`account_remove` 帶 service；git 認證只給和帳號主機完全相同的 origin（含連接埠、scheme），SSH 不帶，連不上加 VPN 提示；clone 清單 GitLab 分組（略過 `-deletion_scheduled-N`）；`http://localhost`／`127.0.0.1` 可以 clone（只為本機測試 GitLab）。本機 GitLab 實測寫成 `#[ignore]` 測試 `gitlab_local_tests.rs`（`cargo test --lib gitlab_local -- --ignored`，要先起 colima 與容器）。審查（`.decisions/audit-gitlab-2.md`）修兩處：GitLab HTTP 重新導向只跟同一個來源（reqwest 換主機不會拿掉 `PRIVATE-TOKEN`），其他 3xx 回 `GL_NOT_GITLAB`；clone 對話框標題用 `cloneTitle`（GitLab 顯示群組路徑）
 
 ## 下一階段
 1. ~~欄寬可拖曳~~、~~刪除分支~~、~~歡迎頁美化~~（10/26 完成）
