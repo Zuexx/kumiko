@@ -643,7 +643,7 @@ export const EN: Record<string, string> = {
   "移除 GitLab 主機 {host}？": "Remove GitLab host {host}?",
   "用個人存取權杖（PAT）連接，公司自架的主機也可以": "Connect with a personal access token (PAT). Self-hosted servers work too",
   "＋ 再連一台主機": "+ Connect another host",
-  "其他主機名稱：{names}": "Other host names: {names}",
+  "其他主機名稱（{n}）": "Other host names ({n})",
   "其他主機名稱": "Other host names",
   "SSH 遠端用不同的主機名稱（例如 ssh.gitlab.公司）或 ~/.ssh/config 的別名（例如 gitlab-work）時填上，可以填多個，用逗號或空白分開。": "Fill this in when SSH remotes use a different host name (e.g. ssh.gitlab.company) or a ~/.ssh/config alias (e.g. gitlab-work). Separate several with commas or spaces.",
   "主機網址要用 https:// 開頭，例如 https://gitlab.example.com": "The host URL must start with https://, e.g. https://gitlab.example.com",

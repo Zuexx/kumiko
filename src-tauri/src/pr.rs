@@ -46,8 +46,8 @@ pub(crate) fn forge(dir: &Path, repo: &str) -> Forge {
     parse_remote(&url).map_or(Forge::None, |_| Forge::Github)
 }
 
-pub(crate) fn gitlab_unsupported() -> &'static str {
-    tr!("GitLab 還不支援這個操作", "GitLab doesn't support this action yet")
+pub(crate) fn gitlab_unsupported(id: &GlId) -> String {
+    trf!("GitLab（{}）還不支援這個操作", "GitLab ({}) doesn't support this action yet", crate::gitlab::authority(&id.host))
 }
 
 pub(crate) fn is_https_github(url: &str) -> bool {
@@ -441,7 +441,7 @@ pub(crate) fn route<T>(
             let ado = calls.ado.ok_or_else(|| ado_pr::unsupported().to_string())?;
             return ado(dir, &id, &*ado_http(&id.org)?);
         }
-        Forge::Gitlab(_) => return Err(gitlab_unsupported().into()),
+        Forge::Gitlab(id) => return Err(gitlab_unsupported(&id)),
         Forge::Github | Forge::None => {}
     }
     if calls.api.is_none() && calls.gh.is_none() {

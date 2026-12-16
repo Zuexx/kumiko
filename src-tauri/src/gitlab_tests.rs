@@ -94,10 +94,8 @@ fn local_paths_are_not_gitlab() {
 }
 
 #[test]
-fn api_encodes_full_path() {
-    let g = GlId { host: "https://gitlab.acme.com".into(), path: "group/sub/proj".into() };
-    assert_eq!(g.api("/merge_requests"), "https://gitlab.acme.com/api/v4/projects/group%2Fsub%2Fproj/merge_requests");
-    assert_eq!(g.web_url(), "https://gitlab.acme.com/group/sub/proj");
+fn key_uses_host_and_full_path() {
+    let g = GlId { host: "https://gitlab.acme.com".into(), path: "Group/sub/proj".into() };
     assert_eq!(g.key(), "gitlab/gitlab.acme.com/group/sub/proj");
 }
 

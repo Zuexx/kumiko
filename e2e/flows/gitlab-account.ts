@@ -69,7 +69,7 @@ export default async ({ s, shot, reset, fake, log }: Ctx) => {
   expect(await s.exec<boolean>(`return document.querySelector(arguments[0]).disabled;`, HOST), true, "換權杖時主機鎖住");
   await s.type(`${CARD} .form input[type=password]`, "glpat-bob");
   await s.click(`${CARD} .form .btn.pri`, "連接");
-  await s.wait(`${CARD} .acct .sub`, "bob");
+  await s.wait(`${CARD} .acct .sub`, "bob · ");
   expect((await fakedCalls(s, "gitlab_connect")).at(-1),
     { host: "https://gitlab.acme.com", token: "glpat-bob", aliases: ["gitlab-work", "ssh.gitlab.acme.com"], replace: true }, "換權杖帶 replace");
   log("換權杖：主機鎖住，換成別的使用者也可以");

@@ -1,7 +1,3 @@
-use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
-
-const ENCODE_ALL_BUT_UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
-
 pub const GITLAB_COM: &str = "https://gitlab.com";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -11,14 +7,6 @@ pub struct GlId {
 }
 
 impl GlId {
-    pub fn api(&self, rest: &str) -> String {
-        format!("{}/projects/{}{}", api_base(&self.host), enc(&self.path), rest)
-    }
-
-    pub fn web_url(&self) -> String {
-        format!("{}/{}", self.host, self.path)
-    }
-
     pub fn key(&self) -> String {
         format!("gitlab/{}/{}", authority(&self.host), self.path).to_lowercase()
     }
@@ -32,10 +20,6 @@ pub struct GlHost {
 
 pub fn api_base(host: &str) -> String {
     format!("{host}/api/v4")
-}
-
-pub fn enc(s: &str) -> String {
-    utf8_percent_encode(s, ENCODE_ALL_BUT_UNRESERVED).to_string()
 }
 
 pub fn authority(base: &str) -> &str {

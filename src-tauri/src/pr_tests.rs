@@ -732,7 +732,7 @@ mod route {
             .ado(|_, _, _| { hits.hit("ado"); Ok(1) })
             .api(|_, _, _| { hits.hit("api"); Ok(2) })
             .gh(|| { hits.hit("gh"); Ok(3) });
-        assert_eq!(route_with(&dir, &MemSecrets::default(), &r, calls), Err(gitlab_unsupported().to_string()));
+        assert_eq!(route_with(&dir, &MemSecrets::default(), &r, calls), Err("GitLab（gitlab.acme.com）還不支援這個操作".to_string()));
         assert!(hits.list().is_empty());
     }
 

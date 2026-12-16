@@ -62,14 +62,14 @@ function GitlabRow({ a, onSwap, onAliases, onRemove }: { a: Account; onSwap: () 
   return (
     <div className="acct">
       <span className="mono">{hostLabel(a.org)}</span>
-      <span className="sub">{a.name} · {a.username}{a.aliases.length > 0 && ` · ${tr("其他主機名稱：{names}", { names: a.aliases.join(", ") })}`}</span>
+      <span className="sub" title={`${a.username} · ${a.name}`}>{a.username} · {a.name}</span>
       <div className="r">
         {tag}
         {a.missing
           ? <span className="sub">{tr("鑰匙圈裡沒有權杖，請換權杖")}</span>
           : a.expires && <span className="sub">{a.expires.replace(/-/g, "/")} {st === "expired" ? tr("已到期") : tr("到期")}</span>}
         <button className="btn ghost" onClick={onSwap}>{tr("換權杖")}</button>
-        <button className="btn ghost" onClick={onAliases}>{tr("其他主機名稱")}</button>
+        <button className="btn ghost" title={a.aliases.join(", ")} onClick={onAliases}>{a.aliases.length > 0 ? tr("其他主機名稱（{n}）", { n: a.aliases.length }) : tr("其他主機名稱")}</button>
         <button className="btn ghost danger" onClick={onRemove}>{tr("移除")}</button>
       </div>
     </div>
@@ -120,11 +120,13 @@ function GitlabForm({ all, lockedHost, aliases: initialAliases, onCancel, onDone
         <label>{tr("個人存取權杖（PAT）")}</label>
         <input type="password" autoComplete="off" value={token} disabled={busy} onChange={(e) => setToken(e.target.value)} />
       </div>
-      <details className="fld" open={initialAliases.length > 0 || undefined}>
+      <details className="adv" open={initialAliases.length > 0 || undefined}>
         <summary>{tr("進階")}</summary>
-        <label>{tr("其他主機名稱（選填）")}</label>
-        <input value={aliases} disabled={busy} placeholder="gitlab-work, ssh.gitlab.example.com" spellCheck={false} onChange={(e) => setAliases(e.target.value)} />
-        <span className="sub">{aliasHelp()}</span>
+        <div className="fld">
+          <label>{tr("其他主機名稱（選填）")}</label>
+          <input value={aliases} disabled={busy} placeholder="gitlab-work, ssh.gitlab.example.com" spellCheck={false} onChange={(e) => setAliases(e.target.value)} />
+          <span className="sub">{aliasHelp()}</span>
+        </div>
       </details>
       <div className="scopes">
         {tr("到 GitLab 產生一組權杖：")}
