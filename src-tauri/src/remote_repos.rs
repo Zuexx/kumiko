@@ -1,4 +1,6 @@
-use crate::accounts::{self, Keyring, Secrets};
+use crate::accounts::{self, AccountService, Keyring, Secrets};
+use crate::gitlab::{api_base, authority, parse_gitlab_remote, GlHost, GlId};
+use crate::gitlab_http::{get_all, GlHttp, Reqwest as GlReqwest};
 use crate::ado::{org_url, parse_ado_remote};
 use crate::ado_http::{call, Http, Reqwest as AdoReqwest};
 use crate::commands::blocking;
@@ -32,6 +34,7 @@ pub struct RemoteRepo {
 pub enum RemoteService {
     Github,
     Ado,
+    Gitlab,
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
@@ -41,6 +44,7 @@ pub enum RepoGroup {
     Org,
     Collab,
     Ado,
+    Gitlab,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
@@ -57,9 +61,12 @@ pub struct RemoteList {
     pub login: Option<String>,
 }
 
-pub fn remote_key(url: &str) -> Option<String> {
+pub fn remote_key(url: &str, gitlab: &[GlHost]) -> Option<String> {
     if let Some(a) = parse_ado_remote(url) {
         return Some(format!("ado/{}/{}/{}", a.org, a.project, a.repo).to_lowercase());
+    }
+    if let Some(g) = parse_gitlab_remote(url, gitlab) {
+        return Some(g.key());
     }
     let id = parse_remote(url)?;
     if id.host != "github.com" {
@@ -132,7 +139,7 @@ pub fn parse_ado_repos(v: &Value, org: &str) -> Vec<RemoteRepo> {
             let name = opt(r, "name")?;
             let project = r.get("project").and_then(|p| opt(p, "name"))?;
             let clone_url = opt(r, "remoteUrl")?;
-            let key = remote_key(&clone_url)
+            let key = remote_key(&clone_url, &[])
                 .unwrap_or_else(|| format!("ado/{org}/{project}/{name}").to_lowercase());
             Some(RemoteRepo {
                 service: RemoteService::Ado,
@@ -150,6 +157,53 @@ pub fn parse_ado_repos(v: &Value, org: &str) -> Vec<RemoteRepo> {
             })
         })
         .collect()
+}
+
+fn is_pending_deletion_rename(path: &str) -> bool {
+    path.rsplit_once("-deletion_scheduled-").is_some_and(|(_, id)| !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()))
+}
+
+pub fn parse_gitlab_repos(items: &[Value], host: &str) -> Vec<RemoteRepo> {
+    items
+        .iter()
+        .filter(|r| r.get("marked_for_deletion_on").is_none_or(Value::is_null))
+        .filter_map(|r| {
+            let full = opt(r, "path_with_namespace")?;
+            if is_pending_deletion_rename(&full) {
+                return None;
+            }
+            let (namespace, name) = full.rsplit_once('/')?;
+            let id = GlId { host: host.to_string(), path: full.clone() };
+            Some(RemoteRepo {
+                service: RemoteService::Gitlab,
+                key: id.key(),
+                owner: authority(host).to_string(),
+                name: name.to_string(),
+                project: Some(namespace.to_string()),
+                group: RepoGroup::Gitlab,
+                private: opt(r, "visibility").is_none_or(|v| v != "public"),
+                description: opt(r, "description").filter(|d| !d.is_empty()),
+                language: None,
+                pushed_at: opt(r, "last_activity_at"),
+                clone_url: opt(r, "http_url_to_repo")?,
+                local_path: None,
+            })
+        })
+        .collect()
+}
+
+pub type MakeGlHttp<'a> = dyn Fn(&str) -> Result<Box<dyn GlHttp>, String> + 'a;
+
+pub fn list_gitlab_hosts(hosts: &[String], mk: &MakeGlHttp<'_>) -> (Vec<RemoteRepo>, Vec<OrgError>) {
+    let (mut repos, mut errors) = (vec![], vec![]);
+    for host in hosts {
+        let url = format!("{}/projects?membership=true&simple=true&archived=false&order_by=last_activity_at&per_page=100", api_base(host));
+        match mk(host).and_then(|http| get_all(http.as_ref(), &url)) {
+            Ok(items) => repos.extend(parse_gitlab_repos(&items, host)),
+            Err(code) => errors.push(OrgError { org: authority(host).to_string(), code }),
+        }
+    }
+    (repos, errors)
 }
 
 pub type MakeHttpForToken<'a> = dyn Fn(&str) -> Result<Box<dyn Http>, String> + 'a;
@@ -185,7 +239,7 @@ fn collect_repos(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) {
     }
 }
 
-pub fn find_local(candidates: &[String], clone_root: &Path) -> HashMap<String, String> {
+pub fn find_local(candidates: &[String], clone_root: &Path, gitlab: &[GlHost]) -> HashMap<String, String> {
     let mut dirs: Vec<PathBuf> = candidates.iter().map(PathBuf::from).collect();
     collect_repos(clone_root, 1, &mut dirs);
     let mut map = HashMap::new();
@@ -194,7 +248,7 @@ pub fn find_local(candidates: &[String], clone_root: &Path) -> HashMap<String, S
         let Ok(names) = repo.remotes() else { continue };
         for n in names.iter().flatten().flatten() {
             let Ok(r) = repo.find_remote(n) else { continue };
-            if let Some(k) = r.url().ok().and_then(remote_key) {
+            if let Some(k) = r.url().ok().and_then(|u| remote_key(u, gitlab)) {
                 map.entry(k).or_insert_with(|| d.to_string_lossy().to_string());
             }
         }
@@ -238,20 +292,33 @@ pub async fn remote_repos<R: tauri::Runtime>(
 ) -> Result<RemoteList, String> {
     let dir = accounts::data_dir(&app)?;
     blocking(move || {
-        let (mut repos, errors, login) = if service == RemoteService::Github {
-            let (repos, login) = list_github_active(&dir, &Keyring, &RealGhCli, &Reqwest)?;
-            (repos, vec![], Some(login))
-        } else {
-            let orgs: Vec<String> = accounts::list(&dir, &Keyring)?.into_iter().map(|a| a.org).collect();
-            let mk = |org: &str| -> Result<Box<dyn Http>, String> {
-                let t = accounts::token_for(&dir, &Keyring, org)?;
-                Ok(Box::new(AdoReqwest::new(t)))
-            };
-            let (r, e) = list_ado_orgs(&orgs, &mk);
-            (r, e, None)
+        let of = |svc: AccountService| -> Result<Vec<String>, String> {
+            Ok(accounts::list(&dir, &Keyring)?.into_iter().filter(|a| a.service == svc).map(|a| a.org).collect())
+        };
+        let (mut repos, errors, login) = match service {
+            RemoteService::Github => {
+                let (repos, login) = list_github_active(&dir, &Keyring, &RealGhCli, &Reqwest)?;
+                (repos, vec![], Some(login))
+            }
+            RemoteService::Ado => {
+                let mk = |org: &str| -> Result<Box<dyn Http>, String> {
+                    let t = accounts::token_for(&dir, &Keyring, org)?;
+                    Ok(Box::new(AdoReqwest::new(t)))
+                };
+                let (r, e) = list_ado_orgs(&of(AccountService::Ado)?, &mk);
+                (r, e, None)
+            }
+            RemoteService::Gitlab => {
+                let mk = |host: &str| -> Result<Box<dyn GlHttp>, String> {
+                    let (_, t) = accounts::gitlab_account(&dir, &Keyring, host)?;
+                    Ok(Box::new(GlReqwest::new(t)))
+                };
+                let (r, e) = list_gitlab_hosts(&of(AccountService::Gitlab)?, &mk);
+                (r, e, None)
+            }
         };
         let root = if clone_root.trim().is_empty() { default_root() } else { PathBuf::from(&clone_root) };
-        let local = find_local(&candidates, &root);
+        let local = find_local(&candidates, &root, &accounts::gitlab_hosts(&dir));
         for r in &mut repos {
             r.local_path = local.get(&r.key).cloned();
         }

@@ -189,7 +189,7 @@ fn every_registered_command_is_reachable_through_the_bridge() {
 #[test]
 fn native_only_commands_are_refused_without_running() {
     let b = Bridge::start();
-    for name in ["open_file", "reveal_file", "update_install", "account_connect", "account_remove", "gh_login_start", "gh_login_wait", "gh_adopt", "gh_account_use", "gh_account_remove"] {
+    for name in ["open_file", "reveal_file", "update_install", "account_connect", "account_remove", "gitlab_connect", "gitlab_set_aliases", "gh_login_start", "gh_login_wait", "gh_adopt", "gh_account_use", "gh_account_remove"] {
         let (code, body) = b.invoke(name, serde_json::json!({}));
         assert_eq!(code, 500, "{name}");
         assert_eq!(body, serde_json::Value::String(format!("not run in browser mode: {name}")), "{name}");

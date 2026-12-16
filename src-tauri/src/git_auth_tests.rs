@@ -167,3 +167,65 @@ fn github_url_forms() {
         assert!(!is_https_github(u), "{u}");
     }
 }
+
+struct GitlabSource;
+impl CredSource for GitlabSource {
+    fn github(&self) -> Option<Result<Cred, String>> {
+        None
+    }
+    fn ado(&self, _org: &str) -> Option<Cred> {
+        None
+    }
+    fn gitlab_hosts(&self) -> Vec<crate::gitlab::GlHost> {
+        vec![
+            crate::gitlab::GlHost { base: "https://gitlab.acme.com".into(), names: vec!["gitlab.acme.com".into(), "gitlab-work".into()] },
+            crate::gitlab::GlHost { base: "http://localhost:8929".into(), names: vec!["localhost".into()] },
+        ]
+    }
+    fn gitlab(&self, host: &str) -> Option<Cred> {
+        match host {
+            "https://gitlab.acme.com" => Some(Cred { user: "alice".into(), token: "glpat-acme".into() }),
+            "http://localhost:8929" => Some(Cred { user: "alice".into(), token: "glpat-local".into() }),
+            _ => None,
+        }
+    }
+}
+
+#[test]
+fn gitlab_https_remote_gets_that_host_account() {
+    let t = Tmp::new();
+    let repo = init_repo(&t.path("r"));
+    let env = env_for(&urls(&["https://gitlab.acme.com/a/sub/p.git", "http://localhost:8929/acme/web.git"]), &GitlabSource);
+    let out = fill(&repo, &env, "protocol=https\nhost=gitlab.acme.com\npath=a/sub/p.git\n\n");
+    assert!(out.contains("username=alice") && out.contains("password=glpat-acme"), "{out}");
+    let out = fill(&repo, &env, "protocol=https\nhost=gitlab.acme.com\npath=other/repo.git\n\n");
+    assert!(out.contains("password=glpat-acme"), "useHttpPath 應該是關的：{out}");
+    let out = fill(&repo, &env, "protocol=http\nhost=localhost:8929\npath=acme/web.git\n\n");
+    assert!(out.contains("password=glpat-local"), "{out}");
+    for (k, v) in &env {
+        if k.starts_with("GIT_CONFIG_") {
+            assert!(!v.contains("glpat"), "{k}={v}");
+        }
+    }
+}
+
+#[test]
+fn gitlab_ssh_and_unconnected_hosts_get_nothing() {
+    let env = env_for(
+        &urls(&["git@gitlab.acme.com:a/p.git", "ssh://git@gitlab-work:2224/a/p", "https://gitlab.other.com/a/p.git", "https://gitlab.acme.com:8443/a/p.git", "https://gitlab.com/a/p.git"]),
+        &GitlabSource,
+    );
+    assert!(env.is_empty(), "{env:?}");
+}
+
+#[test]
+fn vpn_hint_only_for_connected_gitlab_when_unreachable() {
+    let hosts = GitlabSource.gitlab_hosts();
+    let refused = "fatal: unable to access 'https://gitlab.acme.com/a/p.git/': Failed to connect to gitlab.acme.com port 443: Connection refused";
+    let dns = "ssh: Could not resolve hostname gitlab-work: nodename nor servname provided";
+    assert_eq!(vpn_hint(&urls(&["https://gitlab.acme.com/a/p.git"]), &hosts, refused).as_deref(), Some("連不上 GitLab（gitlab.acme.com），VPN 有開嗎？"));
+    assert!(vpn_hint(&urls(&["gitlab-work:a/p.git"]), &hosts, dns).is_some());
+    assert_eq!(vpn_hint(&urls(&["https://gitlab.acme.com/a/p.git"]), &hosts, "fatal: Authentication failed"), None);
+    assert_eq!(vpn_hint(&urls(&["https://github.com/o/r.git"]), &hosts, refused), None);
+    assert_eq!(vpn_hint(&urls(&["https://gitlab.com/o/r.git"]), &hosts, refused), None);
+}

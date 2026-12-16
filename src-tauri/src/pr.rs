@@ -1,4 +1,5 @@
-use crate::accounts::{account_for, data_dir, token_for, Keyring, Secrets};
+use crate::accounts::{account_for, data_dir, gitlab_hosts, token_for, Keyring, Secrets};
+use crate::gitlab::{parse_gitlab_remote, GlId};
 use crate::ado::{avatar_org, org_url, parse_ado_remote, parse_connection, web_repo_url, AdoId};
 use crate::ado_http::{call, Http, Reqwest};
 use crate::ado_pr;
@@ -30,15 +31,23 @@ pub(crate) fn repo_id(repo: &str) -> Result<RepoId, String> {
 pub enum Forge {
     Github,
     Ado(AdoId),
+    Gitlab(GlId),
     None,
 }
 
-pub(crate) fn forge(repo: &str) -> Forge {
+pub(crate) fn forge(dir: &Path, repo: &str) -> Forge {
     let Some(url) = origin_url(repo) else { return Forge::None };
     if let Some(id) = parse_ado_remote(&url) {
         return Forge::Ado(id);
     }
+    if let Some(id) = parse_gitlab_remote(&url, &gitlab_hosts(dir)) {
+        return Forge::Gitlab(id);
+    }
     parse_remote(&url).map_or(Forge::None, |_| Forge::Github)
+}
+
+pub(crate) fn gitlab_unsupported(id: &GlId) -> String {
+    trf!("GitLab（{}）還不支援這個操作", "GitLab ({}) doesn't support this action yet", crate::gitlab::authority(&id.host))
 }
 
 pub(crate) fn is_https_github(url: &str) -> bool {
@@ -160,8 +169,10 @@ pub(crate) fn forge_repo_with(
     cli: &dyn GhCli,
     ghttp: &dyn GhHttp,
 ) -> Result<ForgeResult, String> {
-    if let Forge::Ado(id) = forge(repo) {
-        return ado_repo_with(dir, secrets, mk, &id);
+    match forge(dir, repo) {
+        Forge::Ado(id) => return ado_repo_with(dir, secrets, mk, &id),
+        Forge::Gitlab(_) => return Ok(ForgeResult::NotGithub),
+        Forge::Github | Forge::None => {}
     }
     let auth = || ForgeResult::GhAuth { login: active_login(dir).unwrap_or_default() };
     match gh_route(dir, secrets, cli, repo) {
@@ -287,10 +298,11 @@ pub(crate) fn find_template(root: &std::path::Path) -> Option<String> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn pr_template(repo: String) -> Result<Option<String>, String> {
+pub async fn pr_template<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String) -> Result<Option<String>, String> {
+    let dir = data_dir(&app)?;
     blocking(move || {
         let root = std::path::Path::new(&repo);
-        Ok(if matches!(forge(&repo), Forge::Ado(_)) { ado_pr::find_template(root) } else { find_template(root) })
+        Ok(if matches!(forge(&dir, &repo), Forge::Ado(_)) { ado_pr::find_template(root) } else { find_template(root) })
     })
     .await
 }
@@ -424,9 +436,13 @@ pub(crate) fn route<T>(
     repo: &str,
     calls: ForgeCalls<'_, T>,
 ) -> Result<T, String> {
-    if let Forge::Ado(id) = forge(repo) {
-        let ado = calls.ado.ok_or_else(|| ado_pr::unsupported().to_string())?;
-        return ado(dir, &id, &*ado_http(&id.org)?);
+    match forge(dir, repo) {
+        Forge::Ado(id) => {
+            let ado = calls.ado.ok_or_else(|| ado_pr::unsupported().to_string())?;
+            return ado(dir, &id, &*ado_http(&id.org)?);
+        }
+        Forge::Gitlab(id) => return Err(gitlab_unsupported(&id)),
+        Forge::Github | Forge::None => {}
     }
     if calls.api.is_none() && calls.gh.is_none() {
         return Err(not_ado().into());

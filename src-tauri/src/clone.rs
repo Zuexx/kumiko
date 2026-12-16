@@ -79,8 +79,17 @@ pub fn classify_error(stderr: &str) -> String {
     }
 }
 
+pub const CLONE_UNREACHABLE_GITLAB: &str = "CLONE_UNREACHABLE_GITLAB";
+
+pub fn with_gitlab_hint(url: &str, hosts: &[crate::gitlab::GlHost], err: String) -> String {
+    let connected = crate::gitlab::parse_gitlab_remote(url, hosts).is_some_and(|id| hosts.iter().any(|h| h.base == id.host));
+    if err == "CLONE_NET" && connected { CLONE_UNREACHABLE_GITLAB.into() } else { err }
+}
+
 pub fn check_https(url: &str) -> Result<(), String> {
-    if url.starts_with("https://") {
+    let local_test_gitlab = crate::gitlab::origin_of(url)
+        .is_some_and(|o| o.starts_with("http://") && matches!(crate::gitlab::host_name(&o).as_str(), "localhost" | "127.0.0.1"));
+    if url.starts_with("https://") || local_test_gitlab {
         Ok(())
     } else {
         Err(tr!("CLONE_FAILED:只接受 https 網址", "CLONE_FAILED:Only https URLs are accepted").into())
@@ -233,7 +242,8 @@ pub async fn clone_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, job: String
             &|| flag.load(Ordering::SeqCst),
         );
         jobs().lock().unwrap_or_else(PoisonError::into_inner).remove(&job);
-        r.map(|_| dest)
+        let hosts = git_auth::source().map(|s| s.gitlab_hosts()).unwrap_or_default();
+        r.map(|_| dest).map_err(|e| with_gitlab_hint(&url, &hosts, e))
     })
     .await
 }

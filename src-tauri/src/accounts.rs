@@ -21,6 +21,10 @@ pub struct Account {
     pub expires: Option<String>,
     #[serde(default)]
     pub missing: bool,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
 }
 
 pub(crate) trait Secrets: Send + Sync {
@@ -121,7 +125,7 @@ pub fn connect(
     let (id, name, email) = parse_connection(&data).ok_or(tr!("無法讀取帳號資料", "Can't read account details"))?;
     let mut accounts = read_file(dir)?;
     s.set(&ado_key(&org), token)?;
-    let account = Account { service: AccountService::Ado, org: org.clone(), id, name, email, expires, missing: false };
+    let account = Account { service: AccountService::Ado, org: org.clone(), id, name, email, expires, missing: false, username: String::new(), aliases: vec![] };
     for old in accounts.iter().filter(|a| a.org != org && same_ado_org_even_if_stored_unnormalized(a, &org)) {
         let _ = s.delete(&ado_key(&old.org));
     }
@@ -129,6 +133,13 @@ pub fn connect(
     accounts.push(account.clone());
     write_file(dir, &accounts)?;
     Ok(account)
+}
+
+pub fn remove_service(dir: &Path, s: &dyn Secrets, service: AccountService, org: &str) -> Result<(), String> {
+    match service {
+        AccountService::Ado => remove(dir, s, org),
+        AccountService::Gitlab => gitlab_remove(dir, s, org),
+    }
 }
 
 pub fn remove(dir: &Path, s: &dyn Secrets, org: &str) -> Result<(), String> {
@@ -184,7 +195,166 @@ pub async fn account_connect<R: tauri::Runtime>(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn account_remove<R: tauri::Runtime>(app: tauri::AppHandle<R>, org: String) -> Result<(), String> {
+pub async fn account_remove<R: tauri::Runtime>(app: tauri::AppHandle<R>, service: AccountService, org: String) -> Result<(), String> {
     let dir = data_dir(&app)?;
-    blocking(move || remove(&dir, &Keyring, &org)).await
+    blocking(move || remove_service(&dir, &Keyring, service, &org)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn gitlab_connect<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    host: String,
+    token: String,
+    aliases: Vec<String>,
+    replace: bool,
+) -> Result<Account, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || {
+        let http = crate::gitlab_http::Reqwest::new(token.clone());
+        gitlab_connect_with(&dir, &Keyring, &http, &host, &token, &aliases, replace)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn gitlab_set_aliases<R: tauri::Runtime>(app: tauri::AppHandle<R>, host: String, aliases: Vec<String>) -> Result<Account, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || gitlab_set_aliases_with(&dir, &host, &aliases)).await
+}
+
+pub fn normalize_gitlab_host(input: &str) -> Option<String> {
+    let origin = crate::gitlab::origin_of(input)?;
+    let name = crate::gitlab::host_name(&origin);
+    let local = matches!(name.as_str(), "localhost" | "127.0.0.1");
+    let https = origin.starts_with("https://");
+    let auth = crate::gitlab::authority(&origin);
+    let port_ok = auth.rsplit_once(':').is_none_or(|(_, p)| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
+    let name_ok = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.');
+    ((https || local) && port_ok && name_ok).then_some(origin)
+}
+
+pub fn normalize_aliases(host: &str, aliases: &[String]) -> Result<Vec<String>, String> {
+    let own = crate::gitlab::host_name(host);
+    let mut out: Vec<String> = Vec::new();
+    for a in aliases {
+        let a = a.trim().to_ascii_lowercase();
+        let a = a.rsplit_once('@').map_or(a.as_str(), |(_, h)| h).to_string();
+        if a.is_empty() || a == own || out.contains(&a) {
+            continue;
+        }
+        if !a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.' || c == '_') {
+            return Err(trf!("「{}」不是主機名稱", "\"{}\" isn't a host name", a));
+        }
+        out.push(a);
+    }
+    Ok(out)
+}
+
+fn gitlab_key(host: &str) -> String {
+    secret_key(AccountService::Gitlab, host)
+}
+
+fn is_gitlab_host(a: &Account, host: &str) -> bool {
+    a.service == AccountService::Gitlab && a.org.eq_ignore_ascii_case(host)
+}
+
+fn gitlab_host_or_err(host: &str) -> Result<String, String> {
+    normalize_gitlab_host(host).ok_or_else(|| tr!("主機網址要用 https:// 開頭，例如 https://gitlab.example.com", "The host URL must start with https://, e.g. https://gitlab.example.com").to_string())
+}
+
+fn str_of(v: &serde_json::Value, k: &str) -> String {
+    match &v[k] {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Number(n) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
+pub fn gitlab_connect_with(
+    dir: &Path,
+    s: &dyn Secrets,
+    http: &dyn crate::gitlab_http::GlHttp,
+    host: &str,
+    token: &str,
+    aliases: &[String],
+    replace: bool,
+) -> Result<Account, String> {
+    use crate::gitlab_http::{get, GL_SCOPE};
+    let host = gitlab_host_or_err(host)?;
+    let aliases = normalize_aliases(&host, aliases)?;
+    let mut accounts = read_file(dir)?;
+    if !replace && accounts.iter().any(|a| is_gitlab_host(a, &host)) {
+        return Err("GL_ALREADY".into());
+    }
+    let api = crate::gitlab::api_base(&host);
+    let user = get(http, &format!("{api}/user"))?;
+    let username = str_of(&user, "username");
+    if username.is_empty() {
+        return Err(crate::gitlab_http::GL_NOT_GITLAB.into());
+    }
+    let pat = get(http, &format!("{api}/personal_access_tokens/self"))?;
+    let has_api = pat["scopes"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some("api")));
+    if !has_api {
+        return Err(GL_SCOPE.into());
+    }
+    let email = [str_of(&user, "email"), str_of(&user, "public_email"), str_of(&user, "commit_email")].into_iter().find(|e| !e.is_empty()).unwrap_or_default();
+    let account = Account {
+        service: AccountService::Gitlab,
+        org: host.clone(),
+        id: str_of(&user, "id"),
+        name: str_of(&user, "name"),
+        email,
+        expires: pat["expires_at"].as_str().map(String::from),
+        missing: false,
+        username,
+        aliases,
+    };
+    s.set(&gitlab_key(&host), token)?;
+    accounts.retain(|a| !is_gitlab_host(a, &host));
+    accounts.push(account.clone());
+    write_file(dir, &accounts)?;
+    Ok(account)
+}
+
+pub fn gitlab_set_aliases_with(dir: &Path, host: &str, aliases: &[String]) -> Result<Account, String> {
+    let host = gitlab_host_or_err(host)?;
+    let aliases = normalize_aliases(&host, aliases)?;
+    let mut accounts = read_file(dir)?;
+    let a = accounts.iter_mut().find(|a| is_gitlab_host(a, &host)).ok_or(crate::gitlab_http::GL_NO_ACCOUNT)?;
+    a.aliases = aliases;
+    let out = a.clone();
+    write_file(dir, &accounts)?;
+    Ok(out)
+}
+
+pub fn gitlab_remove(dir: &Path, s: &dyn Secrets, host: &str) -> Result<(), String> {
+    let host = normalize_gitlab_host(host).unwrap_or_else(|| host.trim().to_ascii_lowercase());
+    let mut accounts = read_file(dir)?;
+    s.delete(&gitlab_key(&host))?;
+    accounts.retain(|a| !is_gitlab_host(a, &host));
+    write_file(dir, &accounts)
+}
+
+pub fn gitlab_hosts(dir: &Path) -> Vec<crate::gitlab::GlHost> {
+    read_file(dir)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|a| a.service == AccountService::Gitlab)
+        .map(|a| {
+            let mut names = vec![crate::gitlab::host_name(&a.org)];
+            names.extend(a.aliases);
+            crate::gitlab::GlHost { base: a.org, names }
+        })
+        .collect()
+}
+
+pub fn gitlab_account(dir: &Path, s: &dyn Secrets, host: &str) -> Result<(Account, String), String> {
+    let no = || crate::gitlab_http::GL_NO_ACCOUNT.to_string();
+    let a = read_file(dir).map_err(|_| no())?.into_iter().find(|a| is_gitlab_host(a, host)).ok_or_else(no)?;
+    match s.get(&gitlab_key(&a.org)) {
+        Ok(Some(t)) => Ok((a, t)),
+        _ => Err(no()),
+    }
 }
