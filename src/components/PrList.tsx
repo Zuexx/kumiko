@@ -4,7 +4,7 @@ import type { PrSummary } from "../ipc/types";
 import { daysLeft, expiryState } from "../accounts";
 import { checkSummary, CK_ICON, forgeHint, reviewLabel } from "../pr";
 import { caps, forgeProvider, prNum, prProvider } from "../prCaps";
-import type { PullRequests } from "../hooks/usePullRequests";
+import { connected, type PullRequests } from "../hooks/usePullRequests";
 import { Avatar } from "./Avatar";
 import { tr } from "../i18n";
 
@@ -48,7 +48,8 @@ export function PrList({ state, selected, onOpen, onNew, onSettings }: {
   if (!forge || forge.kind === "notGithub") return null;
   const hint = forgeHint(forge, MAC);
   const provider = forgeProvider(forge);
-  const expires = forge.kind === "ado" ? forge.repo.expires : null;
+  const on = connected(forge);
+  const expires = on && on.kind !== "ok" ? on.repo.expires : null;
   const left = expires && expiryState(expires, new Date()) === "soon" ? daysLeft(expires, new Date()) : null;
   return (
     <div className="prs">
@@ -57,16 +58,19 @@ export function PrList({ state, selected, onOpen, onNew, onSettings }: {
         <span className="prs-r">
           {left !== null && <span className="prs-soon" title={tr("到設定換一組新的權杖")}>{left === 0 ? tr("權杖今天到期") : tr("權杖 {left} 天後到期", { left })}</span>}
           {error && <span className="prs-warn" title={error}>!</span>}
-          {(forge.kind === "ok" || forge.kind === "ado") && <>
+          {on && <>
             <span>{prs.length}</span>
             <span className="prs-plus" title={tr("開新 PR")} onClick={(e) => { e.stopPropagation(); onNew(); }}>{tr("＋")}</span>
           </>}
         </span>
       </h4>
       {!closed && (
-        hint ? <div className="prs-hint">{hintText(hint)}{hint.settings && <button className="btn sm prs-go" onClick={onSettings}>{hint.settings}</button>}</div>
+        hint ? <div className="prs-hint">{hintText(hint)}
+          {hint.settings && <button className="btn sm prs-go" onClick={onSettings}>{hint.settings}</button>}
+          {hint.retry && <button className="btn sm prs-go" onClick={() => state.refresh()}>{hint.retry}</button>}
+        </div>
         : prs.length === 0 ? <div className="empty">{tr("沒有開啟中的 PR")}</div>
-        : forge.kind === "ok" || forge.kind === "ado" ? <PrRows prs={prs} viewer={forge.repo.viewer} selected={selected} onOpen={onOpen} />
+        : on ? <PrRows prs={prs} viewer={on.repo.viewer} selected={selected} onOpen={onOpen} />
         : null
       )}
     </div>

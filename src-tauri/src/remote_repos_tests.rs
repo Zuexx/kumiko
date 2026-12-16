@@ -181,7 +181,8 @@ fn gitlab_projects_from_fixture_skip_pending_deletion() {
     assert_eq!(r.key, "gitlab/localhost:8929/acme/platform/web");
     assert_eq!(r.clone_url, "http://localhost:8929/acme/platform/web.git");
     assert!(r.private);
-    assert_eq!(r.pushed_at.as_deref(), Some("2026-12-16T11:27:06.815Z"));
+    let web = items.iter().find(|p| p["path_with_namespace"] == "acme/platform/web").unwrap();
+    assert_eq!(r.pushed_at.as_deref(), web["last_activity_at"].as_str());
 }
 
 #[test]

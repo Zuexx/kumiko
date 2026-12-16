@@ -82,3 +82,60 @@ fn local_gitlab_connect_list_clone_fetch_and_ssh_alias() {
     let env = env_for(&["ssh://git@localhost:2224/acme/platform/web.git".into()], &src);
     assert!(env.is_empty(), "SSH 不帶權杖");
 }
+
+#[test]
+#[ignore = "要本機 GitLab：tests/fixtures/gitlab/up.sh、capture.sh"]
+fn local_gitlab_mr_list_detail_and_local_diff() {
+    use crate::gitlab_pr::{detail_with, files_with, forge_with, list_with};
+    let alice = token("alice");
+    let dir = tmp("gl-local-mr");
+    let s = MemSecrets::default();
+    gitlab_connect_with(&dir, &s, &Reqwest::new(alice.clone()), HOST, &alice, &[], false).unwrap();
+
+    let t = Tmp::new();
+    let dest = t.path("web");
+    let with_token = format!("http://alice:{alice}@localhost:8929/acme/platform/web.git");
+    crate::clone::clone_with(&with_token, Path::new(&dest), &[], &|_, _| {}, &|| false).unwrap();
+    let Forge::Gitlab(id) = forge(&dir, &dest) else { panic!("要認得是 GitLab") };
+
+    let mk = |tok: String| -> Box<dyn crate::gitlab_http::GlHttp> { Box::new(Reqwest::new(tok)) };
+    let crate::pr::ForgeResult::Gitlab { repo } = forge_with(&dir, &s, &mk, &id).unwrap() else { panic!("要連得上") };
+    assert_eq!((repo.viewer.as_str(), repo.default_branch.as_str()), ("alice", "main"));
+    assert_eq!(repo.merge_ways, [crate::github::MergeWay::Merge, crate::github::MergeWay::Squash]);
+
+    let http = Reqwest::new(alice.clone());
+    let list = list_with(&http, &id, "alice").unwrap();
+    let mut nums: Vec<u64> = list.iter().map(|p| p.number).collect();
+    nums.sort();
+    assert_eq!(nums, [1, 2, 3]);
+    let mr = |n: u64| list.iter().find(|p| p.number == n).unwrap();
+    assert_eq!(mr(1).checks, [crate::github::CheckState::Bad], "!1 的 pipeline 失敗");
+    assert_eq!(mr(1).gitlab.as_ref().unwrap().approved_by.len(), 1, "bob 核准了 !1");
+    assert!(mr(2).is_draft);
+    assert!(mr(3).gitlab.as_ref().unwrap().has_conflicts);
+
+    let detail = detail_with(&http, &id, 1).unwrap();
+    assert_eq!(detail.checks.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["test", "lint"]);
+    assert!(detail.threads.iter().any(|t| t.path.as_deref() == Some("hello.txt") && t.start == Some(1) && t.end == Some(2)));
+
+    let files = files_with(&http, &dest, "origin", &id, 1).unwrap();
+    assert_eq!(files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["app.txt", "hello.txt"]);
+    crate::commands::tests::sh(&dest, &["update-ref", "-d", "refs/remotes/origin/feature/greet"]);
+    crate::commands::tests::sh(&dest, &["reflog", "expire", "--expire=now", "--all"]);
+    crate::commands::tests::sh(&dest, &["gc", "-q", "--prune=now"]);
+    let again = files_with(&http, &dest, "origin", &id, 1).unwrap();
+    assert_eq!(again.len(), 2, "來源提交不在本機時擷取 refs/merge-requests/1/head");
+    assert_eq!(crate::commands::tests::sh(&dest, &["rev-parse", "refs/kumiko/mr/1"]).trim(), mr(1).gitlab.as_ref().unwrap().head_sha);
+
+    if let Ok(out) = std::env::var("KUMIKO_GITLAB_LOCAL_OUT") {
+        let out = PathBuf::from(out);
+        std::fs::create_dir_all(&out).unwrap();
+        let save = |name: &str, v: serde_json::Value| std::fs::write(out.join(name), v.to_string()).unwrap();
+        save("forge.json", serde_json::json!({ "kind": "gitlab", "repo": repo }));
+        save("list.json", serde_json::to_value(&list).unwrap());
+        for n in [1, 2, 3] {
+            save(&format!("detail-{n}.json"), serde_json::to_value(detail_with(&http, &id, n).unwrap()).unwrap());
+            save(&format!("files-{n}.json"), serde_json::to_value(files_with(&http, &dest, "origin", &id, n).unwrap()).unwrap());
+        }
+    }
+}

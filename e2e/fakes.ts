@@ -58,6 +58,14 @@ export const adoRepo = (name: string) => ({
   kind: "ado", repo: { org: "contoso", project: "Web", name, repoId: "r1", projectId: "p1", defaultBranch: "main", viewer: "me", viewerName: "Me", webUrl: "https://dev.azure.invalid/contoso/Web/_git/" + name, expires: null },
 });
 
+export const gitlabRepo = (name: string, host = "https://gitlab.acme.com") => ({
+  kind: "gitlab", repo: { host, path: `acme/platform/${name}`, projectId: 6, defaultBranch: "main", viewer: "bob", viewerName: "Bob Lin", webUrl: `${host}/acme/platform/${name}`, expires: null, mergeWays: ["merge", "squash"], removeSourceBranchAfterMerge: true },
+});
+
+export const glInfo = (extra: Record<string, unknown> = {}) => ({
+  detailedMergeStatus: "mergeable", approvedBy: [], myApproved: false, hasConflicts: false, headSha: "b".repeat(40), diffRefs: null, forceRemoveSourceBranch: true, ...extra,
+});
+
 export const stillThere = async (s: Driver, css: string, what: string, text?: string) => {
   if ((await s.find(css, text)) === null) throw new Error(`${what}：${css} 不見了`);
 };

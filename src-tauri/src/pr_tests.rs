@@ -559,7 +559,8 @@ mod route {
         let s = secrets(&[("a", "tok-a")]);
         let http = Seq::new(vec![res(200, REPO_JSON, None)]);
         let mk = |_t: String| -> Box<dyn crate::ado_http::Http> { panic!("ADO not used") };
-        match forge_repo_with(&gh, &r, &dir, &s, &mk, &FakeCli::default(), &http).unwrap() {
+        let mk_gl = |_t: String| -> Box<dyn crate::gitlab_http::GlHttp> { panic!("GitLab not used") };
+        match forge_repo_with(&gh, &r, &dir, &s, &mk, &mk_gl, &FakeCli::default(), &http).unwrap() {
             ForgeResult::Ok { repo } => assert_eq!(repo.name, "kumiko"),
             _ => panic!("expected Ok"),
         }
@@ -572,14 +573,15 @@ mod route {
         let gh = Gh { program: t.path("no-such-gh").into() };
         let dir = tmp("forge-noacc");
         let mk = |_t: String| -> Box<dyn crate::ado_http::Http> { panic!("ADO not used") };
+        let mk_gl = |_t: String| -> Box<dyn crate::gitlab_http::GlHttp> { panic!("GitLab not used") };
         let http = Seq::new(vec![]);
         let cli = FakeCli::default();
         let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");
-        let out = forge_repo_with(&gh, &r, &dir, &MemSecrets::default(), &mk, &cli, &http).unwrap();
+        let out = forge_repo_with(&gh, &r, &dir, &MemSecrets::default(), &mk, &mk_gl, &cli, &http).unwrap();
         assert!(matches!(out, ForgeResult::GhNoAccount));
         let t2 = Tmp::new();
         let r2 = repo_at(&t2, "git@github.mycorp.com:team/app.git");
-        let out = forge_repo_with(&gh, &r2, &dir, &MemSecrets::default(), &mk, &cli, &http).unwrap();
+        let out = forge_repo_with(&gh, &r2, &dir, &MemSecrets::default(), &mk, &mk_gl, &cli, &http).unwrap();
         assert!(matches!(out, ForgeResult::Missing));
         assert_eq!(http.count(), 0);
     }
@@ -595,8 +597,9 @@ mod route {
         let s = secrets(&[("a", "tok-a")]);
         let http = Seq::new(vec![res(401, "{}", None)]);
         let mk = |_t: String| -> Box<dyn crate::ado_http::Http> { panic!("ADO not used") };
+        let mk_gl = |_t: String| -> Box<dyn crate::gitlab_http::GlHttp> { panic!("GitLab not used") };
         let cli = FakeCli::default();
-        let out = forge_repo_with(&gh, &r, &dir, &s, &mk, &cli, &http).unwrap();
+        let out = forge_repo_with(&gh, &r, &dir, &s, &mk, &mk_gl, &cli, &http).unwrap();
         assert!(matches!(out, ForgeResult::GhAuth { login } if login == "a"));
         assert!(state(&dir, &s, &cli).unwrap().accounts[0].invalid);
         assert!(!std::path::Path::new(&t.path("fakegh/args.txt")).exists());
@@ -611,7 +614,8 @@ mod route {
         let dir = tmp("forge-nokey");
         write_accounts(&dir, "a", &[("a", "kumiko")]);
         let mk = |_t: String| -> Box<dyn crate::ado_http::Http> { panic!("ADO not used") };
-        let out = forge_repo_with(&gh, &r, &dir, &MemSecrets::default(), &mk, &FakeCli::default(), &Seq::new(vec![])).unwrap();
+        let mk_gl = |_t: String| -> Box<dyn crate::gitlab_http::GlHttp> { panic!("GitLab not used") };
+        let out = forge_repo_with(&gh, &r, &dir, &MemSecrets::default(), &mk, &mk_gl, &FakeCli::default(), &Seq::new(vec![])).unwrap();
         assert!(matches!(out, ForgeResult::GhAuth { login } if login == "a"));
     }
 
@@ -632,8 +636,13 @@ mod route {
         Ok(Box::new(crate::accounts_tests::FakeHttp::new(&[])))
     }
 
+    fn fake_gl_http(host: &str) -> Result<(String, Box<dyn crate::gitlab_http::GlHttp>), String> {
+        assert_eq!(host, "https://gitlab.acme.com");
+        Ok(("alice".into(), Box::new(crate::gitlab_http::tests::FakeGl::new(&[]))))
+    }
+
     fn route_with<T>(dir: &std::path::Path, s: &MemSecrets, repo: &str, calls: ForgeCalls<'_, T>) -> Result<T, String> {
-        route(dir, s, &FakeCli::default(), &Seq::new(vec![]), &fake_ado_http, repo, calls)
+        route(dir, s, &FakeCli::default(), &Seq::new(vec![]), &fake_ado_http, &fake_gl_http, repo, calls)
     }
 
     fn run_route(dir: &std::path::Path, s: &MemSecrets, repo: &str, api_result: Result<u8, String>, hits: &WhichRouteRan) -> Result<u8, String> {
@@ -734,6 +743,48 @@ mod route {
             .gh(|| { hits.hit("gh"); Ok(3) });
         assert_eq!(route_with(&dir, &MemSecrets::default(), &r, calls), Err("GitLab（gitlab.acme.com）還不支援這個操作".to_string()));
         assert!(hits.list().is_empty());
+    }
+
+    #[test]
+    fn route_on_gitlab_runs_the_gitlab_call_with_the_account_viewer() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "git@gitlab.acme.com:acme/platform/web.git");
+        let dir = dir_with_gitlab("route-gl-call");
+        let hits = WhichRouteRan::default();
+        let calls = ForgeCalls::<u8>::new()
+            .ado(|_, _, _| { hits.hit("ado"); Ok(1) })
+            .gitlab(|viewer, id, _| {
+                assert_eq!((viewer, id.host.as_str(), id.path.as_str()), ("alice", "https://gitlab.acme.com", "acme/platform/web"));
+                hits.hit("gitlab");
+                Ok(4)
+            })
+            .api(|_, _, _| { hits.hit("api"); Ok(2) })
+            .gh(|| { hits.hit("gh"); Ok(3) });
+        assert_eq!(route_with(&dir, &MemSecrets::default(), &r, calls), Ok(4));
+        assert_eq!(hits.list(), ["gitlab"]);
+    }
+
+    #[test]
+    fn forge_repo_on_gitlab_maps_each_outcome() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://gitlab.acme.com/acme/platform/web.git");
+        let dir = dir_with_gitlab("forge-gl-kinds");
+        let s = MemSecrets::default();
+        s.map.lock().unwrap().insert("gitlab:https://gitlab.acme.com".into(), "glpat".into());
+        let gh = Gh { program: t.path("no-such-gh").into() };
+        let mk = |_t: String| -> Box<dyn crate::ado_http::Http> { panic!("ADO not used") };
+        let run = |status: u16, secrets: &MemSecrets| {
+            let mk_gl = move |_t: String| -> Box<dyn crate::gitlab_http::GlHttp> {
+                Box::new(crate::gitlab_http::tests::FakeGl::new(&[("/projects/acme%2Fplatform%2Fweb", status, r#"{"id":6,"default_branch":"main"}"#)]))
+            };
+            forge_repo_with(&gh, &r, &dir, secrets, &mk, &mk_gl, &FakeCli::default(), &Seq::new(vec![])).unwrap()
+        };
+        assert!(matches!(run(200, &s), ForgeResult::Gitlab { repo } if repo.viewer == "alice" && repo.project_id == 6));
+        assert!(matches!(run(401, &s), ForgeResult::GitlabAuth { host } if host == "https://gitlab.acme.com"));
+        assert!(matches!(run(200, &MemSecrets::default()), ForgeResult::GitlabNoAccount { .. }));
+        let down = |_t: String| -> Box<dyn crate::gitlab_http::GlHttp> { Box::new(crate::gitlab_http::tests::FakeGl::new(&[])) };
+        let out = forge_repo_with(&gh, &r, &dir, &s, &mk, &down, &FakeCli::default(), &Seq::new(vec![])).unwrap();
+        assert!(matches!(out, ForgeResult::GitlabUnreachable { .. }));
     }
 
     #[test]

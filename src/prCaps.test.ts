@@ -3,12 +3,14 @@ import type { ForgeResult, PrSummary } from "./ipc/types";
 import { caps, connectedProvider, forgeProvider, prNum, prProvider } from "./prCaps";
 
 const gh = { ado: null } as unknown as PrSummary;
+const gitlab = { gitlab: { detailedMergeStatus: "mergeable" } } as unknown as PrSummary;
 const ado = { ado: { votes: [], myVote: 0, policies: [], mergeWays: [], conflicts: false, sourceCommit: "" } } as unknown as PrSummary;
 
 describe("prProvider", () => {
   it("有 Azure DevOps 資料的 PR 是 ado，其他是 github", () => {
     expect(prProvider(ado)).toBe("ado");
     expect(prProvider(gh)).toBe("github");
+    expect(prProvider(gitlab)).toBe("gitlab");
     expect(prProvider({} as PrSummary)).toBe("github");
   });
 });
@@ -21,6 +23,9 @@ describe("forgeProvider", () => {
   it("GitHub 的每種狀態都是 github", () => {
     for (const k of ["ok", "missing", "auth", "ghNoAccount", "ghAuth"]) expect(forgeProvider(f(k))).toBe("github");
   });
+  it("GitLab 的每種狀態都是 gitlab", () => {
+    for (const k of ["gitlab", "gitlabNoAccount", "gitlabAuth", "gitlabUnreachable"]) expect(forgeProvider(f(k))).toBe("gitlab");
+  });
   it("不認得的遠端沒有 provider", () => {
     expect(forgeProvider(f("notGithub"))).toBeNull();
   });
@@ -30,6 +35,7 @@ describe("connectedProvider", () => {
   it("連上的 forge 一定有 provider", () => {
     expect(connectedProvider({ kind: "ado" })).toBe("ado");
     expect(connectedProvider({ kind: "ok" })).toBe("github");
+    expect(connectedProvider({ kind: "gitlab" })).toBe("gitlab");
   });
 });
 
@@ -42,9 +48,16 @@ describe("caps", () => {
   });
 });
 
+describe("caps.gitlab", () => {
+  it("GitLab：! 編號、核准不是投票、逐行留言、本機算差異、搜尋審查者", () => {
+    expect(caps.gitlab).toEqual({ name: "GitLab", prefix: "!", lineComments: true, votes: false, localDiff: true, reviewerSearch: true });
+  });
+});
+
 describe("prNum", () => {
   it("GitHub 用 #，Azure DevOps 用 !", () => {
     expect(prNum(42, "github")).toBe("#42");
     expect(prNum(482, "ado")).toBe("!482");
+    expect(prNum(3, "gitlab")).toBe("!3");
   });
 });

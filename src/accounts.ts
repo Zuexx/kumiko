@@ -43,6 +43,8 @@ const ERR_TEXT: Record<string, string> = {
   GL_NOT_GITLAB: tr("這個網址看起來不是 GitLab，請確認主機網址"),
   GL_UNREACHABLE: tr("連不上 GitLab 主機（VPN 有開嗎？）"),
   GL_NET: tr("連不上 GitLab，請檢查網路"),
+  GL_DIFF_PENDING: tr("GitLab 還在計算這個 MR 的差異，等一下再試"),
+  GL_SOURCE_GONE: tr("MR 的提交不在本機也擷取不到，請在瀏覽器看"),
   GL_ALREADY: tr("這台主機已經連接，要換帳號請按換權杖"),
   CLONE_UNREACHABLE_GITLAB: tr("連不上 GitLab（VPN 有開嗎？）"),
   CLONE_EXISTS: tr("這個位置已經有東西"),

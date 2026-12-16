@@ -8,7 +8,7 @@ const del = (o: number): DiffLine => ({ kind: "del", text: "", o });
 const ctx = (o: number, n: number): DiffLine => ({ kind: "ctx", text: "", o, n });
 const hunk: DiffLine = { kind: "hunk", text: "@@" };
 const th = (o: Partial<PrThread>): PrThread => ({
-  id: "1", status: "active", system: false, path: "a.ts", side: "new", start: 1, end: 1, comments: [], ...o,
+  id: "1", status: "active", resolvable: true, system: false, path: "a.ts", side: "new", start: 1, end: 1, comments: [], ...o,
 });
 
 describe("anchorOf", () => {

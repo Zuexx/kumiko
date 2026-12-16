@@ -78,6 +78,10 @@ const THREADS: &str = include_str!("../tests/fixtures/ado/threads.json");
 const POLICIES: &str = include_str!("../tests/fixtures/ado/policies.json");
 const POLICIES_BUILD: &str = include_str!("../tests/fixtures/ado/policies-build.json");
 
+fn no_gitlab(_: String) -> Box<dyn crate::gitlab_http::GlHttp> {
+    panic!("GitLab not used")
+}
+
 struct GithubApiNeverCalledOnAdoPath;
 
 impl GhHttp for GithubApiNeverCalledOnAdoPath {
@@ -232,7 +236,7 @@ fn forge_repo_without_account_is_ado_no_account() {
     let gh = Gh { program: t.path("no-such-gh").into() };
     let mk = |_t: String| -> Box<dyn Http> { Box::new(FakeHttp::new(&[("connectionData", 203, "<html>")])) };
     let empty = tmp("noacc");
-    let res = forge_repo_with(&gh, &r, &empty, &MemSecrets::default(), &mk, &FakeCli::default(), &GithubApiNeverCalledOnAdoPath).unwrap();
+    let res = forge_repo_with(&gh, &r, &empty, &MemSecrets::default(), &mk, &no_gitlab, &FakeCli::default(), &GithubApiNeverCalledOnAdoPath).unwrap();
     assert!(matches!(res, ForgeResult::AdoNoAccount { org } if org == "contoso"));
 }
 
@@ -243,7 +247,7 @@ fn forge_repo_with_account_whose_token_broke_is_ado_auth() {
     let gh = Gh { program: t.path("no-such-gh").into() };
     let mk = |_t: String| -> Box<dyn Http> { Box::new(FakeHttp::new(&[("connectionData", 203, "<html>")])) };
     let (dir, s) = dir_with_account("auth");
-    let res = forge_repo_with(&gh, &r, &dir, &s, &mk, &FakeCli::default(), &GithubApiNeverCalledOnAdoPath).unwrap();
+    let res = forge_repo_with(&gh, &r, &dir, &s, &mk, &no_gitlab, &FakeCli::default(), &GithubApiNeverCalledOnAdoPath).unwrap();
     assert!(matches!(res, ForgeResult::AdoAuth { org } if org == "contoso"));
 }
 
@@ -257,7 +261,7 @@ fn forge_repo_reads_ado_repo() {
     let mk = move |_t: String| -> Box<dyn Http> {
         Box::new(FakeHttp::new(&[("connectionData", 200, CONNECTION), ("repositories/kumiko", 200, repo)]))
     };
-    match forge_repo_with(&gh, &r, &dir, &s, &mk, &FakeCli::default(), &GithubApiNeverCalledOnAdoPath).unwrap() {
+    match forge_repo_with(&gh, &r, &dir, &s, &mk, &no_gitlab, &FakeCli::default(), &GithubApiNeverCalledOnAdoPath).unwrap() {
         ForgeResult::Ado { repo } => {
             assert_eq!((repo.repo_id.as_str(), repo.project_id.as_str(), repo.default_branch.as_str()), ("rid", "pid", "main"));
             assert_eq!(repo.viewer, "5be93d23-acf3-67a8-8e23-e02194145725");

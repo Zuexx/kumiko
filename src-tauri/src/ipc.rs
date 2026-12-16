@@ -54,6 +54,7 @@ macro_rules! specta_runtime {
                             crate::pr::forge_repo::<$runtime>,
                             crate::pr::origin_is_github,
                             crate::pr::ado_avatar::<$runtime>,
+                            crate::pr::gitlab_avatar::<$runtime>,
                             crate::pr::pr_list::<$runtime>,
                             crate::pr::pr_detail::<$runtime>,
                             crate::pr::pr_files::<$runtime>,

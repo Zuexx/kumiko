@@ -44,4 +44,23 @@ RUBY
   docker exec "$NAME" gitlab-rails runner /tmp/seed.rb 2>/dev/null | sed -n 's/^TOKENS //p' > "$STATE/tokens.json"
   chmod 600 "$STATE/tokens.json"
 fi
+RUNNER=kumiko-gitlab-runner
+if ! docker ps -a --format '{{.Names}}' | grep -qx "$RUNNER"; then
+  ROOT_TOKEN="$(jq -r .root "$STATE/tokens.json")"
+  GROUP_ID=""
+  for _ in $(seq 1 30); do
+    GROUP_ID="$(curl -s -H "PRIVATE-TOKEN: $ROOT_TOKEN" "http://localhost:$PORT/api/v4/groups/acme" | jq -r '.id // empty')"
+    [ -n "$GROUP_ID" ] && break
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' -H "PRIVATE-TOKEN: $ROOT_TOKEN" "http://localhost:$PORT/api/v4/groups/acme")" = 404 ]; then
+      GROUP_ID="$(curl -s -H "PRIVATE-TOKEN: $ROOT_TOKEN" -H 'Content-Type: application/json' -X POST --data '{"name":"acme","path":"acme"}' "http://localhost:$PORT/api/v4/groups" | jq -r .id)"
+      break
+    fi
+    sleep 5
+  done
+  RUNNER_TOKEN="$(curl -s -H "PRIVATE-TOKEN: $ROOT_TOKEN" -X POST --data "runner_type=group_type&group_id=$GROUP_ID&description=kumiko-shell&run_untagged=true" "http://localhost:$PORT/api/v4/user/runners" | jq -r .token)"
+  docker run -d --name "$RUNNER" --network "container:$NAME" gitlab/gitlab-runner:alpine-v19.6.0 >/dev/null
+  docker exec "$RUNNER" gitlab-runner register --non-interactive --url "http://localhost:$PORT" --token "$RUNNER_TOKEN" --executor shell >/dev/null 2>&1
+fi
+docker start "$RUNNER" >/dev/null
+
 echo "GitLab: http://localhost:$PORT  權杖：$STATE/tokens.json（alice、bob、root）"

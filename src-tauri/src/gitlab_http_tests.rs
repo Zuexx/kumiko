@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 pub(crate) struct FakeGl {
     replies: Vec<(String, GlRes)>,
+    pub(crate) images: Vec<(String, String, Vec<u8>)>,
     pub(crate) calls: Mutex<Vec<(String, String, Option<Value>)>>,
 }
 
@@ -18,6 +19,7 @@ impl FakeGl {
                 .map(|(k, s, b, n)| (k.to_string(), GlRes { status: *s, body: b.to_string(), next: n.map(String::from) }))
                 .collect(),
             calls: Mutex::new(vec![]),
+            images: vec![],
         }
     }
     pub(crate) fn urls(&self) -> Vec<String> {
@@ -26,6 +28,11 @@ impl FakeGl {
 }
 
 impl GlHttp for FakeGl {
+    fn image(&self, url: &str) -> Result<(String, Vec<u8>), String> {
+        self.calls.lock().unwrap().push(("IMAGE".into(), url.into(), None));
+        self.images.iter().find(|(u, _, _)| u == url).map(|(_, ct, d)| (ct.clone(), d.clone())).ok_or_else(|| GL_NOT_FOUND.to_string())
+    }
+
     fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<GlRes, String> {
         self.calls.lock().unwrap().push((method.into(), url.into(), body.cloned()));
         self.replies

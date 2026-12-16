@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Account } from "./ipc/types";
-import { adoAccounts, alreadyConnected, gitlabAccounts, hostLabel, normalizeGitlabHost, parseAliases, tokenPageUrl } from "./gitlab";
+import type { Account, GlPrInfo, PrSummary } from "./ipc/types";
+import { adoAccounts, alreadyConnected, gitlabAccounts, glMergeState, glReviewLabel, hostLabel, normalizeGitlabHost, parseAliases, tokenPageUrl } from "./gitlab";
 
 const acct = (service: Account["service"], org: string): Account => ({ service, org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [] });
 
@@ -44,5 +44,61 @@ describe("帳號依服務分開", () => {
     expect(alreadyConnected(all, "https://GITLAB.acme.com/")).toBe(true);
     expect(alreadyConnected(all, "https://gitlab.com")).toBe(false);
     expect(alreadyConnected(all, "contoso")).toBe(false);
+  });
+});
+
+const person = (login: string) => ({ login, avatar: "" });
+const mr = (o: Partial<PrSummary> = {}, gl: Partial<GlPrInfo> = {}): PrSummary => ({
+  number: 1, title: "t", url: "u", isDraft: false, updatedAt: "", author: person("Alice"), head: "feature/greet", base: "main",
+  crossRepo: false, reviewDecision: null, requested: [], mergeable: "MERGEABLE", mergeState: "", autoMerge: false,
+  viewerIsAuthor: false, checks: [],
+  gitlab: { detailedMergeStatus: "mergeable", approvedBy: [], myApproved: false, hasConflicts: false, headSha: "abc", diffRefs: null, forceRemoveSourceBranch: false, ...gl },
+  ...o,
+});
+
+describe("glReviewLabel", () => {
+  it("草稿沒有標籤", () => {
+    expect(glReviewLabel(mr({ isDraft: true }), "bob")).toBeNull();
+  });
+  it("有人核准 → 已核准", () => {
+    expect(glReviewLabel(mr({ requested: ["bob"] }, { approvedBy: [person("Carol")] }), "bob")).toEqual({ cls: "ok", text: "已核准" });
+  });
+  it("你是審查者且還沒核准 → 等你審查，否則等待審查", () => {
+    expect(glReviewLabel(mr({ requested: ["bob"] }), "bob")).toEqual({ cls: "ask", text: "等你審查" });
+    expect(glReviewLabel(mr({ requested: ["carol"] }), "bob")).toEqual({ cls: "wait", text: "等待審查" });
+  });
+});
+
+describe("glMergeState", () => {
+  const st = (o: Partial<PrSummary> = {}, gl: Partial<GlPrInfo> = {}) => glMergeState(mr(o, gl));
+  it("可以合併才能按合併", () => {
+    expect(st()).toEqual({ ok: true, title: "可以合併", actions: ["merge"] });
+  });
+  it("草稿 → 標成可審查", () => {
+    expect(st({}, { detailedMergeStatus: "draft_status" })).toMatchObject({ ok: false, actions: ["ready"] });
+    expect(st({ isDraft: true })).toMatchObject({ ok: false, actions: ["ready"] });
+  });
+  it("設了自動合併 → 可以取消", () => {
+    expect(st({ autoMerge: true }, { detailedMergeStatus: "ci_still_running" })).toEqual({ ok: false, title: "pipeline 成功後會自動合併", actions: ["disableAuto"] });
+  });
+  it("衝突 → 在瀏覽器開啟", () => {
+    expect(st({}, { detailedMergeStatus: "conflict" })).toEqual({ ok: false, title: "和 main 有衝突，請在瀏覽器解決", actions: ["browser"] });
+    expect(st({}, { hasConflicts: true, detailedMergeStatus: "discussions_not_resolved" })).toMatchObject({ actions: ["browser"] });
+  });
+  it("pipeline 還在跑或必須成功 → pipeline 成功後合併；失敗了就不給", () => {
+    expect(st({}, { detailedMergeStatus: "ci_still_running" })).toMatchObject({ ok: false, actions: ["auto"] });
+    expect(st({ checks: ["run"] }, { detailedMergeStatus: "ci_must_pass" })).toMatchObject({ ok: false, actions: ["auto"] });
+    expect(st({ checks: ["bad"] }, { detailedMergeStatus: "ci_must_pass" })).toEqual({ ok: false, title: "pipeline 失敗，要成功才能合併", actions: [] });
+  });
+  it("需要 rebase → 更新分支", () => {
+    expect(st({}, { detailedMergeStatus: "need_rebase" })).toEqual({ ok: false, title: "落後 main，要先更新分支", actions: ["update"] });
+  });
+  it("各種擋住的原因都有白話", () => {
+    expect(st({}, { detailedMergeStatus: "not_approved" }).title).toBe("需要核准才能合併");
+    expect(st({}, { detailedMergeStatus: "discussions_not_resolved" }).title).toBe("討論要全部解決才能合併");
+    for (const s of ["checking", "unchecked", "preparing", "approvals_syncing"]) expect(st({}, { detailedMergeStatus: s })).toEqual({ ok: false, title: "GitLab 正在檢查能不能合併", actions: [] });
+  });
+  it("不認得的值照原樣顯示並給在瀏覽器開啟", () => {
+    expect(st({}, { detailedMergeStatus: "security_policy_violations" })).toEqual({ ok: false, title: "GitLab 說還不能合併（security_policy_violations）", actions: ["browser"] });
   });
 });

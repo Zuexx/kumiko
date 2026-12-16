@@ -113,3 +113,11 @@ fn host_name_drops_scheme_and_port() {
     assert_eq!(host_name("http://localhost:8929"), "localhost");
     assert_eq!(host_name("https://gitlab.acme.com"), "gitlab.acme.com");
 }
+
+#[test]
+fn api_url_encodes_the_full_project_path() {
+    let id = GlId { host: "https://gitlab.acme.com:8443".into(), path: "acme/platform/web.app".into() };
+    assert_eq!(id.api("/merge_requests"), "https://gitlab.acme.com:8443/api/v4/projects/acme%2Fplatform%2Fweb.app/merge_requests");
+    assert_eq!(id.web_url(), "https://gitlab.acme.com:8443/acme/platform/web.app");
+    assert_eq!(enc("a b/中"), "a%20b%2F%E4%B8%AD");
+}

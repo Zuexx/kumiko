@@ -1,5 +1,7 @@
 use crate::accounts::{account_for, data_dir, gitlab_hosts, token_for, Keyring, Secrets};
 use crate::gitlab::{parse_gitlab_remote, GlId};
+use crate::gitlab_http::{GlHttp, Reqwest as GlReqwest};
+use crate::gitlab_pr::{self, GlRepo, MakeGlHttpForToken};
 use crate::ado::{avatar_org, org_url, parse_ado_remote, parse_connection, web_repo_url, AdoId};
 use crate::ado_http::{call, Http, Reqwest};
 use crate::ado_pr;
@@ -87,6 +89,10 @@ pub enum ForgeResult {
     AdoAuth { org: String },
     GhNoAccount,
     GhAuth { login: String },
+    Gitlab { repo: GlRepo },
+    GitlabNoAccount { host: String },
+    GitlabAuth { host: String },
+    GitlabUnreachable { host: String },
 }
 
 pub(crate) enum GhRoute {
@@ -160,18 +166,20 @@ pub(crate) fn ado_repo_with(dir: &Path, secrets: &dyn Secrets, mk: MakeHttpForTo
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn forge_repo_with(
     gh: &Gh,
     repo: &str,
     dir: &Path,
     secrets: &dyn Secrets,
     mk: MakeHttpForToken,
+    mk_gl: MakeGlHttpForToken,
     cli: &dyn GhCli,
     ghttp: &dyn GhHttp,
 ) -> Result<ForgeResult, String> {
     match forge(dir, repo) {
         Forge::Ado(id) => return ado_repo_with(dir, secrets, mk, &id),
-        Forge::Gitlab(_) => return Ok(ForgeResult::NotGithub),
+        Forge::Gitlab(id) => return gitlab_pr::forge_with(dir, secrets, mk_gl, &id),
         Forge::Github | Forge::None => {}
     }
     let auth = || ForgeResult::GhAuth { login: active_login(dir).unwrap_or_default() };
@@ -195,11 +203,15 @@ fn real_http(t: String) -> Box<dyn Http> {
     Box::new(Reqwest::new(t))
 }
 
+fn real_gl_http(t: String) -> Box<dyn GlHttp> {
+    Box::new(GlReqwest::new(t))
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn forge_repo<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String) -> Result<ForgeResult, String> {
     let dir = data_dir(&app)?;
-    blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http, &RealGhCli, &github_http::Reqwest)).await
+    blocking(move || forge_repo_with(&Gh::find(), &repo, &dir, &Keyring, &real_http, &real_gl_http, &RealGhCli, &github_http::Reqwest)).await
 }
 
 fn ado_http(dir: &Path, org: &str) -> Result<Reqwest, String> {
@@ -221,6 +233,7 @@ pub async fn pr_list<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String) 
         repo,
         ForgeCalls::new()
             .ado(|dir, id, http| ado_pr::list_with(http, dir, id))
+            .gitlab(|viewer, id, http| gitlab_pr::list_with(http, id, viewer))
             .api(|http, token, id| gh_pr::list_with(http, token, id))
             .gh(move || pr_list_with(&Gh::find(), &r)),
     )
@@ -243,6 +256,7 @@ pub async fn pr_detail<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String
         repo,
         ForgeCalls::new()
             .ado(move |_, id, http| ado_pr::detail_with(http, id, number))
+            .gitlab(move |_, id, http| gitlab_pr::detail_with(http, id, number))
             .api(move |http, token, id| gh_pr::detail_with(http, token, id, number))
             .gh(move || pr_detail_with(&Gh::find(), &r, number)),
     )
@@ -260,6 +274,13 @@ pub async fn ado_avatar<R: tauri::Runtime>(app: tauri::AppHandle<R>, url: String
     .await
 }
 
+#[tauri::command]
+#[specta::specta]
+pub async fn gitlab_avatar<R: tauri::Runtime>(app: tauri::AppHandle<R>, url: String) -> Result<String, String> {
+    let dir = data_dir(&app)?;
+    blocking(move || gitlab_pr::avatar_for(&dir, &Keyring, &real_gl_http, &url)).await
+}
+
 pub(crate) fn pr_files_with(gh: &Gh, repo: &str, number: u64) -> Result<Vec<PrFile>, String> {
     let id = repo_id(repo)?;
     parse_files_one_json_per_line(&gh.run(repo, &files_args(&id, number), None)?)
@@ -269,7 +290,7 @@ pub(crate) fn pr_files_with(gh: &Gh, repo: &str, number: u64) -> Result<Vec<PrFi
 #[specta::specta]
 pub async fn pr_files<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<Vec<PrFile>, String> {
     let number = number.0;
-    let (r1, r2) = (repo.clone(), repo.clone());
+    let (r1, r2, r3) = (repo.clone(), repo.clone(), repo.clone());
     routed(
         app,
         repo,
@@ -277,6 +298,10 @@ pub async fn pr_files<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String,
             .ado(move |_, id, http| {
                 let remote = remote_name(&r1).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
                 ado_pr::files_with(http, &r1, &remote, id, number)
+            })
+            .gitlab(move |_, id, http| {
+                let remote = remote_name(&r3).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
+                gitlab_pr::files_with(http, &r3, &remote, id, number)
             })
             .api(move |http, token, id| gh_pr::files_with(http, token, id, number))
             .gh(move || pr_files_with(&Gh::find(), &r2, number)),
@@ -302,7 +327,11 @@ pub async fn pr_template<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: Stri
     let dir = data_dir(&app)?;
     blocking(move || {
         let root = std::path::Path::new(&repo);
-        Ok(if matches!(forge(&dir, &repo), Forge::Ado(_)) { ado_pr::find_template(root) } else { find_template(root) })
+        Ok(match forge(&dir, &repo) {
+            Forge::Ado(_) => ado_pr::find_template(root),
+            Forge::Gitlab(_) => gitlab_pr::find_template(root),
+            Forge::Github | Forge::None => find_template(root),
+        })
     })
     .await
 }
@@ -394,21 +423,27 @@ fn push_head(repo: &str, head: &str) -> Result<(), String> {
 }
 
 type AdoCall<'a, T> = Box<dyn FnOnce(&Path, &AdoId, &dyn Http) -> Result<T, String> + Send + 'a>;
+type GitlabCall<'a, T> = Box<dyn FnOnce(&str, &GlId, &dyn GlHttp) -> Result<T, String> + Send + 'a>;
 type ApiCall<'a, T> = Box<dyn FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String> + Send + 'a>;
 type GhCall<'a, T> = Box<dyn FnOnce() -> Result<T, String> + Send + 'a>;
 
 pub(crate) struct ForgeCalls<'a, T> {
     ado: Option<AdoCall<'a, T>>,
+    gitlab: Option<GitlabCall<'a, T>>,
     api: Option<ApiCall<'a, T>>,
     gh: Option<GhCall<'a, T>>,
 }
 
 impl<'a, T> ForgeCalls<'a, T> {
     pub(crate) fn new() -> Self {
-        Self { ado: None, api: None, gh: None }
+        Self { ado: None, gitlab: None, api: None, gh: None }
     }
     pub(crate) fn ado(mut self, f: impl FnOnce(&Path, &AdoId, &dyn Http) -> Result<T, String> + Send + 'a) -> Self {
         self.ado = Some(Box::new(f));
+        self
+    }
+    pub(crate) fn gitlab(mut self, f: impl FnOnce(&str, &GlId, &dyn GlHttp) -> Result<T, String> + Send + 'a) -> Self {
+        self.gitlab = Some(Box::new(f));
         self
     }
     pub(crate) fn api(mut self, f: impl FnOnce(&dyn GhHttp, &str, &RepoId) -> Result<T, String> + Send + 'a) -> Self {
@@ -426,13 +461,16 @@ pub(crate) fn not_ado() -> &'static str {
 }
 
 pub(crate) type MakeAdoHttp<'a> = &'a dyn Fn(&str) -> Result<Box<dyn Http>, String>;
+pub(crate) type MakeGitlabHttp<'a> = &'a dyn Fn(&str) -> Result<(String, Box<dyn GlHttp>), String>;
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn route<T>(
     dir: &Path,
     s: &dyn Secrets,
     cli: &dyn GhCli,
     http: &dyn GhHttp,
     ado_http: MakeAdoHttp,
+    gl_http: MakeGitlabHttp,
     repo: &str,
     calls: ForgeCalls<'_, T>,
 ) -> Result<T, String> {
@@ -441,7 +479,11 @@ pub(crate) fn route<T>(
             let ado = calls.ado.ok_or_else(|| ado_pr::unsupported().to_string())?;
             return ado(dir, &id, &*ado_http(&id.org)?);
         }
-        Forge::Gitlab(id) => return Err(gitlab_unsupported(&id)),
+        Forge::Gitlab(id) => {
+            let gitlab = calls.gitlab.ok_or_else(|| gitlab_unsupported(&id))?;
+            let (viewer, http) = gl_http(&id.host)?;
+            return gitlab(&viewer, &id, &*http);
+        }
         Forge::Github | Forge::None => {}
     }
     if calls.api.is_none() && calls.gh.is_none() {
@@ -460,7 +502,10 @@ async fn routed<T: Send + 'static, R: tauri::Runtime>(app: tauri::AppHandle<R>, 
     let dir = data_dir(&app)?;
     blocking(move || {
         let ado = |org: &str| ado_http(&dir, org).map(|h| Box::new(h) as Box<dyn Http>);
-        route(&dir, &Keyring, &RealGhCli, &github_http::Reqwest, &ado, &repo, calls)
+        let gl = |host: &str| {
+            crate::accounts::gitlab_account(&dir, &Keyring, host).map(|(a, token)| (a.username, Box::new(GlReqwest::new(token)) as Box<dyn GlHttp>))
+        };
+        route(&dir, &Keyring, &RealGhCli, &github_http::Reqwest, &ado, &gl, &repo, calls)
     })
     .await
 }

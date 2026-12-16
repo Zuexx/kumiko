@@ -1,40 +1,40 @@
 [
   {
-    "id": "3fa62d895b213e71a7caaa57aadcf8a500572f6f",
-    "short_id": "3fa62d89",
-    "created_at": "2026-12-16T19:27:11.000+08:00",
+    "id": "a7ceec60cccffe394ea9a7349fd74774d495d52a",
+    "short_id": "a7ceec60",
+    "created_at": "2026-12-16T22:31:07.000+08:00",
     "parent_ids": [
-      "f0704d95d40676e5114ac2b9622fbe09adcb78a5"
+      "c3e38253eb59aba1241dd0fb80b2dd864f4341b9"
     ],
     "title": "再改一點",
     "message": "再改一點\n",
     "author_name": "Alice Chen",
     "author_email": "alice@example.test",
-    "authored_date": "2026-12-16T19:27:11.000+08:00",
+    "authored_date": "2026-12-16T22:31:07.000+08:00",
     "committer_name": "Alice Chen",
     "committer_email": "alice@example.test",
-    "committed_date": "2026-12-16T19:27:11.000+08:00",
+    "committed_date": "2026-12-16T22:31:07.000+08:00",
     "trailers": {},
     "extended_trailers": {},
-    "web_url": "http://localhost:8929/acme/platform/web/-/commit/3fa62d895b213e71a7caaa57aadcf8a500572f6f"
+    "web_url": "http://localhost:8929/acme/platform/web/-/commit/a7ceec60cccffe394ea9a7349fd74774d495d52a"
   },
   {
-    "id": "f0704d95d40676e5114ac2b9622fbe09adcb78a5",
-    "short_id": "f0704d95",
-    "created_at": "2026-12-16T19:27:11.000+08:00",
+    "id": "c3e38253eb59aba1241dd0fb80b2dd864f4341b9",
+    "short_id": "c3e38253",
+    "created_at": "2026-12-16T22:31:07.000+08:00",
     "parent_ids": [
-      "be27e053e15c005b637379d2d871a99cd655c716"
+      "915b33d0150c8699336fbfa1c30dc1f3bd7ee882"
     ],
     "title": "改問候",
     "message": "改問候\n",
     "author_name": "Alice Chen",
     "author_email": "alice@example.test",
-    "authored_date": "2026-12-16T19:27:11.000+08:00",
+    "authored_date": "2026-12-16T22:31:07.000+08:00",
     "committer_name": "Alice Chen",
     "committer_email": "alice@example.test",
-    "committed_date": "2026-12-16T19:27:11.000+08:00",
+    "committed_date": "2026-12-16T22:31:07.000+08:00",
     "trailers": {},
     "extended_trailers": {},
-    "web_url": "http://localhost:8929/acme/platform/web/-/commit/f0704d95d40676e5114ac2b9622fbe09adcb78a5"
+    "web_url": "http://localhost:8929/acme/platform/web/-/commit/c3e38253eb59aba1241dd0fb80b2dd864f4341b9"
   }
 ]

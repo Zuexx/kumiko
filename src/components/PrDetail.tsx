@@ -47,10 +47,12 @@ interface Props {
 export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged, onCheckout, onResolve, onMerged }: Props) {
   const n = pr.number;
   const ado = pr.ado ?? null;
+  const gitlab = pr.gitlab ?? null;
   const provider = prProvider(pr);
   const cap = caps[provider];
   const num = prNum(n, provider);
-  const allowed = ado ? ado.mergeWays : forge.kind === "ok" ? forge.repo.mergeWays : [];
+  const allowed = ado ? ado.mergeWays : forge.kind === "ok" || forge.kind === "gitlab" ? forge.repo.mergeWays : [];
+  const expectHead = ado ? ado.sourceCommit : gitlab ? gitlab.headSha : null;
   const [tab, setTab] = useState<Tab>("conv");
   const [openFile, setOpenFile] = useState<PrFile | null>(null);
   const [ver, setVer] = useState(0);
@@ -73,7 +75,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const err = detailLoad.err !== null ? adoErrText(detailLoad.err) : null;
 
   const filesLoad = useLoad(cap.localDiff || tab === "files" ? `${root}\n${n}` : null, () => commands.prFiles(root, n),
-    { refresh: ado ? ado.sourceCommit : `${pr.updatedAt}\n${ver}` });
+    { refresh: expectHead ?? `${pr.updatedAt}\n${ver}` });
   const [files, setFiles] = useState<PrFile[] | null>(null);
   if (filesLoad.data && filesLoad.data !== files) {
     setFiles(filesLoad.data);
@@ -110,10 +112,13 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   };
   const onAction = (a: PrAction | "merge") => {
     if (a === "merge") {
-      const merge = ado ? () => commands.prMerge(root, n, way, false, ado.sourceCommit) : () => commands.prMerge(root, n, way, false, null);
-      return act("pr-merge", merge, tr("已合併 {num}", { num })).then((ok) => ok && onMerged());
+      return act("pr-merge", () => commands.prMerge(root, n, way, false, expectHead), tr("已合併 {num}", { num })).then((ok) => ok && onMerged());
     }
-    if (a === "auto") return act("pr-auto", () => commands.prMerge(root, n, way, true, null), tr("#{n} 會在檢查通過後自動合併", { n }));
+    if (a === "auto") {
+      const ok = gitlab ? tr("{num} 會在 pipeline 成功後自動合併", { num }) : tr("#{n} 會在檢查通過後自動合併", { n });
+      return act("pr-auto", () => commands.prMerge(root, n, way, true, gitlab ? gitlab.headSha : null), ok);
+    }
+    if (a === "browser") return openExternal(pr.url).catch(() => {});
     if (a === "disableAuto") return act("pr-auto", () => commands.prDisableAuto(root, n), tr("已取消自動合併"));
     if (a === "ready") return act("pr-ready", () => commands.prReady(root, n), tr("{num} 已標成可審查", { num }));
     if (a === "update") return act("pr-update", () => commands.prUpdateBranch(root, n), tr("已把 {base} 合進 {head}", { base: pr.base, head: pr.head }));
@@ -159,8 +164,9 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
         {st.actions.includes("ready") && <button className="btn sm" disabled={busy} onClick={() => onAction("ready")}>{tr("標成可審查")}</button>}
         {st.actions.includes("update") && <button className="btn sm" disabled={busy} onClick={() => onAction("update")}>{tr("更新分支")}</button>}
         {st.actions.includes("resolve") && <button className="btn sm" disabled={busy} onClick={() => onAction("resolve")}>{tr("在本機解決")}</button>}
+        {st.actions.includes("browser") && <button className="btn sm" onClick={() => onAction("browser")}>{tr("在瀏覽器開啟 ↗")}</button>}
         {st.actions.includes("disableAuto") && <button className="btn sm" disabled={busy} onClick={() => onAction("disableAuto")}>{tr("取消自動合併")}</button>}
-        {st.actions.includes("auto") && <button className="btn sm" disabled={busy} onClick={() => onAction("auto")}>{tr("檢查通過後自動合併")}</button>}
+        {st.actions.includes("auto") && <button className="btn sm" disabled={busy} onClick={() => onAction("auto")}>{gitlab ? tr("pipeline 成功後合併") : tr("檢查通過後自動合併")}</button>}
         <span className="btn-split">
           <button className="btn ok sm" disabled={busy || !st.actions.includes("merge")} onClick={() => onAction("merge")}>
             {MERGE_WAYS.find((w) => w.id === way)?.label}
@@ -209,7 +215,22 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     </div>
   );
 
-  const reviewBox = cap.votes ? adoReviewBox : (
+  const glReviewBox = (
+    <div className="review">
+      <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}
+        placeholder={mine ? tr("留言…（自己的 MR 不能核准）") : tr("寫下留言…")} />
+      <div className="acts">
+        <button className="btn sm ghost" onClick={() => openExternal(pr.url).catch(() => {})}>{tr("在瀏覽器開啟 ↗")}</button>
+        <button className="btn sm ghost" disabled={busy} onClick={onCheckout}>{tr("在本機取出")}</button>
+        <span style={{ flex: 1 }} />
+        <button className="btn sm" disabled={busy || !text.trim()} onClick={() => send("plain")}>{tr("留言")}</button>
+        {!mine && <button className={`btn sm pri${gitlab?.myApproved ? " voted" : ""}`} disabled={busy || !!gitlab?.myApproved}
+          onClick={() => send("approve")}>{gitlab?.myApproved ? tr("已核准") : tr("核准")}</button>}
+      </div>
+    </div>
+  );
+
+  const reviewBox = cap.votes ? adoReviewBox : gitlab ? glReviewBox : (
     <div className="review">
       <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}
         placeholder={mine ? tr("留言…（自己的 PR 不能核准）") : tr("寫下留言或審查意見…")} />
