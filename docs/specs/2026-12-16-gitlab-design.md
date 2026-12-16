@@ -23,6 +23,7 @@
 - OAuth 瀏覽器登入、群組存取權杖、部署權杖。
 - 讀系統憑證庫、自簽憑證。
 - 一台主機連多個帳號。
+- 自動從 `~/.ssh/config` 解析別名（改成讓 user 在帳號填「其他主機名稱」）。
 - 已關閉或已合併的 MR、編輯 MR 標題／說明／審查者、建議修改（suggestion）、展開整個檔案、Issue、管理員功能。
 - 小樣：沒有新畫面，做完截圖給 user 確認。
 
@@ -40,7 +41,8 @@
 - 合併條件以 GitLab 算好的為準（`detailed_merge_status`），不自己推算。
 - 「pipeline 成功後自動合併」接到現有的自動合併開關，可以取消。
 - 沒開 VPN：PR 區一行「連不上 <主機>（VPN 有開嗎？）」＋「重試」，不跳錯誤視窗或通知；背景更新連續失敗就拉長間隔，連上後恢復。
-- 測試環境：user 在公司 GitLab 開測試群組、測試專案，再發一個 PAT；fixture 從那裡抓（去掉公司資料），整套流程在那裡跑。
+- 測試環境：user 的 Mac 連不到公司。開發時在 Mac 上用 colima 跑 `gitlab/gitlab-ce:19.6.4-ce.0`（與公司同版本、同為 CE），fixture 從那裡抓、整套流程在那裡跑（含 runner 跑 pipeline）。最後由 user 在公司的 Windows 筆電連公司 GitLab 照驗收清單驗。
+- 本機測試的 GitLab 只有 HTTP：主機網址只接受 `https://`，例外是 `http://localhost`／`127.0.0.1`（只為本機測試，畫面不特別提）。
 
 ## 畫面
 
@@ -49,6 +51,7 @@
 - GitLab 表單（照 ADO 卡片的樣式）：
   - 主機網址：預設 `https://gitlab.com`，可以改成公司網址。只接受 `https://`；結尾的 `/` 與路徑去掉。
   - 個人存取權杖：密碼框。
+  - 其他主機名稱（選填，摺在「進階」裡）：SSH 用不同主機名稱（例如 `ssh.gitlab.公司`）或 `~/.ssh/config` 別名（例如 `gitlab-work`）時填，可填多個。遠端網址的主機名稱符合主機網址或任何一個其他主機名稱，都算這台 GitLab。
   - 說明框：開啟權杖頁面的連結（`<主機>/-/user_settings/personal_access_tokens`）、要勾 `api`、「權杖存在系統的鑰匙圈，不會寫進設定檔」。
   - 按「連接」：先用權杖讀一次自己的帳號資料（`GET /user`）和權杖資料驗證，成功才存；失敗用白話說明（權杖錯誤／權限不足〔沒勾 `api`〕／主機網址錯誤〔不是 GitLab〕／連不上〔VPN 提示〕）。
   - 同一台主機已經連過：「連接」改成提示「這台主機已經連接，要換帳號請按換權杖」。
@@ -87,7 +90,8 @@
   - `https://host/group/sub/proj.git`、`https://user@host/...`、`https://host:8443/...`
   - `git@host:group/sub/proj.git`
   - `ssh://git@host/group/sub/proj.git`、`ssh://git@host:2222/group/sub/proj.git`
-- SSH 的主機名稱跟 HTTPS 一樣比對；SSH 連接埠不影響判斷。
+- SSH 的主機名稱跟 HTTPS 一樣比對，也比對帳號的「其他主機名稱」；SSH 連接埠不影響判斷。
+- 開了 PR 區卻認不出來的情況（遠端是 SSH、主機名稱沒有對上任何帳號，但有已連接的 GitLab 帳號）：PR 區不出錯，只多一行提示「如果這是公司 GitLab，到設定在帳號的『其他主機名稱』加上 `<主機名稱>`」。
 - 專案以完整路徑（URL 編碼）呼叫 API，例如 `/projects/group%2Fsub%2Fproj`。
 
 ### 帳號層
@@ -129,7 +133,8 @@
   - 本機算差異、擷取 `refs/merge-requests/<iid>/head`：在暫存目錄建真儲存庫測。
 - 前端（`pnpm test`）：共用 `pr.ts` 的純函式（GitLab 合併條件、審查狀態）、輪詢間隔拉長與恢復。
 - e2e（`pnpm e2e:browser`）：用假的 GitLab 回應跑帳號連接、MR 清單／詳情、逐行留言、合併、連不上的提示。
-- 手動（等 user）：在公司 GitLab 測試專案跑整套流程（連接 → 開 MR → 逐行留言 → 核准 → auto-merge／合併 → 刪遠端分支 → 從遠端 clone），也試一次沒開 VPN。觀感截圖給 user 確認。
+- 本機 GitLab（Mac，agent 自己跑）：抓 fixture、在 `pnpm e2e:browser` 之外用真的本機 GitLab 跑整套流程（連接 → 開 MR → 逐行留言 → 核准 → auto-merge／合併 → 刪遠端分支 → 從遠端 clone），SSH 用 2224 連接埠與別名各試一次。觀感截圖給 user 確認。
+- 等 user（公司 Windows 筆電）：照驗收清單在公司 GitLab 跑同一套流程，加上權杖存進 Windows 認證管理員、沒開 VPN、公司 SSH 主機名稱是否要填「其他主機名稱」。
 
 ## 留給 builder 決定
 - `Forge`／帳號／`CredSource` 的抽象怎麼拆、前端型別怎麼拆。
