@@ -261,6 +261,12 @@ impl CredSource for Creds<'_> {
     fn ado(&self, org: &str) -> Option<Cred> {
         accounts::token_for(self.dir, self.s, org).ok().map(|token| Cred { user: org.to_string(), token })
     }
+    fn gitlab_hosts(&self) -> Vec<crate::gitlab::GlHost> {
+        accounts::gitlab_hosts(self.dir)
+    }
+    fn gitlab(&self, host: &str) -> Option<Cred> {
+        accounts::gitlab_account(self.dir, self.s, host).ok().map(|(a, token)| Cred { user: a.username, token })
+    }
 }
 
 pub struct AppCreds {
@@ -273,6 +279,12 @@ impl CredSource for AppCreds {
     }
     fn ado(&self, org: &str) -> Option<Cred> {
         Creds { dir: &self.dir, s: &Keyring, cli: &RealGhCli }.ado(org)
+    }
+    fn gitlab_hosts(&self) -> Vec<crate::gitlab::GlHost> {
+        accounts::gitlab_hosts(&self.dir)
+    }
+    fn gitlab(&self, host: &str) -> Option<Cred> {
+        Creds { dir: &self.dir, s: &Keyring, cli: &RealGhCli }.gitlab(host)
     }
 }
 

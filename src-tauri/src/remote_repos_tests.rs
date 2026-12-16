@@ -41,16 +41,17 @@ fn remote_key_forms() {
         "ssh://git@github.com/zuexx/kumiko/",
         "https://user:pw@github.com/zuexx/kumiko",
     ] {
-        assert_eq!(remote_key(u).as_deref(), Some("github.com/zuexx/kumiko"), "{u}");
+        assert_eq!(remote_key(u, &[]).as_deref(), Some("github.com/zuexx/kumiko"), "{u}");
     }
     for u in [
         "https://zuexxstudio@dev.azure.com/zuexxstudio/kumiko/_git/kumiko",
         "https://zuexxstudio.visualstudio.com/kumiko/_git/kumiko",
         "git@ssh.dev.azure.com:v3/zuexxstudio/kumiko/kumiko",
     ] {
-        assert_eq!(remote_key(u).as_deref(), Some("ado/zuexxstudio/kumiko/kumiko"), "{u}");
+        assert_eq!(remote_key(u, &[]).as_deref(), Some("ado/zuexxstudio/kumiko/kumiko"), "{u}");
     }
-    assert_eq!(remote_key("https://gitlab.com/a/b"), None);
+    assert_eq!(remote_key("https://gitlab.com/a/b", &[]).as_deref(), Some("gitlab/gitlab.com/a/b"));
+    assert_eq!(remote_key("https://git.example.com/a/b", &[]), None);
 }
 
 #[test]
@@ -124,7 +125,7 @@ fn find_local_scans() {
     let other = base.join("elsewhere/mine");
     repo_with(&other, &[("origin", "https://github.com/me/fork"), ("upstream", "https://github.com/up/stream.git")]);
 
-    let m = find_local(&[other.to_string_lossy().into()], &root);
+    let m = find_local(&[other.to_string_lossy().into()], &root, &[]);
     let canon = |s: &String| std::fs::canonicalize(s).unwrap();
     assert_eq!(canon(&m["github.com/zuexx/kumiko"]), std::fs::canonicalize(root.join("zuexx/kumiko")).unwrap());
     assert!(m.contains_key("github.com/someone/one"));
@@ -137,7 +138,7 @@ fn find_local_scans() {
 
 #[test]
 fn find_local_missing_root_is_empty() {
-    assert!(find_local(&[], Path::new("/nonexistent/kumiko-root")).is_empty());
+    assert!(find_local(&[], Path::new("/nonexistent/kumiko-root"), &[]).is_empty());
 }
 
 fn store(dir: &Path, invalid: bool) {
@@ -165,4 +166,47 @@ fn github_glue_codes_where_token_unavailable_is_not_no_account_and_validity() {
     let (repos, login) = list_github_active(&dir, &s, &cli, &ok).unwrap();
     assert_eq!((repos.len(), login.as_str()), (1, "zuexx"));
     assert!(!invalid(&dir));
+}
+
+const GL_PROJECTS: &str = include_str!("../tests/fixtures/gitlab/projects.json");
+
+#[test]
+fn gitlab_projects_from_fixture_skip_pending_deletion() {
+    let items: Vec<Value> = serde_json::from_str(GL_PROJECTS).unwrap();
+    let repos = parse_gitlab_repos(&items, "http://localhost:8929");
+    assert_eq!(repos.len(), 1);
+    let r = &repos[0];
+    assert_eq!((r.service, r.group), (RemoteService::Gitlab, RepoGroup::Gitlab));
+    assert_eq!((r.owner.as_str(), r.project.as_deref(), r.name.as_str()), ("localhost:8929", Some("acme/platform"), "web"));
+    assert_eq!(r.key, "gitlab/localhost:8929/acme/platform/web");
+    assert_eq!(r.clone_url, "http://localhost:8929/acme/platform/web.git");
+    assert!(r.private);
+    assert_eq!(r.pushed_at.as_deref(), Some("2026-12-16T11:27:06.815Z"));
+}
+
+#[test]
+fn gitlab_ssh_remote_with_alias_matches_the_listed_key() {
+    let hosts = [crate::gitlab::GlHost { base: "http://localhost:8929".into(), names: vec!["localhost".into(), "gitlab-work".into()] }];
+    for u in ["ssh://git@localhost:2224/acme/platform/web.git", "gitlab-work:acme/platform/web.git", "http://localhost:8929/acme/platform/web.git"] {
+        assert_eq!(remote_key(u, &hosts).as_deref(), Some("gitlab/localhost:8929/acme/platform/web"), "{u}");
+    }
+}
+
+#[test]
+fn gitlab_each_host_lists_or_errors_on_its_own() {
+    use crate::gitlab_http::tests::FakeGl;
+    use crate::gitlab_http::GlHttp;
+    let mk = |host: &str| -> Result<Box<dyn GlHttp>, String> {
+        if host.contains("vpn") {
+            return Ok(Box::new(FakeGl::new(&[])));
+        }
+        Ok(Box::new(FakeGl::paged(&[
+            ("/projects?page=2", 200, r#"[{"path_with_namespace":"g/two","http_url_to_repo":"https://ok.example/g/two.git","visibility":"public"}]"#, None),
+            ("/projects", 200, GL_PROJECTS, Some("https://ok.example/api/v4/projects?page=2")),
+        ])))
+    };
+    let (repos, errors) = list_gitlab_hosts(&["https://vpn.example".into(), "https://ok.example".into()], &mk);
+    assert_eq!(repos.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["web", "two"]);
+    assert!(!repos[1].private);
+    assert_eq!(errors, vec![OrgError { org: "vpn.example".into(), code: "GL_UNREACHABLE".into() }]);
 }

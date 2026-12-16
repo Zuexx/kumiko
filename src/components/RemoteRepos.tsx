@@ -24,7 +24,7 @@ interface Props {
 
 const cache = new Map<string, RemoteList>();
 const SVC_KEY = "kumiko.remoteService";
-const NAMES: Record<Service, string> = { github: "GitHub", ado: "Azure DevOps" };
+const NAMES: Record<Service, string> = { github: "GitHub", ado: "Azure DevOps", gitlab: "GitLab" };
 const LANG: Record<string, string> = {
   TypeScript: "#3178c6", JavaScript: "#f1e05a", Rust: "#dea584", Python: "#3572A5", Go: "#00ADD8", Shell: "#89e051",
   CSS: "#663399", HTML: "#e34c26", Swift: "#F05138", Kotlin: "#A97BFF", Java: "#b07219", "C#": "#178600", "C++": "#f34b7d", C: "#555555",
@@ -46,7 +46,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   const [saved, setSaved] = useState(loadSvc);
   const svc = pickService(saved, services);
   const chip = svc === "github" ? chipAccount(gh) : null;
-  const key = svc === "github" ? `github:${gh?.active ?? ""}` : "ado";
+  const key = svc === "github" ? `github:${gh?.active ?? ""}` : svc ?? "";
 
   const [q, setQ] = useState("");
   const [clone, setClone] = useState<RemoteRepo | null>(null);
@@ -81,7 +81,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
   else if (!svc) {
     body = (
       <div className="rmsg">
-        <span>{tr("連接 GitHub 或 Azure DevOps，就能在這裡直接開啟你的儲存庫")}</span>
+        <span>{tr("連接 GitHub、Azure DevOps 或 GitLab，就能在這裡直接開啟你的儲存庫")}</span>
         <button className="btn" onClick={onSettings}>{tr("到設定")}</button>
       </div>
     );
@@ -105,7 +105,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
         {groups.map((g) => (
           <div key={g.id}>
             <div className="grp">
-              {svc === "ado" ? <SvcLogo service="ado" size={16} /> : <span className="gav" style={{ background: `hsl(${hue(g.repos[0].owner)} 45% 60%)` }} />}
+              {svc !== "github" ? <SvcLogo service={svc} size={16} /> : <span className="gav" style={{ background: `hsl(${hue(g.repos[0].owner)} 45% 60%)` }} />}
               {g.title}<span className="n">{g.repos.length}</span>
             </div>
             {g.repos.map((r) => (
@@ -117,7 +117,7 @@ export function RemoteRepos({ gh, reloadGh, candidates, cloneRoot, cloneByOwner,
           const t = listErrText(e.code, null);
           return (
             <div key={e.org}>
-              <div className="grp"><SvcLogo service="ado" size={16} />{e.org}</div>
+              <div className="grp"><SvcLogo service={svc} size={16} />{e.org}</div>
               <div className="rerr">
                 <span>{t.text}</span>
                 <button className="btn ghost" onClick={fetchList}>{tr("重試")}</button>
@@ -160,7 +160,7 @@ const withLocal = (list: RemoteList, local: Record<string, string>): RemoteList 
 
 function Row({ r, onClick }: { r: RemoteRepo; onClick: () => void }) {
   const t = r.pushedAt ? Date.parse(r.pushedAt) : NaN;
-  const sub = [r.service === "ado" ? tr("專案 {project}", { project: r.project }) : r.description, Number.isNaN(t) ? null : tr("{time}更新", { time: relTime(t / 1000) })].filter(Boolean).join(" · ");
+  const sub = [r.service === "ado" ? tr("專案 {project}", { project: r.project }) : r.service === "gitlab" ? r.project : r.description, Number.isNaN(t) ? null : tr("{time}更新", { time: relTime(t / 1000) })].filter(Boolean).join(" · ");
   return (
     <div className="r" onClick={onClick}>
       <div className="m">

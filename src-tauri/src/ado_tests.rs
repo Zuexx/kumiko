@@ -272,8 +272,8 @@ fn forge_repo_reads_ado_repo() {
 fn ado_project_with_space() {
     let t = Tmp::new();
     let r = repo_with_origin(&t, "https://dev.azure.com/contoso/Shop%20Web/_git/web");
-    let Forge::Ado(id) = forge(&r) else { panic!("應該是 Ado") };
     let (dir, _) = dir_with_account("space");
+    let Forge::Ado(id) = forge(&dir, &r) else { panic!("應該是 Ado") };
     let http = FakeHttp::new(&[("pullrequests", 200, r#"{"value":[]}"#)]);
     ado_pr::list_with(&http, &dir, &id).unwrap();
     let urls = http.seen.lock().unwrap();

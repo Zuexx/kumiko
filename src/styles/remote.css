@@ -9,6 +9,7 @@
 .svc-logo { display: inline-grid; place-items: center; border-radius: 4px; font-weight: 700; flex: none; line-height: 1; }
 .svc-logo.lg-gh { background: #e4e4e7; color: #14121c; }
 .svc-logo.lg-az { background: #2f7bd8; color: #fff; }
+.svc-logo.lg-gl { background: #e2552f; color: #fff; }
 
 .remote { min-width: 0; }
 .remote .rhead { justify-content: flex-start; gap: 12px; }

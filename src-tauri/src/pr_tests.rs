@@ -690,6 +690,52 @@ mod route {
         assert!(route_with(&tmp("route-no-cli"), &MemSecrets::default(), &r, calls).is_err());
     }
 
+    fn dir_with_gitlab(name: &str) -> std::path::PathBuf {
+        let dir = tmp(name);
+        std::fs::write(
+            dir.join("accounts.json"),
+            r#"[{"service":"gitlab","org":"https://gitlab.acme.com","id":"2","name":"A","email":"","expires":null,"username":"alice","aliases":["gitlab-work"]}]"#,
+        )
+        .unwrap();
+        dir
+    }
+
+    #[test]
+    fn forge_is_gitlab_only_for_connected_hosts_and_gitlab_com() {
+        let dir = dir_with_gitlab("forge-gl");
+        for (url, want) in [
+            ("https://gitlab.acme.com/a/b/c.git", Some("https://gitlab.acme.com")),
+            ("gitlab-work:a/b/c.git", Some("https://gitlab.acme.com")),
+            ("git@gitlab.com:me/p.git", Some("https://gitlab.com")),
+            ("https://gitlab.other.com/a/b.git", None),
+        ] {
+            let t = Tmp::new();
+            let r = repo_at(&t, url);
+            let got = match forge(&dir, &r) {
+                Forge::Gitlab(id) => Some(id.host),
+                _ => None,
+            };
+            assert_eq!(got.as_deref(), want, "{url}");
+        }
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://gitlab.acme.com/a/b.git");
+        assert!(matches!(forge(&tmp("forge-gl-none"), &r), Forge::None));
+    }
+
+    #[test]
+    fn route_on_gitlab_runs_no_github_or_ado_call() {
+        let t = Tmp::new();
+        let r = repo_at(&t, "https://gitlab.acme.com/acme/platform/web.git");
+        let dir = dir_with_gitlab("route-gl");
+        let hits = WhichRouteRan::default();
+        let calls = ForgeCalls::<u8>::new()
+            .ado(|_, _, _| { hits.hit("ado"); Ok(1) })
+            .api(|_, _, _| { hits.hit("api"); Ok(2) })
+            .gh(|| { hits.hit("gh"); Ok(3) });
+        assert_eq!(route_with(&dir, &MemSecrets::default(), &r, calls), Err(gitlab_unsupported().to_string()));
+        assert!(hits.list().is_empty());
+    }
+
     #[test]
     fn route_picks_api_with_account() {
         let t = Tmp::new();

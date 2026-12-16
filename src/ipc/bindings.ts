@@ -17,7 +17,9 @@ export const commands = {
 	platformInfo: (options?: InvokeOptions) => __TAURI_INVOKE<PlatformInfo>("platform_info", undefined, options),
 	accountsList: (options?: InvokeOptions) => __TAURI_INVOKE<Account_Serialize[]>("accounts_list", undefined, options),
 	accountConnect: (org: string, token: string, expires: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Account_Serialize>("account_connect", { org, token, expires }, options),
-	accountRemove: (org: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("account_remove", { org }, options),
+	accountRemove: (service: AccountService, org: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("account_remove", { service, org }, options),
+	gitlabConnect: (host: string, token: string, aliases: string[], replace: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Account_Serialize>("gitlab_connect", { host, token, aliases, replace }, options),
+	gitlabSetAliases: (host: string, aliases: string[], options?: InvokeOptions) => __TAURI_INVOKE<Account_Serialize>("gitlab_set_aliases", { host, aliases }, options),
 	remoteRepos: (service: RemoteService, candidates: string[], cloneRoot: string, options?: InvokeOptions) => __TAURI_INVOKE<RemoteList_Serialize>("remote_repos", { service, candidates, cloneRoot }, options),
 	cloneRepo: (job: string, url: string, dest: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("clone_repo", { job, url, dest }, options),
 	cloneCancel: (job: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("clone_cancel", { job }, options),
@@ -152,6 +154,8 @@ export type Account_Deserialize = {
 	email: string,
 	expires?: string | null,
 	missing?: boolean,
+	username?: string,
+	aliases?: string[],
 };
 
 export type Account_Serialize = {
@@ -162,6 +166,8 @@ export type Account_Serialize = {
 	email: string,
 	expires: string | null,
 	missing: boolean,
+	username: string,
+	aliases: string[],
 };
 
 export type ActionOutcome = {
@@ -949,7 +955,7 @@ export type RemoteRepo_Serialize = {
 	localPath: string | null,
 };
 
-export type RemoteService = "github" | "ado";
+export type RemoteService = "github" | "ado" | "gitlab";
 
 export type RemoteStep = RemoteStep_Serialize | RemoteStep_Deserialize;
 
@@ -977,7 +983,7 @@ export type RenameResult_Serialize = {
 	deleteError: string | null,
 };
 
-export type RepoGroup = "mine" | "org" | "collab" | "ado";
+export type RepoGroup = "mine" | "org" | "collab" | "ado" | "gitlab";
 
 export type RepoInfo = {
 	root: string,

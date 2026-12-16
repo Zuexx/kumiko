@@ -74,11 +74,11 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   const stop = () => { if (job.current) void commands.cloneCancel(job.current).catch(() => {}); };
 
   const cut = target.length - repo.name.length;
-  const who = repo.service === "ado" ? tr("用 {owner} 的權杖下載", { owner: repo.owner }) : login ? tr("用 {login} 下載", { login }) : "";
+  const who = repo.service !== "github" ? tr("用 {owner} 的權杖下載", { owner: repo.owner }) : login ? tr("用 {login} 下載", { login }) : "";
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal clone-dlg" ref={box} role="dialog" aria-label={tr("下載 {owner}/{name}", { owner: repo.owner, name: repo.name })}>
+      <div className="modal clone-dlg" ref={box} role="dialog" aria-label={repo.service === "gitlab" ? tr("下載 {owner}/{name}", { owner: repo.project ?? "", name: repo.name }) : tr("下載 {owner}/{name}", { owner: repo.owner, name: repo.name })}>
         <h3><SvcLogo service={repo.service} size={22} />{tr("下載 {owner}/{name}", { owner: repo.owner, name: repo.name })}</h3>
         <div className="fld">
           <label>{tr("放在")}</label>
@@ -104,11 +104,13 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
   );
 }
 
-export function SvcLogo({ service, size }: { service: "github" | "ado"; size: number }) {
-  const ado = service === "ado";
+const LOGO = { github: ["lg-gh", "GH"], ado: ["lg-az", "Az"], gitlab: ["lg-gl", "GL"] } as const;
+
+export function SvcLogo({ service, size }: { service: "github" | "ado" | "gitlab"; size: number }) {
+  const [cls, text] = LOGO[service];
   return (
-    <span className={`svc-logo ${ado ? "lg-az" : "lg-gh"}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}>
-      {ado ? "Az" : "GH"}
+    <span className={`svc-logo ${cls}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}>
+      {text}
     </span>
   );
 }

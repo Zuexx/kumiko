@@ -11,8 +11,13 @@ const ado = (org: string, project: string, n: string): RemoteRepo => ({
   service: "ado", key: `ado/${org}/${project}/${n}`.toLowerCase(), owner: org, name: n, project, group: "ado",
   private: true, description: null, language: null, pushedAt: null, cloneUrl: `https://dev.azure.com/${org}/${project}/_git/${n}`, localPath: null,
 });
+const gl = (host: string, ns: string, n: string): RemoteRepo => ({
+  service: "gitlab", key: `gitlab/${host}/${ns}/${n}`, owner: host, name: n, project: ns, group: "gitlab",
+  private: true, description: null, language: null, pushedAt: null, cloneUrl: `https://${host}/${ns}/${n}.git`, localPath: null,
+});
+const glAcct = (host: string): Account => ({ service: "gitlab", org: host, id: "", name: "", email: "", expires: null, missing: false, username: "a", aliases: [] });
 const acct = (login: string): GhAccount => ({ login, avatar: "", source: "kumiko", invalid: false, ghGone: false });
-const adoAcct = (org: string): Account => ({ service: "ado", org, id: "", name: "", email: "", expires: null, missing: false });
+const adoAcct = (org: string): Account => ({ service: "ado", org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [] });
 
 describe("遠端儲存庫", () => {
   it("GitHub 分組：我的 → 組織（不分大小寫排序）→ 協作；組內維持原順序", () => {
@@ -99,5 +104,26 @@ describe("遠端儲存庫", () => {
     expect(netToast("force", "origin/main", "zuexx")).toBe("已用 zuexx 強制推送到 origin/main");
     expect(netToast("pull", "origin/main", null)).toBe("已拉取");
     expect(netToast("pull", "origin/main", "zuexx")).toBe("已用 zuexx 拉取 origin/main");
+  });
+
+  it("GitLab：每台主機一組排在最後；篩選也比對群組路徑；下載目標依群組路徑分資料夾", () => {
+    const list = [gl("gitlab.acme.com", "acme/platform", "web"), ado("contoso", "Shop", "web"), gl("localhost:8929", "acme", "api"), gh("zuexx", "k", "mine")];
+    expect(groupRepos(list).map((g) => g.title)).toEqual(["我的", "contoso", "gitlab.acme.com", "localhost:8929"]);
+    expect(filterRepos(list, "platform").map((r) => r.key)).toEqual(["gitlab/gitlab.acme.com/acme/platform/web"]);
+    expect(cloneTarget("/r", list[0], true, false)).toBe("/r/acme/platform/web");
+    expect(cloneTarget("C:\\r", list[0], true, true)).toBe("C:\\r\\acme\\platform\\web");
+    expect(cloneTarget("/r", list[0], false, false)).toBe("/r/web");
+  });
+
+  it("GitLab 帳號不算 Azure DevOps", () => {
+    expect(connectedServices(null, [glAcct("https://gitlab.acme.com")])).toEqual(["gitlab"]);
+    expect(connectedServices(null, [adoAcct("contoso"), glAcct("https://gitlab.com")])).toEqual(["ado", "gitlab"]);
+  });
+
+  it("GitLab 清單錯誤：連不上提 VPN，權杖類附「到設定」", () => {
+    expect(listErrText("GL_UNREACHABLE", null)).toEqual({ text: "連不上 GitLab 主機（VPN 有開嗎？）", settings: false });
+    expect(listErrText("GL_AUTH", null).settings).toBe(true);
+    expect(listErrText("GL_SCOPE", null).settings).toBe(true);
+    expect(adoErrText("CLONE_UNREACHABLE_GITLAB")).toBe("連不上 GitLab（VPN 有開嗎？）");
   });
 });

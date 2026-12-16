@@ -19,6 +19,8 @@ mod git;
 mod git_auth;
 mod github;
 mod github_http;
+mod gitlab;
+mod gitlab_http;
 mod history;
 pub mod ipc;
 mod logging;
@@ -47,6 +49,8 @@ mod clone_tests;
 mod gh_accounts_tests;
 #[cfg(test)]
 mod gh_pr_tests;
+#[cfg(test)]
+mod gitlab_accounts_tests;
 #[cfg(test)]
 mod git_auth_tests;
 #[cfg(test)]

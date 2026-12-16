@@ -94,6 +94,19 @@ fn https_only() {
     assert!(check_https("http://github.com/o/r").is_err());
     assert!(check_https("file:///x").is_err());
     assert!(check_https("https://github.com/o/r").is_ok());
+    assert!(check_https("http://localhost:8929/acme/platform/web.git").is_ok());
+    assert!(check_https("http://127.0.0.1:8929/a/b.git").is_ok());
+    assert!(check_https("http://localhost.evil.com/a/b.git").is_err());
+    assert!(check_https("http://user@localhost.evil.com/a/b.git").is_err());
+}
+
+#[test]
+fn unreachable_connected_gitlab_says_vpn() {
+    let hosts = [crate::gitlab::GlHost { base: "https://gitlab.acme.com".into(), names: vec!["gitlab.acme.com".into()] }];
+    assert_eq!(with_gitlab_hint("https://gitlab.acme.com/a/b.git", &hosts, "CLONE_NET".into()), CLONE_UNREACHABLE_GITLAB);
+    assert_eq!(with_gitlab_hint("https://gitlab.acme.com/a/b.git", &hosts, "CLONE_AUTH".into()), "CLONE_AUTH");
+    assert_eq!(with_gitlab_hint("https://github.com/a/b.git", &hosts, "CLONE_NET".into()), "CLONE_NET");
+    assert_eq!(with_gitlab_hint("https://gitlab.com/a/b.git", &hosts, "CLONE_NET".into()), "CLONE_NET");
 }
 
 #[test]

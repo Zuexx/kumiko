@@ -96,7 +96,7 @@ fn ok_http() -> FakeHttp {
     FakeHttp::new(&[("connectionData", 200, CONN)])
 }
 
-fn serve_once(response: &'static str) -> String {
+pub(crate) fn serve_once(response: &'static str) -> String {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     std::thread::spawn(move || {

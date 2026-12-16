@@ -7,6 +7,8 @@ import { commands } from "../ipc/bindings";
 import type { Account, GhAccount, GhState, LoginCode } from "../ipc/types";
 import { Dialog, type DialogSpec } from "./ui";
 import { adoErrText, expiryState, tokenPageUrl } from "../accounts";
+import { adoAccounts } from "../gitlab";
+import { GitlabCard } from "./GitlabCard";
 import { tr, trn } from "../i18n";
 
 type FormTarget = { org: string | null } | null;
@@ -15,7 +17,8 @@ const ACCOUNTS = { list: "accounts" };
 
 export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh: () => void }) {
   const list = useLoad(ACCOUNTS, commands.accountsList);
-  const accounts: Account[] = list.data ?? [];
+  const all: Account[] = list.data ?? [];
+  const accounts = adoAccounts(all);
   const [removeErr, setRemoveErr] = useState<string | null>(null);
   const listErr = list.err !== null ? adoErrText(list.err) : removeErr ?? "";
   const [form, setForm] = useState<FormTarget>(null);
@@ -27,7 +30,7 @@ export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh
     kind: "confirm", danger: true, ok: tr("移除"),
     title: tr("移除組織 {org}？", { org }), text: tr("儲存在系統鑰匙圈的權杖也會一併刪除；之後要再用得重新連接。"),
     onOk: async () => {
-      try { await commands.accountRemove(org); } catch (e) { setRemoveErr(adoErrText(String(e))); return; }
+      try { await commands.accountRemove("ado", org); } catch (e) { setRemoveErr(adoErrText(String(e))); return; }
       reload();
     },
   });
@@ -59,8 +62,7 @@ export function AccountsSection({ gh, reloadGh }: { gh: GhState | null; reloadGh
         )}
       </div>
 
-      <div className="svc dim"><div className="svc-hd"><span className="logo lg-bb">Bb</span><div className="nm"><b>Bitbucket</b><span className="sub">{tr("之後支援")}</span></div><div className="r"><span className="tag later">{tr("之後做")}</span></div></div></div>
-      <div className="svc dim"><div className="svc-hd"><span className="logo lg-gl">GL</span><div className="nm"><b>GitLab</b><span className="sub">{tr("之後支援")}</span></div><div className="r"><span className="tag later">{tr("之後做")}</span></div></div></div>
+      <GitlabCard all={all} reload={reload} setDialog={setDialog} />
       {dialog && <Dialog spec={dialog} onClose={() => setDialog(null)} />}
     </div>
   );

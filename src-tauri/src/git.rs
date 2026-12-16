@@ -137,7 +137,7 @@ pub fn git_stdin(repo: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<Stri
         return Err(if msg.is_empty() {
             trf!("git {} 失敗（結束碼 {}）", "git {} failed (exit code {})", args.first().unwrap_or(&""), out.code)
         } else {
-            msg.to_string()
+            crate::git_auth::with_vpn_hint(repo, args, msg.to_string())
         });
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
@@ -146,7 +146,7 @@ pub fn git_stdin(repo: &str, args: &[&str], stdin: Option<&[u8]>) -> Result<Stri
 pub fn git_env(repo: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
     let out = run_env(repo, args, None, env)?;
     if out.code != 0 {
-        return Err(out.stderr.trim().to_string());
+        return Err(crate::git_auth::with_vpn_hint(repo, args, out.stderr.trim().to_string()));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }

@@ -1,3 +1,4 @@
+use crate::gitlab::{origin_of, parse_gitlab_remote, GlHost};
 use std::sync::OnceLock;
 
 pub struct Cred {
@@ -8,6 +9,12 @@ pub struct Cred {
 pub trait CredSource: Send + Sync {
     fn github(&self) -> Option<Result<Cred, String>>;
     fn ado(&self, org: &str) -> Option<Cred>;
+    fn gitlab_hosts(&self) -> Vec<GlHost> {
+        Vec::new()
+    }
+    fn gitlab(&self, _host: &str) -> Option<Cred> {
+        None
+    }
 }
 
 static SOURCE: OnceLock<Box<dyn CredSource>> = OnceLock::new();
@@ -23,6 +30,7 @@ pub fn source() -> Option<&'static dyn CredSource> {
 enum Kind {
     Github,
     Ado(String),
+    Gitlab(String),
 }
 
 fn https_host_and_path(url: &str) -> Option<(String, &str)> {
@@ -38,8 +46,11 @@ pub(crate) fn is_https_github(url: &str) -> bool {
     https_host_and_path(url).is_some_and(|(h, _)| h == "github.com")
 }
 
-fn credential_target_kind_and_use_http_path(url: &str) -> Option<(String, Kind, bool)> {
+fn credential_target_kind_and_use_http_path(url: &str, gitlab: &[GlHost]) -> Option<(String, Kind, bool)> {
     let u = url.trim();
+    if let Some(origin) = origin_of(u).filter(|o| gitlab.iter().any(|h| &h.base == o)) {
+        return Some((origin.clone(), Kind::Gitlab(origin), false));
+    }
     let (host, path) = https_host_and_path(u)?;
     if host == "github.com" {
         return Some(("https://github.com".into(), Kind::Github, false));
@@ -60,19 +71,21 @@ pub fn env_for(urls: &[String], src: &dyn CredSource) -> Vec<(String, String)> {
     let mut cfg: Vec<(String, String)> = Vec::new();
     let mut creds: Vec<(String, String)> = Vec::new();
     let mut groups = 0usize;
+    let gitlab = src.gitlab_hosts();
     let push = |cfg: &mut Vec<(String, String)>, k: String, v: String| {
         let i = cfg.len() / 2;
         cfg.push((format!("GIT_CONFIG_KEY_{i}"), k));
         cfg.push((format!("GIT_CONFIG_VALUE_{i}"), v));
     };
     for url in urls {
-        let Some((target, kind, use_path)) = credential_target_kind_and_use_http_path(url) else { continue };
+        let Some((target, kind, use_path)) = credential_target_kind_and_use_http_path(url, &gitlab) else { continue };
         if seen.contains(&target) {
             continue;
         }
         let cred = match &kind {
             Kind::Github => src.github(),
             Kind::Ado(org) => src.ado(org).map(Ok),
+            Kind::Gitlab(host) => src.gitlab(host).map(Ok),
         };
         let Some(cred) = cred else { continue };
         seen.push(target.clone());
@@ -110,6 +123,33 @@ pub fn env_for(urls: &[String], src: &dyn CredSource) -> Vec<(String, String)> {
     out.extend(cfg);
     out.extend(creds);
     out
+}
+
+pub fn looks_unreachable(stderr: &str) -> bool {
+    ["Could not resolve host", "Connection refused", "timed out", "Failed to connect", "Network is unreachable", "No route to host"]
+        .iter()
+        .any(|k| stderr.contains(k))
+}
+
+pub fn vpn_hint(urls: &[String], hosts: &[GlHost], stderr: &str) -> Option<String> {
+    if !looks_unreachable(stderr) {
+        return None;
+    }
+    let host = urls
+        .iter()
+        .filter_map(|u| parse_gitlab_remote(u, hosts))
+        .find(|id| hosts.iter().any(|h| h.base == id.host))?
+        .host;
+    Some(trf!("連不上 GitLab（{}），VPN 有開嗎？", "Can't reach GitLab ({}). Is your VPN on?", crate::gitlab::authority(&host)))
+}
+
+pub fn with_vpn_hint(repo: &str, args: &[&str], msg: String) -> String {
+    let Some(src) = source() else { return msg };
+    let Some(urls) = net_urls(repo, args) else { return msg };
+    match vpn_hint(&urls, &src.gitlab_hosts(), &msg) {
+        Some(h) => format!("{msg}\n{h}"),
+        None => msg,
+    }
 }
 
 pub fn net_urls(repo: &str, args: &[&str]) -> Option<Vec<String>> {
