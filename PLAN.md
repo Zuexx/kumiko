@@ -66,6 +66,7 @@
 - 12/08 範本強化 ④（#40）：tauri-specta，121 個指令和 3 個事件的前端型別由 Rust 產生到 `src/ipc/bindings.ts`（`pnpm bindings`，`bindings_are_fresh` 擋過期），刪手寫的 `api.ts`；固定值的欄位改 Rust enum（`RefKind`、`DirState`、`CheckState`、`MergeWay`），u64 欄位以 `number` 匯出、參數用 `ipc::JsNumber`
 - 12/08 ④ 遷移前手寫型別比對（`c5294aa:src/ipc/api.ts` 對 `bindings.ts`，用 tsc 逐型別、逐指令比）：找到 0 個實際 bug。120 個指令名稱、參數鍵全同（只有改名的 `new`→`newName`、`private`→`isPrivate`）；49 個指令手寫 `void`、Rust 回 `null`（無害）；`PrSummary.reviewDecision` 手寫成三值聯集、Rust 是 `Option<String>` 原樣轉送 GitHub 的值，GitHub 這個 enum 剛好就這三個值，前端用 `===` 比對，沒對上就不顯示標籤；輸入型別（`WorktreeAdd`、`InitOpts`、`BranchDeletion`）手寫的都能被 Rust 接受。結論：④ 的價值在之後改 Rust 時擋住不一致，不是修了既有錯誤
 - 啟動：在本目錄 `pnpm tauri dev`
+- 12/16 GitLab：user 決定做（公司自架 GitLab 19.6 CE，只能內網／VPN；user 的 Mac 連不到公司，最後在公司 Windows 筆電驗收）。Bitbucket 永遠不做。規格、計畫、本機 GitLab CE 19.6.4（colima＋Docker）測試環境與 fixture 在 feat/gitlab；分四個 PR 做
 
 ## 下一階段
 1. ~~欄寬可拖曳~~、~~刪除分支~~、~~歡迎頁美化~~（10/26 完成）
@@ -114,4 +115,3 @@
 
 ## 正式名稱
 **Kumiko（組子）**：10/26 user 選定。取自日本組子木工，細木條交織成格紋，對應提交圖一條條車道。遠端儲存庫 github.com/Zuexx/kumiko（私有）。開發代號原為 Gitlane，10/26 全面改名，本機目錄 `D:\Labs\agent-projects\kumiko`。
-- 12/16 GitLab：user 決定做（公司自架 GitLab 19.6 CE，只能內網／VPN；user 的 Mac 連不到公司，最後在公司 Windows 筆電驗收）。Bitbucket 永遠不做。規格、計畫、本機 GitLab CE 19.6.4（colima＋Docker）測試環境與 fixture 在 feat/gitlab；分四個 PR 做
