@@ -581,7 +581,7 @@ fn comment_thread_status_and_reply() {
 #[test]
 fn thread_id_that_is_not_an_ado_number_is_refused_before_any_request() {
     let http = FakeHttp::new(&[("threads", 200, "{}")]);
-    for bad in ["", "abc", "9/../10", "-1", "4c1f0a2b9e"] {
+    for bad in ["", "abc", "9/../10", "-1", "+9", "4c1f0a2b9e"] {
         assert!(ado_pr::thread_reply_with(&http, &kumiko(), 7, bad, "x").is_err(), "{bad}");
         assert!(ado_pr::thread_status_with(&http, &kumiko(), 7, bad, true).is_err(), "{bad}");
     }
