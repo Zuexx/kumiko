@@ -23,6 +23,7 @@ pub struct ThreadComment {
 pub struct PrThread {
     pub id: String,
     pub status: ThreadStatus,
+    pub resolvable: bool,
     pub system: bool,
     pub path: Option<String>,
     pub side: Option<LineSide>,

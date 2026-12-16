@@ -52,7 +52,16 @@ cd "$WORK/web"
 git config user.name "Alice Chen"
 git config user.email alice@example.test
 printf 'line one\nline two\nline three\nline four\nline five\nline six\nline seven\nline eight\nline nine\nline ten\n' > app.txt
-git add app.txt && git commit -qm "加 app.txt" && git push -q origin main
+cat > .gitlab-ci.yml <<'YML'
+test:
+  script:
+    - echo ok
+lint:
+  script:
+    - echo "lint 失敗"
+    - exit 1
+YML
+git add app.txt .gitlab-ci.yml && git commit -qm "加 app.txt" && git push -q -o ci.skip origin main
 git checkout -qb feature/greet
 sed -i.bak 's/line six/line SIX changed/; s/line eight/line 8/' app.txt && rm app.txt.bak
 printf 'hello\n' > hello.txt
@@ -91,6 +100,13 @@ D_RES="$(api "$BOB" POST "/projects/$P/merge_requests/$MR1/discussions" '{"body"
 api "$ALICE" PUT "/projects/$P/merge_requests/$MR1/discussions/$D_RES?resolved=true" >/dev/null
 api "$BOB" POST "/projects/$P/merge_requests/$MR1/approve" >/dev/null
 
+for _ in $(seq 1 90); do
+  PST="$(api "$ALICE" GET "/projects/$P/merge_requests/$MR1" | jq -r '.head_pipeline.status // "none"')"
+  case "$PST" in success|failed|canceled) break ;; esac; sleep 2
+done
+[ "$PST" = failed ] || { echo "!${MR1} 的 pipeline 沒有失敗（$PST），runner 有起來嗎？" >&2; exit 1; }
+PIPE="$(api "$ALICE" GET "/projects/$P/merge_requests/$MR1" | jq -r .head_pipeline.id)"
+
 for _ in $(seq 1 30); do
   st="$(api "$ALICE" GET "/projects/$P/merge_requests/$MR3" | jq -r .detailed_merge_status)"
   [ "$st" != checking ] && [ "$st" != unchecked ] && [ "$st" != preparing ] && break; sleep 2
@@ -108,5 +124,6 @@ api "$ALICE" GET "/projects/$P/merge_requests/$MR1/approvals" | save approvals.j
 api "$ALICE" GET "/projects/$P/merge_requests/$MR1/discussions?per_page=100" | save discussions.json
 api "$ALICE" GET "/projects/$P/merge_requests/$MR1/commits?per_page=100" | save commits.json
 api "$ALICE" GET "/projects/$P/users?search=bo&per_page=20" | save users-search.json
+api "$ALICE" GET "/projects/$P/pipelines/$PIPE/jobs?per_page=100" | save jobs.json
 curl -s -H "PRIVATE-TOKEN: glpat-invalid" "$B/user" | save error-401.json
 echo "MR：!${MR1}（一般）!${MR2}（草稿）!${MR3}（衝突）；fixture 存在 $OUT"

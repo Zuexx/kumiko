@@ -180,6 +180,7 @@ pub fn parse_summary(pr: &Value, policies: &Value, id: &AdoId, viewer: &str) -> 
             conflicts,
             source_commit: s(&pr["lastMergeSourceCommit"], "commitId"),
         }),
+        gitlab: None,
     }
 }
 
@@ -221,6 +222,7 @@ pub fn parse_threads(v: &Value) -> Vec<PrThread> {
             PrThread {
                 id: t["id"].as_u64().unwrap_or(0).to_string(),
                 status,
+                resolvable: !system,
                 system,
                 path: ctx["filePath"].as_str().map(|p| p.strip_prefix('/').unwrap_or(p).to_string()),
                 side: located.then_some(side),
@@ -349,7 +351,7 @@ pub(crate) fn valid_sha(x: &str) -> bool {
     x.len() == 40 && x.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-fn has_commit(repo: &str, sha: &str) -> bool {
+pub(crate) fn has_commit(repo: &str, sha: &str) -> bool {
     git(repo, &["cat-file", "-e", &format!("{sha}^{{commit}}")]).is_ok()
 }
 
@@ -438,10 +440,14 @@ pub(crate) fn local_files(
         }
     }
     let base = git(repo, &["merge-base", target_sha, source_sha])?.trim().to_string();
+    diff_files(repo, &base, source_sha)
+}
+
+pub(crate) fn diff_files(repo: &str, base: &str, head: &str) -> Result<Vec<PrFile>, String> {
     let diff = |fmt: &[&str]| {
         let mut a = vec!["diff", "--no-color", "--no-ext-diff", "-M"];
         a.extend_from_slice(fmt);
-        a.extend_from_slice(&[base.as_str(), source_sha]);
+        a.extend_from_slice(&[base, head]);
         git(repo, &a)
     };
     let raw = diff(&["--raw", "-z"])?;

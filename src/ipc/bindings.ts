@@ -45,6 +45,7 @@ export const commands = {
 	forgeRepo: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<ForgeResult_Serialize>("forge_repo", { repo }, options),
 	originIsGithub: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("origin_is_github", { repo }, options),
 	adoAvatar: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("ado_avatar", { url }, options),
+	gitlabAvatar: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("gitlab_avatar", { url }, options),
 	prList: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<PrSummary_Serialize[]>("pr_list", { repo }, options),
 	prDetail: (repo: string, number: number, options?: InvokeOptions) => __TAURI_INVOKE<PrDetail_Serialize>("pr_detail", { repo, number }, options),
 	prFiles: (repo: string, number: number, options?: InvokeOptions) => __TAURI_INVOKE<PrFile_Serialize[]>("pr_files", { repo, number }, options),
@@ -458,9 +459,9 @@ export type FileHistory_Serialize = {
 
 export type ForgeResult = ForgeResult_Serialize | ForgeResult_Deserialize;
 
-export type ForgeResult_Deserialize = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string } | { kind: "ado"; repo: AdoRepo_Deserialize } | { kind: "adoNoAccount"; org: string } | { kind: "adoAuth"; org: string } | { kind: "ghNoAccount" } | { kind: "ghAuth"; login: string };
+export type ForgeResult_Deserialize = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string } | { kind: "ado"; repo: AdoRepo_Deserialize } | { kind: "adoNoAccount"; org: string } | { kind: "adoAuth"; org: string } | { kind: "ghNoAccount" } | { kind: "ghAuth"; login: string } | { kind: "gitlab"; repo: GlRepo_Deserialize } | { kind: "gitlabNoAccount"; host: string } | { kind: "gitlabAuth"; host: string } | { kind: "gitlabUnreachable"; host: string };
 
-export type ForgeResult_Serialize = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string } | { kind: "ado"; repo: AdoRepo_Serialize } | { kind: "adoNoAccount"; org: string } | { kind: "adoAuth"; org: string } | { kind: "ghNoAccount" } | { kind: "ghAuth"; login: string };
+export type ForgeResult_Serialize = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string } | { kind: "ado"; repo: AdoRepo_Serialize } | { kind: "adoNoAccount"; org: string } | { kind: "adoAuth"; org: string } | { kind: "ghNoAccount" } | { kind: "ghAuth"; login: string } | { kind: "gitlab"; repo: GlRepo_Serialize } | { kind: "gitlabNoAccount"; host: string } | { kind: "gitlabAuth"; host: string } | { kind: "gitlabUnreachable"; host: string };
 
 export type GhAccount = GhAccount_Serialize | GhAccount_Deserialize;
 
@@ -501,6 +502,62 @@ export type GhState_Serialize = {
 	active: string | null,
 	accounts: GhAccount_Serialize[],
 	ghLogins: string[],
+};
+
+export type GlDiffRefs = {
+	baseSha: string,
+	startSha: string,
+	headSha: string,
+};
+
+export type GlPrInfo = GlPrInfo_Serialize | GlPrInfo_Deserialize;
+
+export type GlPrInfo_Deserialize = {
+	detailedMergeStatus: string,
+	approvedBy: Person[],
+	myApproved: boolean,
+	hasConflicts: boolean,
+	headSha: string,
+	diffRefs?: GlDiffRefs | null,
+	forceRemoveSourceBranch: boolean,
+};
+
+export type GlPrInfo_Serialize = {
+	detailedMergeStatus: string,
+	approvedBy: Person[],
+	myApproved: boolean,
+	hasConflicts: boolean,
+	headSha: string,
+	diffRefs: GlDiffRefs | null,
+	forceRemoveSourceBranch: boolean,
+};
+
+export type GlRepo = GlRepo_Serialize | GlRepo_Deserialize;
+
+export type GlRepo_Deserialize = {
+	host: string,
+	path: string,
+	projectId: number,
+	defaultBranch: string,
+	viewer: string,
+	viewerName: string,
+	webUrl: string,
+	expires?: string | null,
+	mergeWays: MergeWay[],
+	removeSourceBranchAfterMerge: boolean,
+};
+
+export type GlRepo_Serialize = {
+	host: string,
+	path: string,
+	projectId: number,
+	defaultBranch: string,
+	viewer: string,
+	viewerName: string,
+	webUrl: string,
+	expires: string | null,
+	mergeWays: MergeWay[],
+	removeSourceBranchAfterMerge: boolean,
 };
 
 export type Group = Group_Serialize | Group_Deserialize;
@@ -801,6 +858,7 @@ export type PrSummary_Deserialize = {
 	viewerIsAuthor: boolean,
 	checks: CheckState[],
 	ado?: AdoPrInfo_Deserialize | null,
+	gitlab?: GlPrInfo_Deserialize | null,
 };
 
 export type PrSummary_Serialize = {
@@ -821,6 +879,7 @@ export type PrSummary_Serialize = {
 	viewerIsAuthor: boolean,
 	checks: CheckState[],
 	ado?: AdoPrInfo_Serialize,
+	gitlab?: GlPrInfo_Serialize,
 };
 
 export type PrThread = PrThread_Serialize | PrThread_Deserialize;
@@ -828,6 +887,7 @@ export type PrThread = PrThread_Serialize | PrThread_Deserialize;
 export type PrThread_Deserialize = {
 	id: string,
 	status: ThreadStatus,
+	resolvable: boolean,
 	system: boolean,
 	path?: string | null,
 	side?: LineSide | null,
@@ -839,6 +899,7 @@ export type PrThread_Deserialize = {
 export type PrThread_Serialize = {
 	id: string,
 	status: ThreadStatus,
+	resolvable: boolean,
 	system: boolean,
 	path: string | null,
 	side: LineSide | null,

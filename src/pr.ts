@@ -1,6 +1,7 @@
 import { adoErrText } from "./accounts";
 import type { CheckState, ForgeResult, MergeWay, PrCheck, PrComment, PrDetail, PrReview, PrSummary, PrThread, Ref } from "./ipc/types";
 import { adoMergeState, adoReviewLabel } from "./ado";
+import { glMergeState, glReviewLabel, hostLabel } from "./gitlab";
 import { relTime } from "./themes";
 import { tr } from "./i18n";
 import { prNum, prProvider } from "./prCaps";
@@ -59,6 +60,7 @@ export function checkSummary(checks: CheckState[]): CheckSummary {
 
 export function reviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "chg" | "ask" | "wait"; text: string } | null {
   if (prProvider(pr) === "ado") return adoReviewLabel(pr, viewer);
+  if (prProvider(pr) === "gitlab") return glReviewLabel(pr, viewer);
   if (pr.isDraft) return null;
   if (pr.reviewDecision === "APPROVED") return { cls: "ok", text: tr("已核准") };
   if (pr.reviewDecision === "CHANGES_REQUESTED") return { cls: "chg", text: tr("要求修改") };
@@ -67,11 +69,17 @@ export function reviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "chg" 
   return null;
 }
 
-export type PrAction = "merge" | "auto" | "disableAuto" | "ready" | "update" | "resolve";
+export const filesRefresh = (pr: PrSummary, ver: number): string =>
+  pr.ado ? pr.ado.sourceCommit
+  : pr.gitlab ? `${pr.gitlab.headSha}\n${pr.gitlab.diffRefs?.headSha ?? ""}`
+  : `${pr.updatedAt}\n${ver}`;
+
+export type PrAction = "merge" | "auto" | "disableAuto" | "ready" | "update" | "resolve" | "browser";
 export interface MergeState { ok: boolean; title: string; actions: PrAction[] }
 
 export function mergeState(pr: PrSummary, repo: { autoMerge: boolean }): MergeState {
   if (prProvider(pr) === "ado") return adoMergeState(pr);
+  if (prProvider(pr) === "gitlab") return glMergeState(pr);
   const auto: PrAction[] = repo.autoMerge ? ["auto"] : [];
   if (pr.isDraft) return { ok: false, title: tr("這是草稿，標成可審查後才能合併"), actions: ["ready"] };
   if (pr.autoMerge) return { ok: false, title: tr("檢查通過後會自動合併"), actions: ["disableAuto"] };
@@ -152,7 +160,7 @@ export function failedRunIds(checks: PrCheck[]): number[] {
   return [...new Set(checks.filter((c) => c.state === "bad" && c.runId !== null).map((c) => c.runId!))];
 }
 
-export interface ForgeHint { text: string; code?: string[]; settings?: string }
+export interface ForgeHint { text: string; code?: string[]; settings?: string; retry?: string }
 
 export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
   switch (f.kind) {
@@ -169,6 +177,12 @@ export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
     case "adoNoAccount":
     case "adoAuth":
       return { text: tr("{v}（{org}）", { v: adoErrText(f.kind === "adoNoAccount" ? "ADO_NO_ACCOUNT" : "ADO_AUTH"), org: f.org }), settings: tr("到設定連接") };
+    case "gitlabNoAccount":
+      return { text: tr("{v}（{org}）", { v: adoErrText("GL_NO_ACCOUNT"), org: hostLabel(f.host) }), settings: tr("到設定連接") };
+    case "gitlabAuth":
+      return { text: tr("{v}（{org}）", { v: adoErrText("GL_AUTH"), org: hostLabel(f.host) }), settings: tr("到設定換權杖") };
+    case "gitlabUnreachable":
+      return { text: tr("連不上 {host}（VPN 有開嗎？）", { host: hostLabel(f.host) }), retry: tr("重試") };
     default: return null;
   }
 }

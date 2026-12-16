@@ -180,6 +180,8 @@ pub struct PrSummary {
     pub checks: Vec<CheckState>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ado: Option<AdoPrInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gitlab: Option<crate::gitlab_pr::GlPrInfo>,
 }
 
 pub fn parse_list(d: &Value) -> Vec<PrSummary> {
@@ -206,6 +208,7 @@ pub fn parse_list(d: &Value) -> Vec<PrSummary> {
             viewer_is_author: p["viewerDidAuthor"].as_bool().unwrap_or(false),
             checks: rollup(p, "commits").iter().map(check_state).collect(),
             ado: None,
+            gitlab: None,
         })
         .collect()
 }

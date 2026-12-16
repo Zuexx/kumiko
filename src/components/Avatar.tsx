@@ -6,22 +6,24 @@ import { hue, initials } from "../themes";
 
 const sized = (url: string, px: number) => url + (url.includes("?") ? "&" : "?") + "s=" + px;
 
-const adoCache = new Map<string, Promise<string>>();
-function adoAvatar(url: string): Promise<string> {
-  let p = adoCache.get(url);
+const cache = new Map<string, Promise<string>>();
+function backendAvatar(avatar: string): Promise<string> {
+  let p = cache.get(avatar);
   if (!p) {
-    p = commands.adoAvatar(url);
-    adoCache.set(url, p);
-    p.catch(() => adoCache.delete(url));
+    p = avatar.startsWith("gl:") ? commands.gitlabAvatar(avatar) : commands.adoAvatar(avatar.slice(4));
+    cache.set(avatar, p);
+    p.catch(() => cache.delete(avatar));
   }
   return p;
 }
 
+const viaBackend = (avatar: string) => avatar.startsWith("ado:") || avatar.startsWith("gl:");
+
 export function Avatar({ p, size = 16 }: { p: Person; size?: number }) {
   const [badSrc, setBadSrc] = useState<string | null>(null);
-  const ado = p.avatar.startsWith("ado:") ? p.avatar.slice(4) : null;
-  const { data } = useLoad(ado || null, () => adoAvatar(ado!));
-  const loaded = ado !== null ? data : p.avatar ? sized(p.avatar, size * 2) : null;
+  const backend = viaBackend(p.avatar) ? p.avatar : null;
+  const { data } = useLoad(backend && backend !== "ado:" ? backend : null, () => backendAvatar(backend!));
+  const loaded = backend !== null ? data : p.avatar ? sized(p.avatar, size * 2) : null;
   const src = loaded === badSrc ? null : loaded;
   if (src) {
     return <img className="av" src={src} width={size} height={size} style={{ width: size, height: size }} alt="" title={p.login} onError={() => setBadSrc(src)} />;

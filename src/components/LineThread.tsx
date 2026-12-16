@@ -27,10 +27,10 @@ export function LineThread({ thread, onReply, onToggle, busy }: ThreadProps) {
     <div className={`lc-thread${resolved ? " res" : ""}`}>
       <div className="lc-th">
         <b>{tr("{length} 則留言", { length: thread.comments.length })}</b>
-        <button className={`lc-st ${resolved ? "ok" : "act"}`} disabled={busy} onClick={onToggle}
+        {thread.resolvable && <button className={`lc-st ${resolved ? "ok" : "act"}`} disabled={busy} onClick={onToggle}
           title={resolved ? tr("點一下改回進行中") : tr("點一下標為已解決")}>
           {resolved ? tr("已解決 ✓") : tr("進行中")}
-        </button>
+        </button>}
       </div>
       {thread.comments.map((c) => (
         <div key={c.id} className="lc-msg">

@@ -19,7 +19,10 @@ pub struct GlRes {
 
 pub trait GlHttp: Send + Sync {
     fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<GlRes, String>;
+    fn image(&self, url: &str) -> Result<(String, Vec<u8>), String>;
 }
+
+pub const AVATAR_MAX: usize = 1024 * 1024;
 
 pub struct Reqwest {
     token: String,
@@ -46,15 +49,34 @@ pub(crate) fn transport_error(e: &reqwest::Error) -> String {
     if e.is_connect() || e.is_timeout() { GL_UNREACHABLE } else { GL_NET }.to_string()
 }
 
-impl GlHttp for Reqwest {
-    fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<GlRes, String> {
-        let m = reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| GL_NET.to_string())?;
-        let client = reqwest::blocking::Client::builder()
+impl Reqwest {
+    fn client() -> Result<reqwest::blocking::Client, String> {
+        reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(20))
             .connect_timeout(Duration::from_secs(8))
             .redirect(stay_on_the_same_origin_because_private_token_is_not_stripped())
             .build()
-            .map_err(|_| GL_NET.to_string())?;
+            .map_err(|_| GL_NET.to_string())
+    }
+}
+
+impl GlHttp for Reqwest {
+    fn image(&self, url: &str) -> Result<(String, Vec<u8>), String> {
+        let res = Self::client()?.get(url).header("PRIVATE-TOKEN", &self.token).header("User-Agent", "Kumiko").send().map_err(|e| transport_error(&e))?;
+        match res.status().as_u16() {
+            401 => return Err(GL_AUTH.into()),
+            200..=299 => {}
+            _ => return Err(GL_NOT_FOUND.into()),
+        }
+        let ct = res.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::Read::take(res, AVATAR_MAX as u64 + 1), &mut data).map_err(|_| GL_NET.to_string())?;
+        Ok((ct, data))
+    }
+
+    fn send(&self, method: &str, url: &str, body: Option<&Value>) -> Result<GlRes, String> {
+        let m = reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| GL_NET.to_string())?;
+        let client = Self::client()?;
         let mut req = client.request(m, url).header("PRIVATE-TOKEN", &self.token).header("User-Agent", "Kumiko");
         if let Some(b) = body {
             req = req.json(b);

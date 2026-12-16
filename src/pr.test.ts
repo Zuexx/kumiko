@@ -117,7 +117,7 @@ describe("timeline", () => {
   });
   it("Azure DevOps 的討論串依第一則留言時間排入；system 串是事件", () => {
     const tc = (at: string) => ({ id: 1, author: p, body: "b", at });
-    const th = (id: string, system: boolean, at: string) => ({ id, status: "active" as const, system, path: null, side: null, start: null, end: null, comments: [tc(at)] });
+    const th = (id: string, system: boolean, at: string) => ({ id, status: "active" as const, resolvable: !system, system, path: null, side: null, start: null, end: null, comments: [tc(at)] });
     const items = timeline({ ...d, threads: [th("1", false, "2026-10-27T02:30:00Z"), th("2", true, "2026-10-27T05:00:00Z")] });
     expect(items.map((x) => x.kind)).toEqual(["inline", "thread", "comment", "review", "event"]);
   });
@@ -163,6 +163,11 @@ describe("forgeHint", () => {
     expect(forgeHint({ kind: "missing" }, true)?.code).toEqual(["brew install gh", "gh auth login"]);
     expect(forgeHint({ kind: "missing" }, false)?.code?.[0]).toBe("winget install GitHub.cli");
     expect(forgeHint({ kind: "adoAuth", org: "contoso" }, true)).toEqual({ text: "權杖錯誤或已過期，請換一組新的（contoso）", settings: "到設定連接" });
+  });
+  it("GitLab：沒帳號、權杖失效到設定；連不上給重試", () => {
+    expect(forgeHint({ kind: "gitlabNoAccount", host: "https://gitlab.com" }, true)).toEqual({ text: "還沒連接這台 GitLab 主機（gitlab.com）", settings: "到設定連接" });
+    expect(forgeHint({ kind: "gitlabAuth", host: "https://gitlab.acme.com" }, true)).toEqual({ text: "GitLab 權杖錯誤或已過期，請換一組新的（gitlab.acme.com）", settings: "到設定換權杖" });
+    expect(forgeHint({ kind: "gitlabUnreachable", host: "https://gitlab.acme.com" }, true)).toEqual({ text: "連不上 gitlab.acme.com（VPN 有開嗎？）", retry: "重試" });
   });
   it("正常與非 GitHub 不提示", () => {
     expect(forgeHint({ kind: "notGithub" }, true)).toBeNull();
