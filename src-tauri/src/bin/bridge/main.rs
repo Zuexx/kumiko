@@ -6,6 +6,8 @@ const NATIVE_ONLY: &[&str] = &[
     "update_install",
     "account_connect",
     "account_remove",
+    "gitlab_connect",
+    "gitlab_set_aliases",
     "gh_login_start",
     "gh_login_wait",
     "gh_adopt",

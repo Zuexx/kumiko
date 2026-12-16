@@ -26,7 +26,11 @@ export const remoteRepo = (owner: string, name: string, cloneUrl: string, extra:
 });
 
 export const adoAccount = (org: string, name: string) => ({
-  service: "ado", org, id: org, name, email: `${name.toLowerCase()}@${org}.invalid`, expires: null, missing: false,
+  service: "ado", org, id: org, name, email: `${name.toLowerCase()}@${org}.invalid`, expires: null, missing: false, username: "", aliases: [],
+});
+
+export const gitlabAccount = (host: string, username: string, aliases: string[] = []) => ({
+  service: "gitlab", org: host, id: "2", name: "Alice Chen", email: `${username}@example.invalid`, expires: "2027-10-12", missing: false, username, aliases,
 });
 
 export const welcome = async (s: Driver, prefs: Record<string, string> = {}) => {

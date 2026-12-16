@@ -52,6 +52,8 @@ mod gh_pr_tests;
 #[cfg(test)]
 mod gitlab_accounts_tests;
 #[cfg(test)]
+mod gitlab_local_tests;
+#[cfg(test)]
 mod git_auth_tests;
 #[cfg(test)]
 mod git_tests;
