@@ -8,7 +8,7 @@ import { adoMergeState, VOTES } from "../ado";
 import { parseDiff, type DiffLine } from "../diff";
 import { lineLabel, placeThreads, rangeOf, threadChanged, threadCounts, type Side } from "../lineComments";
 import {
-  checkSummary, CK_ICON, duration, failedRunIds, isoRel, loadMergeWay, MERGE_WAYS, mergeState, reviewText,
+  checkSummary, CK_ICON, duration, failedRunIds, filesRefresh, isoRel, loadMergeWay, MERGE_WAYS, mergeState, reviewText,
   saveMergeWay, timeline, type PrAction, type PrView,
 } from "../pr";
 import { caps, prNum, prProvider } from "../prCaps";
@@ -75,7 +75,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const err = detailLoad.err !== null ? adoErrText(detailLoad.err) : null;
 
   const filesLoad = useLoad(cap.localDiff || tab === "files" ? `${root}\n${n}` : null, () => commands.prFiles(root, n),
-    { refresh: expectHead ?? `${pr.updatedAt}\n${ver}` });
+    { refresh: filesRefresh(pr, ver) });
   const [files, setFiles] = useState<PrFile[] | null>(null);
   if (filesLoad.data && filesLoad.data !== files) {
     setFiles(filesLoad.data);

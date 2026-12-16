@@ -175,10 +175,11 @@ pub fn parse_threads(discussions: &[Value]) -> Vec<PrThread> {
             let pos = notes.iter().map(|n| &n["position"]).find(|p| p.is_object()).filter(|_| !system);
             let (path, side, start, end) = match pos {
                 Some(p) => {
-                    let (side, key, path_key) = if line_of(p, "new_line").is_some() { (LineSide::New, "new_line", "new_path") } else { (LineSide::Old, "old_line", "old_path") };
+                    let (side, key) = if line_of(p, "new_line").is_some() { (LineSide::New, "new_line") } else { (LineSide::Old, "old_line") };
                     let end = line_of(p, key);
                     let start = line_of(&p["line_range"]["start"], key).filter(|s| end.is_some_and(|e| *s <= e)).or(end);
-                    (Some(s(p, path_key)).filter(|x| !x.is_empty()), end.map(|_| side), start, end)
+                    let path = Some(s(p, "new_path")).filter(|x| !x.is_empty()).or_else(|| Some(s(p, "old_path")).filter(|x| !x.is_empty()));
+                    (path, end.map(|_| side), start, end)
                 }
                 None => (None, None, None, None),
             };

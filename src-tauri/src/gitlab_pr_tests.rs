@@ -206,6 +206,16 @@ fn thread_status_counts_only_resolvable_notes() {
 }
 
 #[test]
+fn renamed_file_threads_use_the_new_path_on_both_sides_like_the_file_list() {
+    let pos = |old_line: Value, new_line: Value| serde_json::json!({ "id": "r", "notes": [{ "id": 1, "body": "x", "position": {
+        "position_type": "text", "old_path": "old.txt", "new_path": "new.txt", "old_line": old_line, "new_line": new_line,
+    }}]});
+    let ts = parse_threads(&[pos(Value::from(3), Value::Null), pos(Value::Null, Value::from(4))]);
+    assert_eq!((ts[0].path.as_deref(), ts[0].side), (Some("new.txt"), Some(LineSide::Old)));
+    assert_eq!((ts[1].path.as_deref(), ts[1].side), (Some("new.txt"), Some(LineSide::New)));
+}
+
+#[test]
 fn jobs_become_checks_with_retryable_ids() {
     let cs = parse_jobs(json(JOBS).as_array().unwrap());
     let got: Vec<(&str, CheckState, Option<u64>)> = cs.iter().map(|c| (c.name.as_str(), c.state, c.run_id)).collect();

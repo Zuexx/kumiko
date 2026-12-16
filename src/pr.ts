@@ -69,6 +69,11 @@ export function reviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "chg" 
   return null;
 }
 
+export const filesRefresh = (pr: PrSummary, ver: number): string =>
+  pr.ado ? pr.ado.sourceCommit
+  : pr.gitlab ? `${pr.gitlab.headSha}\n${pr.gitlab.diffRefs?.headSha ?? ""}`
+  : `${pr.updatedAt}\n${ver}`;
+
 export type PrAction = "merge" | "auto" | "disableAuto" | "ready" | "update" | "resolve" | "browser";
 export interface MergeState { ok: boolean; title: string; actions: PrAction[] }
 

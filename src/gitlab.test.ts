@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, GlPrInfo, PrSummary } from "./ipc/types";
+import { filesRefresh } from "./pr";
 import { adoAccounts, alreadyConnected, gitlabAccounts, glMergeState, glReviewLabel, hostLabel, normalizeGitlabHost, parseAliases, tokenPageUrl } from "./gitlab";
 
 const acct = (service: Account["service"], org: string): Account => ({ service, org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [] });
@@ -100,5 +101,15 @@ describe("glMergeState", () => {
   });
   it("不認得的值照原樣顯示並給在瀏覽器開啟", () => {
     expect(st({}, { detailedMergeStatus: "security_policy_violations" })).toEqual({ ok: false, title: "GitLab 說還不能合併（security_policy_violations）", actions: ["browser"] });
+  });
+});
+
+describe("MR 檔案什麼時候重讀", () => {
+  const refs = { baseSha: "b", startSha: "s", headSha: "abc" };
+  it("GitLab 還在算差異時，算好之後要重讀（提交沒變也一樣）", () => {
+    expect(filesRefresh(mr({}, { diffRefs: null }), 0)).not.toBe(filesRefresh(mr({}, { diffRefs: refs }), 0));
+  });
+  it("同一組差異、只是清單重新整理，不重讀", () => {
+    expect(filesRefresh(mr({ updatedAt: "1" }, { diffRefs: refs }), 0)).toBe(filesRefresh(mr({ updatedAt: "2" }, { diffRefs: refs }), 1));
   });
 });
