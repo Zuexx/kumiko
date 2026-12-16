@@ -2,6 +2,7 @@ use crate::accounts::account_for;
 use crate::ado::{web_pr_url, AdoId};
 use crate::ado_http::{call, Http};
 use crate::git::git;
+use crate::pr_thread::{LineSide, PrThread, ThreadComment, ThreadStatus};
 use crate::github::{s, CheckState, MergeWay, Person, PrCheck, PrCommit, PrDetail, PrFile, PrSummary};
 use base64::Engine;
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
@@ -59,15 +60,6 @@ impl PolicyState {
     }
 }
 
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum ThreadStatus {
-    Active,
-    Resolved,
-}
-
-str_enum!(LineSide { New = "new", Old = "old" });
-
 #[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AdoPrInfo {
@@ -77,28 +69,6 @@ pub struct AdoPrInfo {
     pub merge_ways: Vec<MergeWay>,
     pub conflicts: bool,
     pub source_commit: String,
-}
-
-#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
-pub struct ThreadComment {
-    #[specta(type = specta_typescript::Number)]
-    pub id: u64,
-    pub author: Person,
-    pub body: String,
-    pub at: String,
-}
-
-#[derive(Serialize, Debug, Clone, PartialEq, specta::Type)]
-pub struct PrThread {
-    #[specta(type = specta_typescript::Number)]
-    pub id: u64,
-    pub status: ThreadStatus,
-    pub system: bool,
-    pub path: Option<String>,
-    pub side: Option<LineSide>,
-    pub start: Option<u32>,
-    pub end: Option<u32>,
-    pub comments: Vec<ThreadComment>,
 }
 
 pub fn ado_person(v: &Value) -> Person {
@@ -249,7 +219,7 @@ pub fn parse_threads(v: &Value) -> Vec<PrThread> {
             let line = |p: &Value| p["line"].as_u64().map(|n| n as u32);
             let located = line(start).is_some();
             PrThread {
-                id: t["id"].as_u64().unwrap_or(0),
+                id: t["id"].as_u64().unwrap_or(0).to_string(),
                 status,
                 system,
                 path: ctx["filePath"].as_str().map(|p| p.strip_prefix('/').unwrap_or(p).to_string()),
@@ -512,12 +482,22 @@ pub fn comment_with(http: &dyn Http, id: &AdoId, number: u64, body: &str) -> Res
     call(http, "POST", &id.api(&format!("pullrequests/{number}/threads")), Some(&data)).map(|_| ())
 }
 
-pub fn thread_reply_with(http: &dyn Http, id: &AdoId, number: u64, thread: u64, body: &str) -> Result<(), String> {
+fn ado_thread(thread: &str) -> Result<u64, String> {
+    thread
+        .parse::<u64>()
+        .ok()
+        .filter(|_| thread.bytes().all(|b| b.is_ascii_digit()))
+        .ok_or_else(|| tr!("留言串編號不正確", "Invalid comment thread id").to_string())
+}
+
+pub fn thread_reply_with(http: &dyn Http, id: &AdoId, number: u64, thread: &str, body: &str) -> Result<(), String> {
+    let thread = ado_thread(thread)?;
     let data = comment_body(body, 1);
     call(http, "POST", &id.api(&format!("pullrequests/{number}/threads/{thread}/comments")), Some(&data)).map(|_| ())
 }
 
-pub fn thread_status_with(http: &dyn Http, id: &AdoId, number: u64, thread: u64, resolved: bool) -> Result<(), String> {
+pub fn thread_status_with(http: &dyn Http, id: &AdoId, number: u64, thread: &str, resolved: bool) -> Result<(), String> {
+    let thread = ado_thread(thread)?;
     let data = serde_json::json!({ "status": if resolved { "fixed" } else { "active" } });
     call(http, "PATCH", &id.api(&format!("pullrequests/{number}/threads/{thread}")), Some(&data)).map(|_| ())
 }

@@ -8,10 +8,12 @@ use tauri::Manager;
 const SERVICE: &str = "dev.zuexx.kumiko";
 const FILE: &str = "accounts.json";
 
+str_enum!(AccountService { Ado = "ado", Gitlab = "gitlab" });
+
 #[derive(Serialize, Deserialize, Clone, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
-    pub service: String,
+    pub service: AccountService,
     pub org: String,
     pub id: String,
     pub name: String,
@@ -71,12 +73,16 @@ pub fn normalize_org(input: &str) -> Option<String> {
     ok.then_some(org)
 }
 
-fn same_org_even_if_stored_unnormalized(stored: &str, org: &str) -> bool {
-    normalize_org(stored).is_some_and(|o| o == org)
+fn same_ado_org_even_if_stored_unnormalized(a: &Account, org: &str) -> bool {
+    a.service == AccountService::Ado && normalize_org(&a.org).is_some_and(|o| o == org)
 }
 
-fn secret_key(org: &str) -> String {
-    format!("ado:{}", org.to_ascii_lowercase())
+pub(crate) fn secret_key(service: AccountService, org: &str) -> String {
+    format!("{}:{}", service.as_str(), org.to_ascii_lowercase())
+}
+
+fn ado_key(org: &str) -> String {
+    secret_key(AccountService::Ado, org)
 }
 
 fn read_file(dir: &Path) -> Result<Vec<Account>, String> {
@@ -97,7 +103,7 @@ fn write_file(dir: &Path, list: &[Account]) -> Result<(), String> {
 pub fn list(dir: &Path, s: &dyn Secrets) -> Result<Vec<Account>, String> {
     let mut accounts = read_file(dir)?;
     for a in &mut accounts {
-        a.missing = !matches!(s.get(&secret_key(&a.org)), Ok(Some(_)));
+        a.missing = !matches!(s.get(&secret_key(a.service, &a.org)), Ok(Some(_)));
     }
     Ok(accounts)
 }
@@ -114,12 +120,12 @@ pub fn connect(
     let data = call(http, "GET", &org_url(&org, "connectionData?api-version=7.1-preview.1"), None)?;
     let (id, name, email) = parse_connection(&data).ok_or(tr!("無法讀取帳號資料", "Can't read account details"))?;
     let mut accounts = read_file(dir)?;
-    s.set(&secret_key(&org), token)?;
-    let account = Account { service: "ado".into(), org: org.clone(), id, name, email, expires, missing: false };
-    for old in accounts.iter().filter(|a| a.org != org && same_org_even_if_stored_unnormalized(&a.org, &org)) {
-        let _ = s.delete(&secret_key(&old.org));
+    s.set(&ado_key(&org), token)?;
+    let account = Account { service: AccountService::Ado, org: org.clone(), id, name, email, expires, missing: false };
+    for old in accounts.iter().filter(|a| a.org != org && same_ado_org_even_if_stored_unnormalized(a, &org)) {
+        let _ = s.delete(&ado_key(&old.org));
     }
-    accounts.retain(|a| !same_org_even_if_stored_unnormalized(&a.org, &org));
+    accounts.retain(|a| !same_ado_org_even_if_stored_unnormalized(a, &org));
     accounts.push(account.clone());
     write_file(dir, &accounts)?;
     Ok(account)
@@ -128,11 +134,11 @@ pub fn connect(
 pub fn remove(dir: &Path, s: &dyn Secrets, org: &str) -> Result<(), String> {
     let raw = org.trim().to_ascii_lowercase();
     let norm = normalize_org(org);
-    let hit = |a: &Account| a.org == raw || norm.as_deref().is_some_and(|n| same_org_even_if_stored_unnormalized(&a.org, n));
+    let hit = |a: &Account| a.service == AccountService::Ado && (a.org == raw || norm.as_deref().is_some_and(|n| same_ado_org_even_if_stored_unnormalized(a, n)));
     let mut accounts = read_file(dir)?;
-    s.delete(&secret_key(&raw))?;
+    s.delete(&ado_key(&raw))?;
     for a in accounts.iter().filter(|a| hit(a)) {
-        s.delete(&secret_key(&a.org))?;
+        s.delete(&ado_key(&a.org))?;
     }
     accounts.retain(|a| !hit(a));
     write_file(dir, &accounts)
@@ -142,7 +148,7 @@ pub fn token_for(dir: &Path, s: &dyn Secrets, org: &str) -> Result<String, Strin
     let Some(account) = account_for(dir, org) else {
         return Err("ADO_NO_ACCOUNT".into());
     };
-    match s.get(&secret_key(&account.org)) {
+    match s.get(&ado_key(&account.org)) {
         Ok(Some(t)) => Ok(t),
         _ => Err("ADO_NO_ACCOUNT".into()),
     }
@@ -150,7 +156,7 @@ pub fn token_for(dir: &Path, s: &dyn Secrets, org: &str) -> Result<String, Strin
 
 pub fn account_for(dir: &Path, org: &str) -> Option<Account> {
     let org = normalize_org(org)?;
-    read_file(dir).ok()?.into_iter().find(|a| same_org_even_if_stored_unnormalized(&a.org, &org))
+    read_file(dir).ok()?.into_iter().find(|a| same_ado_org_even_if_stored_unnormalized(a, &org))
 }
 
 pub(crate) fn data_dir<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {

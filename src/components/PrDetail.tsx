@@ -8,9 +8,10 @@ import { adoMergeState, VOTES } from "../ado";
 import { parseDiff, type DiffLine } from "../diff";
 import { lineLabel, placeThreads, rangeOf, threadChanged, threadCounts, type Side } from "../lineComments";
 import {
-  checkSummary, CK_ICON, duration, failedRunIds, isoRel, loadMergeWay, MERGE_WAYS, mergeState, prNum, reviewText,
+  checkSummary, CK_ICON, duration, failedRunIds, isoRel, loadMergeWay, MERGE_WAYS, mergeState, reviewText,
   saveMergeWay, timeline, type PrAction, type PrView,
 } from "../pr";
+import { caps, prNum, prProvider } from "../prCaps";
 import type { Connected } from "../hooks/usePullRequests";
 import { Avatar } from "./Avatar";
 import { Md } from "./Markdown";
@@ -46,7 +47,9 @@ interface Props {
 export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged, onCheckout, onResolve, onMerged }: Props) {
   const n = pr.number;
   const ado = pr.ado ?? null;
-  const num = prNum(n, !!ado);
+  const provider = prProvider(pr);
+  const cap = caps[provider];
+  const num = prNum(n, provider);
   const allowed = ado ? ado.mergeWays : forge.kind === "ok" ? forge.repo.mergeWays : [];
   const [tab, setTab] = useState<Tab>("conv");
   const [openFile, setOpenFile] = useState<PrFile | null>(null);
@@ -58,7 +61,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const [voteMenu, setVoteMenu] = useState<{ x: number; y: number } | null>(null);
   const setWay = (w: MergeWay) => { setWayState(w); saveMergeWay(w); };
   const [compose, setCompose] = useState<{ path: string; row: number; side: Side; start: number; end: number } | null>(null);
-  const [jumpTo, setJumpTo] = useState<number | null>(null);
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
   const show = (f: PrFile | null) => {
     if (f !== openFile) setCompose(null);
     setOpenFile(f);
@@ -69,12 +72,12 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   const detail: Detail | null = detailLoad.data;
   const err = detailLoad.err !== null ? adoErrText(detailLoad.err) : null;
 
-  const filesLoad = useLoad(ado || tab === "files" ? `${root}\n${n}` : null, () => commands.prFiles(root, n),
+  const filesLoad = useLoad(cap.localDiff || tab === "files" ? `${root}\n${n}` : null, () => commands.prFiles(root, n),
     { refresh: ado ? ado.sourceCommit : `${pr.updatedAt}\n${ver}` });
   const [files, setFiles] = useState<PrFile[] | null>(null);
   if (filesLoad.data && filesLoad.data !== files) {
     setFiles(filesLoad.data);
-    const changed = ado && openFile ? filesLoad.data.find((x) => x.path === openFile.path && x.patch !== openFile.patch) : undefined;
+    const changed = cap.localDiff && openFile ? filesLoad.data.find((x) => x.path === openFile.path && x.patch !== openFile.patch) : undefined;
     if (changed) { setOpenFile(changed); setCompose(null); }
   }
   const filesErr = filesLoad.err !== null ? adoErrText(filesLoad.err) : null;
@@ -85,12 +88,12 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     setJumpTo(null);
   };
 
-  const isAdo = ado !== null;
+  const localDiff = cap.localDiff;
   const parsed = useMemo(() => {
     const m = new Map<string, DiffLine[] | null>();
-    if (isAdo) for (const f of files ?? []) m.set(f.path, f.patch === null ? null : parseDiff(f.patch));
+    if (localDiff) for (const f of files ?? []) m.set(f.path, f.patch === null ? null : parseDiff(f.patch));
     return m;
-  }, [files, isAdo]);
+  }, [files, localDiff]);
   const linesOf = (path: string) => (!files ? null : parsed.has(path) ? parsed.get(path)! : undefined);
   const threads = useMemo(() => (detail?.threads ?? []).filter(shown), [detail]);
   const counts = useMemo(() => threadCounts(threads), [threads]);
@@ -131,10 +134,10 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     act("pr-thread", () => commands.prThreadStatus(root, n, t.id, !res), res ? tr("已改回進行中") : tr("已標為已解決"));
   };
   const vote = (v: number) => {
-    if (ado && ado.myVote === v) return;
+    if (ado?.myVote === v) return;
     act("pr-vote", () => commands.prVote(root, n, v), VOTE_DONE[v]);
   };
-  const openPath = (path: string, thread?: number) => {
+  const openPath = (path: string, thread?: string) => {
     const f = files?.find((x) => x.path === path);
     if (!f) return;
     setTab("files"); show(f);
@@ -206,7 +209,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     </div>
   );
 
-  const reviewBox = ado ? adoReviewBox : (
+  const reviewBox = cap.votes ? adoReviewBox : (
     <div className="review">
       <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}
         placeholder={mine ? tr("留言…（自己的 PR 不能核准）") : tr("寫下留言或審查意見…")} />
@@ -346,12 +349,12 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
       {failed.length > 0 && <div><button className="btn sm" disabled={busy}
         onClick={() => act("pr-rerun", () => commands.prRerunFailed(root, failed), tr("已重新執行失敗的檢查"))}>{tr("重新執行失敗的檢查")}</button></div>}
     </>;
-    if (ado) return adoFiles();
+    if (cap.lineComments) return adoFiles();
     if (openFile) return (
       <div className="pr-diff">
         {openFile.patch === null
           ? <div className="empty">{tr("檔案太大或是二進位檔，請在 GitHub 看。")}<button className="btn sm ghost" onClick={() => show(null)}>{tr("返回")}</button></div>
-          : <DiffView active={active} path={openFile.path} label={`#${n}`} onClose={() => show(null)}
+          : <DiffView active={active} path={openFile.path} label={num} onClose={() => show(null)}
               load={() => Promise.resolve({ text: openFile.patch!, binary: false, truncated: false })} />}
       </div>
     );
@@ -378,14 +381,14 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
         <div className="pd-title">{pr.title} <span className="num">{num}</span></div>
         <div className="pd-meta">
           <span className={`state${pr.isDraft ? " draft" : ""}`}>{pr.isDraft ? tr("草稿") : tr("開啟中")}</span>
-          {ado && <span className="pr-prov">Azure DevOps</span>}
+          {provider !== "github" && <span className="pr-prov">{cap.name}</span>}
           <Avatar p={pr.author} /><span>{tr("{login} 想把", { login: pr.author.login })}</span><span className="bref">{pr.head}</span><span>{tr("合併到")}</span><span className="bref">{pr.base}</span>
         </div>
         <div className="ptabs">{tabs.map(([k, label, c]) => (
           <span key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); show(null); }}>{label}{c !== undefined && <small>{c}</small>}</span>
         ))}</div>
       </div>
-      <div className={`pd-body${tab === "files" && (openFile || (ado && wide)) ? " flush" : ""}`}>{body}</div>
+      <div className={`pd-body${tab === "files" && (openFile || (cap.localDiff && wide)) ? " flush" : ""}`}>{body}</div>
       {layout !== "B" && <div className="pd-foot">{mergeBox}{reviewBox}</div>}
     </div>
   );

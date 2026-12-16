@@ -25,6 +25,7 @@ mod logging;
 mod new_repo;
 mod organize;
 mod pr;
+mod pr_thread;
 mod remote_repos;
 mod files;
 mod stash;

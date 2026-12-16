@@ -33,7 +33,8 @@ import { baseTip as baseTipOf, groupPills, searchCommits } from "./refs";
 import { loadHidden, saveHidden, toggleHidden, visibleRefs } from "./hidden";
 import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./components/ui";
 import { TabFrame } from "./components/RepoTabs";
-import { checkoutToast, prByBranch, prNum, type PrView } from "./pr";
+import { checkoutToast, prByBranch, type PrView } from "./pr";
+import { caps, connectedProvider, prNum, prProvider } from "./prCaps";
 import { adoErrText } from "./accounts";
 import { chipAccount, netToast } from "./remoteRepos";
 import { AccountChip } from "./components/AccountChip";
@@ -756,7 +757,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     setDialog({
       kind: "confirm", title: tr("有未提交的變更"), ok: tr("存入暫存區後繼續"),
       text: tr("取出 PR 會切換分支。先把目前的變更存入暫存區，之後可以從側欄的「暫存」取回。"),
-      onOk: () => run("stash", () => commands.stashPush(repo.root, tr("Kumiko：取出 {v} 前自動存入", { v: prNum(p.number, !!p.ado) }))).then((ok) => { if (ok) go(); }),
+      onOk: () => run("stash", () => commands.stashPush(repo.root, tr("Kumiko：取出 {v} 前自動存入", { v: prNum(p.number, prProvider(p)) }))).then((ok) => { if (ok) go(); }),
     });
   };
   const prResolve = (p: PrSummary) => prCheckout(p, () => repo && run("merge", async () => {
@@ -783,7 +784,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (p.crossRepo || !remote) return;
     setDialog({
       kind: "confirm", danger: true, ok: tr("刪除遠端分支"),
-      title: tr("要刪除遠端分支 {head} 嗎？", { head: p.head }), text: tr("PR 已經合併。只刪 {host} 上的分支，本機分支不受影響。", { host: p.ado ? "Azure DevOps" : "GitHub" }),
+      title: tr("要刪除遠端分支 {head} 嗎？", { head: p.head }), text: tr("PR 已經合併。只刪 {host} 上的分支，本機分支不受影響。", { host: caps[prProvider(p)].name }),
       onOk: () => run("delete", () => commands.deleteRemoteBranch(repo.root, remote, p.head), tr("已刪除 {remote}/{head}", { remote, head: p.head })),
     });
   };
@@ -791,7 +792,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     : prOpen?.kind === "create" && refs ? (
       <PrCreate root={repo.root} forge={forge} refs={refs} initialHead={prOpen.head} existing={(h) => prMap.get(h)}
         busy={!!busy} run={run} onCancel={closePr}
-        onCreated={(n) => { toast(tr("已建立 {v}", { v: prNum(n, forge.kind === "ado") })); setJustCreated(n); setPrOpen({ kind: "detail", number: n }); }} />
+        onCreated={(n) => { toast(tr("已建立 {v}", { v: prNum(n, connectedProvider(forge)) })); setJustCreated(n); setPrOpen({ kind: "detail", number: n }); }} />
     ) : openedPr ? (
       <PrDetail key={openedPr.number} root={repo.root} forge={forge} pr={openedPr} layout={prView} active={active} busy={!!busy} run={run}
         onChanged={() => prs.refresh()} onCheckout={() => prCheckout(openedPr)} onResolve={() => prResolve(openedPr)}

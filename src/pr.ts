@@ -3,6 +3,7 @@ import type { CheckState, ForgeResult, MergeWay, PrCheck, PrComment, PrDetail, P
 import { adoMergeState, adoReviewLabel } from "./ado";
 import { relTime } from "./themes";
 import { tr } from "./i18n";
+import { prNum, prProvider } from "./prCaps";
 
 export type PrView = "A" | "B" | "C";
 export const PR_VIEWS: { id: PrView; label: string }[] = [
@@ -57,7 +58,7 @@ export function checkSummary(checks: CheckState[]): CheckSummary {
 }
 
 export function reviewLabel(pr: PrSummary, viewer: string): { cls: "ok" | "chg" | "ask" | "wait"; text: string } | null {
-  if (pr.ado) return adoReviewLabel(pr, viewer);
+  if (prProvider(pr) === "ado") return adoReviewLabel(pr, viewer);
   if (pr.isDraft) return null;
   if (pr.reviewDecision === "APPROVED") return { cls: "ok", text: tr("已核准") };
   if (pr.reviewDecision === "CHANGES_REQUESTED") return { cls: "chg", text: tr("要求修改") };
@@ -70,7 +71,7 @@ export type PrAction = "merge" | "auto" | "disableAuto" | "ready" | "update" | "
 export interface MergeState { ok: boolean; title: string; actions: PrAction[] }
 
 export function mergeState(pr: PrSummary, repo: { autoMerge: boolean }): MergeState {
-  if (pr.ado) return adoMergeState(pr);
+  if (prProvider(pr) === "ado") return adoMergeState(pr);
   const auto: PrAction[] = repo.autoMerge ? ["auto"] : [];
   if (pr.isDraft) return { ok: false, title: tr("這是草稿，標成可審查後才能合併"), actions: ["ready"] };
   if (pr.autoMerge) return { ok: false, title: tr("檢查通過後會自動合併"), actions: ["disableAuto"] };
@@ -96,8 +97,6 @@ export function mergeState(pr: PrSummary, repo: { autoMerge: boolean }): MergeSt
       return { ok: false, title: tr("GitHub 還在計算能不能合併"), actions: [] };
   }
 }
-
-export const prNum = (n: number, ado: boolean) => `${ado ? "!" : "#"}${n}`;
 
 export function prByBranch(prs: PrSummary[]): Map<string, PrSummary> {
   const m = new Map<string, PrSummary>();
@@ -175,6 +174,7 @@ export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
 }
 
 export function checkoutToast(p: PrSummary): string {
-  const n = prNum(p.number, !!p.ado);
-  return !p.ado && p.crossRepo ? tr("已取出 {name}（這是 fork 的 PR，推送要推到對方的儲存庫，Kumiko 目前不支援）", { name: n }) : tr("已取出 {name}", { name: n });
+  const provider = prProvider(p);
+  const n = prNum(p.number, provider);
+  return provider === "github" && p.crossRepo ? tr("已取出 {name}（這是 fork 的 PR，推送要推到對方的儲存庫，Kumiko 目前不支援）", { name: n }) : tr("已取出 {name}", { name: n });
 }

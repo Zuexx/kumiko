@@ -8,7 +8,7 @@ const del = (o: number): DiffLine => ({ kind: "del", text: "", o });
 const ctx = (o: number, n: number): DiffLine => ({ kind: "ctx", text: "", o, n });
 const hunk: DiffLine = { kind: "hunk", text: "@@" };
 const th = (o: Partial<PrThread>): PrThread => ({
-  id: 1, status: "active", system: false, path: "a.ts", side: "new", start: 1, end: 1, comments: [], ...o,
+  id: "1", status: "active", system: false, path: "a.ts", side: "new", start: 1, end: 1, comments: [], ...o,
 });
 
 describe("anchorOf", () => {
@@ -35,16 +35,16 @@ describe("rangeOf", () => {
 describe("placeThreads", () => {
   const lines: DiffLine[] = [hunk, ctx(12, 12), del(13), add(13), add(14), add(15)];
   it("新檔 13–15 行的串掛在 n==15 那列，舊檔第 13 行的串掛在 del 列", () => {
-    const a = th({ id: 1, start: 13, end: 15 });
-    const b = th({ id: 2, side: "old", start: 13, end: 13 });
+    const a = th({ id: "1", start: 13, end: 15 });
+    const b = th({ id: "2", side: "old", start: 13, end: 13 });
     const { at, unplaced } = placeThreads(lines, [a, b], "a.ts");
     expect(at.get(5)).toEqual([a]);
     expect(at.get(2)).toEqual([b]);
     expect(unplaced).toEqual([]);
   });
   it("找不到的進 unplaced，別的檔案與 system 的串不出現", () => {
-    const lost = th({ id: 3, start: 99, end: 99 });
-    const { at, unplaced } = placeThreads(lines, [lost, th({ id: 4, path: "b.ts" }), th({ id: 5, system: true })], "a.ts");
+    const lost = th({ id: "3", start: 99, end: 99 });
+    const { at, unplaced } = placeThreads(lines, [lost, th({ id: "4", path: "b.ts" }), th({ id: "5", system: true })], "a.ts");
     expect(unplaced).toEqual([lost]);
     expect(at.size).toBe(0);
   });
@@ -52,7 +52,7 @@ describe("placeThreads", () => {
 
 describe("threadCounts", () => {
   it("路徑 → 非 system 串數", () => {
-    const m = threadCounts([th({}), th({ id: 2 }), th({ id: 3, path: "b.ts" }), th({ id: 4, system: true }), th({ id: 5, path: null })]);
+    const m = threadCounts([th({}), th({ id: "2" }), th({ id: "3", path: "b.ts" }), th({ id: "4", system: true }), th({ id: "5", path: null })]);
     expect([...m]).toEqual([["a.ts", 2], ["b.ts", 1]]);
   });
 });

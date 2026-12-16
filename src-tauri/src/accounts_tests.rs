@@ -292,3 +292,51 @@ fn account_stored_with_trailing_slash_by_old_versions_works_reconnects_clean_and
     assert!(accounts::list(&dir, &s).unwrap().is_empty());
     assert!(s.map.lock().unwrap().is_empty());
 }
+
+#[test]
+fn account_service_json_values_stay_fixed() {
+    use accounts::AccountService;
+    assert_eq!(serde_json::to_string(&[AccountService::Ado, AccountService::Gitlab]).unwrap(), r#"["ado","gitlab"]"#);
+    let back: Vec<AccountService> = serde_json::from_str(r#"["ado","gitlab"]"#).unwrap();
+    assert_eq!(back, vec![AccountService::Ado, AccountService::Gitlab]);
+}
+
+#[test]
+fn account_file_written_by_old_versions_still_reads_as_ado() {
+    let dir = tmp("old-file");
+    let s = MemSecrets::default();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("accounts.json"), r#"[{"service":"ado","org":"contoso","id":"u","name":"n","email":"e","expires":null}]"#).unwrap();
+    s.set("ado:contoso", "t").unwrap();
+    let list = accounts::list(&dir, &s).unwrap();
+    assert_eq!(list[0].service, accounts::AccountService::Ado);
+    assert!(!list[0].missing);
+    accounts::connect(&dir, &s, &ok_http(), "contoso", "t2", None).unwrap();
+    let file = std::fs::read_to_string(dir.join("accounts.json")).unwrap();
+    assert!(file.contains(r#""service": "ado""#), "{file}");
+}
+
+#[test]
+fn keyring_key_comes_from_service_and_org() {
+    use accounts::AccountService;
+    assert_eq!(accounts::secret_key(AccountService::Ado, "Contoso"), "ado:contoso");
+    assert_eq!(accounts::secret_key(AccountService::Gitlab, "https://gitlab.acme.com"), "gitlab:https://gitlab.acme.com");
+}
+
+#[test]
+fn ado_lookups_ignore_gitlab_accounts_on_a_similar_name() {
+    let dir = tmp("mixed");
+    let s = MemSecrets::default();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("accounts.json"), r#"[{"service":"gitlab","org":"https://gitlab.acme.com","id":"7","name":"n","email":"e","expires":null}]"#).unwrap();
+    s.set("gitlab:https://gitlab.acme.com", "glpat").unwrap();
+    assert!(accounts::account_for(&dir, "gitlab.acme.com").is_none());
+    assert_eq!(accounts::token_for(&dir, &s, "gitlab.acme.com").unwrap_err(), "ADO_NO_ACCOUNT");
+    assert!(!accounts::list(&dir, &s).unwrap()[0].missing);
+    accounts::connect(&dir, &s, &ok_http(), "gitlab.acme.com", "ado-pat", None).unwrap();
+    accounts::remove(&dir, &s, "gitlab.acme.com").unwrap();
+    let list = accounts::list(&dir, &s).unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].service, accounts::AccountService::Gitlab);
+    assert_eq!(s.get("gitlab:https://gitlab.acme.com").unwrap().as_deref(), Some("glpat"));
+}
