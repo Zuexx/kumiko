@@ -31,6 +31,17 @@ impl Reqwest {
     }
 }
 
+pub(crate) fn same_origin(a: &reqwest::Url, b: &reqwest::Url) -> bool {
+    a.scheme() == b.scheme() && a.host_str() == b.host_str() && a.port_or_known_default() == b.port_or_known_default()
+}
+
+fn stay_on_the_same_origin_because_private_token_is_not_stripped() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|a| {
+        let first = a.previous().first().cloned();
+        if a.previous().len() > 10 || first.is_none_or(|f| !same_origin(&f, a.url())) { a.stop() } else { a.follow() }
+    })
+}
+
 pub(crate) fn transport_error(e: &reqwest::Error) -> String {
     if e.is_connect() || e.is_timeout() { GL_UNREACHABLE } else { GL_NET }.to_string()
 }
@@ -41,6 +52,7 @@ impl GlHttp for Reqwest {
         let client = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(20))
             .connect_timeout(Duration::from_secs(8))
+            .redirect(stay_on_the_same_origin_because_private_token_is_not_stripped())
             .build()
             .map_err(|_| GL_NET.to_string())?;
         let mut req = client.request(m, url).header("PRIVATE-TOKEN", &self.token).header("User-Agent", "Kumiko");
@@ -79,6 +91,7 @@ pub fn call(http: &dyn GlHttp, method: &str, url: &str, body: Option<&Value>) ->
         401 => return Err(GL_AUTH.into()),
         403 => return Err(GL_FORBIDDEN.into()),
         404 => return Err(GL_NOT_FOUND.into()),
+        300..=399 => return Err(GL_NOT_GITLAB.into()),
         _ => {}
     }
     if (200..300).contains(&res.status) {

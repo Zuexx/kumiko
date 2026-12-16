@@ -122,3 +122,42 @@ fn sends_private_token_header_and_reads_x_next_page() {
     assert_eq!(res.next, Some(format!("http://{addr}/api/v4/projects?per_page=100&page=2")));
     assert!(seen.join().unwrap().contains("private-token: glpat-abc"));
 }
+
+fn first_request_text(listener: std::net::TcpListener, reply: String) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let (mut s, _) = listener.accept().unwrap();
+        let mut buf = [0u8; 4096];
+        let n = std::io::Read::read(&mut s, &mut buf).unwrap_or(0);
+        let _ = std::io::Write::write_all(&mut s, reply.as_bytes());
+        String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase()
+    })
+}
+
+#[test]
+fn token_is_not_sent_along_a_redirect_to_another_origin() {
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let other_addr = other.local_addr().unwrap();
+    let other_saw = first_request_text(other, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".into());
+    let gitlab = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let gitlab_addr = gitlab.local_addr().unwrap();
+    let redirect = format!("HTTP/1.1 302 Found\r\nLocation: http://{other_addr}/api/v4/user\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    let _gitlab = first_request_text(gitlab, redirect);
+
+    let r = get(&Reqwest::new("glpat-secret".into()), &format!("http://{gitlab_addr}/api/v4/user"));
+
+    if let Ok(mut s) = std::net::TcpStream::connect(other_addr) {
+        let _ = std::io::Write::write_all(&mut s, b"NOBODY ELSE CAME\r\n\r\n");
+    }
+    let seen = other_saw.join().unwrap();
+    assert!(!seen.contains("glpat-secret"), "the other origin got the token:\n{seen}");
+    assert_eq!(r, Err(GL_NOT_GITLAB.into()));
+}
+
+#[test]
+fn redirects_are_followed_only_within_the_same_origin() {
+    let u = |s: &str| reqwest::Url::parse(s).unwrap();
+    assert!(same_origin(&u("https://gl.example/api/v4/user"), &u("https://gl.example/api/v4/user/")));
+    assert!(!same_origin(&u("https://gl.example/a"), &u("http://gl.example/a")));
+    assert!(!same_origin(&u("https://gl.example/a"), &u("https://gl.example:8443/a")));
+    assert!(!same_origin(&u("https://gl.example/a"), &u("https://sso.example/a")));
+}

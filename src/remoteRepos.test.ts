@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, GhAccount, GhState, RemoteRepo } from "./ipc/types";
-import { chipAccount, cloneTarget, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, netToast, pickService } from "./remoteRepos";
+import { chipAccount, cloneTarget, cloneTitle, connectedServices, defaultCloneRoot, filterRepos, groupRepos, listErrText, netToast, pickService } from "./remoteRepos";
 import { adoErrText } from "./accounts";
 
 const gh = (o: string, n: string, group: RemoteRepo["group"], description: string | null = null): RemoteRepo => ({
@@ -125,5 +125,15 @@ describe("遠端儲存庫", () => {
     expect(listErrText("GL_AUTH", null).settings).toBe(true);
     expect(listErrText("GL_SCOPE", null).settings).toBe(true);
     expect(adoErrText("CLONE_UNREACHABLE_GITLAB")).toBe("連不上 GitLab（VPN 有開嗎？）");
+  });
+});
+
+describe("cloneTitle", () => {
+  it("GitLab 用群組路徑，跟清單上看到的一樣", () => {
+    expect(cloneTitle(gl("gitlab.acme.com", "acme/platform", "web"))).toBe("acme/platform/web");
+  });
+  it("GitHub 和 Azure DevOps 用擁有者", () => {
+    expect(cloneTitle(gh("me", "kumiko", "mine"))).toBe("me/kumiko");
+    expect(cloneTitle(ado("contoso", "Web", "site"))).toBe("contoso/site");
   });
 });

@@ -204,7 +204,7 @@ export const EN: Record<string, string> = {
   "這個位置已經有東西，請選別的位置": "Something already exists here. Please choose another location",
   "用 {owner} 的權杖下載": "Clone with {owner}'s token",
   "用 {login} 下載": "Clone as {login}",
-  "下載 {owner}/{name}": "Clone {owner}/{name}",
+  "下載 {repo}": "Clone {repo}",
   "放在": "Location",
   "選別的位置…": "Choose another location…",
   "只有這次放在這裡；預設位置不變": "Only for this clone; the default location doesn't change",

@@ -6,6 +6,7 @@ import { pickFolder } from "../ipc/native";
 import { commands } from "../ipc/bindings";
 import type { CloneProgress, RemoteRepo } from "../ipc/types";
 import { errWithAccount } from "../accounts";
+import { cloneTitle } from "../remoteRepos";
 import { tr } from "../i18n";
 
 interface Props {
@@ -78,8 +79,8 @@ export function CloneDialog({ repo, dest, windows, login, onClose, onDone }: Pro
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="modal clone-dlg" ref={box} role="dialog" aria-label={repo.service === "gitlab" ? tr("下載 {owner}/{name}", { owner: repo.project ?? "", name: repo.name }) : tr("下載 {owner}/{name}", { owner: repo.owner, name: repo.name })}>
-        <h3><SvcLogo service={repo.service} size={22} />{tr("下載 {owner}/{name}", { owner: repo.owner, name: repo.name })}</h3>
+      <div className="modal clone-dlg" ref={box} role="dialog" aria-label={tr("下載 {repo}", { repo: cloneTitle(repo) })}>
+        <h3><SvcLogo service={repo.service} size={22} />{tr("下載 {repo}", { repo: cloneTitle(repo) })}</h3>
         <div className="fld">
           <label>{tr("放在")}</label>
           <div className="path">

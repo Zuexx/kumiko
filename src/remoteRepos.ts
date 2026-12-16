@@ -44,6 +44,10 @@ export function cloneTarget(root: string, repo: RemoteRepo, byOwner: boolean, wi
   return [trimSep(root), ...mid, repo.name].join(windows ? "\\" : "/");
 }
 
+export function cloneTitle(repo: RemoteRepo): string {
+  return `${repo.service === "gitlab" ? repo.project ?? repo.owner : repo.owner}/${repo.name}`;
+}
+
 export function chipAccount(gh: GhState | null): GhAccount | null {
   if (!gh || gh.accounts.length < 2) return null;
   return gh.accounts.find((a) => a.login === gh.active) ?? null;
