@@ -123,7 +123,7 @@ api "$ALICE" GET "/projects/$P/merge_requests/$MR3" | save mr-conflict.json
 api "$ALICE" GET "/projects/$P/merge_requests/$MR1/approvals" | save approvals.json
 api "$ALICE" GET "/projects/$P/merge_requests/$MR1/discussions?per_page=100" | save discussions.json
 api "$ALICE" GET "/projects/$P/merge_requests/$MR1/commits?per_page=100" | save commits.json
-api "$ALICE" GET "/projects/$P/users?search=bo&per_page=20" | save users-search.json
+api "$ALICE" GET "/projects/$P/members/all?query=bo&per_page=20" | save members-search.json
 api "$ALICE" GET "/projects/$P/pipelines/$PIPE/jobs?per_page=100" | save jobs.json
 curl -s -H "PRIVATE-TOKEN: glpat-invalid" "$B/user" | save error-401.json
 echo "MR：!${MR1}（一般）!${MR2}（草稿）!${MR3}（衝突）；fixture 存在 $OUT"

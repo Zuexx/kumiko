@@ -305,7 +305,7 @@ fn works_with_commit_signing() {
     let t = Tmp::new();
     let (r, s) = feat3(&t);
     let gpg = t.path("fake-gpg.sh");
-    std::fs::write(&gpg, "#!/bin/sh\necho >&2\necho '[GNUPG:] SIG_CREATED ' >&2\necho '-----BEGIN PGP SIGNATURE-----'\necho 'fake'\necho '-----END PGP SIGNATURE-----'\n").unwrap();
+    std::fs::write(&gpg, "#!/bin/sh\ncat >/dev/null\necho >&2\necho '[GNUPG:] SIG_CREATED ' >&2\necho '-----BEGIN PGP SIGNATURE-----'\necho 'fake'\necho '-----END PGP SIGNATURE-----'\n").unwrap();
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&gpg, std::fs::Permissions::from_mode(0o755)).unwrap();
     sh(&r, &["config", "commit.gpgsign", "true"]);

@@ -74,6 +74,7 @@ macro_rules! specta_runtime {
                             crate::pr::pr_thread_status::<$runtime>,
                             crate::pr::pr_line_comment::<$runtime>,
                             crate::pr::pr_search_people::<$runtime>,
+                            crate::pr::pr_unapprove::<$runtime>,
                             crate::commands::repo_summary,
                             crate::commands::log,
                             crate::commands::refs,

@@ -2,6 +2,7 @@ use crate::accounts::{account_for, data_dir, gitlab_hosts, token_for, Keyring, S
 use crate::gitlab::{parse_gitlab_remote, GlId};
 use crate::gitlab_http::{GlHttp, Reqwest as GlReqwest};
 use crate::gitlab_pr::{self, GlRepo, MakeGlHttpForToken};
+use crate::gitlab_write;
 use crate::ado::{avatar_org, org_url, parse_ado_remote, parse_connection, web_repo_url, AdoId};
 use crate::ado_http::{call, Http, Reqwest};
 use crate::ado_pr;
@@ -387,11 +388,12 @@ pub async fn pr_create<R: tauri::Runtime>(
     push: bool,
     reviewers: Option<Vec<String>>,
 ) -> Result<JsNumber, String> {
-    let (r1, r2, r3) = (repo.clone(), repo.clone(), repo.clone());
-    let (h1, h2, h3) = (head.clone(), head.clone(), head);
-    let (b1, b2, b3) = (base.clone(), base.clone(), base);
-    let (t1, t2, t3) = (title.clone(), title.clone(), title);
-    let (d1, d2, d3) = (body.clone(), body.clone(), body);
+    let (r1, r2, r3, r4) = (repo.clone(), repo.clone(), repo.clone(), repo.clone());
+    let (h1, h2, h3, h4) = (head.clone(), head.clone(), head.clone(), head);
+    let (b1, b2, b3, b4) = (base.clone(), base.clone(), base.clone(), base);
+    let (t1, t2, t3, t4) = (title.clone(), title.clone(), title.clone(), title);
+    let (d1, d2, d3, d4) = (body.clone(), body.clone(), body.clone(), body);
+    let rv = reviewers.clone();
     routed(
         app,
         r1,
@@ -401,6 +403,12 @@ pub async fn pr_create<R: tauri::Runtime>(
                     push_head(&r2, &h1)?;
                 }
                 ado_pr::create_with(http, id, &h1, &b1, &t1, &d1, draft, &reviewers.unwrap_or_default())
+            })
+            .gitlab(move |_, id, http| {
+                if push {
+                    push_head(&r4, &h4)?;
+                }
+                gitlab_write::create_with(http, id, &h4, &b4, &t4, &d4, draft, &rv.unwrap_or_default())
             })
             .api(move |http, token, id| {
                 if push {
@@ -517,12 +525,13 @@ pub async fn pr_merge<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String,
     let number = number.0;
     let way = way.as_str();
     let (w1, w2) = (way, way);
-    let e1 = expect_head.clone();
+    let (e1, e2) = (expect_head.clone(), expect_head.clone());
     let r = repo.clone();
     routed(
         app,
         repo,
         ForgeCalls::new()
+            .gitlab(move |_, id, http| gitlab_write::merge_with(http, id, number, way, auto, e2.as_deref()))
             .ado(move |_, id, http| ado_pr::merge_with(http, id, number, way, auto, expect_head.as_deref()))
             .api(move |http, token, id| gh_pr::merge_with(http, token, id, number, w1, auto, e1.as_deref()))
             .gh(move || gh_run(r, |id| merge_args(id, number, w2, auto), None)),
@@ -539,6 +548,7 @@ pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: 
         app,
         repo,
         ForgeCalls::new()
+            .gitlab(move |_, id, http| gitlab_write::disable_auto_with(http, id, number))
             .api(move |http, token, id| gh_pr::disable_auto_with(http, token, id, number))
             .gh(move || gh_run(r, |id| Ok(disable_auto_args(id, number)), None)),
     )
@@ -547,8 +557,17 @@ pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: 
 
 #[tauri::command]
 #[specta::specta]
-pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, kind: ReviewKind, body: String) -> Result<(), String> {
+pub async fn pr_review<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    repo: String,
+    number: JsNumber,
+    kind: ReviewKind,
+    body: String,
+    expect_head: Option<String>,
+) -> Result<(), String> {
     let number = number.0;
+    let gl_kind = kind;
+    let gl_body = body.clone();
     let kind = kind.as_str();
     let (k, b) = (kind, body.clone());
     let r = repo.clone();
@@ -556,6 +575,7 @@ pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String
         app,
         repo,
         ForgeCalls::new()
+            .gitlab(move |_, id, http| gitlab_write::review_with(http, id, number, gl_kind, &gl_body, expect_head.as_deref()))
             .api(move |http, token, id| gh_pr::review_with(http, token, id, number, k, &b))
             .gh(move || gh_run(r, |id| review_args(id, number, kind), Some(body))),
     )
@@ -566,13 +586,14 @@ pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String
 #[specta::specta]
 pub async fn pr_comment<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, body: String) -> Result<(), String> {
     let number = number.0;
-    let (b1, b2) = (body.clone(), body.clone());
+    let (b1, b2, b3) = (body.clone(), body.clone(), body.clone());
     let r = repo.clone();
     routed(
         app,
         repo,
         ForgeCalls::new()
             .ado(move |_, id, http| ado_pr::comment_with(http, id, number, &b1))
+            .gitlab(move |_, id, http| gitlab_write::comment_with(http, id, number, &b3))
             .api(move |http, token, id| gh_pr::comment_with(http, token, id, number, &b2))
             .gh(move || gh_run(r, |id| Ok(comment_args(id, number)), Some(body))),
     )
@@ -589,6 +610,7 @@ pub async fn pr_ready<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String,
         repo,
         ForgeCalls::new()
             .ado(move |_, id, http| ado_pr::ready_with(http, id, number))
+            .gitlab(move |_, id, http| gitlab_write::ready_with(http, id, number))
             .api(move |http, token, id| gh_pr::ready_with(http, token, id, number))
             .gh(move || gh_run(r, |id| Ok(ready_args(id, number)), None)),
     )
@@ -604,6 +626,7 @@ pub async fn pr_update_branch<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo:
         app,
         repo,
         ForgeCalls::new()
+            .gitlab(move |_, id, http| gitlab_write::rebase_with(http, id, number))
             .api(move |http, token, id| gh_pr::update_branch_with(http, token, id, number))
             .gh(move || gh_run(r, |id| Ok(update_branch_args(id, number)), None)),
     )
@@ -614,7 +637,7 @@ pub async fn pr_update_branch<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo:
 #[specta::specta]
 pub async fn pr_checkout<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<(), String> {
     let number = number.0;
-    let (r1, r2, r3) = (repo.clone(), repo.clone(), repo.clone());
+    let (r1, r2, r3, r4) = (repo.clone(), repo.clone(), repo.clone(), repo.clone());
     routed(
         app,
         repo,
@@ -622,6 +645,10 @@ pub async fn pr_checkout<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: Stri
             .ado(move |_, id, http| {
                 let remote = remote_name(&r1).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
                 ado_pr::checkout_with(http, &r1, &remote, id, number)
+            })
+            .gitlab(move |_, id, http| {
+                let remote = remote_name(&r4).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
+                gitlab_write::checkout_with(http, &r4, &remote, id, number)
             })
             .api(move |http, token, id| {
                 let remote = remote_name(&r2).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
@@ -643,14 +670,30 @@ pub async fn pr_vote<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, 
 #[specta::specta]
 pub async fn pr_thread_reply<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, thread: String, body: String) -> Result<(), String> {
     let number = number.0;
-    routed(app, repo, ForgeCalls::new().ado(move |_, id, http| ado_pr::thread_reply_with(http, id, number, &thread, &body))).await
+    let (t2, b2) = (thread.clone(), body.clone());
+    routed(
+        app,
+        repo,
+        ForgeCalls::new()
+            .ado(move |_, id, http| ado_pr::thread_reply_with(http, id, number, &thread, &body))
+            .gitlab(move |_, id, http| gitlab_write::thread_reply_with(http, id, number, &t2, &b2)),
+    )
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn pr_thread_status<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, thread: String, resolved: bool) -> Result<(), String> {
     let number = number.0;
-    routed(app, repo, ForgeCalls::new().ado(move |_, id, http| ado_pr::thread_status_with(http, id, number, &thread, resolved))).await
+    let t2 = thread.clone();
+    routed(
+        app,
+        repo,
+        ForgeCalls::new()
+            .ado(move |_, id, http| ado_pr::thread_status_with(http, id, number, &thread, resolved))
+            .gitlab(move |_, id, http| gitlab_write::thread_status_with(http, id, number, &t2, resolved)),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -668,13 +711,39 @@ pub async fn pr_line_comment<R: tauri::Runtime>(
 ) -> Result<(), String> {
     let number = number.0;
     let side = side.as_str();
-    routed(app, repo, ForgeCalls::new().ado(move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, side, start, end, &body))).await
+    let (p2, b2, r2) = (path.clone(), body.clone(), repo.clone());
+    routed(
+        app,
+        repo,
+        ForgeCalls::new()
+            .ado(move |_, id, http| ado_pr::line_comment_with(http, id, number, &path, side, start, end, &body))
+            .gitlab(move |_, id, http| {
+                let remote = remote_name(&r2).ok_or(tr!("這個儲存庫沒有設定遠端", "This repository has no remote"))?;
+                gitlab_write::line_comment_with(http, &r2, &remote, id, number, &p2, side, start, end, &b2, gitlab_write::DIFF_REFS_PAUSE)
+            }),
+    )
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn pr_search_people<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, query: String) -> Result<Vec<ado_pr::PersonHit>, String> {
-    routed(app, repo, ForgeCalls::new().ado(move |_, id, http| ado_pr::search_people_with(http, id, &query))).await
+    let q2 = query.clone();
+    routed(
+        app,
+        repo,
+        ForgeCalls::new()
+            .ado(move |_, id, http| ado_pr::search_people_with(http, id, &query))
+            .gitlab(move |_, id, http| gitlab_write::search_people_with(http, id, &q2)),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pr_unapprove<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber) -> Result<(), String> {
+    let number = number.0;
+    routed(app, repo, ForgeCalls::new().gitlab(move |_, id, http| gitlab_write::unapprove_with(http, id, number))).await
 }
 
 fn gh_run(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String>, stdin: Option<String>) -> Result<(), String> {
@@ -686,12 +755,15 @@ fn gh_run(repo: String, args: impl FnOnce(&RepoId) -> Result<Vec<String>, String
 #[specta::specta]
 pub async fn pr_rerun_failed<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, run_ids: Vec<JsNumber>) -> Result<(), String> {
     let run_ids: Vec<u64> = run_ids.into_iter().map(|n| n.0).collect();
-    let ids = run_ids.clone();
+    let (ids, gl_ids) = (run_ids.clone(), run_ids.clone());
     let r = repo.clone();
     routed(
         app,
         repo,
-        ForgeCalls::new().api(move |http, token, id| gh_pr::rerun_with(http, token, id, &ids)).gh(move || {
+        ForgeCalls::new()
+            .gitlab(move |_, id, http| gitlab_write::rerun_with(http, id, &gl_ids))
+            .api(move |http, token, id| gh_pr::rerun_with(http, token, id, &ids))
+            .gh(move || {
             let id = repo_id(&r)?;
             let gh = Gh::find();
             for run in gh_pr::each_run_once(&run_ids) {

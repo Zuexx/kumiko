@@ -121,12 +121,15 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
     if (a === "browser") return openExternal(pr.url).catch(() => {});
     if (a === "disableAuto") return act("pr-auto", () => commands.prDisableAuto(root, n), tr("已取消自動合併"));
     if (a === "ready") return act("pr-ready", () => commands.prReady(root, n), tr("{num} 已標成可審查", { num }));
-    if (a === "update") return act("pr-update", () => commands.prUpdateBranch(root, n), tr("已把 {base} 合進 {head}", { base: pr.base, head: pr.head }));
+    if (a === "update") {
+      const ok = gitlab ? tr("已請 GitLab 把 {head} rebase 到 {base}", { base: pr.base, head: pr.head }) : tr("已把 {base} 合進 {head}", { base: pr.base, head: pr.head });
+      return act("pr-update", () => commands.prUpdateBranch(root, n), ok);
+    }
     if (a === "resolve") return onResolve();
   };
   const send = (kind: ReviewKind | "plain") => {
     const body = text.trim();
-    const fn = kind === "plain" ? () => commands.prComment(root, n, body) : () => commands.prReview(root, n, kind, body);
+    const fn = kind === "plain" ? () => commands.prComment(root, n, body) : () => commands.prReview(root, n, kind, body, gitlab ? gitlab.headSha : null);
     const ok = kind === "approve" ? tr("已核准") : kind === "request-changes" ? tr("已要求修改") : tr("已留言");
     act("pr-review", fn, ok).then((done) => done && setText(""));
   };
@@ -224,8 +227,11 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
         <button className="btn sm ghost" disabled={busy} onClick={onCheckout}>{tr("在本機取出")}</button>
         <span style={{ flex: 1 }} />
         <button className="btn sm" disabled={busy || !text.trim()} onClick={() => send("plain")}>{tr("留言")}</button>
-        {!mine && <button className={`btn sm pri${gitlab?.myApproved ? " voted" : ""}`} disabled={busy || !!gitlab?.myApproved}
-          onClick={() => send("approve")}>{gitlab?.myApproved ? tr("已核准") : tr("核准")}</button>}
+        {!mine && gitlab?.myApproved && <>
+          <button className="btn sm" disabled={busy} onClick={() => act("pr-review", () => commands.prUnapprove(root, n), tr("已取消核准"))}>{tr("取消核准")}</button>
+          <button className="btn sm pri voted" disabled>{tr("已核准")}</button>
+        </>}
+        {!mine && !gitlab?.myApproved && <button className="btn sm pri" disabled={busy} onClick={() => send("approve")}>{tr("核准")}</button>}
       </div>
     </div>
   );

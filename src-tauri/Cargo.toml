@@ -62,6 +62,7 @@ percent-encoding = "2"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
 base64 = "0.22"
+sha1 = "0.10"
 semver = "1"
 getrandom = { version = "0.3", optional = true }
 

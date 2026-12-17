@@ -22,6 +22,7 @@ mod github_http;
 mod gitlab;
 mod gitlab_http;
 mod gitlab_pr;
+mod gitlab_write;
 mod history;
 pub mod ipc;
 mod logging;

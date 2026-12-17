@@ -108,7 +108,10 @@ fn server_message(body: &str) -> Option<String> {
 }
 
 pub fn call(http: &dyn GlHttp, method: &str, url: &str, body: Option<&Value>) -> Result<(Value, Option<String>), String> {
-    let res = http.send(method, url, body)?;
+    check(http.send(method, url, body)?)
+}
+
+pub fn check(res: GlRes) -> Result<(Value, Option<String>), String> {
     match res.status {
         401 => return Err(GL_AUTH.into()),
         403 => return Err(GL_FORBIDDEN.into()),

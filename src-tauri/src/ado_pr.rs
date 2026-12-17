@@ -690,8 +690,12 @@ pub fn checkout_with(http: &dyn Http, repo: &str, remote: &str, id: &AdoId, numb
     if !valid_ref(&source) || branch.is_empty() || branch.starts_with('-') {
         return Err(tr!("Azure DevOps 回傳的分支名稱不正確", "Azure DevOps returned an invalid branch name").into());
     }
+    fetch_and_switch(repo, remote, branch)
+}
+
+pub(crate) fn fetch_and_switch(repo: &str, remote: &str, branch: &str) -> Result<(), String> {
     let tracking = format!("refs/remotes/{remote}/{branch}");
-    git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &format!("+{source}:{tracking}")])?;
+    git(repo, &["fetch", "--quiet", "--no-tags", remote, "--", &format!("+refs/heads/{branch}:{tracking}")])?;
     if git(repo, &["rev-parse", "--verify", "-q", &format!("refs/heads/{branch}")]).is_ok() {
         git(repo, &["checkout", "--quiet", branch, "--"])?;
         let ancestor = |a: &str, b: &str| git(repo, &["merge-base", "--is-ancestor", a, b]).is_ok();
