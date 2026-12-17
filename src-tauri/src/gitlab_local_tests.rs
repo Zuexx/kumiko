@@ -247,14 +247,20 @@ fn local_gitlab_mr_write_flow() {
     thread_status_with(&ha, &id, iid, &first, true).unwrap();
     assert!(detail_with(&ha, &id, iid).unwrap().threads.iter().filter(|t| t.resolvable).all(|t| t.status == crate::pr_thread::ThreadStatus::Resolved));
 
-    review_with(&hb, &id, iid, ReviewKind::Approve, "看過了").unwrap();
+    let seen = mr(&hb)["sha"].as_str().unwrap().to_string();
+    let stale = sh(&dest, &["rev-parse", "HEAD~1"]).trim().to_string();
+    assert_ne!(stale, seen);
+    assert_eq!(review_with(&hb, &id, iid, ReviewKind::Approve, "", Some(&stale)).unwrap_err(), head_moved(), "approving a head the user didn't see");
+    review_with(&hb, &id, iid, ReviewKind::Approve, "看過了", Some(&seen)).unwrap();
+    review_with(&hb, &id, iid, ReviewKind::Approve, "", Some(&seen)).expect("approving twice is not a token error");
     let mine = |h: &Reqwest, who: &str| list_with(h, &id, who).unwrap().into_iter().find(|p| p.number == iid).unwrap();
     assert!(mine(&hb, "bob").gitlab.unwrap().my_approved);
     save("list-approved.json", serde_json::to_value(list_with(&hb, &id, "bob").unwrap()).unwrap());
     unapprove_with(&hb, &id, iid).unwrap();
     assert!(!mine(&hb, "bob").gitlab.unwrap().my_approved);
-    review_with(&hb, &id, iid, ReviewKind::Approve, "").unwrap();
-    assert!(review_with(&hb, &id, iid, ReviewKind::RequestChanges, "x").is_err());
+    unapprove_with(&hb, &id, iid).expect("unapproving when not approved is not a 404");
+    review_with(&hb, &id, iid, ReviewKind::Approve, "", Some(&seen)).unwrap();
+    assert!(review_with(&hb, &id, iid, ReviewKind::RequestChanges, "x", None).is_err());
 
     let pipeline_done = || {
         let st = mr(&ha)["head_pipeline"]["status"].as_str().unwrap_or("").to_string();

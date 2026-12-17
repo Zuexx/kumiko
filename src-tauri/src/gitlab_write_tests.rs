@@ -56,34 +56,76 @@ fn discussion_ids_that_are_not_hex_are_refused_before_any_request() {
     assert!(calls(&http).is_empty());
 }
 
-#[test]
-fn approve_pins_the_head_sha_and_posts_the_text_as_a_note() {
-    let http = FakeGl::new(&[("/merge_requests/1", 200, MR), ("/approve", 201, "{}"), ("/notes", 201, "{}")]);
-    review_with(&http, &web(), 1, ReviewKind::Approve, "").unwrap();
-    assert_eq!(writes(&http), one("POST", "/merge_requests/1/approve", Some(json!({ "sha": HEAD }))));
+const CAN_APPROVE: &str = r#"{"user_has_approved":false,"user_can_approve":true}"#;
+const APPROVED: &str = r#"{"user_has_approved":true,"user_can_approve":true}"#;
+const SEEN: &str = "0123456789abcdef0123456789abcdef01234567";
 
-    let http = FakeGl::new(&[("/merge_requests/1", 200, MR), ("/approve", 201, "{}"), ("/notes", 201, "{}")]);
-    review_with(&http, &web(), 1, ReviewKind::Approve, " 看起來不錯 ").unwrap();
+#[test]
+fn approve_pins_the_head_the_user_saw_and_posts_the_text_as_a_note() {
+    let http = FakeGl::new(&[("/merge_requests/1", 200, MR), ("/approvals", 200, CAN_APPROVE), ("/approve", 201, "{}"), ("/notes", 201, "{}")]);
+    review_with(&http, &web(), 1, ReviewKind::Approve, "", Some(SEEN)).unwrap();
+    assert_eq!(writes(&http), one("POST", "/merge_requests/1/approve", Some(json!({ "sha": SEEN }))));
+
+    let http = FakeGl::new(&[("/approvals", 200, CAN_APPROVE), ("/approve", 201, "{}"), ("/notes", 201, "{}")]);
+    review_with(&http, &web(), 1, ReviewKind::Approve, " 看起來不錯 ", Some(SEEN)).unwrap();
     let w = writes(&http);
     assert_eq!(w.len(), 2);
     assert_eq!(w[1], one("POST", "/merge_requests/1/notes", Some(json!({ "body": "看起來不錯" })))[0]);
 }
 
 #[test]
+fn approve_after_new_commits_is_refused_with_a_refresh_hint() {
+    let http = FakeGl::new(&[("/approvals", 200, CAN_APPROVE), ("/approve", 409, r#"{"message":"SHA does not match HEAD of source branch"}"#)]);
+    assert_eq!(review_with(&http, &web(), 1, ReviewKind::Approve, "x", Some(SEEN)).unwrap_err(), head_moved());
+    assert_eq!(writes(&http).len(), 1, "no note after a refused approval");
+}
+
+#[test]
+fn approve_without_a_seen_head_writes_nothing() {
+    for seen in [None, Some(""), Some("--all")] {
+        let http = FakeGl::new(&[("/merge_requests/1", 200, MR), ("/approvals", 200, CAN_APPROVE), ("/approve", 201, "{}")]);
+        assert!(review_with(&http, &web(), 1, ReviewKind::Approve, "", seen).is_err(), "{seen:?}");
+        assert!(writes(&http).is_empty(), "{seen:?}");
+    }
+}
+
+#[test]
+fn approving_again_is_not_a_token_error() {
+    let http = FakeGl::new(&[("/approvals", 200, APPROVED), ("/approve", 401, r#"{"message":"401 Unauthorized"}"#), ("/notes", 201, "{}")]);
+    review_with(&http, &web(), 1, ReviewKind::Approve, "補一句", Some(SEEN)).unwrap();
+    assert_eq!(writes(&http), one("POST", "/merge_requests/1/notes", Some(json!({ "body": "補一句" }))));
+}
+
+#[test]
+fn approving_when_gitlab_does_not_allow_it_says_so() {
+    let http = FakeGl::new(&[("/merge_requests/1", 200, MR), ("/approvals", 200, r#"{"user_has_approved":false,"user_can_approve":false}"#), ("/approve", 401, r#"{"message":"401 Unauthorized"}"#)]);
+    let err = review_with(&http, &web(), 1, ReviewKind::Approve, "", Some(SEEN)).unwrap_err();
+    assert_ne!(err, crate::gitlab_http::GL_AUTH);
+    assert!(writes(&http).is_empty());
+}
+
+#[test]
 fn comment_review_is_a_note_and_request_changes_is_not_supported() {
     let http = FakeGl::new(&[("/notes", 201, "{}")]);
-    review_with(&http, &web(), 1, ReviewKind::Comment, "嗯").unwrap();
+    review_with(&http, &web(), 1, ReviewKind::Comment, "嗯", None).unwrap();
     assert_eq!(writes(&http).len(), 1);
     let http = FakeGl::new(&[]);
-    assert!(review_with(&http, &web(), 1, ReviewKind::RequestChanges, "改").is_err());
+    assert!(review_with(&http, &web(), 1, ReviewKind::RequestChanges, "改", None).is_err());
     assert!(calls(&http).is_empty());
 }
 
 #[test]
 fn unapprove_posts_unapprove() {
-    let http = FakeGl::new(&[("/unapprove", 201, "{}")]);
+    let http = FakeGl::new(&[("/approvals", 200, APPROVED), ("/unapprove", 201, "{}")]);
     unapprove_with(&http, &web(), 1).unwrap();
-    assert_eq!(calls(&http), one("POST", "/merge_requests/1/unapprove", None));
+    assert_eq!(writes(&http), one("POST", "/merge_requests/1/unapprove", None));
+}
+
+#[test]
+fn unapprove_when_not_approved_is_done_without_a_404() {
+    let http = FakeGl::new(&[("/approvals", 200, CAN_APPROVE), ("/unapprove", 404, r#"{"message":"404 Not Found"}"#)]);
+    unapprove_with(&http, &web(), 1).unwrap();
+    assert!(writes(&http).is_empty());
 }
 
 #[test]
@@ -217,6 +259,18 @@ fn position_for_added_removed_and_context_lines() {
 }
 
 #[test]
+fn blank_context_lines_without_a_leading_space_still_count() {
+    let r = refs();
+    let suppressed = "@@ -1,4 +1,4 @@\n a\n\n b\n-c\n+C\n";
+    let p = line_position(suppressed, "f", "f", &r, "new", 4, 4).unwrap();
+    assert_eq!((p["old_line"].clone(), p["new_line"].clone()), (Value::Null, json!(4)));
+    let p = line_position(suppressed, "f", "f", &r, "old", 4, 4).unwrap();
+    assert_eq!((p["old_line"].clone(), p["new_line"].clone()), (json!(4), Value::Null));
+    let p = line_position(suppressed, "f", "f", &r, "new", 2, 2).unwrap();
+    assert_eq!((p["old_line"].clone(), p["new_line"].clone()), (json!(2), json!(2)));
+}
+
+#[test]
 fn position_for_a_range_has_line_codes_for_both_ends() {
     let r = refs();
     let p = line_position(PATCH, "app.txt", "app.txt", &r, "new", 1, 3).unwrap();
@@ -283,7 +337,7 @@ fn line_comment_waits_for_diff_refs_then_gives_up_in_plain_words() {
     let http = FakeGl::new(&[("/merge_requests/4", 200, r#"{"iid":4,"diff_refs":{"base_sha":null,"start_sha":null,"head_sha":null}}"#)]);
     let e = line_comment_with(&http, "/nowhere", "origin", &web(), 4, "a", "new", 1, 1, "x", Duration::ZERO).unwrap_err();
     assert_eq!(calls(&http).len(), DIFF_REFS_TRIES);
-    assert_ne!(e, GL_DIFF_PENDING);
+    assert_ne!(e, crate::gitlab_pr::GL_DIFF_PENDING);
     assert!(writes(&http).is_empty());
 }
 

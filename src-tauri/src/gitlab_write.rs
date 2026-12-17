@@ -3,7 +3,7 @@ use crate::git::git;
 use crate::github::{s, ReviewKind};
 use crate::gitlab::{enc, GlId};
 use crate::gitlab_http::{call, check, get, GlHttp};
-use crate::gitlab_pr::{local_files, GlDiffRefs, GL_DIFF_PENDING};
+use crate::gitlab_pr::{local_files, GlDiffRefs};
 use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
 use std::time::Duration;
@@ -45,7 +45,7 @@ pub fn thread_status_with(http: &dyn GlHttp, id: &GlId, iid: u64, thread: &str, 
     send(http, "PUT", &mr(id, iid, &format!("/discussions/{t}?resolved={resolved}")), None).map(|_| ())
 }
 
-fn head_moved() -> String {
+pub(crate) fn head_moved() -> String {
     tr!("MR 剛有新的提交，重新整理看過再試一次", "The MR just got new commits; refresh, review them, and try again").into()
 }
 
@@ -57,23 +57,39 @@ fn send_expecting_head(http: &dyn GlHttp, method: &str, url: &str, body: &Value)
     check(res).map(|(v, _)| v)
 }
 
-pub fn review_with(http: &dyn GlHttp, id: &GlId, iid: u64, kind: ReviewKind, body: &str) -> Result<(), String> {
+struct MyApproval {
+    approved: bool,
+    can_approve: bool,
+}
+
+fn my_approval(http: &dyn GlHttp, id: &GlId, iid: u64) -> Result<MyApproval, String> {
+    let a = get(http, &mr(id, iid, "/approvals"))?;
+    Ok(MyApproval { approved: a["user_has_approved"].as_bool().unwrap_or(false), can_approve: a["user_can_approve"].as_bool().unwrap_or(false) })
+}
+
+pub fn review_with(http: &dyn GlHttp, id: &GlId, iid: u64, kind: ReviewKind, body: &str, seen_head: Option<&str>) -> Result<(), String> {
     let text = body.trim();
     match kind {
         ReviewKind::RequestChanges => Err(tr!("GitLab 沒有「要求修改」，請用留言說明", "GitLab has no \"request changes\"; leave a comment instead").into()),
         ReviewKind::Comment => comment_with(http, id, iid, text),
         ReviewKind::Approve => {
-            let sha = s(&get(http, &mr(id, iid, ""))?, "sha");
-            if !valid_sha(&sha) {
-                return Err(GL_DIFF_PENDING.into());
+            let sha = seen_head.filter(|h| valid_sha(h)).ok_or_else(head_moved)?;
+            let me = my_approval(http, id, iid)?;
+            if !me.approved {
+                if !me.can_approve {
+                    return Err(tr!("GitLab 不讓你核准這個 MR（可能已經不是審查者，或專案不允許）", "GitLab won't let you approve this MR (you may not be an eligible approver)").into());
+                }
+                send_expecting_head(http, "POST", &mr(id, iid, "/approve"), &json!({ "sha": sha }))?;
             }
-            send_expecting_head(http, "POST", &mr(id, iid, "/approve"), &json!({ "sha": sha }))?;
             if text.is_empty() { Ok(()) } else { comment_with(http, id, iid, text) }
         }
     }
 }
 
 pub fn unapprove_with(http: &dyn GlHttp, id: &GlId, iid: u64) -> Result<(), String> {
+    if !my_approval(http, id, iid)?.approved {
+        return Ok(());
+    }
     send(http, "POST", &mr(id, iid, "/unapprove"), None).map(|_| ())
 }
 
@@ -203,6 +219,7 @@ fn diff_lines(patch: &str) -> Vec<Line> {
         }
         let kind = match l.as_bytes().first() {
             Some(b' ') => Kind::Ctx,
+            None if hunk > 0 => Kind::Ctx,
             Some(b'+') => Kind::Add,
             Some(b'-') => Kind::Del,
             _ => continue,

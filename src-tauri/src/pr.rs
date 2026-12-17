@@ -557,7 +557,14 @@ pub async fn pr_disable_auto<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: 
 
 #[tauri::command]
 #[specta::specta]
-pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String, number: JsNumber, kind: ReviewKind, body: String) -> Result<(), String> {
+pub async fn pr_review<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    repo: String,
+    number: JsNumber,
+    kind: ReviewKind,
+    body: String,
+    expect_head: Option<String>,
+) -> Result<(), String> {
     let number = number.0;
     let gl_kind = kind;
     let gl_body = body.clone();
@@ -568,7 +575,7 @@ pub async fn pr_review<R: tauri::Runtime>(app: tauri::AppHandle<R>, repo: String
         app,
         repo,
         ForgeCalls::new()
-            .gitlab(move |_, id, http| gitlab_write::review_with(http, id, number, gl_kind, &gl_body))
+            .gitlab(move |_, id, http| gitlab_write::review_with(http, id, number, gl_kind, &gl_body, expect_head.as_deref()))
             .api(move |http, token, id| gh_pr::review_with(http, token, id, number, k, &b))
             .gh(move || gh_run(r, |id| review_args(id, number, kind), Some(body))),
     )

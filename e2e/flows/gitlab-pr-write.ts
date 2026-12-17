@@ -79,7 +79,7 @@ export default async ({ s, shot, open, prefs, fake, log }: Ctx) => {
 
   await s.click(".review .btn.pri:not(:disabled)", "核准");
   await s.wait(".toast", "已核准");
-  expect(await last(s, "pr_review"), { number: 1, kind: "approve", body: "" }, "核准");
+  expect(await last(s, "pr_review"), { number: 1, kind: "approve", body: "", expectHead: head }, "核准帶看到的 head");
   await fake("pr_list", [mr("discussions_not_resolved", {}, { myApproved: true, approvedBy: [alice] })]);
   await s.click("button.tb:not(:disabled)", "擷取");
   await s.wait(".review .btn.voted", "已核准");

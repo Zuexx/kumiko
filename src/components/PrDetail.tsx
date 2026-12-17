@@ -129,7 +129,7 @@ export function PrDetail({ root, forge, pr, layout, active, busy, run, onChanged
   };
   const send = (kind: ReviewKind | "plain") => {
     const body = text.trim();
-    const fn = kind === "plain" ? () => commands.prComment(root, n, body) : () => commands.prReview(root, n, kind, body);
+    const fn = kind === "plain" ? () => commands.prComment(root, n, body) : () => commands.prReview(root, n, kind, body, gitlab ? gitlab.headSha : null);
     const ok = kind === "approve" ? tr("已核准") : kind === "request-changes" ? tr("已要求修改") : tr("已留言");
     act("pr-review", fn, ok).then((done) => done && setText(""));
   };
