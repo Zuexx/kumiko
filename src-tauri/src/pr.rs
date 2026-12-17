@@ -94,6 +94,7 @@ pub enum ForgeResult {
     GitlabNoAccount { host: String },
     GitlabAuth { host: String },
     GitlabUnreachable { host: String },
+    GitlabUnmatchedHost { host: String },
 }
 
 pub(crate) enum GhRoute {
@@ -181,7 +182,12 @@ pub(crate) fn forge_repo_with(
     match forge(dir, repo) {
         Forge::Ado(id) => return ado_repo_with(dir, secrets, mk, &id),
         Forge::Gitlab(id) => return gitlab_pr::forge_with(dir, secrets, mk_gl, &id),
-        Forge::Github | Forge::None => {}
+        Forge::None => {
+            if let Some(host) = origin_url(repo).and_then(|u| crate::gitlab::unmatched_ssh_host(&u, &gitlab_hosts(dir))) {
+                return Ok(ForgeResult::GitlabUnmatchedHost { host });
+            }
+        }
+        Forge::Github => {}
     }
     let auth = || ForgeResult::GhAuth { login: active_login(dir).unwrap_or_default() };
     match gh_route(dir, secrets, cli, repo) {
@@ -511,7 +517,7 @@ async fn routed<T: Send + 'static, R: tauri::Runtime>(app: tauri::AppHandle<R>, 
     blocking(move || {
         let ado = |org: &str| ado_http(&dir, org).map(|h| Box::new(h) as Box<dyn Http>);
         let gl = |host: &str| {
-            crate::accounts::gitlab_account(&dir, &Keyring, host).map(|(a, token)| (a.username, Box::new(GlReqwest::new(token)) as Box<dyn GlHttp>))
+            crate::accounts::gitlab_http(&dir, &Keyring, host, &real_gl_http).map(|(a, http)| (a.username, http))
         };
         route(&dir, &Keyring, &RealGhCli, &github_http::Reqwest, &ado, &gl, &repo, calls)
     })

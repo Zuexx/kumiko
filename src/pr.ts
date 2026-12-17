@@ -183,6 +183,11 @@ export function forgeHint(f: ForgeResult, mac: boolean): ForgeHint | null {
       return { text: tr("{v}（{org}）", { v: adoErrText("GL_AUTH"), org: hostLabel(f.host) }), settings: tr("到設定換權杖") };
     case "gitlabUnreachable":
       return { text: tr("連不上 {host}（VPN 有開嗎？）", { host: hostLabel(f.host) }), retry: tr("重試") };
+    case "gitlabUnmatchedHost":
+      return {
+        text: tr("SSH 遠端的主機 {host} 沒有對上任何 GitLab 帳號。如果這是 GitLab，在帳號的「其他主機名稱」填上 {host}", { host: f.host }),
+        code: [f.host], settings: tr("到設定填寫"),
+      };
     default: return null;
   }
 }

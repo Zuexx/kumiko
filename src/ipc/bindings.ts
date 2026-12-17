@@ -158,6 +158,7 @@ export type Account_Deserialize = {
 	missing?: boolean,
 	username?: string,
 	aliases?: string[],
+	invalid?: boolean,
 };
 
 export type Account_Serialize = {
@@ -170,6 +171,7 @@ export type Account_Serialize = {
 	missing: boolean,
 	username: string,
 	aliases: string[],
+	invalid: boolean,
 };
 
 export type ActionOutcome = {
@@ -460,9 +462,9 @@ export type FileHistory_Serialize = {
 
 export type ForgeResult = ForgeResult_Serialize | ForgeResult_Deserialize;
 
-export type ForgeResult_Deserialize = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string } | { kind: "ado"; repo: AdoRepo_Deserialize } | { kind: "adoNoAccount"; org: string } | { kind: "adoAuth"; org: string } | { kind: "ghNoAccount" } | { kind: "ghAuth"; login: string } | { kind: "gitlab"; repo: GlRepo_Deserialize } | { kind: "gitlabNoAccount"; host: string } | { kind: "gitlabAuth"; host: string } | { kind: "gitlabUnreachable"; host: string };
+export type ForgeResult_Deserialize = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string } | { kind: "ado"; repo: AdoRepo_Deserialize } | { kind: "adoNoAccount"; org: string } | { kind: "adoAuth"; org: string } | { kind: "ghNoAccount" } | { kind: "ghAuth"; login: string } | { kind: "gitlab"; repo: GlRepo_Deserialize } | { kind: "gitlabNoAccount"; host: string } | { kind: "gitlabAuth"; host: string } | { kind: "gitlabUnreachable"; host: string } | { kind: "gitlabUnmatchedHost"; host: string };
 
-export type ForgeResult_Serialize = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string } | { kind: "ado"; repo: AdoRepo_Serialize } | { kind: "adoNoAccount"; org: string } | { kind: "adoAuth"; org: string } | { kind: "ghNoAccount" } | { kind: "ghAuth"; login: string } | { kind: "gitlab"; repo: GlRepo_Serialize } | { kind: "gitlabNoAccount"; host: string } | { kind: "gitlabAuth"; host: string } | { kind: "gitlabUnreachable"; host: string };
+export type ForgeResult_Serialize = { kind: "ok"; repo: GhRepo } | { kind: "notGithub" } | { kind: "missing" } | { kind: "auth"; host: string } | { kind: "ado"; repo: AdoRepo_Serialize } | { kind: "adoNoAccount"; org: string } | { kind: "adoAuth"; org: string } | { kind: "ghNoAccount" } | { kind: "ghAuth"; login: string } | { kind: "gitlab"; repo: GlRepo_Serialize } | { kind: "gitlabNoAccount"; host: string } | { kind: "gitlabAuth"; host: string } | { kind: "gitlabUnreachable"; host: string } | { kind: "gitlabUnmatchedHost"; host: string };
 
 export type GhAccount = GhAccount_Serialize | GhAccount_Deserialize;
 

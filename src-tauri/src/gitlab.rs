@@ -95,6 +95,16 @@ pub fn parse_gitlab_remote(url: &str, hosts: &[GlHost]) -> Option<GlId> {
     Some(GlId { host: base, path: project_path(path)? })
 }
 
+pub fn unmatched_ssh_host(url: &str, hosts: &[GlHost]) -> Option<String> {
+    let u = url.trim();
+    let ssh = u.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("ssh://")) || !u.contains("://");
+    if hosts.is_empty() || !ssh || parse_gitlab_remote(u, hosts).is_some() {
+        return None;
+    }
+    let (host, path) = host_and_path(u)?;
+    let not_a_windows_drive = host.len() > 1;
+    (not_a_windows_drive && project_path(path).is_some()).then_some(host)
+}
 
 #[cfg(test)]
 #[path = "gitlab_tests.rs"]

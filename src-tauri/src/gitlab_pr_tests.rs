@@ -374,3 +374,52 @@ fn template_prefers_gitlab_default_then_falls_back() {
     std::fs::write(root.join(".gitlab/merge_request_templates/DEFAULT.md"), "gitlab").unwrap();
     assert_eq!(find_template(&root).as_deref(), Some("gitlab"));
 }
+
+#[test]
+fn system_note_markdown_becomes_plain_text() {
+    let cases = [
+        ("marked this merge request as **ready**", "marked this merge request as ready"),
+        ("changed title from **{-Draft: fix-}** to **{+fix+}**", "changed title from Draft: fix to fix"),
+        ("changed target branch from `main` to `release/1.2`", "changed target branch from main to release/1.2"),
+        (
+            "added 1 commit\n\n<ul><li>abc1234 - Tidy up &amp; fix</li></ul>\n\n[Compare with previous version](https://g/acme/web/-/merge_requests/1/diffs?diff_id=2)",
+            "added 1 commit abc1234 - Tidy up & fix Compare with previous version",
+        ),
+        ("requested review from @bob", "requested review from @bob"),
+        ("a * b and 2 < 3 and [x]", "a * b and 2 < 3 and [x]"),
+    ];
+    for (body, want) in cases {
+        assert_eq!(system_text(body), want, "{body}");
+    }
+    let d = serde_json::json!([
+        { "id": "s", "notes": [{ "id": 1, "system": true, "body": "marked this merge request as **draft**" }] },
+        { "id": "u", "notes": [{ "id": 2, "system": false, "body": "keep **bold** for the Markdown view" }] },
+    ]);
+    let ts = parse_threads(d.as_array().unwrap());
+    assert_eq!(ts[0].comments[0].body, "marked this merge request as draft");
+    assert_eq!(ts[1].comments[0].body, "keep **bold** for the Markdown view");
+}
+
+#[test]
+fn list_skips_an_mr_that_fails_alone_but_not_when_all_fail() {
+    let http = FakeGl::new(&[
+        ("/merge_requests", 200, MR_LIST),
+        ("/merge_requests/1", 200, MR),
+        ("/merge_requests/2", 404, "{}"),
+        ("/merge_requests/3", 500, r#"{"message":"500 Internal Server Error"}"#),
+        ("/approvals", 200, "{}"),
+    ]);
+    let prs = list_with(&http, &web(), "alice").unwrap();
+    assert_eq!(prs.iter().map(|p| p.number).collect::<Vec<_>>(), [1]);
+
+    let none = FakeGl::new(&[
+        ("/merge_requests", 200, MR_LIST),
+        ("/merge_requests/1", 404, "{}"),
+        ("/merge_requests/2", 404, "{}"),
+        ("/merge_requests/3", 404, "{}"),
+    ]);
+    assert_eq!(list_with(&none, &web(), "alice").unwrap_err(), crate::gitlab_http::GL_NOT_FOUND);
+
+    let empty = FakeGl::new(&[("/merge_requests", 200, "[]")]);
+    assert!(list_with(&empty, &web(), "alice").unwrap().is_empty());
+}

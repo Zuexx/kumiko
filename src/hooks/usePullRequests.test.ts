@@ -16,6 +16,7 @@ describe("needsRecheck", () => {
     expect(needsRecheck({ kind: "adoAuth", org: "o" } as ForgeResult)).toBe(true);
     expect(needsRecheck({ kind: "gitlabNoAccount", host: "https://gitlab.com" })).toBe(true);
     expect(needsRecheck({ kind: "gitlabAuth", host: "https://gitlab.acme.com" })).toBe(true);
+    expect(needsRecheck({ kind: "gitlabUnmatchedHost", host: "h" }), "填了其他主機名稱切回來就重查").toBe(true);
   });
   it("其他狀態不重查", () => {
     expect(needsRecheck(null)).toBe(false);

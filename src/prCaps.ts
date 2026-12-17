@@ -31,6 +31,7 @@ export function forgeProvider(f: ForgeResult): Provider | null {
     case "gitlabUnreachable":
       return "gitlab";
     case "notGithub":
+    case "gitlabUnmatchedHost":
       return null;
     default:
       return "github";

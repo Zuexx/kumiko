@@ -25,6 +25,8 @@ pub struct Account {
     pub username: String,
     #[serde(default)]
     pub aliases: Vec<String>,
+    #[serde(default)]
+    pub invalid: bool,
 }
 
 pub(crate) trait Secrets: Send + Sync {
@@ -125,7 +127,7 @@ pub fn connect(
     let (id, name, email) = parse_connection(&data).ok_or(tr!("無法讀取帳號資料", "Can't read account details"))?;
     let mut accounts = read_file(dir)?;
     s.set(&ado_key(&org), token)?;
-    let account = Account { service: AccountService::Ado, org: org.clone(), id, name, email, expires, missing: false, username: String::new(), aliases: vec![] };
+    let account = Account { service: AccountService::Ado, org: org.clone(), id, name, email, expires, missing: false, username: String::new(), aliases: vec![], invalid: false };
     for old in accounts.iter().filter(|a| a.org != org && same_ado_org_even_if_stored_unnormalized(a, &org)) {
         let _ = s.delete(&ado_key(&old.org));
     }
@@ -310,6 +312,7 @@ pub fn gitlab_connect_with(
         missing: false,
         username,
         aliases,
+        invalid: false,
     };
     s.set(&gitlab_key(&host), token)?;
     accounts.retain(|a| !is_gitlab_host(a, &host));
@@ -357,4 +360,79 @@ pub fn gitlab_account(dir: &Path, s: &dyn Secrets, host: &str) -> Result<(Accoun
         Ok(Some(t)) => Ok((a, t)),
         _ => Err(no()),
     }
+}
+
+fn lock_whole_read_modify_write() -> std::sync::MutexGuard<'static, ()> {
+    static L: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    L.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn set_gitlab_invalid(dir: &Path, host: &str, invalid: bool) {
+    let _g = lock_whole_read_modify_write();
+    let Ok(mut accounts) = read_file(dir) else { return };
+    if let Some(a) = accounts.iter_mut().find(|a| is_gitlab_host(a, host))
+        && a.invalid != invalid {
+        a.invalid = invalid;
+        let _ = write_file(dir, &accounts);
+    }
+}
+
+struct MarksGitlabAccount {
+    dir: PathBuf,
+    host: String,
+    known_invalid: std::sync::atomic::AtomicBool,
+    inner: Box<dyn crate::gitlab_http::GlHttp>,
+}
+
+impl MarksGitlabAccount {
+    fn token_rejected(&self, url: &str) -> bool {
+        let user = format!("{}/user", crate::gitlab::api_base(&self.host));
+        url == user || self.inner.send("GET", &user, None).is_ok_and(|r| r.status == 401)
+    }
+
+    fn observe(&self, url: &str, status: Option<u16>) {
+        use std::sync::atomic::Ordering;
+        let invalid = match status {
+            Some(401) => self.token_rejected(url),
+            Some(200..=299) => false,
+            _ => return,
+        };
+        if self.known_invalid.swap(invalid, Ordering::SeqCst) != invalid {
+            set_gitlab_invalid(&self.dir, &self.host, invalid);
+        }
+    }
+}
+
+impl crate::gitlab_http::GlHttp for MarksGitlabAccount {
+    fn send(&self, method: &str, url: &str, body: Option<&serde_json::Value>) -> Result<crate::gitlab_http::GlRes, String> {
+        let r = self.inner.send(method, url, body);
+        self.observe(url, r.as_ref().ok().map(|r| r.status));
+        r
+    }
+
+    fn image(&self, url: &str) -> Result<(String, Vec<u8>), String> {
+        let r = self.inner.image(url);
+        match &r {
+            Ok(_) => self.observe(url, Some(200)),
+            Err(e) if e == crate::gitlab_http::GL_AUTH => self.observe(url, Some(401)),
+            Err(_) => {}
+        }
+        r
+    }
+}
+
+pub fn gitlab_http(
+    dir: &Path,
+    s: &dyn Secrets,
+    host: &str,
+    mk: &dyn Fn(String) -> Box<dyn crate::gitlab_http::GlHttp>,
+) -> Result<(Account, Box<dyn crate::gitlab_http::GlHttp>), String> {
+    let (a, token) = gitlab_account(dir, s, host)?;
+    let http = MarksGitlabAccount {
+        dir: dir.to_path_buf(),
+        host: a.org.clone(),
+        known_invalid: std::sync::atomic::AtomicBool::new(a.invalid),
+        inner: mk(token),
+    };
+    Ok((a, Box::new(http)))
 }

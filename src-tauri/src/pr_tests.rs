@@ -788,6 +788,32 @@ mod route {
     }
 
     #[test]
+    fn ssh_remote_on_an_unmatched_host_hints_aliases_when_gitlab_is_connected() {
+        let mk = |_t: String| -> Box<dyn crate::ado_http::Http> { panic!("ADO not used") };
+        let mk_gl = |_t: String| -> Box<dyn crate::gitlab_http::GlHttp> { panic!("GitLab not used") };
+        let with_gl = dir_with_gitlab("forge-gl-unmatched");
+        let without_gl = tmp("forge-gl-unmatched-none");
+        for (url, dir, want) in [
+            ("git@ssh.gitlab.acme.com:acme/web.git", &with_gl, Some("ssh.gitlab.acme.com")),
+            ("ssh://git@ssh.gitlab.acme.com:2222/acme/platform/web.git", &with_gl, Some("ssh.gitlab.acme.com")),
+            ("gitlab-home:acme/web.git", &with_gl, Some("gitlab-home")),
+            ("https://git.acme.com/acme/web.git", &with_gl, None),
+            ("/srv/git/web.git", &with_gl, None),
+            ("git@ssh.gitlab.acme.com:acme/web.git", &without_gl, None),
+        ] {
+            let t = Tmp::new();
+            let r = repo_at(&t, url);
+            let gh = Gh { program: t.path("no-such-gh").into() };
+            let got = match forge_repo_with(&gh, &r, dir, &MemSecrets::default(), &mk, &mk_gl, &FakeCli::default(), &Seq::new(vec![])).unwrap() {
+                ForgeResult::GitlabUnmatchedHost { host } => Some(host),
+                ForgeResult::NotGithub => None,
+                _ => panic!("{url}"),
+            };
+            assert_eq!(got.as_deref(), want, "{url}");
+        }
+    }
+
+    #[test]
     fn route_picks_api_with_account() {
         let t = Tmp::new();
         let r = repo_at(&t, "https://github.com/Zuexx/kumiko.git");

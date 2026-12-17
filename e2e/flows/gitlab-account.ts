@@ -83,4 +83,12 @@ export default async ({ s, shot, reset, fake, log }: Ctx) => {
   expect((await fakedCalls(s, "account_remove")).at(-1), { service: "gitlab", org: "https://gitlab.acme.com" }, "移除帶服務");
   await s.wait(".accts .acct .mono", "contoso");
   log("移除：確認後才刪，只刪 GitLab 這台，Azure DevOps 組織還在");
+
+  await fake("accounts_list", [{ ...gitlabAccount("https://gitlab.acme.com", "alice"), invalid: true }]);
+  await reset();
+  await openAccounts(s);
+  await s.wait(`${CARD} .acct .tag.bad`, "已失效");
+  await s.wait(`${CARD} .acct .sub`, "GitLab 不接受這個權杖，請換權杖");
+  await shot("GitLab 權杖已失效");
+  log("權杖被 GitLab 拒絕（401）：帳號標成已失效，提示換權杖");
 };

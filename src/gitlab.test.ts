@@ -3,7 +3,7 @@ import type { Account, GlPrInfo, PrSummary } from "./ipc/types";
 import { filesRefresh } from "./pr";
 import { adoAccounts, alreadyConnected, gitlabAccounts, glDeletesSourceBranch, glMergeState, glReviewLabel, hostLabel, normalizeGitlabHost, parseAliases, tokenPageUrl } from "./gitlab";
 
-const acct = (service: Account["service"], org: string): Account => ({ service, org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [] });
+const acct = (service: Account["service"], org: string): Account => ({ service, org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [], invalid: false });
 
 describe("GitLab 主機網址", () => {
   it("只收 https，去掉路徑與結尾斜線，小寫", () => {

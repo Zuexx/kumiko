@@ -25,6 +25,7 @@ describe("forgeProvider", () => {
   });
   it("GitLab 的每種狀態都是 gitlab", () => {
     for (const k of ["gitlab", "gitlabNoAccount", "gitlabAuth", "gitlabUnreachable"]) expect(forgeProvider(f(k))).toBe("gitlab");
+    expect(forgeProvider(f("gitlabUnmatchedHost")), "還不確定是不是 GitLab，不標服務").toBeNull();
   });
   it("不認得的遠端沒有 provider", () => {
     expect(forgeProvider(f("notGithub"))).toBeNull();

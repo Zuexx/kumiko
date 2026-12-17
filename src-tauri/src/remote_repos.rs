@@ -310,8 +310,7 @@ pub async fn remote_repos<R: tauri::Runtime>(
             }
             RemoteService::Gitlab => {
                 let mk = |host: &str| -> Result<Box<dyn GlHttp>, String> {
-                    let (_, t) = accounts::gitlab_account(&dir, &Keyring, host)?;
-                    Ok(Box::new(GlReqwest::new(t)))
+                    accounts::gitlab_http(&dir, &Keyring, host, &|t| Box::new(GlReqwest::new(t))).map(|(_, http)| http)
                 };
                 let (r, e) = list_gitlab_hosts(&of(AccountService::Gitlab)?, &mk);
                 (r, e, None)
