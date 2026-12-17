@@ -71,3 +71,7 @@ export function glMergeState(pr: PrSummary): MergeState {
     default: return no(tr("GitLab 說還不能合併（{v}）", { v: status || "?" }), ["browser"]);
   }
 }
+
+export function glDeletesSourceBranch(pr: Partial<Pick<PrSummary, "gitlab">>): boolean {
+  return pr.gitlab?.forceRemoveSourceBranch === true;
+}

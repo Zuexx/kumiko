@@ -35,6 +35,7 @@ import { Dialog, Menu, Resizer, type DialogSpec, type MenuItem } from "./compone
 import { TabFrame } from "./components/RepoTabs";
 import { checkoutToast, prByBranch, type PrView } from "./pr";
 import { caps, connectedProvider, prNum, prProvider } from "./prCaps";
+import { glDeletesSourceBranch } from "./gitlab";
 import { adoErrText } from "./accounts";
 import { chipAccount, netToast } from "./remoteRepos";
 import { AccountChip } from "./components/AccountChip";
@@ -781,7 +782,7 @@ export function RepoView({ root, T, panes, setPanes, cols, setCols, conflictView
     if (!repo) return;
     const remote = refs?.remotes.includes("origin") ? "origin" : refs?.remotes[0];
     run("fetch", () => commands.fetch(repo.root));
-    if (p.crossRepo || !remote) return;
+    if (p.crossRepo || !remote || glDeletesSourceBranch(p)) return;
     setDialog({
       kind: "confirm", danger: true, ok: tr("刪除遠端分支"),
       title: tr("要刪除遠端分支 {head} 嗎？", { head: p.head }), text: tr("PR 已經合併。只刪 {host} 上的分支，本機分支不受影響。", { host: caps[prProvider(p)].name }),

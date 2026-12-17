@@ -65,6 +65,7 @@ export const commands = {
 	prThreadStatus: (repo: string, number: number, thread: string, resolved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_thread_status", { repo, number, thread, resolved }, options),
 	prLineComment: (repo: string, number: number, path: string, side: LineSide, start: number, end: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_line_comment", { repo, number, path, side, start, end, body }, options),
 	prSearchPeople: (repo: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonHit[]>("pr_search_people", { repo, query }, options),
+	prUnapprove: (repo: string, number: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pr_unapprove", { repo, number }, options),
 	repoSummary: (root: string, options?: InvokeOptions) => __TAURI_INVOKE<RepoSummary_Serialize>("repo_summary", { root }, options),
 	log: (repo: string, limit: number, hidden: string[], options?: InvokeOptions) => __TAURI_INVOKE<Commit[]>("log", { repo, limit, hidden }, options),
 	refs: (repo: string, options?: InvokeOptions) => __TAURI_INVOKE<Refs_Serialize>("refs", { repo }, options),

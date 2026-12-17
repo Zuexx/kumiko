@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Account, GlPrInfo, PrSummary } from "./ipc/types";
 import { filesRefresh } from "./pr";
-import { adoAccounts, alreadyConnected, gitlabAccounts, glMergeState, glReviewLabel, hostLabel, normalizeGitlabHost, parseAliases, tokenPageUrl } from "./gitlab";
+import { adoAccounts, alreadyConnected, gitlabAccounts, glDeletesSourceBranch, glMergeState, glReviewLabel, hostLabel, normalizeGitlabHost, parseAliases, tokenPageUrl } from "./gitlab";
 
 const acct = (service: Account["service"], org: string): Account => ({ service, org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [] });
 
@@ -111,5 +111,14 @@ describe("MR 檔案什麼時候重讀", () => {
   });
   it("同一組差異、只是清單重新整理，不重讀", () => {
     expect(filesRefresh(mr({ updatedAt: "1" }, { diffRefs: refs }), 0)).toBe(filesRefresh(mr({ updatedAt: "2" }, { diffRefs: refs }), 1));
+  });
+});
+
+describe("合併後要不要問刪來源分支", () => {
+  const info = (force: boolean) => ({ forceRemoveSourceBranch: force }) as GlPrInfo;
+  it("MR 勾了刪除來源分支就不問，GitLab 會刪", () => {
+    expect(glDeletesSourceBranch({ gitlab: info(true) })).toBe(true);
+    expect(glDeletesSourceBranch({ gitlab: info(false) })).toBe(false);
+    expect(glDeletesSourceBranch({})).toBe(false);
   });
 });
