@@ -70,6 +70,7 @@
 - 12/16 GitLab PR ①（抽象整理，行為不變）：帳號 `AccountService` enum、`pr_thread.rs`（`PrThread.id` 改字串）、`ForgeCalls`、前端 `src/prCaps.ts`；`forge(dir, repo)` 延到 ②（① 沒有地方用到 dir）
 - 12/16 GitLab PR ②（#49 已合）：`forge(dir, repo)` 讀帳號的主機與其他主機名稱（ADO → GitLab → GitHub）；`gitlab.rs` 網址判斷、`gitlab_http.rs`（`PRIVATE-TOKEN`、`GL_*` 錯誤代碼、分頁只跟同一台主機）；帳號 `gitlab_connect`／`gitlab_set_aliases`、`account_remove` 帶 service；git 認證只給和帳號主機完全相同的 origin（含連接埠、scheme），SSH 不帶，連不上加 VPN 提示；clone 清單 GitLab 分組（略過 `-deletion_scheduled-N`）；`http://localhost`／`127.0.0.1` 可以 clone（只為本機測試 GitLab）。本機 GitLab 實測寫成 `#[ignore]` 測試 `gitlab_local_tests.rs`（`cargo test --lib gitlab_local -- --ignored`，要先起 colima 與容器）。審查（`.decisions/audit-gitlab-2.md`）修兩處：GitLab HTTP 重新導向只跟同一個來源（reqwest 換主機不會拿掉 `PRIVATE-TOKEN`），其他 3xx 回 `GL_NOT_GITLAB`；clone 對話框標題用 `cloneTitle`（GitLab 顯示群組路徑）
 - 12/16 GitLab PR ③（#50 已合；審查修兩條：改名檔案的逐行留言一律用 `new_path`、`pr.ts` `filesRefresh` 在 `diff_refs` 算好後重讀檔案）：`gitlab_pr.rs`：forge 回 `gitlab`／`gitlabNoAccount`／`gitlabAuth`／`gitlabUnreachable`；清單每筆讀單一 MR（有 `head_pipeline`、`diff_refs`）＋核准（8 個並行，最多 50 筆）；詳情的討論串轉 `PrThread`（前後文的行算新版、多行用 `line_range`，`PrThread.resolvable` 新欄位）、checks＝最新 pipeline 的 job（`runId`＝job id，給 ④ 重跑）；檔案用 `diff_refs.base_sha..head_sha` 在本機算（提交不在本機才擷取 `+refs/merge-requests/<iid>/head:refs/kumiko/mr/<iid>`）；自架主機 `/uploads/` 頭像帶 `gl:` 前綴、後端只送權杖給同一個來源；`.gitlab/merge_request_templates/Default.md`。前端合併區照 `detailed_merge_status`（新動作 `browser`＝在瀏覽器開啟），連不上一行提示＋重試，輪詢間隔加倍（60 秒起、上限 10 分鐘）。寫入類（留言、核准、合併…）仍回「還不支援」，④ 接。fixture 加 runner（`up.sh` 起 `kumiko-gitlab-runner`，shell executor）與 `jobs.json`；`gitlab_local_tests.rs` 多一個 MR 讀取實測。容器時鐘比主機快幾秒時 git 會被拒（`remote: Invalid iat`），先 `colima ssh -- sudo date -u -s "$(date -u +'%Y-%m-%d %H:%M:%S')"`
+- 12/17 GitLab PR ④（MR 寫入與合併，等獨立審查）：`gitlab_write.rs`：留言、回覆、解決／重開（討論串 id 只收十六進位）；逐行留言在本機用 `diff_refs` 算差異，組 `position`（新增行只帶 `new_line`、刪除行只帶 `old_line`、前後文兩個都帶；多行 `line_range` 的 `line_code`＝`sha1(new_path)_舊行_新行`；改名檔案的 `old_path` 用 `git diff -M` 找；`diff_refs` 還沒好重試 5 次）；核准帶 `sha`（409＝MR 有新提交，白話提示）、新指令 `pr_unapprove`；合併 `PUT merge`（`squash`、`sha`、`should_remove_source_branch` 照 MR 的 `force_remove_source_branch`、`auto_merge`），取消用 `cancel_merge_when_pipeline_succeeds`；標成可審查＝改標題去掉 `Draft:`／`[Draft]`／`(draft)`；更新分支＝`PUT rebase`；重跑＝`POST jobs/<id>/retry`；建立 MR（草稿用 `Draft:` 前綴、`remove_source_branch` 照專案預設）；審查者搜尋用 `/members/all?query=`（`/users?search=` 要 3 個字以上，fixture 改成 `members-search.json`）；在本機取出擷取來源分支後沿用 ADO 的切換流程（抽成 `ado_pr::fetch_and_switch`），分叉來的 MR 擋下。前端：已核准時有「取消核准」；MR 勾了刪除來源分支，合併後不再問要不要刪遠端分支。本機 GitLab 實測 `local_gitlab_mr_write_flow`（`#[ignore]`，可重跑，會在 main 留下測試檔）
 
 ## 下一階段
 1. ~~欄寬可拖曳~~、~~刪除分支~~、~~歡迎頁美化~~（10/26 完成）
@@ -107,7 +108,7 @@
 
 設定與帳號（10/29 user 提出）
 25. ~~獨立的設定頁面~~（10/29 完成）
-26. Git 帳號整合：~~GitHub~~（10/29 完成帳號；10/30 PR 改用 Kumiko 帳號直接呼叫 API，gh 只當沒有帳號時的備用）、~~Azure DevOps~~（10/29 完成）、GitLab（12/16 user 改成要做：公司自架 19.6 CE；規格 docs/specs/2026-12-16-gitlab-design.md、計畫 docs/plans/2026-12-16-gitlab.md）、~~Bitbucket~~（12/16 user 決定永遠不做）
+26. Git 帳號整合：~~GitHub~~（10/29 完成帳號；10/30 PR 改用 Kumiko 帳號直接呼叫 API，gh 只當沒有帳號時的備用）、~~Azure DevOps~~（10/29 完成）、~~GitLab~~（12/16 user 改成要做：公司自架 19.6 CE；規格 docs/specs/2026-12-16-gitlab-design.md、計畫 docs/plans/2026-12-16-gitlab.md；12/17 四個 PR 做完，等 user 在公司 Windows 筆電照驗收清單驗）、~~Bitbucket~~（12/16 user 決定永遠不做）
 
 上線
 23. ~~★ 打包安裝檔、程式圖示（Windows 與 macOS）~~（10/30 完成，第一版 v0.1.0-beta.1）

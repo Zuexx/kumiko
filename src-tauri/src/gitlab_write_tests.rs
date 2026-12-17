@@ -231,6 +231,15 @@ fn position_for_a_range_has_line_codes_for_both_ends() {
     assert!(line_position(PATCH, "app.txt", "app.txt", &r, "new", 4, 9).is_err(), "a range cannot cross hunks");
 }
 
+#[test]
+fn line_codes_put_the_old_line_first_when_old_and_new_differ() {
+    let shifted = "@@ -5,2 +7,3 @@\n five\n+added\n six\n";
+    let p = line_position(shifted, "a.txt", "a.txt", &refs(), "new", 7, 8).unwrap();
+    assert_eq!(p["line_range"]["start"]["line_code"], json!(code("a.txt", 5, 7)));
+    assert_eq!(p["line_range"]["end"]["line_code"], json!(code("a.txt", 6, 8)));
+    assert_eq!((p["old_line"].clone(), p["new_line"].clone()), (json!(null), json!(8)));
+}
+
 fn repo_with_mr(t: &Tmp) -> (String, String, String) {
     let a = init_repo(&t.path("a"));
     write(&a, "app.txt", "one\ntwo\nthree\n");
