@@ -12,7 +12,7 @@ export const nextPollDelay = (fails: number) => Math.min(MIN_GAP * 2 ** Math.max
 export type Connected = Extract<ForgeResult, { kind: "ok" | "ado" | "gitlab" }>;
 export const connected = (f: ForgeResult | null): Connected | null => (f?.kind === "ok" || f?.kind === "ado" || f?.kind === "gitlab" ? f : null);
 
-const RECHECK: ForgeResult["kind"][] = ["adoNoAccount", "adoAuth", "ghNoAccount", "ghAuth", "gitlabNoAccount", "gitlabAuth"];
+const RECHECK: ForgeResult["kind"][] = ["adoNoAccount", "adoAuth", "ghNoAccount", "ghAuth", "gitlabNoAccount", "gitlabAuth", "gitlabUnmatchedHost"];
 export const needsRecheck = (f: ForgeResult | null) => !!f && RECHECK.includes(f.kind);
 
 export const dropsForge = (code: string) =>

@@ -15,9 +15,9 @@ const gl = (host: string, ns: string, n: string): RemoteRepo => ({
   service: "gitlab", key: `gitlab/${host}/${ns}/${n}`, owner: host, name: n, project: ns, group: "gitlab",
   private: true, description: null, language: null, pushedAt: null, cloneUrl: `https://${host}/${ns}/${n}.git`, localPath: null,
 });
-const glAcct = (host: string): Account => ({ service: "gitlab", org: host, id: "", name: "", email: "", expires: null, missing: false, username: "a", aliases: [] });
+const glAcct = (host: string): Account => ({ service: "gitlab", org: host, id: "", name: "", email: "", expires: null, missing: false, username: "a", aliases: [], invalid: false });
 const acct = (login: string): GhAccount => ({ login, avatar: "", source: "kumiko", invalid: false, ghGone: false });
-const adoAcct = (org: string): Account => ({ service: "ado", org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [] });
+const adoAcct = (org: string): Account => ({ service: "ado", org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [], invalid: false });
 
 describe("遠端儲存庫", () => {
   it("GitHub 分組：我的 → 組織（不分大小寫排序）→ 協作；組內維持原順序", () => {

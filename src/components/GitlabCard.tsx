@@ -55,7 +55,7 @@ export function GitlabCard({ all, reload, setDialog }: { all: Account[]; reload:
 }
 
 function GitlabRow({ a, onSwap, onAliases, onRemove }: { a: Account; onSwap: () => void; onAliases: () => void; onRemove: () => void }) {
-  const st = a.missing ? "expired" : expiryState(a.expires, new Date());
+  const st = a.missing || a.invalid ? "expired" : expiryState(a.expires, new Date());
   const tag = st === "expired" ? <span className="tag bad">{tr("已失效")}</span>
     : st === "soon" ? <span className="tag warn">{tr("即將到期")}</span>
     : <span className="tag ok">{tr("已連接")}</span>;
@@ -67,6 +67,7 @@ function GitlabRow({ a, onSwap, onAliases, onRemove }: { a: Account; onSwap: () 
         {tag}
         {a.missing
           ? <span className="sub">{tr("鑰匙圈裡沒有權杖，請換權杖")}</span>
+          : a.invalid ? <span className="sub">{tr("GitLab 不接受這個權杖，請換權杖")}</span>
           : a.expires && <span className="sub">{a.expires.replace(/-/g, "/")} {st === "expired" ? tr("已到期") : tr("到期")}</span>}
         <button className="btn ghost" onClick={onSwap}>{tr("換權杖")}</button>
         <button className="btn ghost" title={a.aliases.join(", ")} onClick={onAliases}>{a.aliases.length > 0 ? tr("其他主機名稱（{n}）", { n: a.aliases.length }) : tr("其他主機名稱")}</button>

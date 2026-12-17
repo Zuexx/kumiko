@@ -168,6 +168,10 @@ describe("forgeHint", () => {
     expect(forgeHint({ kind: "gitlabNoAccount", host: "https://gitlab.com" }, true)).toEqual({ text: "還沒連接這台 GitLab 主機（gitlab.com）", settings: "到設定連接" });
     expect(forgeHint({ kind: "gitlabAuth", host: "https://gitlab.acme.com" }, true)).toEqual({ text: "GitLab 權杖錯誤或已過期，請換一組新的（gitlab.acme.com）", settings: "到設定換權杖" });
     expect(forgeHint({ kind: "gitlabUnreachable", host: "https://gitlab.acme.com" }, true)).toEqual({ text: "連不上 gitlab.acme.com（VPN 有開嗎？）", retry: "重試" });
+    expect(forgeHint({ kind: "gitlabUnmatchedHost", host: "ssh.gitlab.acme.com" }, true)).toEqual({
+      text: "SSH 遠端的主機 ssh.gitlab.acme.com 沒有對上任何 GitLab 帳號。如果這是 GitLab，在帳號的「其他主機名稱」填上 ssh.gitlab.acme.com",
+      code: ["ssh.gitlab.acme.com"], settings: "到設定填寫",
+    });
   });
   it("正常與非 GitHub 不提示", () => {
     expect(forgeHint({ kind: "notGithub" }, true)).toBeNull();

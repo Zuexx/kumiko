@@ -1,4 +1,4 @@
-use crate::accounts::{gitlab_account, Secrets};
+use crate::accounts::{gitlab_http, Secrets};
 use crate::ado_pr::{diff_files, has_commit, valid_sha};
 use crate::git::git;
 use crate::github::{s, CheckState, MergeWay, Person, PrCheck, PrCommit, PrDetail, PrFile, PrSummary};
@@ -89,8 +89,8 @@ pub type MakeGlHttpForToken<'a> = &'a dyn Fn(String) -> Box<dyn GlHttp>;
 
 pub fn forge_with(dir: &Path, secrets: &dyn Secrets, mk: MakeGlHttpForToken, id: &GlId) -> Result<ForgeResult, String> {
     let host = id.host.clone();
-    let Ok((account, token)) = gitlab_account(dir, secrets, &id.host) else { return Ok(ForgeResult::GitlabNoAccount { host }) };
-    match get(&*mk(token), &id.api("")) {
+    let Ok((account, http)) = gitlab_http(dir, secrets, &id.host, mk) else { return Ok(ForgeResult::GitlabNoAccount { host }) };
+    match get(&*http, &id.api("")) {
         Ok(p) => Ok(ForgeResult::Gitlab { repo: parse_repo(&p, id, &account.username, &account.name, account.expires) }),
         Err(e) if e == GL_AUTH => Ok(ForgeResult::GitlabAuth { host }),
         Err(e) if e == GL_UNREACHABLE => Ok(ForgeResult::GitlabUnreachable { host }),
@@ -163,6 +163,44 @@ fn line_of(pos: &Value, key: &str) -> Option<u32> {
     pos[key].as_u64().map(|n| n as u32)
 }
 
+const SYSTEM_MARKS: [&str; 6] = ["**", "{-", "-}", "{+", "+}", "`"];
+
+fn markdown_link(s: &str) -> Option<(&str, &str)> {
+    let close = s.find(']')?;
+    let after = s[close + 1..].strip_prefix('(')?;
+    let end = after.find(')')?;
+    Some((&s[1..close], &after[end + 1..]))
+}
+
+fn html_tag_len(s: &str) -> Option<usize> {
+    let next = s[1..].chars().next()?;
+    if !(next.is_ascii_alphabetic() || next == '/') {
+        return None;
+    }
+    s.find('>').map(|i| i + 1)
+}
+
+pub fn system_text(body: &str) -> String {
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(c) = rest.chars().next() {
+        if let Some(mark) = SYSTEM_MARKS.iter().find(|m| rest.starts_with(**m)) {
+            rest = &rest[mark.len()..];
+        } else if let Some((text, after)) = Some(rest).filter(|r| r.starts_with('[')).and_then(markdown_link) {
+            out.push_str(&system_text(text));
+            rest = after;
+        } else if let Some(len) = Some(rest).filter(|r| r.starts_with('<')).and_then(html_tag_len) {
+            out.push(' ');
+            rest = &rest[len..];
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    let decoded = out.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
+    decoded.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 pub fn parse_threads(discussions: &[Value]) -> Vec<PrThread> {
     discussions
         .iter()
@@ -194,7 +232,7 @@ pub fn parse_threads(discussions: &[Value]) -> Vec<PrThread> {
                 end,
                 comments: notes
                     .iter()
-                    .map(|n| ThreadComment { id: n["id"].as_u64().unwrap_or(0), author: gl_person(&n["author"]), body: s(n, "body"), at: s(n, "created_at") })
+                    .map(|n| ThreadComment { id: n["id"].as_u64().unwrap_or(0), author: gl_person(&n["author"]), body: if system { system_text(&s(n, "body")) } else { s(n, "body") }, at: s(n, "created_at") })
                     .collect(),
             })
         })
@@ -252,16 +290,30 @@ pub fn list_with(http: &dyn GlHttp, id: &GlId, viewer: &str) -> Result<Vec<PrSum
     let list = get(http, &id.api(&format!("/merge_requests?state=opened&order_by=updated_at&per_page={LIST_LIMIT}")))?;
     let iids: Vec<u64> = arr(&list).iter().filter_map(|m| m["iid"].as_u64()).take(LIST_LIMIT).collect();
     let mut out = Vec::with_capacity(iids.len());
+    let mut first_skipped = None;
     for chunk in iids.chunks(PARALLEL_REQUESTS) {
         let results: Vec<Result<PrSummary, String>> = std::thread::scope(|sc| {
             let handles: Vec<_> = chunk.iter().map(|&iid| sc.spawn(move || summary_of(http, id, iid, viewer))).collect();
             handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(crate::gitlab_http::GL_NET.into()))).collect()
         });
         for r in results {
-            out.push(r?);
+            match r {
+                Ok(pr) => out.push(pr),
+                Err(e) if fails_the_whole_list(&e) => return Err(e),
+                Err(e) => {
+                    first_skipped.get_or_insert(e);
+                }
+            }
         }
     }
-    Ok(out)
+    match first_skipped {
+        Some(e) if out.is_empty() => Err(e),
+        _ => Ok(out),
+    }
+}
+
+fn fails_the_whole_list(e: &str) -> bool {
+    [GL_AUTH, GL_UNREACHABLE, crate::gitlab_http::GL_NET].contains(&e)
 }
 
 pub fn detail_with(http: &dyn GlHttp, id: &GlId, iid: u64) -> Result<PrDetail, String> {
@@ -332,8 +384,8 @@ pub fn avatar_with(http: &dyn GlHttp, url: &str) -> Result<String, String> {
 pub fn avatar_for(dir: &Path, secrets: &dyn Secrets, mk: MakeGlHttpForToken, url: &str) -> Result<String, String> {
     let hosts: Vec<String> = crate::accounts::gitlab_hosts(dir).into_iter().map(|h| h.base).collect();
     let host = avatar_host(url, &hosts).ok_or(tr!("不是 GitLab 的網址", "Not a GitLab URL"))?;
-    let (_, token) = gitlab_account(dir, secrets, host).map_err(|_| GL_NO_ACCOUNT.to_string())?;
-    avatar_with(&*mk(token), url)
+    let (_, http) = gitlab_http(dir, secrets, host, mk).map_err(|_| GL_NO_ACCOUNT.to_string())?;
+    avatar_with(&*http, url)
 }
 
 pub fn find_template(root: &Path) -> Option<String> {

@@ -139,3 +139,46 @@ fn old_ado_only_file_still_reads_with_empty_gitlab_fields() {
     assert_eq!((all[0].username.as_str(), all[0].aliases.len()), ("", 0));
     assert!(gitlab_hosts(&dir).is_empty());
 }
+
+fn connected(name: &str) -> (std::path::PathBuf, MemSecrets) {
+    let dir = tmp(name);
+    let sec = MemSecrets::default();
+    gitlab_connect_with(&dir, &sec, &ok_gl(), "https://gitlab.acme.com", "t", &[], false).unwrap();
+    (dir, sec)
+}
+
+fn invalid(dir: &std::path::Path, sec: &MemSecrets) -> bool {
+    list(dir, sec).unwrap()[0].invalid
+}
+
+fn http_with(dir: &std::path::Path, sec: &MemSecrets, replies: &'static [(&'static str, u16, &'static str)]) -> Box<dyn GlHttp> {
+    gitlab_http(dir, sec, "https://gitlab.acme.com", &|_| Box::new(FakeGl::new(replies))).unwrap().1
+}
+
+#[test]
+fn a_401_marks_the_account_invalid_only_when_the_token_itself_is_rejected() {
+    let (dir, sec) = connected("gl-401");
+    let url = "https://gitlab.acme.com/api/v4/projects/6/merge_requests/1";
+
+    let other_401 = http_with(&dir, &sec, &[("/merge_requests/1", 401, "{}"), ("/api/v4/user", 200, USER)]);
+    assert_eq!(get(&*other_401, url).unwrap_err(), GL_AUTH);
+    assert!(!invalid(&dir, &sec));
+
+    let rejected = http_with(&dir, &sec, &[("/merge_requests/1", 401, "{}"), ("/api/v4/user", 401, "{}")]);
+    assert_eq!(get(&*rejected, url).unwrap_err(), GL_AUTH);
+    assert!(invalid(&dir, &sec));
+
+    let ok = http_with(&dir, &sec, &[("/merge_requests/1", 200, "{}")]);
+    get(&*ok, url).unwrap();
+    assert!(!invalid(&dir, &sec));
+}
+
+#[test]
+fn reconnecting_clears_invalid() {
+    let (dir, sec) = connected("gl-401-reconnect");
+    let rejected = http_with(&dir, &sec, &[("/api/v4/user", 401, "{}")]);
+    assert_eq!(get(&*rejected, "https://gitlab.acme.com/api/v4/user").unwrap_err(), GL_AUTH);
+    assert!(invalid(&dir, &sec));
+    gitlab_connect_with(&dir, &sec, &ok_gl(), "https://gitlab.acme.com", "t2", &[], true).unwrap();
+    assert!(!invalid(&dir, &sec));
+}

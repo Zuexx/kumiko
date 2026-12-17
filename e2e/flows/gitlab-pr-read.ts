@@ -119,4 +119,13 @@ export default async ({ s, shot, open, prefs, fake, log }: Ctx) => {
   await s.click(".prs .prs-hint .btn", "重試");
   await s.wait(".prs .pr-it", "改問候");
   log("按重試：連上後清單回來");
+
+  const other = Repo.basic("gitlab-ssh-alias");
+  await fake("forge_repo", { kind: "gitlabUnmatchedHost", host: "ssh.gitlab.acme.com" });
+  await open(other.dir);
+  await s.wait(".prs .prs-hint", "SSH 遠端的主機 ssh.gitlab.acme.com 沒有對上任何 GitLab 帳號。如果這是 GitLab，在帳號的「其他主機名稱」填上 ssh.gitlab.acme.com");
+  await s.wait(".prs .prs-hint .btn", "到設定填寫");
+  expect(await s.find(".prs h4 .pr-prov"), null, "還不確定是 GitLab，不標服務");
+  await shot("GitLab SSH 主機名稱沒對上");
+  log("SSH 遠端主機沒對上帳號：提示到帳號填其他主機名稱");
 };
