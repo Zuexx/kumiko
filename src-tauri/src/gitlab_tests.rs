@@ -121,3 +121,45 @@ fn api_url_encodes_the_full_project_path() {
     assert_eq!(id.web_url(), "https://gitlab.acme.com:8443/acme/platform/web.app");
     assert_eq!(enc("a b/中"), "a%20b%2F%E4%B8%AD");
 }
+
+fn lotus() -> Vec<GlHost> {
+    vec![GlHost { base: "https://devops.example.test/gitlab".into(), names: vec!["devops.example.test".into()] }]
+}
+
+#[test]
+fn gitlab_under_a_subpath_takes_https_and_ssh_remotes() {
+    let h = lotus();
+    let want = id("https://devops.example.test/gitlab", "ra/radix");
+    for u in [
+        "https://devops.example.test/gitlab/ra/radix.git",
+        "https://alice@devops.example.test/gitlab/ra/radix",
+        "ssh://git@devops.example.test:2222/ra/radix.git",
+        "git@devops.example.test:ra/radix.git",
+    ] {
+        assert_eq!(parse_gitlab_remote(u, &h), want, "{u}");
+    }
+    let gl = want.unwrap();
+    assert_eq!(gl.web_url(), "https://devops.example.test/gitlab/ra/radix");
+    assert_eq!(gl.api("/merge_requests"), "https://devops.example.test/gitlab/api/v4/projects/ra%2Fradix/merge_requests");
+    assert_eq!(parse_gitlab_remote("https://devops.example.test/gitlab/radix.git", &h), None);
+}
+
+#[test]
+fn host_name_and_authority_leave_the_subpath_out() {
+    assert_eq!(host_name("https://devops.example.test/gitlab"), "devops.example.test");
+    assert_eq!(host_name("https://devops.example.test:8443/a/b"), "devops.example.test");
+    assert_eq!(authority("https://devops.example.test/gitlab"), "devops.example.test");
+}
+
+#[test]
+fn is_under_matches_whole_path_segments_of_the_same_origin() {
+    let base = "https://devops.example.test/gitlab";
+    assert!(is_under("https://devops.example.test/gitlab/ra/radix.git", base));
+    assert!(is_under("https://alice@DEVOPS.example.test/gitlab", base));
+    assert!(is_under("https://devops.example.test/gitlab/uploads/a.png?x=1", base));
+    assert!(!is_under("https://devops.example.test/gitlabx/ra/radix.git", base));
+    assert!(!is_under("https://devops.example.test/plan/x", base));
+    assert!(!is_under("http://devops.example.test/gitlab/ra/radix.git", base));
+    assert!(!is_under("https://devops.example.test.evil/gitlab/a", base));
+    assert!(is_under("https://gitlab.acme.com/a/b.git", "https://gitlab.acme.com"));
+}

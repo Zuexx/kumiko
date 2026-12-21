@@ -1,4 +1,4 @@
-use crate::gitlab::{origin_of, parse_gitlab_remote, GlHost};
+use crate::gitlab::{is_under, origin_of, parse_gitlab_remote, GlHost};
 use std::sync::OnceLock;
 
 pub struct Cred {
@@ -48,8 +48,8 @@ pub(crate) fn is_https_github(url: &str) -> bool {
 
 fn credential_target_kind_and_use_http_path(url: &str, gitlab: &[GlHost]) -> Option<(String, Kind, bool)> {
     let u = url.trim();
-    if let Some(origin) = origin_of(u).filter(|o| gitlab.iter().any(|h| &h.base == o)) {
-        return Some((origin.clone(), Kind::Gitlab(origin), false));
+    if let Some(h) = gitlab.iter().filter(|h| is_under(u, &h.base)).max_by_key(|h| h.base.len()) {
+        return Some((origin_of(u)?, Kind::Gitlab(h.base.clone()), false));
     }
     let (host, path) = https_host_and_path(u)?;
     if host == "github.com" {

@@ -5,7 +5,7 @@ import { tr } from "./i18n";
 export const GITLAB_COM = "https://gitlab.com";
 
 export function normalizeGitlabHost(input: string): string | null {
-  const m = /^(https?):\/\/([^/?#]*)/i.exec(input.trim());
+  const m = /^(https?):\/\/([^/?#]*)([^?#]*)/i.exec(input.trim());
   if (!m) return null;
   const scheme = m[1].toLowerCase();
   const auth = (m[2].split("@").pop() ?? "").toLowerCase().replace(scheme === "https" ? /:443$/ : /$^/, "");
@@ -14,7 +14,10 @@ export function normalizeGitlabHost(input: string): string | null {
   if (port !== undefined && !/^\d+$/.test(port)) return null;
   const local = name === "localhost" || name === "127.0.0.1";
   if (scheme !== "https" && !local) return null;
-  return `${scheme}://${auth}`;
+  const segs = m[3].replace(/\/+$/, "").split("/").slice(1);
+  const kept = segs.slice(0, segs.includes("-") ? segs.indexOf("-") : segs.length);
+  if (!kept.every((s) => /^[A-Za-z0-9._~-]+$/.test(s) && s !== "." && s !== "..")) return null;
+  return [`${scheme}://${auth}`, ...kept].join("/");
 }
 
 export function hostLabel(host: string): string {

@@ -39,7 +39,29 @@ pub fn enc(s: &str) -> String {
 }
 
 pub fn authority(base: &str) -> &str {
-    base.split_once("://").map_or(base, |(_, rest)| rest)
+    let rest = base.split_once("://").map_or(base, |(_, rest)| rest);
+    rest.split('/').next().unwrap_or(rest)
+}
+
+pub fn url_path(url: &str) -> &str {
+    let u = url.trim();
+    let rest = u.split_once("://").map_or(u, |(_, rest)| rest);
+    let rest = rest.split(['?', '#']).next().unwrap_or(rest);
+    rest.find('/').map_or("", |i| &rest[i..])
+}
+
+fn base_path(base: &str) -> &str {
+    url_path(base).trim_end_matches('/')
+}
+
+pub fn is_under(url: &str, base: &str) -> bool {
+    let (Some(u), Some(b)) = (origin_of(url), origin_of(base)) else { return false };
+    if u != b {
+        return false;
+    }
+    let bp = base_path(base);
+    let up = url_path(url);
+    bp.is_empty() || up == bp || up.strip_prefix(bp).is_some_and(|r| r.starts_with('/'))
 }
 
 pub fn host_name(base: &str) -> String {
@@ -85,13 +107,28 @@ fn project_path(path: &str) -> Option<String> {
     ok.then(|| p.to_string())
 }
 
+fn under_base<'a>(path: &'a str, base: &str) -> Option<&'a str> {
+    let bp = base_path(base).trim_start_matches('/');
+    if bp.is_empty() {
+        return Some(path);
+    }
+    path.strip_prefix(bp)?.strip_prefix('/')
+}
+
 pub fn parse_gitlab_remote(url: &str, hosts: &[GlHost]) -> Option<GlId> {
     let (host, path) = host_and_path(url)?;
-    let base = hosts
-        .iter()
-        .find(|h| h.names.iter().any(|n| n.eq_ignore_ascii_case(&host)))
-        .map(|h| h.base.clone())
-        .or_else(|| (host == "gitlab.com").then(|| GITLAB_COM.to_string()))?;
+    let http = ["https://", "http://"].iter().any(|p| url.trim().get(..p.len()).is_some_and(|h| h.eq_ignore_ascii_case(p)));
+    let mut named = hosts.iter().filter(|h| h.names.iter().any(|n| n.eq_ignore_ascii_case(&host)));
+    let found = if http {
+        named.filter_map(|h| Some((h, under_base(path, &h.base)?))).max_by_key(|(h, _)| base_path(&h.base).len())
+    } else {
+        named.next().map(|h| (h, path))
+    };
+    let (base, path) = match found {
+        Some((h, p)) => (h.base.clone(), p),
+        None if host == "gitlab.com" => (GITLAB_COM.to_string(), path),
+        None => return None,
+    };
     Some(GlId { host: base, path: project_path(path)? })
 }
 

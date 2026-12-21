@@ -6,9 +6,9 @@ import { adoAccounts, alreadyConnected, gitlabAccounts, glDeletesSourceBranch, g
 const acct = (service: Account["service"], org: string): Account => ({ service, org, id: "", name: "", email: "", expires: null, missing: false, username: "", aliases: [], invalid: false });
 
 describe("GitLab 主機網址", () => {
-  it("只收 https，去掉路徑與結尾斜線，小寫", () => {
+  it("只收 https，保留路徑、去掉查詢與結尾斜線，主機小寫", () => {
     expect(normalizeGitlabHost("https://GitLab.Acme.com/")).toBe("https://gitlab.acme.com");
-    expect(normalizeGitlabHost(" https://gitlab.acme.com/group/x?y ")).toBe("https://gitlab.acme.com");
+    expect(normalizeGitlabHost(" https://gitlab.acme.com/group/x?y ")).toBe("https://gitlab.acme.com/group/x");
     expect(normalizeGitlabHost("https://gitlab.acme.com:8443")).toBe("https://gitlab.acme.com:8443");
     expect(normalizeGitlabHost("https://gitlab.acme.com:443")).toBe("https://gitlab.acme.com");
     expect(normalizeGitlabHost("https://me@gitlab.acme.com")).toBe("https://gitlab.acme.com");
@@ -17,6 +17,15 @@ describe("GitLab 主機網址", () => {
     expect(normalizeGitlabHost("http://localhost:8929")).toBe("http://localhost:8929");
     expect(normalizeGitlabHost("http://127.0.0.1:8929/")).toBe("http://127.0.0.1:8929");
     expect(normalizeGitlabHost("http://gitlab.acme.com")).toBeNull();
+  });
+  it("裝在子路徑：保留路徑，貼 GitLab 頁面網址就截到 /-/ 前", () => {
+    expect(normalizeGitlabHost("https://devops.example.test/gitlab/")).toBe("https://devops.example.test/gitlab");
+    expect(normalizeGitlabHost("https://devops.example.test/gitlab/-/user_settings/personal_access_tokens?state=active")).toBe("https://devops.example.test/gitlab");
+    expect(normalizeGitlabHost("https://gitlab.acme.com/-/profile")).toBe("https://gitlab.acme.com");
+    expect(normalizeGitlabHost("https://devops.example.test/gitlab#x")).toBe("https://devops.example.test/gitlab");
+    for (const bad of ["https://h.test/a b", "https://h.test/../x", "https://h.test/a//b", "https://h.test/a/./b", "https://h.test/%2e%2e"]) expect(normalizeGitlabHost(bad)).toBeNull();
+    expect(tokenPageUrl("https://devops.example.test/gitlab")).toBe("https://devops.example.test/gitlab/-/user_settings/personal_access_tokens?name=Kumiko&scopes=api");
+    expect(hostLabel("https://devops.example.test/gitlab")).toBe("devops.example.test/gitlab");
   });
   it("格式不對就是 null", () => {
     for (const bad of ["gitlab.acme.com", "", "https://", "https://a b", "https://h:x", "ftp://h"]) expect(normalizeGitlabHost(bad)).toBeNull();

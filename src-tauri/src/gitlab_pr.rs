@@ -2,7 +2,7 @@ use crate::accounts::{gitlab_http, Secrets};
 use crate::ado_pr::{diff_files, has_commit, valid_sha};
 use crate::git::git;
 use crate::github::{s, CheckState, MergeWay, Person, PrCheck, PrCommit, PrDetail, PrFile, PrSummary};
-use crate::gitlab::{api_base, origin_of, GlId};
+use crate::gitlab::{api_base, is_under, GlId};
 use crate::gitlab_http::{get, get_all, GlHttp, AVATAR_MAX, GL_AUTH, GL_NO_ACCOUNT, GL_UNREACHABLE};
 use crate::pr::ForgeResult;
 use crate::pr_thread::{LineSide, PrThread, ThreadComment, ThreadStatus};
@@ -365,8 +365,7 @@ pub fn avatar_host<'a>(url: &str, hosts: &'a [String]) -> Option<&'a String> {
     if !is_private_upload(u) {
         return None;
     }
-    let origin = origin_of(u)?;
-    hosts.iter().find(|h| **h == origin)
+    hosts.iter().filter(|h| is_under(u, h)).max_by_key(|h| h.len())
 }
 
 pub fn avatar_with(http: &dyn GlHttp, url: &str) -> Result<String, String> {

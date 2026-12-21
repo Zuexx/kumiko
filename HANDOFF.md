@@ -2,6 +2,12 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
+## 12/21 GitLab 裝在子路徑（分支 `feat/gitlab-subpath`）
+- 問題：公司 GitLab 在 `https://devops.lotuspharm.com/gitlab`，舊版只留 origin，API 打到 `/api/v4` → 找不到。
+- 做法：帳號的 host（`Account.org`／`GlHost.base`）可帶路徑。`gitlab::is_under(url, base)` 判斷同 origin 且路徑在 base 底下（整段比對）；`authority`／`host_name` 不含路徑。https remote 去掉 base 路徑前綴才當專案路徑，SSH 不用。`normalize_gitlab_host`（Rust 與 `src/gitlab.ts`）保留路徑、去 `?#` 與結尾斜線、在 `/-/` 截斷（可貼權杖頁網址），每段只收 `[A-Za-z0-9._~-]`。連線時從 origin 起逐層試 `{前綴}/api/v4/user`，404／不是 GitLab／沒 username 才往下試。憑證與頭像改用 `is_under`（多個符合取 base 最長）。
+- 測試：Rust、vitest 全過，`pnpm build`、`pnpm lint`、clippy 過。沒在真 app 對公司 GitLab 驗過：請 user 在設定頁貼 `https://devops.lotuspharm.com/gitlab`（或權杖頁網址）連線，再開 radix（SSH remote `ssh://git@devops.lotuspharm.com:2222/ra/radix.git`）看 MR。
+- 注意：同一主機同時連根目錄與子路徑兩個帳號時，SSH remote 分不出來，取第一個；https 憑證以 origin 為目標，只會給其中一個。
+
 ## 下一個 session（2026-11-24 繼續路線修完，模型：opus）
 - 目標：等 user 決定要不要發 beta.11。
 - 現況：main 已推送（11/26），分支 `feat/organize-commits` 已刪。CI（git 2.56.1）曾因 autostash 訊息措辭改了而失敗，已改成比對 `refs/stash` 判斷（commit「改用暫存清單判斷…」），CI macOS 501、Windows 488 全過；Windows 的 commentChar 控制字元也確認可用。測試：`pnpm build` 過、vitest 461 passed、Rust 501 passed。
