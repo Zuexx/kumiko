@@ -229,3 +229,29 @@ fn vpn_hint_only_for_connected_gitlab_when_unreachable() {
     assert_eq!(vpn_hint(&urls(&["https://github.com/o/r.git"]), &hosts, refused), None);
     assert_eq!(vpn_hint(&urls(&["https://gitlab.com/o/r.git"]), &hosts, refused), None);
 }
+
+struct SubpathSource;
+impl CredSource for SubpathSource {
+    fn github(&self) -> Option<Result<Cred, String>> {
+        None
+    }
+    fn ado(&self, _org: &str) -> Option<Cred> {
+        None
+    }
+    fn gitlab_hosts(&self) -> Vec<crate::gitlab::GlHost> {
+        vec![crate::gitlab::GlHost { base: "https://devops.example.test/gitlab".into(), names: vec!["devops.example.test".into()] }]
+    }
+    fn gitlab(&self, host: &str) -> Option<Cred> {
+        (host == "https://devops.example.test/gitlab").then(|| Cred { user: "alice".into(), token: "glpat-sub".into() })
+    }
+}
+
+#[test]
+fn gitlab_under_a_subpath_gets_its_account_only_for_remotes_under_it() {
+    let t = Tmp::new();
+    let repo = init_repo(&t.path("r"));
+    let env = env_for(&urls(&["https://devops.example.test/gitlab/ra/radix.git"]), &SubpathSource);
+    let out = fill(&repo, &env, "protocol=https\nhost=devops.example.test\npath=gitlab/ra/radix.git\n\n");
+    assert!(out.contains("username=alice") && out.contains("password=glpat-sub"), "{out}");
+    assert!(env_for(&urls(&["https://devops.example.test/plan/x.git"]), &SubpathSource).is_empty());
+}

@@ -423,3 +423,12 @@ fn list_skips_an_mr_that_fails_alone_but_not_when_all_fail() {
     let empty = FakeGl::new(&[("/merge_requests", 200, "[]")]);
     assert!(list_with(&empty, &web(), "alice").unwrap().is_empty());
 }
+
+#[test]
+fn avatar_token_goes_only_under_the_subpath_of_the_account() {
+    let hosts = vec!["https://devops.example.test/gitlab".to_string()];
+    let host = |u: &str| avatar_host(u, &hosts).cloned();
+    assert_eq!(host("gl:https://devops.example.test/gitlab/uploads/-/system/user/avatar/2/a.png").as_deref(), Some("https://devops.example.test/gitlab"));
+    assert_eq!(host("gl:https://devops.example.test/plan/uploads/a.png"), None);
+    assert_eq!(host("gl:https://devops.example.test/gitlabx/uploads/a.png"), None);
+}
