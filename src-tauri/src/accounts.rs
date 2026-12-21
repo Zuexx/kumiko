@@ -234,7 +234,35 @@ pub fn normalize_gitlab_host(input: &str) -> Option<String> {
     let auth = crate::gitlab::authority(&origin);
     let port_ok = auth.rsplit_once(':').is_none_or(|(_, p)| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()));
     let name_ok = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.');
-    ((https || local) && port_ok && name_ok).then_some(origin)
+    if !((https || local) && port_ok && name_ok) {
+        return None;
+    }
+    let segs: Vec<&str> = crate::gitlab::url_path(input).trim_end_matches('/').split('/').skip(1).take_while(|s| *s != "-").collect();
+    let seg_ok = |s: &&str| !s.is_empty() && *s != "." && *s != ".." && s.chars().all(|c| c.is_ascii_alphanumeric() || "._~-".contains(c));
+    segs.iter().all(seg_ok).then(|| segs.iter().fold(origin, |acc, s| format!("{acc}/{s}")))
+}
+
+fn gitlab_candidates(host: &str) -> Vec<String> {
+    let origin = crate::gitlab::origin_of(host).unwrap_or_else(|| host.to_string());
+    let mut out = vec![origin];
+    for s in crate::gitlab::url_path(host).split('/').skip(1).filter(|s| !s.is_empty()) {
+        let next = format!("{}/{s}", out[out.len() - 1]);
+        out.push(next);
+    }
+    out
+}
+
+fn find_gitlab(http: &dyn crate::gitlab_http::GlHttp, host: &str) -> Result<(String, serde_json::Value), String> {
+    use crate::gitlab_http::{get, GL_NOT_FOUND, GL_NOT_GITLAB};
+    for base in gitlab_candidates(host) {
+        match get(http, &format!("{}/user", crate::gitlab::api_base(&base))) {
+            Ok(user) if !str_of(&user, "username").is_empty() => return Ok((base, user)),
+            Ok(_) => continue,
+            Err(e) if e == GL_NOT_FOUND || e == GL_NOT_GITLAB => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(GL_NOT_GITLAB.into())
 }
 
 pub fn normalize_aliases(host: &str, aliases: &[String]) -> Result<Vec<String>, String> {
@@ -284,18 +312,19 @@ pub fn gitlab_connect_with(
     replace: bool,
 ) -> Result<Account, String> {
     use crate::gitlab_http::{get, GL_SCOPE};
-    let host = gitlab_host_or_err(host)?;
-    let aliases = normalize_aliases(&host, aliases)?;
+    let input = gitlab_host_or_err(host)?;
+    let aliases = normalize_aliases(&input, aliases)?;
     let mut accounts = read_file(dir)?;
-    if !replace && accounts.iter().any(|a| is_gitlab_host(a, &host)) {
+    let already = |accounts: &[Account], h: &str| !replace && accounts.iter().any(|a| is_gitlab_host(a, h));
+    if already(&accounts, &input) {
         return Err("GL_ALREADY".into());
     }
-    let api = crate::gitlab::api_base(&host);
-    let user = get(http, &format!("{api}/user"))?;
-    let username = str_of(&user, "username");
-    if username.is_empty() {
-        return Err(crate::gitlab_http::GL_NOT_GITLAB.into());
+    let (host, user) = find_gitlab(http, &input)?;
+    if already(&accounts, &host) {
+        return Err("GL_ALREADY".into());
     }
+    let username = str_of(&user, "username");
+    let api = crate::gitlab::api_base(&host);
     let pat = get(http, &format!("{api}/personal_access_tokens/self"))?;
     let has_api = pat["scopes"].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some("api")));
     if !has_api {
