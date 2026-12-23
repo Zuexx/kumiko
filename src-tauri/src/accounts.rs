@@ -249,6 +249,7 @@ fn gitlab_candidates(host: &str) -> Vec<String> {
         let next = format!("{}/{s}", out[out.len() - 1]);
         out.push(next);
     }
+    out.reverse();
     out
 }
 

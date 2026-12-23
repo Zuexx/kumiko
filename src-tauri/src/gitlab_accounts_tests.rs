@@ -200,12 +200,12 @@ fn host_keeps_a_subpath_and_stops_at_a_gitlab_page() {
 }
 
 #[test]
-fn connect_finds_gitlab_under_a_subpath_from_its_token_page_url() {
+fn connect_finds_gitlab_under_a_subpath_from_its_token_page_url_without_sending_the_token_to_the_root() {
     let dir = tmp("gl-sub");
     let sec = MemSecrets::default();
     let http = FakeGl::new(&[
-        ("https://devops.example.test/api/v4/user", 404, r#"{"message":"404 Not Found"}"#),
         ("https://devops.example.test/gitlab/api/v4/user", 200, USER),
+        ("https://devops.example.test/api/v4/user", 200, USER),
         ("https://devops.example.test/gitlab/api/v4/personal_access_tokens/self", 200, PAT),
     ]);
     let page = "https://devops.example.test/gitlab/-/user_settings/personal_access_tokens?state=active";
@@ -213,11 +213,7 @@ fn connect_finds_gitlab_under_a_subpath_from_its_token_page_url() {
     assert_eq!(a.org, "https://devops.example.test/gitlab");
     assert_eq!(
         http.urls(),
-        vec![
-            "https://devops.example.test/api/v4/user",
-            "https://devops.example.test/gitlab/api/v4/user",
-            "https://devops.example.test/gitlab/api/v4/personal_access_tokens/self",
-        ]
+        vec!["https://devops.example.test/gitlab/api/v4/user", "https://devops.example.test/gitlab/api/v4/personal_access_tokens/self"]
     );
     assert_eq!(sec.get("gitlab:https://devops.example.test/gitlab").unwrap().as_deref(), Some("glpat-sub"));
     let hosts = gitlab_hosts(&dir);
@@ -229,10 +225,23 @@ fn connect_finds_gitlab_under_a_subpath_from_its_token_page_url() {
 #[test]
 fn connect_with_a_project_url_uses_gitlab_at_the_root() {
     let dir = tmp("gl-proj");
-    let http = ok_gl();
+    let http = FakeGl::new(&[
+        ("https://gitlab.acme.com/group/proj/api/v4/user", 404, "<html></html>"),
+        ("https://gitlab.acme.com/group/api/v4/user", 404, "<html></html>"),
+        ("/api/v4/user", 200, USER),
+        ("/api/v4/personal_access_tokens/self", 200, PAT),
+    ]);
     let a = gitlab_connect_with(&dir, &MemSecrets::default(), &http, "https://gitlab.acme.com/group/proj", "t", &[], false).unwrap();
     assert_eq!(a.org, "https://gitlab.acme.com");
-    assert_eq!(http.urls(), vec!["https://gitlab.acme.com/api/v4/user", "https://gitlab.acme.com/api/v4/personal_access_tokens/self"]);
+    assert_eq!(
+        http.urls(),
+        vec![
+            "https://gitlab.acme.com/group/proj/api/v4/user",
+            "https://gitlab.acme.com/group/api/v4/user",
+            "https://gitlab.acme.com/api/v4/user",
+            "https://gitlab.acme.com/api/v4/personal_access_tokens/self",
+        ]
+    );
 }
 
 #[test]
@@ -240,7 +249,7 @@ fn connect_stops_at_the_first_answer_that_is_not_a_miss() {
     let dir = tmp("gl-stop");
     let http = FakeGl::new(&[("/api/v4/user", 401, r#"{"message":"401 Unauthorized"}"#)]);
     assert_eq!(gitlab_connect_with(&dir, &MemSecrets::default(), &http, "https://gitlab.acme.com/group/proj", "t", &[], false).unwrap_err(), GL_AUTH);
-    assert_eq!(http.urls(), vec!["https://gitlab.acme.com/api/v4/user"]);
+    assert_eq!(http.urls(), vec!["https://gitlab.acme.com/group/proj/api/v4/user"]);
 }
 
 #[test]
@@ -248,5 +257,5 @@ fn connect_reports_not_gitlab_when_no_prefix_answers() {
     let dir = tmp("gl-none");
     let http = FakeGl::new(&[("/api/v4/user", 404, "")]);
     assert_eq!(gitlab_connect_with(&dir, &MemSecrets::default(), &http, "https://h.test/a/b", "t", &[], false).unwrap_err(), GL_NOT_GITLAB);
-    assert_eq!(http.urls(), vec!["https://h.test/api/v4/user", "https://h.test/a/api/v4/user", "https://h.test/a/b/api/v4/user"]);
+    assert_eq!(http.urls(), vec!["https://h.test/a/b/api/v4/user", "https://h.test/a/api/v4/user", "https://h.test/api/v4/user"]);
 }
