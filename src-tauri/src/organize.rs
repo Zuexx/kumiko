@@ -222,7 +222,7 @@ pub fn range_of(repo: &str) -> Result<OrgRange, String> {
 
     for b in r.branches(Some(git2::BranchType::Local)).map_err(e2s)? {
         let (b, _) = b.map_err(e2s)?;
-        let (Ok(Some(name)), Some(tip)) = (b.name(), b.get().target()) else { continue };
+        let (Ok(name), Some(tip)) = (b.name(), b.get().target()) else { continue };
         if name == branch {
             continue;
         }
@@ -241,7 +241,7 @@ fn pushed(repo: &str, sha: &str) -> bool {
 fn upstream_or_base_branch_pointing_at(r: &Repository, base: Oid, branch: &str) -> Option<String> {
     let mut names = vec![];
     if let Ok(b) = r.find_branch(branch, git2::BranchType::Local)
-        && let Ok(Some(u)) = b.upstream().map(|u| u.name().ok().flatten().map(String::from)) {
+        && let Ok(Some(u)) = b.upstream().map(|u| u.name().ok().map(String::from)) {
         names.push(u);
     }
     for n in BASE_NAMES {

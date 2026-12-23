@@ -254,11 +254,11 @@ pub struct Refs {
 pub async fn refs(repo: String) -> Result<Refs, String> {
     blocking(move || {
         let mut r = Repository::open(&repo).map_err(e2s)?;
-        let remotes: Vec<String> = r.remotes().map_err(e2s)?.iter().flatten().flatten().map(String::from).collect();
+        let remotes: Vec<String> = r.remotes().map_err(e2s)?.iter().flatten().map(String::from).collect();
         let mut list = vec![];
         for b in r.branches(None).map_err(e2s)? {
             let (b, bt) = b.map_err(e2s)?;
-            let Some(name) = b.name().ok().flatten().map(String::from) else { continue };
+            let Some(name) = b.name().ok().map(String::from) else { continue };
             let Some(target) = b.get().peel_to_commit().ok().map(|c| c.id()) else { continue };
             if bt == BranchType::Remote {
                 if name.ends_with("/HEAD") {
@@ -277,7 +277,7 @@ pub async fn refs(repo: String) -> Result<Refs, String> {
             let (mut upstream, mut ahead, mut behind, mut gone) = (None, 0, 0, false);
             match b.upstream() {
                 Ok(u) => {
-                    upstream = u.name().ok().flatten().map(String::from);
+                    upstream = u.name().ok().map(String::from);
                     if let Some(ut) = u.get().target()
                         && let Ok((a, bh)) = r.graph_ahead_behind(target, ut) {
                         ahead = a as u32;
