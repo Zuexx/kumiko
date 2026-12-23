@@ -109,7 +109,7 @@
 
 設定與帳號（10/29 user 提出）
 25. ~~獨立的設定頁面~~（10/29 完成）
-26. Git 帳號整合：~~GitHub~~（10/29 完成帳號；10/30 PR 改用 Kumiko 帳號直接呼叫 API，gh 只當沒有帳號時的備用）、~~Azure DevOps~~（10/29 完成）、~~GitLab~~（12/16 user 改成要做：公司自架 19.6 CE；規格 docs/specs/2026-12-16-gitlab-design.md、計畫 docs/plans/2026-12-16-gitlab.md；12/17 四個 PR 做完，等 user 在公司 Windows 筆電照驗收清單驗；12/21 支援 GitLab 裝在子路徑（公司 https://devops.lotuspharm.com/gitlab），#57 已合、v0.1.0-beta.14 已發）、~~Bitbucket~~（12/16 user 決定永遠不做）
+26. Git 帳號整合：~~GitHub~~（10/29 完成帳號；10/30 PR 改用 Kumiko 帳號直接呼叫 API，gh 只當沒有帳號時的備用）、~~Azure DevOps~~（10/29 完成）、~~GitLab~~（12/16 user 改成要做：公司自架 19.6 CE；規格 docs/specs/2026-12-16-gitlab-design.md、計畫 docs/plans/2026-12-16-gitlab.md；12/17 四個 PR 做完，等 user 在公司 Windows 筆電照驗收清單驗；12/21 支援 GitLab 裝在子路徑（公司 https://devops.lotuspharm.com/gitlab），#57 已合、v0.1.0-beta.14 已發；12/23 事後審查：連線改成從貼上的那層往上找 API，權杖不再先送到根目錄上的其他服務）、~~Bitbucket~~（12/16 user 決定永遠不做）
 
 上線
 23. ~~★ 打包安裝檔、程式圖示（Windows 與 macOS）~~（10/30 完成，第一版 v0.1.0-beta.1）

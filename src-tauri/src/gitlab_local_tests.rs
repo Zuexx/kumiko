@@ -84,6 +84,17 @@ fn local_gitlab_connect_list_clone_fetch_and_ssh_alias() {
 }
 
 #[test]
+#[ignore = "要本機 GitLab：tests/fixtures/gitlab/up.sh"]
+fn local_gitlab_connect_with_a_project_url_walks_up_to_the_root() {
+    let alice = token("alice");
+    let project = format!("{HOST}/acme/platform/web");
+    let wrong = gitlab_connect_with(&tmp("gl-local-walk-bad"), &MemSecrets::default(), &Reqwest::new("glpat-wrong".into()), &project, "glpat-wrong", &[], false);
+    assert_eq!(wrong.unwrap_err(), GL_AUTH);
+    let a = gitlab_connect_with(&tmp("gl-local-walk"), &MemSecrets::default(), &Reqwest::new(alice.clone()), &project, &alice, &[], false).unwrap();
+    assert_eq!((a.org.as_str(), a.username.as_str()), (HOST, "alice"));
+}
+
+#[test]
 #[ignore = "要本機 GitLab：tests/fixtures/gitlab/up.sh、capture.sh"]
 fn local_gitlab_mr_list_detail_and_local_diff() {
     use crate::gitlab_pr::{detail_with, files_with, forge_with, list_with};
