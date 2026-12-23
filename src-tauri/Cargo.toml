@@ -57,7 +57,7 @@ specta = "=2.0.0-rc.28"
 specta-typescript = "=0.0.15"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 md-5 = "0.10"
-git2 = { version = "0.21.0", default-features = false }
+git2 = { version = "0.22.0", default-features = false }
 percent-encoding = "2"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 keyring = { version = "3", features = ["apple-native", "windows-native"] }

@@ -158,7 +158,7 @@ pub fn net_urls(repo: &str, args: &[&str]) -> Option<Vec<String>> {
     }
     let r = git2::Repository::open(repo).ok()?;
     let mut urls = Vec::new();
-    for name in r.remotes().ok()?.iter().flatten().flatten() {
+    for name in r.remotes().ok()?.iter().flatten() {
         if let Ok(rem) = r.find_remote(name) {
             urls.extend(rem.url().ok().map(String::from));
             urls.extend(rem.pushurl().ok().flatten().map(String::from));

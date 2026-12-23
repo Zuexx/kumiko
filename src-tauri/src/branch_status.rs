@@ -30,7 +30,7 @@ pub async fn branch_status(repo: String) -> Result<Vec<BranchStatus>, String> {
         let mut out = Vec::new();
         for b in r.branches(None).map_err(e2s)? {
             let (b, bt) = b.map_err(e2s)?;
-            let Some(name) = b.name().ok().flatten().map(String::from) else { continue };
+            let Some(name) = b.name().ok().map(String::from) else { continue };
             if bt == BranchType::Remote && name.ends_with("/HEAD") {
                 continue;
             }

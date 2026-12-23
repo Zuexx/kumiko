@@ -151,7 +151,7 @@ pub fn capture(repo: &str) -> Result<State, String> {
     let mut branches = BTreeMap::new();
     for b in r.branches(Some(git2::BranchType::Local)).map_err(|e| e.message().to_string())? {
         let (b, _) = b.map_err(|e| e.message().to_string())?;
-        if let (Ok(Some(n)), Some(o)) = (b.name(), b.get().target()) {
+        if let (Ok(n), Some(o)) = (b.name(), b.get().target()) {
             branches.insert(n.to_string(), o.to_string());
         }
     }

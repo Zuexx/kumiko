@@ -246,7 +246,7 @@ pub fn find_local(candidates: &[String], clone_root: &Path, gitlab: &[GlHost]) -
     for d in dirs {
         let Ok(repo) = git2::Repository::open(&d) else { continue };
         let Ok(names) = repo.remotes() else { continue };
-        for n in names.iter().flatten().flatten() {
+        for n in names.iter().flatten() {
             let Ok(r) = repo.find_remote(n) else { continue };
             if let Some(k) = r.url().ok().and_then(|u| remote_key(u, gitlab)) {
                 map.entry(k).or_insert_with(|| d.to_string_lossy().to_string());
