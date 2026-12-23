@@ -18,6 +18,126 @@
 - 測試：Rust、vitest 全過，`pnpm build`、`pnpm lint`、clippy 過。沒在真 app 對公司 GitLab 驗過：請 user 在設定頁貼 `https://devops.lotuspharm.com/gitlab`（或權杖頁網址）連線，再開 radix（SSH remote `ssh://git@devops.lotuspharm.com:2222/ra/radix.git`）看 MR。
 - 注意：同一主機同時連根目錄與子路徑兩個帳號時，SSH remote 分不出來，取第一個；https 憑證以 origin 為目標，只會給其中一個。
 
+## 2026-12-17 GitLab 收尾開工前（保留背景，已完成：#54 已合）
+- 目標：kumiko 支援 GitLab（公司自架 19.6 CE，只能內網／VPN），做到跟 Azure DevOps 一樣完整。計畫的 4 個 PR 都已合（④ 是 #52）。這個 session：**做 GitLab 剩下的小項目**，一個 PR，CI 綠就合（`gh pr merge <n> --merge --repo Zuexx/kumiko` 單獨一條指令；`gh pr view <n> --json state` 確認 MERGED 再刪分支和 worktree）。
+- 現況：main 在 `8844a9d`（#52 合併），沒有 worktree、沒有未提交的改動（這份 HANDOFF.md 不提交）。#52 合併時：vitest 614、Rust lib 673（＋3 個 `#[ignore]` 本機 GitLab 實測）、e2e 46 個流程全過，CI 全綠。PLAN.md 第 73 行 ④ 已標 #52 已合。
+- 下一步（開 worktree `<kumiko>/.claude/worktrees/gitlab-polish`、分支 `feat/gitlab-polish`；每條先寫會失敗的測試）：
+  1. GitLab 系統事件的文字是 Markdown（例如 `marked this merge request as **ready**`），事件列照原樣顯示 `**`：顯示前去掉粗體／程式碼標記（或簡單轉成純文字）。看 `src-tauri/src/gitlab_pr.rs` 怎麼把 system note 轉成事件、前端事件列在哪裡畫。
+  2. 401 時把 GitLab 帳號標成已失效（③④ 都沒做；ADO／GitHub 怎麼做的照抄，看 `accounts.rs`）。注意：GitLab 對「已經核准過再核准」也回 401，#52 已經改成先讀 `/approvals` 不會送出這種請求，但其他端點若有類似情況不要誤標。
+  3. SSH 遠端主機名稱沒對上帳號時，PR 區提示「在帳號填其他主機名稱」（② 交接列的）。
+  4. `gitlab_pr::list_with` 任一筆 MR 讀取失敗整個清單失敗（③ 審查記下沒修）：改成那筆略過或標示，其餘照常。
+  5. `pnpm check`、`pnpm test:rust`、`pnpm e2e:browser` 全綠；有畫面改動就截圖，PR 說明附上。
+  6. 做完：PLAN.md 記一行、`/next-session`。下一步要做什麼先問 user（GitLab 剩 user 在公司 Windows 筆電驗收，驗收清單在 #52 說明裡）。
+- 已定案（user 2026-12-16／17，不要再問）：
+  - 只做 GitLab，Bitbucket 永遠不做。gitlab.com 順便支援。公司：19.6 CE、公開 CA 憑證（維持 rustls）、HTTPS 和 SSH 都有、SSH 可能非 22 埠、只能內網／VPN。
+  - PAT（`api`），不做 OAuth；一台主機一個帳號；到期日從 API 讀；帳號有選填「其他主機名稱」。
+  - 不做小樣。開發用 Mac 上的本機 GitLab CE（colima），最後 user 在公司 Windows 筆電驗。
+  - user 2026-12-17：CI 全綠就合，不用再問。
+- 注意：
+  - 本機 GitLab **已關**（colima、`kumiko-gitlab`、`kumiko-gitlab-runner`）。要用：`colima start && docker start kumiko-gitlab kumiko-gitlab-runner`（網路相關指令要 `dangerouslyDisableSandbox`），`curl -H "PRIVATE-TOKEN: …" http://localhost:8929/api/v4/user` 回 200 就好（約 5 分鐘）。專案 id 6＝`acme/platform/web`。git 被拒 `remote: Invalid iat`：`colima ssh -- sudo date -u -s "$(date -u +'%Y-%m-%d %H:%M:%S')"`。權杖在 `~/.kumiko-gitlab/tokens.json`（alice、bob、root）。用完要關。
+  - 本機實測：`cd src-tauri && cargo test --lib local_gitlab -- --ignored`；寫入流程每跑一次會在本機 GitLab main 留下測試檔並合併一個 MR。`capture.sh` 會重建整個專案並改掉所有 fixture，不要隨便跑。
+  - **fixture 不能帶秘密**：repo 是公開的。提交前 grep `glpat-`／`glrt-`。
+  - 本機 GitLab 19.6 實測過的 API 行為：重複核准回 401、沒核准時取消核准回 404、核准／合併的 sha 不符回 409；CE 預設作者可以核准自己的 MR。
+  - CI 一輪約 15 分鐘（Windows 最慢）；macOS 常排不到 runner（job 顯示 cancelled、「not acquired by Runner」），`gh run rerun <id> --failed`。#52 的 CI 出過一次 e2e `history` 流程「Maximum call stack size exceeded」（只在 macOS、只一次，本機跑 5 次都過，原因沒查到）；再出現要存整段 log 查。`organize::tests::works_with_commit_signing` 的偶發失敗已在 #52 修掉（假 gpg 要先讀完 stdin）。
+  - 偶發測試再失敗時，用 `pnpm test:rust 2>&1 | tee <scratchpad>/x.txt` 存整段輸出再查。
+  - 新 worktree 第一次提交 pre-commit 會從頭編譯 Rust（超過 2 分鐘）。
+  - 前端的中文要包 `tr()` 而且 `src/locales/en.ts` 要有英文；正規表示式裡的中文標點寫成 `\uFF0C` 這類跳脫。後端中文用 `tr!`。
+
+## 2026-12-17 GitLab ④ 審查交接（保留背景，已完成：#52 已合）
+- 人工審查 `dde8eeb..feat/gitlab-4-mr-write`，報告 `.decisions/audit-gitlab-4.md`；修三條（各有先失敗的測試）：核准帶畫面上看到的 head（`pr_review` 加 `expectHead`）、核准／取消核准前先讀 `/approvals`（重複核准的 401 不再顯示成權杖失效）、`diff.suppressBlankEmpty` 時空白前後文行也計行號。順便升 vite 8.4.4（GHSA-p4f5-76q4-ffq7，CI 的 pnpm audit 擋下）、修 organize 簽章測試的偶發失敗。截圖在 `.decisions/screenshots-gitlab-4/`。user 說全綠就合。
+
+## 2026-12-17 GitLab ④ 實作交接（保留背景，已完成實作，等審查）
+- 照 `docs/plans/2026-12-16-gitlab.md`「PR ④」1～10 項做完，細節見上面與 PLAN.md 第 73 行。③ 留給 ④ 的（寫入按鈕、`expectHead`、`need_rebase`→rebase、job id 重跑）都接上了。
+
+## 2026-12-17 GitLab ③ 審查交接（保留背景，已完成：#50 已合）
+- 人工審查 `41d0a2d..feat/gitlab-3-mr-read`，報告 `.decisions/audit-gitlab-3.md`；修兩條（各有先失敗的測試），vitest 613、Rust lib 643、e2e 45 全過，CI 全綠，user 看過截圖後合併。
+
+## 2026-12-16 GitLab ③ 實作交接（保留背景，已完成實作）
+- ③ 的實作 session 照 `docs/plans/2026-12-16-gitlab.md`「PR ③」1～7 項做完，細節見上面與 PLAN.md 第 72 行。
+- ② 的截圖當時沒給 user 看到（worktree 刪掉時 `e2e/out-browser` 一起沒了）；要看在 main 跑 `pnpm e2e:browser`，看 `e2e/out-browser/gitlab-account/` 和 `remote-repos/03-GitLab 清單.png`。
+
+## 2026-12-16 GitLab ② 交接（保留背景，已完成：#49 已合）
+- 目標：kumiko 支援 GitLab（公司自架 19.6 CE，只能內網／VPN），做到跟 Azure DevOps 一樣完整。這個 session：**審查 PR ②（網址判斷、帳號、git 認證、clone 清單）**，修掉發現後推送、開 PR、CI 綠就合。
+- 現況：
+  - worktree `/Users/zuexx/Documents/labs/ai-projects/kumiko/.claude/worktrees/gitlab-2`，分支 `feat/gitlab-2-accounts`（從 main `4d97476` 切，沒有 upstream、**還沒推送**），3 個提交 `a32840c`、`b255ba9`、`4e6d839`，沒有未提交的改動。這份 HANDOFF.md 不提交。
+  - 測試：vitest 592、Rust lib 616（＋1 個 `#[ignore]` 本機 GitLab 實測）＋整合測試全過、`pnpm check` 過、`pnpm e2e:browser` 44 個流程全過（新增 `gitlab-account`，`remote-repos` 加 GitLab 段）。
+  - 本機 GitLab 實測已跑過且通過：`cd src-tauri && cargo test --lib gitlab_local -- --ignored`（權杖錯→`GL_AUTH`、連不上→`GL_UNREACHABLE`、連 alice、列出 acme/platform/web、帶權杖 http clone 私有專案、不帶權杖失敗、fetch、`ssh://git@localhost:2224/…` 與別名 `gitlab-work:` 都認得、SSH 不帶權杖）。colima 和容器 `kumiko-gitlab` 已停。
+  - 植入錯誤本機證明（要寫進 PR 說明）：輸出在 `/private/tmp/claude-501/s/816450951761/scratchpad/planted.txt`（可能被清掉，以下是結果）。
+    1. 帳密依「主機名稱」找帳號（其他連接埠／http 也拿到權杖）→ `git_auth_tests::gitlab_ssh_and_unconnected_hosts_get_nothing` 失敗。（只把 origin 比對改成比主機名稱、但仍用 origin 查帳號，測試不會失敗：查帳號那層也是完全比對，兩層都擋）
+    2. 分頁不檢查同一台主機 → `gitlab_http::tests::get_all_follows_next_on_the_same_host_only` 失敗。
+    3. 拿掉 `api` 權限檢查 → `gitlab_accounts_tests::connect_without_api_scope_is_refused_and_nothing_is_saved` 失敗。
+    4. VPN 提示不看是否連不上 → `git_auth_tests::vpn_hint_only_for_connected_gitlab_when_unreachable` 失敗。
+    5. 任何主機都當 GitLab → `gitlab::tests::host_not_connected_is_not_gitlab`、`github_and_ado_are_not_gitlab`、`pr::tests::route::forge_is_gitlab_only_for_connected_hosts_and_gitlab_com` 失敗。
+    6. 前端同主機判斷不正規化 → `src/gitlab.test.ts`「同一台主機已經連過」失敗。
+  - 截圖：`.claude/worktrees/gitlab-2/e2e/out-browser/gitlab-account/`（連接表單、連不上、已連接）、`e2e/out-browser/remote-repos/03-GitLab 清單.png`。PR 說明附上，最後給 user 看。
+- 下一步：
+  1. 在 worktree 審查 `git diff 4d97476..feat/gitlab-2-accounts`，報告寫 `/Users/zuexx/Documents/labs/ai-projects/kumiko/.decisions/audit-gitlab-2.md`，只報重跑得出來的發現。重點：`src-tauri/src/git_auth.rs`（GitLab 帳密只給和帳號主機完全相同的 origin、`with_vpn_hint` 接在 `git.rs` 的 `git_stdin`／`git_env`）、`accounts.rs` 的 GitLab 函式（`GL_ALREADY`、replace、正規化、鑰匙圈 key `gitlab:<主機網址>`）、`gitlab_http.rs`（錯誤字串不含網址／權杖）、`remote_repos.rs`（ADO 清單只拿 ADO 帳號）、`clone.rs` `check_https` 放行 `http://localhost`／`127.0.0.1`、前端 `GitlabCard.tsx`。
+  2. 每條發現先寫會失敗的測試再修。`pnpm check`、`pnpm test:rust`、`pnpm e2e:browser` 全綠。
+  3. `git push -u origin feat/gitlab-2-accounts`、`gh pr create`（內文：做了什麼、測試數字、植入錯誤、截圖、驗收清單「沒在真 app 驗過：Windows 認證管理員存權杖、公司 GitLab、沒開 VPN」）。CI 綠就合：`gh pr merge <n> --merge --repo Zuexx/kumiko` 單獨一條指令；先 `gh pr view <n> --json state` 確認 MERGED 才刪分支和 worktree。
+  4. 更新 PLAN.md 第 71 行 ② 的「等獨立審查」為已合，再 `/next-session --repo kumiko --task impl` 做 ③（MR 讀取，見 `docs/plans/2026-12-16-gitlab.md`「PR ③」）。
+- 已定案（user 2026-12-16，不要再問）：
+  - 只做 GitLab，Bitbucket 永遠不做。gitlab.com 順便支援。公司：19.6 CE、公開 CA 憑證（維持 rustls）、HTTPS 和 SSH 都有、SSH 可能非 22 埠、只能內網／VPN。
+  - PAT（`api`），不做 OAuth；一台主機一個帳號；到期日從 API 讀；帳號有選填「其他主機名稱」。
+  - 不做小樣，做完截圖給 user。user 的 Mac 連不到公司：開發用 Mac 上的本機 GitLab CE（colima），最後 user 在公司 Windows 筆電驗。
+- ② 裡我自己決定、user 還沒表示意見的（寫進 PR 說明）：
+  - `gitlab_connect` 多一個 `replace` 參數：「連接」遇到已連過的主機回 `GL_ALREADY`，「換權杖」帶 `replace: true`。
+  - clone 清單 GitLab 專案：粗體是專案名，下一行是群組路徑；「依擁有者分資料夾」時照群組路徑分（`<根>/acme/platform/web`）；略過 GitLab 19 的 `-deletion_scheduled-N` 專案。
+  - ② 的 GitLab 儲存庫 PR 區照「不是 GitHub」藏起來（`ForgeResult::NotGithub`），PR 指令回「GitLab（主機）還不支援這個操作」，③ 再接上。
+  - `GlId::api`／`web_url`／`enc` 因 clippy dead code 先拿掉，③ 加回。
+  - 帳號列的別名改放在按鈕「其他主機名稱（2）」；帳號列和 ADO 列的按鈕間距偏寬是既有樣式，沒動。
+- 注意：
+  - 偶發測試又出現（12/16），這次是另一個：`actions::tests::preview_stays_fast_with_many_commits` 的 `git push -q -u origin main` 失敗：`error: Could not read 3e2624ac…` / `fatal: Failed to traverse parents of commit 37ac06bc…` / `remote unpack failed` / `[remote rejected] main -> main (unpacker error)`，暫存目錄 `kumiko-test-7606-16`。同一輪前一次失敗的是 `log_with_bigger_limit_keeps_the_same_order_for_loaded_rows`（commands_tests.rs:46 的 `sh()`）。看起來是本機儲存庫的物件在測試中途不見；查過沒有測試設 `GIT_DIR`／`GIT_OBJECT_DIRECTORY`、沒有測試刪 `kumiko-test-*`。還沒找到原因，重跑會過。
+  - **fixture 不能帶秘密**：repo 是公開的。③ 加 runner／pipeline fixture 時先 grep `token`／`glrt-`／`glpat-` 再提交（`capture.sh` 的 `save()` 會把 `runners_token` 換成 `REDACTED`）。
+  - colima 的網路要 `dangerouslyDisableSandbox`；起來後 `/-/readiness` 回 404 也沒關係，用 `curl -H "PRIVATE-TOKEN: …" http://localhost:8929/api/v4/user` 回 200 判斷好了沒（重開約 5 分鐘）。VM 的 IPv6 不通，拉映像檔逾時先 `colima ssh -- sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1`。權杖在 `~/.kumiko-gitlab/tokens.json`。
+  - 新 worktree 第一次提交 pre-commit 會從頭編譯 Rust（超過 2 分鐘）。CI 一輪約 15 分鐘（Windows 最慢）。
+  - 前端的中文要包 `tr()` 而且 `src/locales/en.ts` 要有英文；正規表示式裡的中文標點要寫成 `\uFF0C` 這類跳脫，不然 i18n 檢查會抓。
+
+## 2026-12-08 交接（保留背景）
+- 12/08 更新：④ 遷移前手寫型別比對做完，0 個實際 bug（#43 已合，main `de62fa4`，細節在 PLAN「目前進度」和 #43 說明）。tauri-specta 下一版會拿掉 `#[specta::specta]`、要求 tauri ≥ 2.13，升版注意事項在範本 README「前後端型別」。還欠 user 在 Mac 實機檢查（關於視窗、clone 進度條、更新下載進度），見範本 HANDOFF。
+- 目標：範本強化計畫（`tauri-template/docs/plans/2026-12-07-template-hardening.md`）八個 PR 全部完成。下一步在範本做（範本補 specta 寫法、比對 kumiko 舊手寫型別、查 tauri-specta issues、請 user Mac 實機檢查），見 `/Users/zuexx/Documents/labs/ai-projects/tauri-template/HANDOFF.md` 最上面。
+- 現況：kumiko main `8beee06`（#40 tauri-specta、#41 輸入參數改 enum、#42 README 徽章與拖放說明，都已合）。Home `2a565cb`（#20：typecheck／test 涵蓋 e2e-harness 的測試檔，Home 裝了 vitest）。沒有開著的 worktree；這份 HANDOFF.md 不提交。
+- #40 重點（細節在 PR 說明）：
+  - 前端呼叫後端只透過產生的 `src/ipc/bindings.ts`；型別從 `src/ipc/types.ts` 用原名 import（specta 對有 `Option` 欄位的型別分成 `X_Serialize`／`X_Deserialize`，`disable_serde_phases` 會被 `GhAccount.gh_gone` 的 `skip_deserializing` 擋）。
+  - 64 位元欄位：`#[specta(type = specta_typescript::Number)]`；指令參數用 `ipc::JsNumber`。不要用 `f64`（匯出成 `number | null`）。
+  - 固定值的欄位和參數都是 Rust enum（`RefKind`、`DirState`、`CheckState`、`MergeWay`、`DiffMode`、`ReviewKind`…），`types.ts` 不手寫聯集。新的字串參數用 `str_enum!(Name { V = "text" })`（`src-tauri/src/str_enum.rs`，產生 serde 名稱和 `as_str()`）。
+  - 指令參數名不能是 TS 保留字（已改 `new_name`、`is_private`）。
+  - `errText`、`isMarkersErr`、`AUTO_STASH_MSG` 在 `src/backendText.ts`。
+- 發版：v0.1.0-beta.11 其實 12/07 已經發了（GitHub pre-release）。user 12/08 說先不急著發下一版。
+- 偶發測試 `log_with_bigger_limit_keeps_the_same_order_for_loaded_rows`：12/08 在本機整套跑時又失敗一次（`sh()` 裡某個 git 指令失敗，當時沒留完整訊息）。查過：整套 32 執行緒跑 6 次、單獨 4 個並行跑 160 次都沒重現；暫存資料夾不會撞名（pid＋計數）；測試裡沒有別處改環境變數；CI 舊 log 已過期。沒改程式。下次再失敗，存下完整的 panic 訊息（`git [...] 失敗：<錯誤>`）再查。
+
+## 2026-12-08 範本強化 ④ kumiko 交接（保留背景，已完成）
+- 目標：範本強化 ④ kumiko：照搬範本 PR #21（tauri-specta），前端指令和事件改用 Rust 產生的 `src/ipc/bindings.ts`，刪手寫的 `src/ipc/api.ts`。
+- 現況：kumiko main `c5294aa`（#39 已合：同步 Home H④ 的 `invoke-only-in-generated`，kumiko 還沒有 bindings.ts 所以規則沒生效）。沒有開著的 worktree；這份 HANDOFF.md 不提交。範本 #21 已合（tauri-template main `3a452bd`），審查報告 `/Users/zuexx/Documents/labs/ai-projects/tauri-template/.decisions/audit-hardening-4.md`。`grep -rn "#\[tauri::command\]" src-tauri/src` 共 121 個。
+- 下一步：
+  1. 開 worktree `kumiko/.claude/worktrees/hardening-4-specta`（分支 `feat/hardening-4-specta`）。
+  2. 照計畫 `/Users/zuexx/Documents/labs/ai-projects/tauri-template/docs/plans/2026-12-07-template-hardening.md`「④ kumiko」做：一個 PR、分模組各自提交（型別 `derive(specta::Type)`、指令 `#[specta::specta]`、呼叫端改 `commands.x`、刪 `api.ts` 對應函式），中間提交 `--no-verify`，最後一個提交刪 `api.ts` 且 `pnpm check` 全綠。
+  3. 先 `grep -rn "u64\|i64\|usize" src-tauri/src` 列跨 IPC 的欄位，逐個決定 `#[specta(type = f64)]` 或改字串，寫進 PR 說明。
+  4. 範本做法直接抄：`tauri-template/src-tauri/src/ipc.rs`（`SpectaRuntime` trait＋`specta_runtime!` 巨集＋`OnceLock`）、`src-tauri/src/events.rs`（`app_events![...]` 一份清單產生 `ALL` 和 `collect()`）、`src-tauri/tests/bindings.rs`（`bindings_are_fresh`／`#[ignore] write_bindings`）、`package.json` 的 `bindings` script、`lib.rs` 的 `invoke_handler`／`setup_with`（`mount_events`）、bridge 測試從 `ipc.rs` 的 `collect_commands![` 讀指令清單、README「前後端型別」。
+  5. 植入錯誤三項（同範本）本機證明，寫進 PR 說明；推上去 CI 綠就自己審、自己合（`gh pr merge <n> --merge --repo Zuexx/kumiko` 單獨一條指令），更新 kumiko PLAN.md 進度和這份 HANDOFF。
+- 已定案：一個缺口一個 PR、植入錯誤本機證明、自驗自合、opus、不派子代理、審查不用 `/code-review`（自己審）。
+- 注意：
+  - `collect_commands!` 不能用外層泛型 `R`，泛型指令寫 `cmd::<$runtime>`；edition 2024 的 `invoke_handler(&self)` 會借用 builder，要 `'static`（所以用 `OnceLock`）。
+  - 用到 `Wry` builder 的測試要放整合測試（`tests/`），lib 單元測試在 Windows 會 exit `0xC0000139`（沒嵌 Common-Controls manifest）。
+  - 後端的中文字串會被 `i18n.coverage` 測試抓，bindings 檔頭用英文。
+  - `report_frontend_error` 在 `logging.rs`，前端呼叫在 `src/ipc/api.ts` 的 `api.reportFrontendError`。
+  - npm script 在 Windows 跑 cmd，不能用 `VAR=1 cmd` 前綴。
+  - 指令回傳 `Result<T, String>` 在 `ErrorHandlingMode::Throw` 下 TS 型別是 `T`、失敗 reject；確認呼叫端原本的錯誤處理（`api.ts` 若有包裝錯誤型別要對齊）。
+
+## 2026-12-08 範本強化 ③ kumiko（保留背景，已完成）
+- PR #38：照搬範本 #20，`lib.rs` 的 `setup_with(app, LogPlacement)` 掛 log、panic hook 再呼叫 `use_app_accounts_for_git`（改私有）；bridge 寫 `<HOME>/logs`；`report_frontend_error` 放在 `logging.rs`。
+- e2e `log-no-token`：前端送權杖進 Rust 的只有 `account_connect`（ADO PAT，`native_only`）和 `clone_repo` 的網址（可帶 `https://<權杖>@…`，瀏覽器模式真的跑）。`account_connect` 裡面加 log 抓不到（bridge 不執行）。`openAccounts` 搬到 `e2e/fakes.ts`。
+- 四項植入錯誤本機證明，輸出在 PR #38。本機 vitest 576、Rust 591、e2e:browser 43 個流程；CI 全綠含 e2e-app。
+
+## 2026-12-08 修 e2e-app 偶發失敗（保留背景，已完成）
+- kumiko #36、Home #16、tauri-template #19 已合。細節見上面「e2e-app 偶發『等不到 #root > *』已修」。
+
+## 2026-12-08 e2e-app 偶發「等不到 #root > *」已修（觀察中）
+- 根因：Windows runner 跑系統維護（TiWorker、某個 svchost 吃滿一核）時，app 冷啟動要等 4～14 秒才載入頁面；kumiko.exe 和 WebView2 是閒著在等系統，不是 app 的問題。Defender 開／關都一樣。證據：診斷 run 47971084309、47973038029（遠端分支 `diag/e2e-start`，不合併，`e2e/diag-start.ts` 可重用）。
+- 修法（user 選的）：harness 等 app 起來另設期限 `startupMs`（預設 60 秒），逾時寫「app 在 N 秒內沒有起來」；流程內的 UI 等待維持 10 秒。Home #16、kumiko #36、tauri-template #19 已合併。
+- 觀察：main 的 e2e-app 如果出現「app 在 60 秒內沒有起來」，代表卡得比量到的 14 秒還久，就要查那個 svchost 是哪個服務（`tasklist /svc`）。
+- 順手發現：Home 的 `pnpm typecheck` 不檢查 `e2e-harness/ts/*.test.ts`，型別錯誤要到同步過去後的 pre-commit 才抓到。還沒修。
+- 2026-12-06 那批的 e2e 失敗（palette element not interactable、welcome、tabs 拖曳）都在 ci/windows-webdriver-e2e 開發期間，之後沒再出現。
+
 ## 11/24 繼續路線修完時的紀錄
 - 目標：等 user 決定要不要發 beta.11。
 - 現況：main 已推送（11/26），分支 `feat/organize-commits` 已刪。CI（git 2.56.1）曾因 autostash 訊息措辭改了而失敗，已改成比對 `refs/stash` 判斷（commit「改用暫存清單判斷…」），CI macOS 501、Windows 488 全過；Windows 的 commentChar 控制字元也確認可用。測試：`pnpm build` 過、vitest 461 passed、Rust 501 passed。
