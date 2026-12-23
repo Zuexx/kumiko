@@ -2,7 +2,15 @@
 
 先讀 PLAN.md（原則、開發規則、進度），再讀這份。
 
-## 下一個 session（2026-12-21，模型：opus）
+## 下一個 session（2026-12-23，模型：opus）
+- 目標：等 user 回報 v0.1.0-beta.14 的兩項實測（見下一段「等 user」），有問題就修；#61 要不要發 beta.15 先問 user。
+- 現況：12-23 補上 #57 的事後獨立審查（`.decisions/audit-gitlab-subpath.md`）。一條發現：連線從 origin 根目錄往下試，PAT 先送到根目錄上的其他服務。user 選修，#61 已合：`gitlab_candidates` 改成從最長的路徑往上試。本機 GitLab 19.6 實測過：專案、群組路徑底下的 `/api/v4/user` 一律 302 到登入頁 → 繼續往上。#60 補回 12/08–12/17 的交接紀錄。沒有開著的分支或 PR。Rust lib 688 在 Mac 全過，`preview_stays_fast_with_many_commits` 在 Mac 沒超時。
+- 等 user：beta.14 的兩項實測（下一段）。#61 還沒發版：要讓公司電腦也不先把 PAT 送到根目錄，就要發 beta.15（發版一定先問 user）。
+- 注意：
+  - 本機 GitLab 實測 `local_gitlab_connect_list_clone_fetch_and_ssh_alias` 在第 67 行失敗：clone 成功但沒有 `README.md`。連線用的是根目錄網址，跟 #61 無關；像是本機 fixture 專案被寫入實測改過。下次開本機 GitLab 時查（看 `acme/platform/web` 的 main 還有沒有 README.md）。
+  - GitHub macOS arm64 runner 12-23 嚴重排隊：job 等滿 15 分鐘「not acquired by Runner」被取消，連續 4 次，第 5 次才排到。annotation 寫明是 GitHub 容量問題。user 選等，不改 Intel runner（改了要改分支保護的檢查清單）。
+
+## 2026-12-21 beta.14 發版後的交接（等 user 實測仍有效）
 - 目標：等 user 回報 v0.1.0-beta.14 的兩項實測，有問題就修。
 - 現況：GitLab 子路徑已合進 main（PR #57），v0.1.0-beta.14 已發（PR #58，tag 在 `b29b83b`，雲端打包成功，release 有 `latest.json`、dmg、app.tar.gz、x64-setup.exe 和簽章）。沒有開著的分支或 PR。CI（macOS、Windows、e2e-app）全過。
 - 等 user（公司 Windows 筆電）：
