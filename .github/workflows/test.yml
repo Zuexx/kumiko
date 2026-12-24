@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-26-intel, macos-latest]
+        os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -106,3 +106,24 @@ jobs:
         with:
           manifest-path: src-tauri/Cargo.toml
           command: check licenses bans sources
+
+  macos:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: macOS 測試通過，或排不到 runner（一步都沒跑）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS_URL: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?filter=latest&per_page=100
+        run: |
+          read -r conclusion steps < <(gh api "$JOBS_URL" -q '.jobs[]|select(.name=="test (macos-latest)")|"\(.conclusion) \(.steps|length)"')
+          echo "test (macos-latest)：${conclusion}，跑了 ${steps} 步"
+          if [ "$conclusion" = success ]; then exit 0; fi
+          if [ "$conclusion" = cancelled ] && [ "$steps" = 0 ]; then
+            echo "::warning title=沒在 Mac 上測::GitHub 的 macOS runner 排不到，test (macos-latest) 一步都沒跑就被取消。這次只有 Windows 的測試結果。"
+            exit 0
+          fi
+          exit 1

@@ -10,7 +10,7 @@
 - 注意：
   - 本機 GitLab 實測 `local_gitlab_connect_list_clone_fetch_and_ssh_alias` 在第 67 行失敗：clone 成功但沒有 `README.md`。連線用的是根目錄網址，跟 #61 無關；像是本機 fixture 專案被寫入實測改過。下次開本機 GitLab 時查（看 `acme/platform/web` 的 main 還有沒有 README.md）。
   - GitHub macOS arm64 runner 12-23 嚴重排隊：job 等滿 15 分鐘「not acquired by Runner」被取消，連續 4 次，第 5 次才排到。annotation 寫明是 GitHub 容量問題。user 選等，不改 Intel runner（改了要改分支保護的檢查清單）。
-- CI 的 macOS（2026-12-23，ci/macos-intel）：測試跑 `macos-26-intel`（必過）和 `macos-latest`（Apple 晶片，只當參考，排不到被取消不卡合併），release 打包用 `macos-26-intel`。**2027 秋** GitHub 停掉 Intel macOS runner：matrix 拿掉 `macos-26-intel`、release 改回 `macos-latest`、請 user 把必過改回 `test (macos-latest)`。
+- CI 的 macOS（2026-12-24，ci/macos-gate）：測試只跑 `macos-latest`，必過檢查是把關 job `macos`：macOS 測試通過就過；排不到 runner（被取消、一步都沒跑）也過，但留警告「沒在 Mac 上測」；真的失敗就擋。release 打包用 `macos-latest`，被取消就 `gh run rerun --failed`。（12-23 一度改用 `macos-26-intel`，user 改主意。）
 
 ## 2026-12-21 beta.14 發版後的交接（等 user 實測仍有效）
 - 目標：等 user 回報 v0.1.0-beta.14 的兩項實測，有問題就修。
