@@ -9,6 +9,7 @@ import { GENERATED_BINDINGS } from "./rules/invoke-only-in-generated.ts";
 const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
 const SRC_FILES = ["src/**/*.{ts,tsx}"];
 const E2E_FLOW_FILES = ["e2e/flows/**/*.ts"];
+const TEMP_DIRS_FILE = "e2e/temp-dirs.ts";
 
 function ipcRules(generated: boolean) {
   if (!generated) {
@@ -57,6 +58,11 @@ export function niwaConfig(repoRoot: string) {
       "niwa/no-any": "error",
       "niwa/no-unused-find": "error",
     },
+  },
+  {
+    files: SCRIPT_FILES,
+    ignores: [TEMP_DIRS_FILE],
+    rules: { "niwa/no-raw-mkdtemp": "error" },
   },
   {
     files: SRC_FILES,

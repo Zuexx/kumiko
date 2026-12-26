@@ -1,13 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+import { tempDirs } from "../e2e/temp-dirs.ts";
+
+const tempDir = tempDirs(afterAll);
 
 const HOOK = resolve(__dirname, "../.githooks/pre-commit");
 
 function runHookWithFakePnpm(env: Record<string, string>) {
-  const bin = mkdtempSync(join(tmpdir(), "githooks-bin-"));
+  const bin = tempDir("githooks-bin-");
   writeFileSync(join(bin, "pnpm"), '#!/bin/sh\nenv | grep "^GIT_" || true\n');
   chmodSync(join(bin, "pnpm"), 0o755);
   return execFileSync("sh", [HOOK], {

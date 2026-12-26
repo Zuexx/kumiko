@@ -10,6 +10,7 @@ import noAny from "./rules/no-any.ts";
 import noUnusedFind from "./rules/no-unused-find.ts";
 import noScrollIntoView from "./rules/no-scroll-into-view.ts";
 import e2eNoHandPoll from "./rules/e2e-no-hand-poll.ts";
+import noRawMkdtemp from "./rules/no-raw-mkdtemp.ts";
 
 const plugin = {
   meta: { name: "niwa" },
@@ -24,6 +25,7 @@ const plugin = {
     "no-unused-find": noUnusedFind,
     "no-scroll-into-view": noScrollIntoView,
     "e2e-no-hand-poll": e2eNoHandPoll,
+    "no-raw-mkdtemp": noRawMkdtemp,
   },
 } satisfies TSESLint.FlatConfig.Plugin;
 
