@@ -94,6 +94,8 @@ pub(crate) fn run_env_with(
     let auth = src
         .and_then(|s| crate::git_auth::net_urls(repo, args).map(|urls| crate::git_auth::env_for(&urls, s)))
         .unwrap_or_default();
+    #[cfg(test)]
+    spawns::record(repo);
     let mut cmd = Command::new(git_program());
     cmd.current_dir(repo)
         .args(["-c", "core.quotepath=false", "-c", "color.ui=false"])
@@ -149,4 +151,24 @@ pub fn git_env(repo: &str, args: &[&str], env: &[(&str, &str)]) -> Result<String
         return Err(crate::git_auth::with_vpn_hint(repo, args, out.stderr.trim().to_string()));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+#[cfg(test)]
+pub(crate) mod spawns {
+    use std::collections::BTreeMap;
+    use std::sync::{Mutex, MutexGuard};
+
+    static BY_REPO: Mutex<BTreeMap<String, usize>> = Mutex::new(BTreeMap::new());
+
+    fn by_repo() -> MutexGuard<'static, BTreeMap<String, usize>> {
+        BY_REPO.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(super) fn record(repo: &str) {
+        *by_repo().entry(repo.to_string()).or_default() += 1;
+    }
+
+    pub(crate) fn count(repo: &str) -> usize {
+        by_repo().get(repo).copied().unwrap_or_default()
+    }
 }

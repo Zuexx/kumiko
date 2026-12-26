@@ -1,5 +1,6 @@
 use super::*;
 use crate::commands::tests::{clone_of, commit_file, head, init_repo, run, sh, with_remote, write, Tmp};
+use crate::git::spawns;
 
 fn sample(t: &Tmp) -> (String, String, String) {
     let r = init_repo(&t.path("r"));
@@ -71,20 +72,28 @@ fn preview_counts_head_itself_as_in_head() {
 }
 
 #[test]
-fn preview_stays_fast_with_many_commits() {
+fn preview_runs_as_many_git_commands_for_many_commits_as_for_few() {
     let t = Tmp::new();
     let r = init_repo(&t.path("r"));
     commit_file(&r, "x.txt", "a\n", "a");
     let a = head(&r);
-    for i in 0..150 {
-        sh(&r, &["commit", "-q", "--allow-empty", "-m", &format!("c{i}")]);
-    }
     with_remote(&t, &r);
-    let start = std::time::Instant::now();
-    let p = preview(&r, &a);
-    assert_eq!(p.leave.len(), 150);
-    assert!(p.leave.iter().all(|c| c.pushed));
-    assert!(start.elapsed() < std::time::Duration::from_millis(1500), "預覽花了 {:?}", start.elapsed());
+    let git_commands_after_adding = |commits: usize, total: usize| {
+        for i in 0..commits {
+            sh(&r, &["commit", "-q", "--allow-empty", "-m", &format!("c{i}")]);
+        }
+        sh(&r, &["push", "-q"]);
+        let before = spawns::count(&r);
+        let p = preview(&r, &a);
+        let commands = spawns::count(&r) - before;
+        assert_eq!(p.leave.len(), total);
+        assert!(p.leave.iter().all(|c| c.pushed));
+        commands
+    };
+    let few = git_commands_after_adding(2, 2);
+    let many = git_commands_after_adding(38, 40);
+    assert!(few > 0);
+    assert_eq!(many, few, "提交變多，預覽就多跑 git");
 }
 
 #[test]

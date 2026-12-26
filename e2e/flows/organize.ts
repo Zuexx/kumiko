@@ -12,7 +12,7 @@ export default async ({ s, shot, open, prefs, log }: Ctx) => {
   await open(r.dir);
   const badge = () => s.exec<string | null>("return [...document.querySelectorAll('button.tb')].find((b) => b.textContent.includes('整理提交'))?.querySelector('.badge')?.textContent ?? null;");
 
-  expect(await badge(), "3", "整理提交的數字是 3");
+  await poll(async () => (await badge()) === "3", 5000, () => "整理提交的數字一直沒變成 3");
   await s.click("button.tb", "整理提交");
   await s.wait(".org-dialog", "整理 feature 的提交");
   await s.wait(".org-summary", "還沒有任何改變");
