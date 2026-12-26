@@ -20,7 +20,7 @@
   2. 設定頁 GitLab 貼 `https://devops.lotuspharm.com/gitlab`（或權杖頁網址）＋ PAT（scope 只要 api）連線，開 radix 看 MR 列表。
 - 注意：
   - 這次沒開獨立審查（動到認證）：當時 auto mode 不允許開子代理。user 要的話另開審查 session，範圍是 `gitlab.rs` 的 `is_under`／`parse_gitlab_remote`、`accounts.rs` 的 `normalize_gitlab_host`／`find_gitlab`、`git_auth.rs` 的帳號比對。
-  - 發 beta.14 沒跑 `pnpm release`：公司電腦跑 `actions::tests::preview_stays_fast_with_many_commits` 會超過 1.5 秒門檻（1.502s，CI 上沒事），user 決定改照腳本步驟手動發、只靠 GitHub CI 把關，門檻沒改。之後在這台跑 `pnpm release` 會卡在本機測試。
+  - 發 beta.14 沒跑 `pnpm release`：公司電腦跑 `actions::tests::preview_stays_fast_with_many_commits` 會超過 1.5 秒門檻（1.502s，CI 上沒事），user 決定改照腳本步驟手動發、只靠 GitHub CI 把關，門檻沒改。之後在這台跑 `pnpm release` 會卡在本機測試。（2026-12-26 改掉：CI 的 Windows 也超過一次，1.589 秒。user 決定不量秒數，改成數預覽跑幾次 git，測試改名 `preview_runs_as_many_git_commands_for_many_commits_as_for_few`。）
 
 ## 12/21 GitLab 裝在子路徑時的紀錄（已合：#57；v0.1.0-beta.14：#58）
 - 問題：公司 GitLab 在 `https://devops.lotuspharm.com/gitlab`，舊版只留 origin，API 打到 `/api/v4` → 找不到。
