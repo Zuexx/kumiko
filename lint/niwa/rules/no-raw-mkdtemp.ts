@@ -25,7 +25,7 @@ export default createRule({
     schema: [],
     messages: {
       rawMkdtemp:
-        "`mkdtemp` 開的資料夾不會自己消失，每跑一次就在系統的 Temp 多留一批（Home 的測試留過 5227 個、3.8 GB）。改用 `e2e/temp-dirs.ts` 的 `tempDirs`，結束時會自己刪：檔案最上面寫 `const tempDir = tempDirs(after);`，要用時 `tempDir(\"名稱-\")`。vitest 傳 `afterAll` 或 `afterEach`；不是測試的腳本傳 `(clean) => process.on(\"exit\", clean)`。",
+        "`mkdtemp` 開的資料夾不會自己消失，每跑一次就在系統的 Temp 多留一批（Home 的測試留過 5227 個、3.8 GB）。改用 `e2e/temp-dirs.ts` 的 `tempDirs`，結束時會自己刪：檔案最上面寫 `const tempDir = tempDirs(after);`，要用時 `tempDir(\"名稱-\")`。vitest 傳 `afterAll` 或 `afterEach`；不是測試的腳本傳同一個檔案的 `atExit`。",
     },
   },
   defaultOptions: [],

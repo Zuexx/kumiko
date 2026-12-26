@@ -25,6 +25,17 @@ function removeTree(path: string): unknown[] {
   }
 }
 
+export function atExit(clean: () => void): void {
+  process.on("exit", () => {
+    try {
+      clean();
+    } catch (error) {
+      console.error(error);
+      process.exitCode = 1;
+    }
+  });
+}
+
 export function tempDirs(onFinish: (clean: () => void) => void, waitWhileInUseMs = 5_000): (prefix: string) => string {
   const dirs: string[] = [];
   let reported: string[] = [];

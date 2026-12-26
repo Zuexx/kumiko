@@ -7,7 +7,7 @@ import { chromium } from "playwright-core";
 import { app } from "./app.ts";
 import { finish, flowNames, runFlows } from "./harness.ts";
 import { PwDriver } from "./pw.ts";
-import { tempDirs } from "./temp-dirs.ts";
+import { atExit, tempDirs } from "./temp-dirs.ts";
 
 const HERE = import.meta.dirname;
 const PROJECT = resolve(HERE, "..");
@@ -27,24 +27,24 @@ if (!args.includes("--no-build")) {
 
 interface Hello { port: number; token: string }
 
-function startBridge(home: string): Promise<{ child: ChildProcess; hello: Hello }> {
+let bridge: ChildProcess | undefined;
+process.on("exit", () => bridge?.kill());
+const home = tempDirs(atExit)(`${app.name}-bridge-home-`);
+process.on("SIGINT", () => process.exit(130));
+process.on("SIGTERM", () => process.exit(143));
+
+function startBridge(): Promise<Hello> {
   const child = spawn(BRIDGE, ["--dist", DIST, "--home", home], { stdio: ["pipe", "pipe", "inherit"] });
+  bridge = child;
   return new Promise((ok, fail) => {
     child.once("error", fail);
     child.once("exit", (code) => fail(new Error(`bridge 啟動失敗（exit ${code}）`)));
     if (!child.stdout) return fail(new Error("bridge 沒有 stdout"));
-    createInterface({ input: child.stdout }).once("line", (line) => ok({ child, hello: JSON.parse(line) as Hello }));
+    createInterface({ input: child.stdout }).once("line", (line) => ok(JSON.parse(line) as Hello));
   });
 }
 
-let bridge: ChildProcess | undefined;
-process.on("exit", () => bridge?.kill());
-const home = tempDirs((clean) => process.on("exit", clean))(`${app.name}-bridge-home-`);
-process.on("SIGINT", () => process.exit(130));
-process.on("SIGTERM", () => process.exit(143));
-
-const { child, hello } = await startBridge(home);
-bridge = child;
+const hello = await startBridge();
 const browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM || undefined });
 
 mkdirSync(app.tmpRoot, { recursive: true });
