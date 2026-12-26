@@ -1,9 +1,9 @@
 /// <reference types="node" />
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { tempDirs } from "../e2e/temp-dirs.ts";
 import { parseDiff } from "./diff";
 import { buildPatch, changeIndices, rangeIndices } from "./patch";
 
@@ -121,12 +121,10 @@ describe("rangeIndices", () => {
   });
 });
 
-const dirs: string[] = [];
-afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true }); });
+const tempDir = tempDirs(afterEach);
 
 function repo(content: string) {
-  const d = mkdtempSync(join(tmpdir(), "kumiko-patch-"));
-  dirs.push(d);
+  const d = tempDir("kumiko-patch-");
   const git = (...a: string[]) => execFileSync("git", ["-c", "core.autocrlf=false", ...a], { cwd: d, encoding: "utf8" });
   git("init", "-q");
   git("config", "user.name", "t"); git("config", "user.email", "t@t");
